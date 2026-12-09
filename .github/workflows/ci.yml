@@ -1,9 +1,9 @@
 name: ci
 
 on:
-  push:
-    branches: [main, "release/**"]
-  pull_request:
+  # Manual only. This repository runs one automatic workflow (windows.yml) so a
+  # private repo's minutes are not spent on the same suite twice. Start this one
+  # from the Actions tab or with `gh workflow run ci.yml`.
   workflow_dispatch:
 
 concurrency:

@@ -9,23 +9,10 @@ name: connectors-db
 # opt-in through OMNI_DB_SQLSERVER_DSN / OMNI_DB_ORACLE_DSN.
 
 on:
-  push:
-    branches: [main, "release/**"]
-    paths:
-      - "src/omni/connectors/**"
-      - "tests/fake_drivers.py"
-      - "tests/seed_connector_servers.py"
-      - "tests/test_connectors_*.py"
-      - ".github/workflows/connectors-db.yml"
-  pull_request:
-    paths:
-      - "src/omni/connectors/**"
-      - "tests/fake_drivers.py"
-      - "tests/seed_connector_servers.py"
-      - "tests/test_connectors_*.py"
-      - ".github/workflows/connectors-db.yml"
+  # Manual only. This repository runs one automatic workflow (windows.yml) so a
+  # private repo's minutes are not spent on database containers on every push.
+  # Start it from the Actions tab or with `gh workflow run connectors-db.yml`.
   workflow_dispatch:
-
 concurrency:
   group: connectors-db-${{ github.ref }}
   cancel-in-progress: true

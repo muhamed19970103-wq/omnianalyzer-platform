@@ -16,8 +16,7 @@ permissions:
 
 env:
   PYTHON_VERSION: "3.12"
-  PYINSTALLER_VERSION: "6.11.1"
-  # GitHub runners have no display. Qt runs offscreen so the app can build its
+  # No display on GitHub runners. Qt runs offscreen so the app can build its
   # window and count tabs. This is NOT a substitute for the visual check
   # (window title, fonts, RTL), which stays on a real Windows desktop.
   QT_QPA_PLATFORM: "offscreen"
@@ -46,10 +45,20 @@ jobs:
           $ErrorActionPreference = "Stop"
           python -m pip install --upgrade pip
           if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
-          python -m pip install -e ".[dev,ui]"
-          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev,ui] failed" }
-          python -m pip install "pyinstaller==$env:PYINSTALLER_VERSION"
-          if ($LASTEXITCODE -ne 0) { throw "pyinstaller install failed" }
+          # packaging/requirements-win-build.txt is the tree's pinned Windows build
+          # set: exact versions, PySide6-Essentials instead of the metapackage with
+          # the Addons the app never imports, and pyinstaller 6.22.3. The build uses
+          # these pins, not the ranges in pyproject.toml.
+          if (-not (Test-Path "packaging/requirements-win-build.txt")) { throw "packaging/requirements-win-build.txt is missing" }
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          # The suite needs the dev extras. Every base dependency is already
+          # satisfied by the pins above, so this adds pytest and its plugins
+          # without moving a pinned version.
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -c "import PyInstaller, PySide6, numpy, pandas, pytest; print('pyinstaller', PyInstaller.__version__); print('PySide6', PySide6.__version__); print('numpy', numpy.__version__); print('pandas', pandas.__version__); print('pytest', pytest.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "the pinned build set does not import" }
 
       - name: Suite (pytest)
         shell: pwsh
@@ -258,12 +267,12 @@ jobs:
           $sample = Invoke-App -Label "check" -AppArgs @("--check") -Seconds 180
           if ($sample -notmatch "(\d+)\s*صفًا") { throw "the app did not report rows for its sample project: $sample" }
 
-          $csvOut = Invoke-App -Label "csv" -AppArgs @("--check", "--file", $csvPath) -Seconds 180
+          $csvOut = Invoke-App -Label "csv" -AppArgs @("--check", "--file", ('"{0}"' -f $csvPath)) -Seconds 180
           if ($csvOut -notmatch "(\d+)\s*صفًا") { throw "the app did not report rows for the CSV: $csvOut" }
           $csvRows = [int]$Matches[1]
           if ($csvRows -lt 2) { throw "the CSV holds two data rows and the app reported $csvRows" }
 
-          $pdfOut = Invoke-App -Label "pdf" -AppArgs @("--check", "--file", $pdfPath) -Seconds 240
+          $pdfOut = Invoke-App -Label "pdf" -AppArgs @("--check", "--file", ('"{0}"' -f $pdfPath)) -Seconds 240
           if ($pdfOut -notmatch "(\d+)\s*صفًا") { throw "the app did not report rows for the PDF: $pdfOut" }
           $pdfRows = [int]$Matches[1]
           if ($pdfRows -lt 1) { throw "the PDF holds one page and the app reported $pdfRows" }

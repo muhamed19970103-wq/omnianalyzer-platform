@@ -1,9 +1,11 @@
 name: windows-build
 
 on:
+  # Manual only. This repository runs one automatic workflow (windows.yml) so a
+  # private repo's minutes are not spent twice, and this one has no OCR vendoring
+  # step, so its PyInstaller step stops until packaging/vendor/tesseract exists.
+  # Start it from the Actions tab or with `gh workflow run build-windows.yml`.
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
   # Building the application is one job, and nothing else hangs off its result:
