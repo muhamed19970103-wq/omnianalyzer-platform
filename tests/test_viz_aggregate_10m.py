@@ -17,7 +17,6 @@ from __future__ import annotations
 # The fixture writes its parquet with a COPY statement whose only interpolation is a
 # tmp_path this file created, never caller input.
 # ruff: noqa: S608
-import resource
 import time
 from pathlib import Path
 
@@ -25,6 +24,7 @@ import duckdb
 import numpy as np
 import pytest
 
+from omni.storage.budget import peak_rss_bytes
 from omni.viz import entry
 
 ROWS = 10_000_000
@@ -43,8 +43,13 @@ FILE_MULTIPLE = 1.5
 
 
 def _peak_mib() -> float:
-    """Peak resident set size of this process, in MiB."""
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    """Peak resident set size of this process, in MiB, on any platform.
+
+    ``resource`` is POSIX only: a Windows run could not even import this file, so
+    the ten-million-row measurement existed only on Linux. The reader behind this
+    call asks the platform it is on.
+    """
+    return peak_rss_bytes() / MIB
 
 
 @pytest.fixture(scope="module")

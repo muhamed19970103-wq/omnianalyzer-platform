@@ -466,7 +466,9 @@ def peak_mb():
                     return int(line.split()[1]) // 1024
     except OSError:
         pass
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+    from omni.storage.budget import peak_rss_bytes  # noqa: PLC0415 - the portable reader
+
+    return peak_rss_bytes() // (1024 * 1024)
 
 
 # What this process already costs before it reads anything: the interpreter and

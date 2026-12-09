@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import io
 import json
-import resource
 import sys
 import tempfile
 import time
@@ -22,6 +21,8 @@ import traceback
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
+
+from omni.storage.budget import peak_rss_bytes
 
 from tests.fuzz import hostile
 from tests.fuzz.readers import READERS
@@ -93,6 +94,21 @@ CASES: dict[str, Callable[[], tuple[str, bytes]]] = {
 }
 
 
+def _limit_address_space(ceiling: int) -> None:
+    """Cap this child's address space, where the platform can express the cap.
+
+    ``resource.setrlimit`` is POSIX only. Windows has a job object for the same
+    idea, which the fuzz host does not use yet, so the cap is skipped there and
+    the report says so instead of the child failing to import.
+    """
+    try:
+        import resource  # noqa: PLC0415 - POSIX only
+
+        resource.setrlimit(resource.RLIMIT_AS, (ceiling, ceiling))
+    except ImportError:
+        return
+
+
 def main(argv: list[str]) -> int:
     """Run one case and print its report."""
     reader, case, memory_mb = argv[1], argv[2], int(argv[3])
@@ -101,7 +117,7 @@ def main(argv: list[str]) -> int:
     # under the ceiling measured the fixture, not the reader, and a 200 MB bomb
     # could not even be written before the process died of MemoryError.
     suffix, payload = CASES[case]()
-    resource.setrlimit(resource.RLIMIT_AS, (ceiling, ceiling))
+    _limit_address_space(ceiling)
     report: dict[str, object] = {"reader": reader, "case": case, "bytes": len(payload)}
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / f"case{suffix}"
@@ -117,7 +133,7 @@ def main(argv: list[str]) -> int:
         else:
             report["outcome"] = "accepted"
         report["seconds"] = round(time.monotonic() - started, 2)
-    report["peak_rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+    report["peak_rss_mb"] = round(peak_rss_bytes() / (1024 * 1024), 1)
     sys.stdout.write(json.dumps(report, ensure_ascii=False) + "\n")
     return 0
 

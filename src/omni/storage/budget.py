@@ -17,6 +17,7 @@ Two numbers matter and they are different:
 from __future__ import annotations
 
 import os
+import sys
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -429,6 +430,50 @@ def rss_probe() -> int:
         return pages * 4096
     except (OSError, IndexError, ValueError):
         return 0
+
+
+def peak_rss_bytes() -> int:
+    """Peak resident bytes of this process, on POSIX and on Windows.
+
+    ``resource.getrusage`` does not exist on Windows, and a Windows build that
+    cannot read its own peak cannot report what a scan cost. The Windows call is
+    ``GetProcessMemoryInfo`` from ``psapi``; the peak is ``PeakWorkingSetSize``.
+    """
+    try:
+        import resource  # noqa: PLC0415 - POSIX only, so it is imported here
+
+        usage = resource.getrusage(resource.RUSAGE_SELF)
+        # Linux reports kilobytes, macOS reports bytes.
+        return int(usage.ru_maxrss) * (1024 if sys.platform != "darwin" else 1)
+    except ImportError:
+        pass
+    try:
+        import ctypes  # noqa: PLC0415 - only Windows reaches this
+        from ctypes import wintypes  # noqa: PLC0415
+
+        class _Counters(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        counters = _Counters()
+        counters.cb = ctypes.sizeof(_Counters)
+        process = ctypes.windll.kernel32.GetCurrentProcess()  # type: ignore[attr-defined]
+        psapi = ctypes.windll.psapi  # type: ignore[attr-defined]
+        if psapi.GetProcessMemoryInfo(process, ctypes.byref(counters), counters.cb):
+            return int(counters.PeakWorkingSetSize)
+    except Exception:  # noqa: BLE001 - a missing counter is a zero, not a crash
+        pass
+    return 0
 
 
 def manager_for(limit_bytes: int | None = None, *, reserve: float = 0.25) -> MemoryBudgetManager:

@@ -124,6 +124,7 @@ def test_the_view_returns_the_same_values_as_the_file(dataset: Path, store: Path
 def test_key_paging_returns_the_rows_offset_paging_returns(store: Path) -> None:
     """``rowid`` paging and ``LIMIT/OFFSET`` agree, row for row."""
     from omni.storage import columnar
+    from omni.storage.budget import peak_rss_bytes
 
     database = store / "keyed.duckdb"
     columnar.build_store(database, parquet=store / "tb.parquet", table="tb")
@@ -284,15 +285,14 @@ def test_the_declared_thresholds_hold(store: Path, operation: str) -> None:
     """
     pytest.importorskip("PySide6")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    import resource
-
     from omni.storage import columnar
+    from omni.storage.budget import peak_rss_bytes
     from omni.ui.grid import DuckTableModel
 
     database = store / "threshold.duckdb"
     columnar.build_store(database, parquet=store / "tb.parquet", table="tb")
     connection = duckdb.connect(str(database))
-    before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    before = peak_rss_bytes() / MIB
     started = time.perf_counter()
     model = DuckTableModel(connection, "tb", page_size=256)
     opened = time.perf_counter() - started
@@ -308,7 +308,7 @@ def test_the_declared_thresholds_hold(store: Path, operation: str) -> None:
         model.row_values(page * 256)
         pages += 1
     scroll_seconds = time.perf_counter() - scroll_started
-    after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    after = peak_rss_bytes() / MIB
 
     if operation == "open_store":
         assert opened < 2.0, f"open took {opened:.3f}s"

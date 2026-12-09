@@ -8,7 +8,6 @@ report's numbers can be reproduced with one command::
 
 from __future__ import annotations
 
-import resource
 import tempfile
 import time
 from pathlib import Path
@@ -17,6 +16,8 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import ipc
+
+from omni.storage.budget import peak_rss_bytes
 
 from omni.storage.budget import MemoryBudget
 
@@ -92,15 +93,10 @@ def run(
     source = workdir / f"rows-{rows}.arrow"
     generation = generate(rows, source, batch_rows)
     scanning = scan(source, budget_mb, workdir / "spill")
-    # POSIX only: the Windows type checker has no such names, and on the
-    # platforms that do have them the ignore is unused, which the second code
-    # in the list silences.
-    maxrss_mb = (
-        resource.getrusage(  # type: ignore[attr-defined, unused-ignore]
-            resource.RUSAGE_SELF  # type: ignore[attr-defined, unused-ignore]
-        ).ru_maxrss
-        / 1024
-    )
+    # The peak belongs to the platform: `resource` on POSIX, the process memory
+    # counters on Windows. A benchmark module that cannot be imported on Windows
+    # measures nothing there, and this one is in the package the user installs.
+    maxrss_mb = peak_rss_bytes() / (1024 * 1024)
     return {
         "rows": rows,
         "budget_mb": budget_mb,

@@ -91,6 +91,13 @@ UNSUPPORTED_REASON: dict[MarkType, str] = {
 ARABIC_FONT_PATHS = (
     "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
     "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf",
+    # Windows ships Arabic-capable faces in its own font folder; a chart drawn on
+    # a Windows machine found none of the paths above and fell back to a face
+    # with no Arabic glyphs.
+    "C:/Windows/Fonts/segoeui.ttf",
+    "C:/Windows/Fonts/tahoma.ttf",
+    "C:/Windows/Fonts/trado.ttf",
+    "C:/Windows/Fonts/arial.ttf",
 )
 
 #: A candle carries open, high, low and close.

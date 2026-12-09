@@ -135,11 +135,14 @@ def process_starts(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def _record(name: str) -> None:
         started.append(name)
 
-    real_fork = os.fork
-    real_spawn = os.posix_spawn
+    # Windows has neither call: the two are read with getattr so this module
+    # imports there, and the test that needs a fork says so and skips.
+    real_fork = getattr(os, "fork", None)
+    real_spawn = getattr(os, "posix_spawn", None)
 
     def _fork() -> int:
         _record("os.fork")
+        assert real_fork is not None, "os.fork is not available on this platform"
         return real_fork()
 
     def _posix_spawn(*args: object, **kwargs: object) -> int:
