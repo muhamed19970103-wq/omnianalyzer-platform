@@ -1,0 +1,1 @@
+{"one_selection": {"runs_ms": [383.7, 414.6, 480.3, 423.5, 399.4], "rows_out": 998801, "rows_in": 10000000}, "two_selections": {"runs_ms": [653.7, 519.1, 499.4, 527.6, 548.9], "rows_out": 499684, "rows_in": 10000000}, "peak_rss_mb": 178.9}

@@ -1,0 +1,24 @@
+{
+  "name": "light",
+  "color": {
+    "background": "#FFFFFF",
+    "surface": "#F5F7FA",
+    "foreground": "#1A1A1A",
+    "muted": "#5A6472",
+    "accent": "okabe_ito:1",
+    "accent_text": "okabe_ito:1",
+    "border": "#D6DCE4",
+    "grid_alternate": "#F7F9FB",
+    "selection": "#DCE9F7",
+    "highlight": "#D55E00",
+    "success": "#1B7F3B",
+    "success_bg": "#E7F4EA",
+    "warning": "#8A5A00",
+    "warning_bg": "#FDF3E2",
+    "danger": "#B3261E",
+    "danger_bg": "#FCEBEA",
+    "info": "#1F5FA8",
+    "info_bg": "#E9F1FA",
+    "on_accent": "#FFFFFF"
+  }
+}

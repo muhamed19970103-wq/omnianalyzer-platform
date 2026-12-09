@@ -1,0 +1,18 @@
+{
+  "format": "omni-update",
+  "manifest_version": 2,
+  "key_id": "OMNI-EXAMPLE",
+  "algorithm": "ed25519",
+  "payload": {
+    "version": "0.2.0",
+    "channel": "stable",
+    "released": "2026-12-20",
+    "notes_ar": "إصلاح الطباعة، وتسريع فتح الملفات الكبيرة",
+    "url": "https://downloads.example.invalid/OmniAnalyzer-0.2.0.zip",
+    "file_name": "OmniAnalyzer-0.2.0.zip",
+    "size": 240,
+    "sha256": "702883fe0e62d455f829ee5429b32d1447ea588a34244990899f5bb0bb3da51e",
+    "min_version": "0.1.0"
+  },
+  "signature": "Z1n5zzE2RcYXGhi74QQzNAjEdHEsu3Bg07Tpd95ZYv65PrIWRRzhe+NESg+Kwce2yO3M0wsf935uXD5aJA4vBQ=="
+}

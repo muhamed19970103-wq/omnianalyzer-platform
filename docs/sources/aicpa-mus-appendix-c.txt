@@ -1,0 +1,160 @@
+URL: https://viewpoint.pwc.com/dt/us/en/aicpav2/aag-sam/aag-sam/aag-sam-appC-d22265aAaL.html
+Fetched: 2026-12-08
+Title: Appendix C - Monetary Unit Sampling Tables (AICPA Audit Guide, Audit Sampling)
+
+[1] Appendix C — Monetary Unit Sampling Tables — viewpoint.pwc.com (2025-10-01)
+https://viewpoint.pwc.com/dt/us/en/aicpav2/aag-sam/aag-sam/aag-sam-appC-d22265aAaL.html
+
+Appendix C — Monetary Unit Sampling Tables 
+
+# Appendix C — Monetary Unit Sampling Tables
+
+Publication date: 01 Oct 2025 
+
+### Appendix C — Monetary Unit Sampling Tables
+
+This appendix is nonauthoritative and is included for informational purposes only.
+
+Note
+
+The tables and descriptions in this appendix reflect sample planning for a one-sided (that is, upper limit only) sample, which is the typical concern (overstatement) in many sampling applications.
+
+Note
+
+For identical risks of incorrect acceptance, 
+
+ 1 1 
+
+ sample sizes determined by table 4-5, “Illustrative Sample Sizes” (table C-1, “Monetary Unit Sample Size Determination Tables”) and table C-2, “Confidence Factors for Monetary Unit Sample Size Design,” will be the same.
+
+ Table C-1 — Monetary Unit Sample Size Determination Tables
+
+| | | Tolerable Misstatement as a Percentage of Population | | | | | | | | | | | |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Risk of Incorrect Acceptance | Ratio of Expected to Tolerable Misstatement | 50% | 30% | 10% | 8% | 6% | 5% | 4% | 3% | 2% | 1% | 0.50% | Expected Sum of Taints |
+| 5% | — | 6 | 10 | 30 | 38 | 50 | 60 | 75 | 100 | 150 | 300 | 600 | — |
+| 5% | 0.10 | 8 | 13 | 37 | 46 | 62 | 74 | 92 | 123 | 184 | 368 | 736 | 0.37 |
+| 5% | 0.20 | 10 | 16 | 47 | 58 | 78 | 93 | 116 | 155 | 232 | 463 | 925 | 0.93 |
+| 5% | 0.30 | 12 | 20 | 60 | 75 | 100 | 120 | 150 | 200 | 300 | 600 | 1,199 | 1.80 |
+| 5% | 0.40 | 17 | 27 | 81 | 102 | 135 | 162 | 203 | 270 | 405 | 809 | 1,618 | 3.24 |
+| 5% | 0.50 | 24 | 39 | 116 | 145 | 193 | 231 | 289 | 385 | 577 | 1,154 | 2,308 | 5.77 |
+| 10% | — | 5 | 8 | 24 | 29 | 39 | 47 | 58 | 77 | 116 | 231 | 461 | — |
+| 10% | 0.20 | 7 | 12 | 35 | 43 | 57 | 69 | 86 | 114 | 171 | 341 | 682 | 0.69 |
+| 10% | 0.30 | 9 | 15 | 44 | 55 | 73 | 87 | 109 | 145 | 217 | 433 | 866 | 1.30 |
+| 10% | 0.40 | 12 | 20 | 58 | 72 | 96 | 115 | 143 | 191 | 286 | 572 | 1,144 | 2.29 |
+| 10% | 0.50 | 16 | 27 | 80 | 100 | 134 | 160 | 200 | 267 | 400 | 799 | 1,597 | 4.00 |
+| 15% | — | 4 | 7 | 19 | 24 | 32 | 38 | 48 | 64 | 95 | 190 | 380 | — |
+| 15% | 0.20 | 6 | 10 | 28 | 35 | 46 | 55 | 69 | 91 | 137 | 273 | 545 | 0.55 |
+| 15% | 0.30 | 7 | 12 | 35 | 43 | 57 | 69 | 86 | 114 | 171 | 341 | 681 | 1.03 |
+| 15% | 0.40 | 9 | 15 | 45 | 56 | 74 | 89 | 111 | 148 | 221 | 442 | 883 | 1.77 |
+| 15% | 0.50 | 13 | 21 | 61 | 76 | 101 | 121 | 151 | 202 | 302 | 604 | 1,208 | 3.02 |
+| 20% | — | 4 | 6 | 17 | 21 | 27 | 33 | 41 | 54 | 81 | 161 | 322 | — |
+| 20% | 0.20 | 5 | 8 | 23 | 29 | 38 | 46 | 57 | 76 | 113 | 226 | 451 | 0.46 |
+| 20% | 0.30 | 6 | 10 | 28 | 35 | 47 | 56 | 70 | 93 | 139 | 277 | 554 | 0.84 |
+| 20% | 0.40 | 8 | 12 | 36 | 45 | 59 | 71 | 89 | 118 | 177 | 354 | 707 | 1.42 |
+| 20% | 0.50 | 10 | 16 | 48 | 60 | 80 | 95 | 119 | 159 | 238 | 475 | 949 | 2.38 |
+| 25% | — | 3 | 5 | 14 | 18 | 24 | 28 | 35 | 47 | 70 | 139 | 278 | — |
+| 25% | 0.20 | 4 | 7 | 19 | 24 | 32 | 38 | 48 | 64 | 95 | 190 | 380 | 0.38 |
+| 25% | 0.30 | 5 | 8 | 23 | 29 | 39 | 46 | 58 | 77 | 115 | 230 | 460 | 0.69 |
+| 25% | 0.40 | 6 | 10 | 29 | 37 | 49 | 58 | 73 | 97 | 145 | 289 | 578 | 1.16 |
+| 25% | 0.50 | 8 | 13 | 38 | 48 | 64 | 76 | 95 | 127 | 190 | 380 | 760 | 1.90 |
+| 30% | — | 3 | 5 | 13 | 16 | 21 | 25 | 31 | 41 | 61 | 121 | 241 | — |
+| 30% | 0.20 | 4 | 6 | 17 | 21 | 27 | 33 | 41 | 54 | 81 | 162 | 323 | 0.33 |
+| 30% | 0.40 | 5 | 8 | 24 | 30 | 40 | 48 | 60 | 80 | 120 | 239 | 477 | 0.96 |
+| 30% | 0.60 | 9 | 15 | 43 | 54 | 71 | 85 | 107 | 142 | 213 | 425 | 850 | 2.55 |
+| 35% | — | 3 | 4 | 11 | 14 | 18 | 21 | 27 | 35 | 53 | 105 | 210 | — |
+| 35% | 0.20 | 3 | 5 | 14 | 18 | 23 | 28 | 35 | 46 | 69 | 138 | 276 | 0.28 |
+| 35% | 0.40 | 4 | 7 | 20 | 25 | 34 | 40 | 50 | 67 | 100 | 199 | 397 | 0.80 |
+| 35% | 0.60 | 7 | 12 | 34 | 43 | 57 | 68 | 85 | 113 | 169 | 338 | 676 | 2.03 |
+| 50% | — | 2 | 3 | 7 | 9 | 12 | 14 | 18 | 24 | 35 | 70 | 139 | — |
+| 50% | 0.20 | 2 | 3 | 9 | 11 | 15 | 18 | 22 | 29 | 44 | 87 | 173 | 0.18 |
+| 50% | 0.40 | 3 | 4 | 12 | 15 | 19 | 23 | 29 | 38 | 57 | 114 | 228 | 0.46 |
+| 50% | 0.60 | 4 | 6 | 17 | 22 | 29 | 34 | 43 | 57 | 85 | 170 | 340 | 1.02 |
+
+C.2 As discussed in chapter 4, “Nonstatistical and Statistical Audit Sampling for Substantive Tests of Details,” and chapter 6, “Monetary Unit Sampling,” to determine sample size using table C-1 (also known as table 4-5), the auditor determines risk of incorrect acceptance, tolerable misstatement (as a percent of the population dollars), and expected misstatement (as a percentage of tolerable misstatement). Using these factors, the auditor finds the sample size in table 4-5. For example, if risk of incorrect acceptance is 10%, tolerable misstatement is 5% of the population dollars, and expected misstatement is 20% of tolerable misstatement (1% of the population dollars), the auditor identifies a sample size of 69.
+
+C.3 For this sample size, the far right column of table 4-5 indicates that the sum of expected taints is 0.69. 
+
+ The concept of taints comes from monetary unit sampling (MUS) and is discussed further in chapter 6. In performing the sample, the auditor may find complete and partial misstatements. A complete misstatement means the item has an audited amount of zero (for example, an account receivable of $1,000 that should be zero). An example of a partial misstatement is a $1,000 balance that should be $900 (this is a 10% partial misstatement or a 10% tainting). If the auditor found both previous two examples (one complete misstatement and one 10% tainting) the sum of the taints would be 1.10.
+
+C.4 In the preceding example, if the auditor finds misstatements whose tainting percentages total to less than 0.69, the auditor will be able to conclude at the stated risk of incorrect acceptance that it is unlikely that the population is misstated by more than 5%. If the auditor finds misstatements whose tainting percentages exceed 0.69, the auditor will not be able to conclude that the population is not misstated by more than 5%.
+
+C.5 This table was based on the Poisson distribution, with sample sizes rounded to the next largest whole number.
+
+ Table C-2 — Confidence Factors for Monetary Unit Sample Size Design
+
+| | Risk of Incorrect Acceptance | | | | | | | | |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ratio of Expected to Tolerable Misstatement | 5% | 10% | 15% | 20% | 25% | 30% | 35% | 37% | 50% |
+| 0.00 | 3.00 | 2.31 | 1.90 | 1.61 | 1.39 | 1.21 | 1.05 | 1.00 | 0.70 |
+| 0.05 | 3.31 | 2.52 | 2.06 | 1.74 | 1.49 | 1.29 | 1.12 | 1.06 | 0.73 |
+| 0.10 | 3.68 | 2.77 | 2.25 | 1.89 | 1.61 | 1.39 | 1.20 | 1.13 | 0.77 |
+| 0.15 | 4.11 | 3.07 | 2.47 | 2.06 | 1.74 | 1.49 | 1.28 | 1.21 | 0.82 |
+| 0.20 | 4.63 | 3.41 | 2.73 | 2.26 | 1.90 | 1.62 | 1.38 | 1.30 | 0.87 |
+| 0.25 | 5.24 | 3.83 | 3.04 | 2.49 | 2.09 | 1.76 | 1.50 | 1.41 | 0.92 |
+| 0.30 | 6.00 | 4.33 | 3.41 | 2.77 | 2.30 | 1.93 | 1.63 | 1.53 | 0.99 |
+| 0.35 | 6.92 | 4.95 | 3.86 | 3.12 | 2.57 | 2.14 | 1.79 | 1.67 | 1.06 |
+| 0.40 | 8.09 | 5.72 | 4.42 | 3.54 | 2.89 | 2.39 | 1.99 | 1.85 | 1.14 |
+| 0.45 | 9.59 | 6.71 | 5.13 | 4.07 | 3.29 | 2.70 | 2.22 | 2.06 | 1.25 |
+| 0.50 | 11.54 | 7.99 | 6.04 | 4.75 | 3.80 | 3.08 | 2.51 | 2.32 | 1.37 |
+| 0.55 | 14.18 | 9.70 | 7.26 | 5.64 | 4.47 | 3.58 | 2.89 | 2.65 | 1.52 |
+| 0.60 | 17.85 | 12.07 | 8.93 | 6.86 | 5.37 | 4.25 | 3.38 | 3.09 | 1.70 |
+| Note: The basis for this table is the Poisson distribution. The 37% risk of incorrect acceptance column is provided for the convenience of those auditors that used previous MUS sampling formula guidance in developing policies and procedures. | | | | | | | | | |
+
+ Table C-3 —Monetary Unit Sampling — Confidence Factors for Sample Evaluation
+
+| | Risk of Incorrect Acceptance | | | | | | | | |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Number of Overstatement Misstatements | 5% | 10% | 15% | 20% | 25% | 30% | 35% | 37% | 50% |
+| 0 | 3.00 | 2.31 | 1.90 | 1.61 | 1.39 | 1.21 | 1.05 | 1.00 | 0.70 |
+| 1 | 4.75 | 3.89 | 3.38 | 3.00 | 2.70 | 2.44 | 2.22 | 2.14 | 1.68 |
+| 2 | 6.30 | 5.33 | 4.73 | 4.28 | 3.93 | 3.62 | 3.35 | 3.25 | 2.68 |
+| 3 | 7.76 | 6.69 | 6.02 | 5.52 | 5.11 | 4.77 | 4.46 | 4.35 | 3.68 |
+| 4 | 9.16 | 8.00 | 7.27 | 6.73 | 6.28 | 5.90 | 5.55 | 5.43 | 4.68 |
+| 5 | 10.52 | 9.28 | 8.50 | 7.91 | 7.43 | 7.01 | 6.64 | 6.50 | 5.68 |
+| 6 | 11.85 | 10.54 | 9.71 | 9.08 | 8.56 | 8.12 | 7.72 | 7.57 | 6.67 |
+| 7 | 13.15 | 11.78 | 10.90 | 10.24 | 9.69 | 9.21 | 8.79 | 8.63 | 7.67 |
+| 8 | 14.44 | 13.00 | 12.08 | 11.38 | 10.81 | 10.31 | 9.85 | 9.68 | 8.67 |
+| 9 | 15.71 | 14.21 | 13.25 | 12.52 | 11.92 | 11.39 | 10.92 | 10.74 | 9.67 |
+| 10 | 16.97 | 15.41 | 14.42 | 13.66 | 13.02 | 12.47 | 11.98 | 11.79 | 10.67 |
+| 11 | 18.21 | 16.60 | 15.57 | 14.78 | 14.13 | 13.55 | 13.04 | 12.84 | 11.67 |
+| 12 | 19.45 | 17.79 | 16.72 | 15.90 | 15.22 | 14.63 | 14.09 | 13.89 | 12.67 |
+| 13 | 20.67 | 18.96 | 17.86 | 17.02 | 16.32 | 15.70 | 15.14 | 14.93 | 13.67 |
+| 14 | 21.89 | 20.13 | 19.00 | 18.13 | 17.40 | 16.77 | 16.20 | 15.98 | 14.67 |
+| 15 | 23.10 | 21.30 | 20.13 | 19.24 | 18.49 | 17.84 | 17.25 | 17.02 | 15.67 |
+| 16 | 24.31 | 22.46 | 21.26 | 20.34 | 19.58 | 18.90 | 18.29 | 18.06 | 16.67 |
+| 17 | 25.50 | 23.61 | 22.39 | 21.44 | 20.66 | 19.97 | 19.34 | 19.10 | 17.67 |
+| 18 | 26.70 | 24.76 | 23.51 | 22.54 | 21.74 | 21.03 | 20.38 | 20.14 | 18.67 |
+| 19 | 27.88 | 25.91 | 24.63 | 23.64 | 22.81 | 22.09 | 21.43 | 21.18 | 19.67 |
+| 20 | 29.07 | 27.05 | 25.74 | 24.73 | 23.89 | 23.15 | 22.47 | 22.22 | 20.67 |
+| Note: The basis for this table is the Poisson distribution. The 37% risk of incorrect acceptance column is provided for the convenience of those auditors that used previous MUS sampling formula guidance in developing policies and procedures. | | | | | | | | | |
+
+ Table C-4 — Alternative MUS Sample Size Determination Using Expansion Factors
+
+| Risk of Incorrect Acceptance (%) | Factor |
+| --- | --- |
+| 1 | 1.90 |
+| 5 | 1.60 |
+| 10 | 1.50 |
+| 15 | 1.40 |
+| 20 | 1.30 |
+| 25 | 1.25 |
+| 30 | 1.20 |
+| 37 | 1.15 |
+| 50 | 1.10 |
+
+C.7 If the auditor expects misstatements, and the auditor is not using the table approach (table 4-5 or table C-1) or a formula approach using table C-2, but using a formula approach along with the expansion factors (table C-4, “Alternative MUS Sample Size Determination Using Expansion Factors”), the auditor would reduce the tolerable misstatement by the expected misstatement, adjusted for the expansion factor appropriate for the desired assurance, and then proceed to determine sample size using the same approach described when zero misstatements are expected.
+
+| Sample size = | (Population Recorded Amount × Confidence Factor) ÷ |
+| --- | --- |
+| | (Tolerable Misstatement – Expected Misstatement × Expansion Factor) |
+
+C.8 As an example of the method using expansion factors, an auditor using MUS might have assessed tolerable misstatement as $15,000 and the desired risk of incorrect acceptance as 5%. In addition, the auditor may expect approximately $3,000 of misstatement in the population to be sampled. The expected effect of the misstatements is subtracted from the $15,000 tolerable misstatement. That effect is calculated by multiplying the expected misstatement, in this case $3,000, by an appropriate expansion factor. Table C-4 provides approximate expansion factors for some commonly used risks of incorrect acceptance. It gives an approximate expansion factor of 1.6 for a 5% risk of incorrect acceptance; therefore, the effect is $4,800 ($3,000 × 1.6). The auditor subtracts the $4,800 effect from the $15,000 tolerable misstatement and divides the resulting $10,200 ($15,000 − $4,800) by the appropriate confidence factor for applications in which no misstatements are expected, in this case a confidence factor of 3. The sampling interval in this example is $3,400 ($10,200 ÷ 3). Therefore, for the population’s recorded amount of $500,000, the sample size is computed to be 147 ($500,000 ÷ $3,400).
+
+C.9 This sample size formula described is an approximation of the more accurate method used to compute the sample sizes in table 4-5 (table C-1). When zero misstatement is expected, this formula and the table give identical sample sizes. For low to moderate expected misstatement, the expansion factor formula gives sample sizes that are a bit smaller than the table. When expected misstatement is high — say, 40% or more of tolerable misstatement — the formula tends to result in sample sizes that exceed those in the table. In some cases, the excess is significant. The accuracy of the expansion factor formula approximation also varies with the risk of incorrect acceptance.
+
+The risk that the auditor will conclude that a misstatement greater than tolerable misstatement does not exist when it does.
+
+ 2 
+
+The sum of the expected tainting percentage was calculated by multiplying the sample size by the expected misstatements as a percentage of the population dollars. In the preceding case, the sample size was 69 and the expected misstatement was 1% of the population dollars thus the expected tainting was 0.69.

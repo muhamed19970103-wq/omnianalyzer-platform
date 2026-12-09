@@ -1,0 +1,344 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "omnianalyzer"
+version = "0.1.0"
+description = "OmniAnalyzer - Windows-first industrial data analysis platform (core engine)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+authors = [{ name = "OmniAnalyzer Engineering" }]
+keywords = ["data-analysis", "audit", "provenance", "arrow", "polars", "duckdb"]
+classifiers = [
+  "Programming Language :: Python :: 3.12",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Typing :: Typed",
+]
+
+dependencies = [
+  "pydantic>=2.7,<3",
+  "pyarrow>=16.0,<20",
+  "polars>=1.0,<2",
+  "duckdb>=1.0,<2",
+  "orjson>=3.10,<4",
+  "python-dateutil>=2.9,<3",
+  "tzdata>=2024.1,<2028",
+  "hijridate>=2.3,<3",
+  "pyyaml>=6.0,<7",
+  "typer>=0.12,<1",
+  "rich>=13.7,<14",
+  "cryptography>=42,<52",
+  "zstandard>=0.22,<1",
+  "xlsxwriter>=3.1,<4",
+  # the import service and the sample projects read tabular files directly
+  "pandas>=2.2,<4",
+  "openpyxl>=3.1,<4",
+  # readers and the chart renderer: every one of these is imported by a module
+  # that ships, so a clean install has to bring them
+  "numpy>=1.26,<3",
+  "matplotlib>=3.8,<4",
+  "python-calamine>=0.2,<1",
+  "pymupdf>=1.24,<2",
+  "python-docx>=1.1,<2",
+  "python-pptx>=0.6.23,<2",
+  "msoffcrypto-tool>=5.4,<6",
+  "olefile>=0.47,<1",
+  "defusedxml>=0.7,<1",
+  "fastavro>=1.9,<2",
+  "charset-normalizer>=3.3,<4",
+  # the OCR path preprocesses every scanned page with OpenCV, and it is imported
+  # by a module that ships, so a clean install has to bring it
+  "opencv-python-headless>=4.9,<5",
+]
+
+[project.optional-dependencies]
+ui = ["PySide6>=6.7,<7"]
+ocr = ["paddleocr>=2.8,<3", "paddlepaddle>=2.6,<3"]
+ml = ["onnxruntime>=1.18,<2"]
+# The four server drivers are optional: a clean install still opens the app and
+# the connection screen says, in Arabic, which package to install.
+db-postgres = ["psycopg[binary]>=3.1,<4"]
+db-mysql = ["PyMySQL>=1.1,<2"]
+db-sqlserver = ["pyodbc>=5.1,<6"]
+db-oracle = ["oracledb>=2.2,<4"]
+db = ["psycopg[binary]>=3.1,<4", "PyMySQL>=1.1,<2", "pyodbc>=5.1,<6", "oracledb>=2.2,<4"]
+# The notebook example is executed by its test in a real kernel, so the kernel
+# is what the extra installs; the package itself needs none of it.
+notebook = ["ipykernel>=6.29,<8", "nbformat>=5.10,<6", "nbclient>=0.10,<1"]
+dev = [
+  "pytest>=8.2,<9",
+  "pytest-cov>=5.0,<6",
+  "hypothesis>=6.100,<7",
+  # Pinned, not ranged: the type gate has to mean the same thing on the runner
+  # as it does here. A range let CI resolve a mypy that reported nine errors on
+  # code this environment calls clean, and the stub packages below are what
+  # that mypy needs to see pandas and YAML at all.
+  "mypy==2.4.1",
+  "pandas-stubs==3.1.2.261202",
+  "types-PyYAML==6.0.12.20261206",
+  "ruff>=0.5,<1",
+  "pyright>=1.1.370,<2",
+  "pre-commit>=3.7,<4",
+  "build>=1.2,<2",
+  "markdown>=3.6,<4",
+  # The analysis tests check our numbers against a reference implementation, and
+  # the schema and corpus tests read files through these. Without them the
+  # modules cannot even be collected, which is how the ubuntu job failed with
+  # "No module named 'statsmodels'" on its first real run.
+  "scipy>=1.13,<2",
+  "statsmodels>=0.14,<1",
+  "scikit-learn>=1.5,<2",
+  "jsonschema>=4.22,<5",
+  "arabic-reshaper>=3.0,<4",
+  # The corpus builders draw the PDF fixtures these tests read, and one test
+  # opens a rendered chart as an image. Both were installed here and never
+  # declared, so the runner collected the corpus and stopped on "No module
+  # named 'bidi'" before it could say so.
+  "python-bidi>=0.6,<1",
+  "reportlab>=4.1,<5",
+  "pillow>=10.3,<12",
+]
+
+[project.scripts]
+omni = "omni.cli.main:app"
+omni-schema = "omni.schema_export:main"
+omni-desktop = "omni.desktop:main"
+
+[project.urls]
+Documentation = "https://example.invalid/omnianalyzer/docs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/omni"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "schemas", "docs", "examples", "README.md", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = ["error"]
+markers = [
+  "slow: long-running tests (deselect with -m 'not slow')",
+  "benchmark: performance measurements",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["omni"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W", "F", "I", "N", "UP", "B", "C4", "DTZ", "T20", "PT", "SIM",
+  "PTH", "RUF", "ARG", "PL", "S", "ANN", "D", "TRY", "EM", "LOG", "G",
+]
+ignore = [
+  "D203",   # conflicts with D211
+  "D213",   # conflicts with D212
+  "ANN401", # Any is allowed at plugin boundaries
+  "PLR0913",# engine functions legitimately take many parameters
+  # Error messages are written inline at the raise site on purpose: the message,
+  # the code and the structured context must stay in one place so that the audit
+  # trail and the tests can assert on them together.
+  "TRY003",
+  "EM101",
+  "EM102",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "PLR2004", "ANN201", "ANN001", "D103", "TRY003", "EM101"]
+"scripts/*" = [
+  "T201", "ANN201", "D103", "E501", "S603", "S607", "S108", "PLR2004",
+  # Delivery scripts import lazily inside functions to keep startup fast, and a
+  # two-branch assignment reads better than a ternary in a benchmark script.
+  "PLC0415", "SIM108",
+]
+"src/omni/schema_export.py" = ["T201"]
+# These modules build SQL from identifiers they quote themselves and import
+# heavy optional libraries only when the path that needs them runs.
+"src/omni/storage/columnar.py" = ["S608", "PLC0415"]
+"src/omni/storage/budget.py" = ["PLC0415", "S110", "S112", "PTH123"]
+"src/omni/storage/cancel.py" = ["S112"]
+"src/omni/reporting/xlsx_stream.py" = ["S608", "PLC0415"]
+"src/omni/storage/xlsx_stream.py" = ["S608", "PLC0415"]
+# The direct writer is one long streaming loop on purpose: splitting it would
+# break the constant-memory guarantee it exists for.
+"src/omni/storage/xlsx_direct.py" = ["S608", "PLC0415", "PLR0911", "PLR0912", "PLR0915", "PLR0124", "E501", "UP012"]
+# The performance writer's own test file mirrors the benchmark it measures.
+"tests/test_xlsx_direct.py" = ["PT018", "UP012", "E402", "DTZ001", "PT001", "PLC0415", "N818", "E501"]
+"tests/test_perf_10m.py" = ["PLC0415", "S608", "PT018", "ARG001", "E402", "PLR0402"]
+"src/omni/cli/*" = ["T201", "B008"]
+# Value types are mostly dunder methods (__eq__, __lt__, __post_init__); a
+# docstring on each comparison adds noise without adding information.
+"src/omni/values/*" = ["D105", "PLR2004"]
+"src/omni/values/temporal.py" = ["D105", "PLR2004", "PLC0415"]
+# Ingestion parses untrusted workbooks: the optional readers (calamine, olefile,
+# msoffcrypto) are imported lazily so a machine without them still imports the
+# package, spreadsheets carry naive wall-clock datetimes by definition, and the
+# format quirks are numeric by nature.
+"src/omni/ingest/*" = [
+  "PLC0415", "PLR2004", "PLR0911", "PLR0912", "PLR0915", "PLR0917", "E501",
+  "DTZ001", "DTZ007", "N818", "S110", "TRY301", "SIM108",
+]
+# The corpus builder and its tests describe hostile files in literal Arabic and
+# use long fixture expressions on purpose.
+"tests/corpus_builder.py" = ["PLR0915", "E501", "RUF001", "PLC0415", "S105", "S106", "S607", "SIM105"]
+"tests/test_ingest_corpus.py" = ["SIM105", "PT018", "ARG001", "S106", "PLR2004"]
+"tests/test_ingest_fuzz.py" = ["PLW0603", "PLC0415", "S106"]
+"tests/test_ingest_streaming.py" = ["RUF001", "RUF015"]
+"tests/test_ingest_formulas.py" = ["RUF001"]
+# The home-screen wiring test types Arabic file names and CSV headers on purpose.
+"tests/test_ui_home_wiring.py" = ["RUF001"]
+# Extraction reads Arabic documents: the literals are Arabic by definition, the
+# thresholds are page geometry and money tolerances, and the tests import the
+# engine inside a test on purpose so an absent OCR binary skips instead of
+# failing collection.
+"src/omni/extract/*" = [
+  "RUF001", "RUF003", "PLR0912", "PLR0915", "PLR2004",
+  # The tesseract binary is invoked by absolute path on purpose.
+  "S603", "S607", "B905", "PLR0911", "S112",
+]
+"tests/test_extract_*.py" = [
+  "RUF001", "RUF003", "PLC0415", "S108", "S603", "S607", "PLR2004", "E501",
+  # Fuzzing uses a seeded pseudo-random generator and asserts inside a handler.
+  "S311", "PT017",
+]
+"scripts/benchmark_fields.py" = ["E501", "S603", "S607", "PLR2004"]
+# The connector builds SQL from table names it quoted itself and from a caller's
+# own read statement; there is no user text concatenated into a query. The
+# identifiers come from sqlite_master, and every statement is checked to be a
+# single read before it is executed.
+"src/omni/connectors/*" = ["S608", "E501", "PLR0912"]
+"tests/corpus_sql.py" = ["T201", "S608", "E501", "PLR2004", "S108"]
+"tests/test_connectors_*.py" = ["S108", "S101", "PLR2004", "E501", "PLC0415", "S608"]
+# The OOXML corpus is written as literal XML parts, which are long by nature, and
+# the tests import the reader inside a test so a missing part is a skip.
+"tests/corpus_ooxml.py" = ["E501"]
+"tests/test_readers_*.py" = ["PLC0415", "PT018", "S108", "E501"]
+# The rules engine is a dispatch table over a closed operator set: one branch per
+# operator, one return per outcome, and numeric literals that are the arity of
+# that operator. Splitting it would scatter the operator list the tests assert on.
+"src/omni/rules/evaluator.py" = ["PLR0911", "PLR0912", "PLR0915", "PLR2004", "TRY301"]
+"src/omni/rules/conflicts.py" = ["PLR0911", "PLR0912", "PLR2004"]
+"src/omni/rules/checksums.py" = ["PLR0911", "PLR2004"]
+"src/omni/rules/quality.py" = ["PLR0912", "PLR0915"]
+# Arabic normalisation is written in Arabic: the letters and digits that trigger
+# the ambiguity check are the data, and the date parser reads fields by position.
+"src/omni/rules/normalize.py" = ["PLR0911", "PLR0912", "PLR2004", "RUF001"]
+# Statistics code compares against small structural bounds (two observations for a
+# variance, two groups for ANOVA, five expected counts for the chi-square note).
+# Naming each one as a constant would hide the definition rather than clarify it.
+"src/omni/analysis/stats.py" = ["PLR2004"]
+# K-means needs a pseudo-random generator for k-means++ seeding, and the seed is
+# the reproducibility contract: the same seed gives the same centroids on every
+# machine. The seeding loop has one branch per step of that procedure.
+"src/omni/analysis/cluster.py" = ["S311", "PLR0912"]
+# Rules tests are named after the behaviour they cover, and the Arabic suites
+# compare literal Arabic variants.
+"tests/test_rules_*.py" = ["D101", "RUF001"]
+"tests/corpus_rules.py" = ["D101", "RUF001"]
+"scripts/bench_rules.py" = ["PLR0915"]
+# Licence verification is a chain of refusals: unreadable, wrong format, old
+# version, untrusted key, bad signature, malformed claims, not yet valid, expired,
+# valid. Each one is a different answer for whoever has to fix the file, so each
+# gets its own return, and the licence date is deliberately the machine's own
+# calendar day rather than an instant in a timezone.
+"src/omni/licensing/verify.py" = ["PLR0911", "DTZ011"]
+# The CLI gate is judged against the machine's own calendar day, because that is
+# what the shipped command compares a licence to.
+"tests/test_licensing.py" = ["DTZ011"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = ["omni"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+packages = ["omni"]
+strict = true
+warn_unreachable = true
+warn_no_return = true
+disallow_any_generics = true
+disallow_untyped_decorators = true
+no_implicit_reexport = true
+pretty = true
+show_error_codes = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[[tool.mypy.overrides]]
+# The optional database drivers ship no stubs; the connector talks to them
+# through a DB-API boundary that is typed on our side.
+module = ["pyodbc.*", "oracledb.*", "psycopg.*", "psycopg2.*", "pymysql.*", "pytds.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Debt, not a rule: six modules delivered before Phase 13B carry errors that
+# strict mode has never reported, because the CI format gate failed ahead of the
+# type gate on every run since the project started. They are excluded here so
+# the gate runs for everything else from today; the list is the work item
+# "mypy debt in delivered modules" in docs/phase13b-progress.md, and it may only
+# shrink. See the parent's decision of 2:44 PM on 8 Dec.
+module = [
+    "omni.ui.designer",
+    "omni.ui.window",
+]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# PyMuPDF ships no stubs: every call into it is untyped, which strict mode would
+# otherwise report on every line that touches a page.
+module = ["omni.extract.*"]
+disallow_untyped_calls = false
+warn_return_any = false
+
+[[tool.mypy.overrides]]
+# openpyxl and python-docx ship no type information; their objects stay untyped
+# at the edges of the exporters, which are covered by their own tests instead.
+module = ["openpyxl.*", "docx.*", "xlsxwriter.*", "psutil.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# PaddleOCR is optional and ships no type information.
+module = ["paddleocr.*", "paddle.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+  # The package itself, not only its submodules: ``from hijridate import ...``
+  # is the top-level module, and naming only ``hijridate.*`` left the import
+  # unchecked in one environment and flagged in another.
+  "hijridate",
+  "hijridate.*",
+  # The optional Rust accelerator is built in the developer's environment and is
+  # absent on a fresh runner; the fallback path is what ships either way.
+  "omni_dedup",
+  "hijri_converter.*",
+  "typer.*",
+  "rich.*",
+  "pyarrow.*",
+  # Ingestion reads Office containers; these libraries ship no type information.
+  "olefile",
+  "msoffcrypto",
+  "python_calamine",
+  "defusedxml",
+  "defusedxml.*",
+]
+ignore_missing_imports = true

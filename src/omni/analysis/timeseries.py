@@ -1,0 +1,142 @@
+"""Time series smoothing and forecasting, with forecast error measured.
+
+Three methods, each written from its definition: a centred-free moving average,
+simple exponential smoothing, and Holt's linear trend. Each returns the fitted
+series and the forecast, and `forecast_metrics` reports MAE, RMSE and MAPE so a
+forecast is judged by a number rather than by how it looks.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
+#: Smoothing needs a first value and a second to update from.
+_MIN_SMOOTHING_POINTS = 2
+#: Holt's method needs three values: level, trend, then an update.
+_MIN_HOLT_POINTS = 3
+
+
+@dataclass(frozen=True, slots=True)
+class Forecast:
+    """A fitted series and the forecast that follows it."""
+
+    method: str
+    fitted: tuple[float, ...]
+    forecast: tuple[float, ...]
+    alpha: float
+    beta: float | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """A JSON-ready view."""
+        return {
+            "method": self.method,
+            "alpha": self.alpha,
+            "beta": self.beta,
+            "fitted": [round(value, 10) for value in self.fitted],
+            "forecast": [round(value, 10) for value in self.forecast],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class Metrics:
+    """Forecast error, in the units of the series and as a percentage."""
+
+    mae: float
+    rmse: float
+    mape: float | None
+
+    def to_dict(self) -> dict[str, Any]:
+        """A JSON-ready view."""
+        return {
+            "mae": round(self.mae, 10),
+            "rmse": round(self.rmse, 10),
+            "mape": None if self.mape is None else round(self.mape, 10),
+        }
+
+
+def moving_average(values: Sequence[float], window: int) -> tuple[float, ...]:
+    """A trailing moving average; the first window-1 points have no value."""
+    if window < 1:
+        raise ValueError("window must be at least one")
+    series = [float(value) for value in values]
+    out: list[float] = []
+    for index in range(len(series)):
+        if index + 1 < window:
+            continue
+        chunk = series[index + 1 - window : index + 1]
+        out.append(math.fsum(chunk) / window)
+    return tuple(out)
+
+
+def simple_exponential_smoothing(
+    values: Sequence[float], *, alpha: float, horizon: int = 1
+) -> Forecast:
+    """Simple exponential smoothing, with the first value as the starting level."""
+    if not 0.0 < alpha <= 1.0:
+        raise ValueError("alpha must be in (0, 1]")
+    series = [float(value) for value in values]
+    if len(series) < _MIN_SMOOTHING_POINTS:
+        raise ValueError("smoothing needs at least two observations")
+    level = series[0]
+    fitted = [level]
+    for value in series[1:]:
+        level = alpha * value + (1 - alpha) * level
+        fitted.append(level)
+    return Forecast(
+        method="simple exponential smoothing",
+        fitted=tuple(fitted),
+        forecast=tuple(level for _ in range(horizon)),
+        alpha=alpha,
+    )
+
+
+def holt_linear(
+    values: Sequence[float], *, alpha: float, beta: float, horizon: int = 1
+) -> Forecast:
+    """Holt's linear trend method, initialised from the first two observations."""
+    if not 0.0 < alpha <= 1.0:
+        raise ValueError("alpha must be in (0, 1]")
+    if not 0.0 <= beta <= 1.0:
+        raise ValueError("beta must be in [0, 1]")
+    series = [float(value) for value in values]
+    if len(series) < _MIN_HOLT_POINTS:
+        raise ValueError("Holt's method needs at least three observations")
+    level = series[0]
+    trend = series[1] - series[0]
+    fitted = [level]
+    for value in series[1:]:
+        previous_level = level
+        level = alpha * value + (1 - alpha) * (level + trend)
+        trend = beta * (level - previous_level) + (1 - beta) * trend
+        fitted.append(level + trend)
+    forecast = tuple(level + step * trend for step in range(1, horizon + 1))
+    return Forecast(
+        method="holt linear trend",
+        fitted=tuple(fitted),
+        forecast=forecast,
+        alpha=alpha,
+        beta=beta,
+    )
+
+
+def forecast_metrics(actual: Sequence[float], predicted: Sequence[float]) -> Metrics:
+    """MAE, RMSE and MAPE of a prediction against what happened."""
+    if len(actual) != len(predicted):
+        raise ValueError("actual and predicted must have the same length")
+    if not actual:
+        raise ValueError("metrics of an empty series are undefined")
+    errors = [float(a) - float(p) for a, p in zip(actual, predicted, strict=True)]
+    mae = math.fsum(abs(error) for error in errors) / len(errors)
+    rmse = math.sqrt(math.fsum(error * error for error in errors) / len(errors))
+    with_value = [
+        (float(a), float(p)) for a, p in zip(actual, predicted, strict=True) if float(a) != 0.0
+    ]
+    mape = (
+        math.fsum(abs((a - p) / a) for a, p in with_value) / len(with_value) * 100.0
+        if with_value
+        else None
+    )
+    return Metrics(mae=mae, rmse=rmse, mape=mape)

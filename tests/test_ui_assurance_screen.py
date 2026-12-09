@@ -1,0 +1,103 @@
+"""شاشة الفحص والضمان: نتائج المحرك على الجدول المفتوح، لا على نسخة ثابتة.
+
+الاختبار بيمشي من النافذة الكاملة: جدول فيه قيد غير متوازن، تحميل، ثم التاب.
+وبيثبت إن الشاشة السليمة ما بتعرضش حاجة، وإن اللي بيتعرض جاي من المحرك.
+"""
+
+from __future__ import annotations
+
+import os
+
+import duckdb
+import pandas as pd
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from omni.assurance.engine import View, run_assurance
+from omni.ui.app import create_app, main_window
+from omni.ui.grid import DuckTableModel
+from omni.ui.shell.assurance_screen import AssuranceScreen
+
+
+def _model(frame: pd.DataFrame) -> DuckTableModel:
+    connection = duckdb.connect()
+    connection.register("src", frame)
+    return DuckTableModel(connection, "src")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def app():
+    """تطبيق واحد للملف كله."""
+    return create_app([])
+
+
+@pytest.fixture
+def window():
+    """نافذة كاملة على جدول فيه قيد غير متوازن."""
+    frame = pd.DataFrame(
+        {
+            "القيد": ["J1", "J1", "J2"],
+            "المدين": [100.0, 0.0, 50.0],
+            "الدائن": [0.0, 90.0, 50.0],
+        }
+    )
+    win = main_window(_model(frame), dataset_label="قيود", with_shell=True)
+    yield win
+    win.close()
+
+
+def test_the_assurance_tab_is_its_own_screen(window) -> None:
+    shell = window.shell
+
+    assert isinstance(shell.assurance, AssuranceScreen)
+    assert shell.assurance is not shell.dashboard
+    assert shell.assurance is not shell.review_screen
+    assert shell.assurance in [
+        window.tabs.widget(index) for index in range(window.tabs.count())
+    ]
+
+
+def test_an_unbalanced_entry_reaches_the_screen_from_the_engine(window) -> None:
+    shell = window.shell
+    shell._after_load({"dataset": "قيود", "rows": 3})
+    shell.assurance.run_scan()
+
+    findings = shell.assurance.findings()
+    assert findings, "الجدول فيه قيد غير متوازن والشاشة فاضية"
+    assert any(item.rule_id == "UNBALANCED_ENTRY" for item in findings)
+    assert "خطأ" in shell.assurance.summary()
+
+
+def test_the_screen_shows_what_the_engine_returns_not_its_own_copy(window) -> None:
+    shell = window.shell
+    shell._after_load({"dataset": "قيود", "rows": 3})
+    shell.assurance.run_scan()
+
+    connection = window.shell._grid_model().connection
+    # نفس المدخل، بس مبني هنا باليد: عرض لاتيني مستقل عن كود الشاشة.
+    connection.execute(
+        'CREATE OR REPLACE TEMP VIEW probe AS SELECT "القيد" AS entry, '
+        '"المدين" AS debit, "الدائن" AS credit FROM "src"'
+    )
+    expected = run_assurance(
+        connection,
+        View(name="probe", entry_column="entry", debit_column="debit", credit_column="credit"),
+    )
+    shown = shell.assurance.findings()
+    assert [(item.rule_id, item.severity) for item in shown] == [
+        (item.rule_id, item.severity) for item in expected
+    ]
+
+
+def test_a_clean_table_shows_no_finding(window) -> None:
+    shell = window.shell
+    clean = pd.DataFrame(
+        {"القيد": ["J1", "J2"], "المدين": [100.0, 50.0], "الدائن": [100.0, 50.0]}
+    )
+    shell.assurance.set_source(_model(clean).connection, "src")
+    shell.assurance.run_scan()
+
+    assert shell.assurance.findings() == []
+    assert "مفيش ملاحظات" in shell.assurance.summary(), shell.assurance.summary()

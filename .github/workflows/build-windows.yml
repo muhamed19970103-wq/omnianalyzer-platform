@@ -1,0 +1,293 @@
+name: windows-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  # Building the application is one job, and nothing else hangs off its result:
+  # the installer builds its own copy and the smoke test fails on its own, so a
+  # first-launch quirk in the packaged exe cannot hold the installer back.
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[ui]"
+          pip install pyinstaller==6.11.1
+      - name: Build with PyInstaller
+        run: pyinstaller packaging\omnianalyzer.spec --noconfirm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: omnianalyzer-windows
+          path: dist/**
+          if-no-files-found: error
+
+  # The packaged exe answering --version and --check, on a real Windows runner.
+  # Every wait here is bounded: a step that never returns hides the failure
+  # instead of reporting it, and a hanging step is what kept the installer from
+  # ever running.
+  smoke:
+    runs-on: windows-latest
+    needs: build
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[ui]"
+          pip install pyinstaller==6.11.1
+      - name: Build with PyInstaller
+        run: pyinstaller packaging\omnianalyzer.spec --noconfirm
+      - name: Version and hashes
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist -Recurse -Filter OmniAnalyzer.exe | Select-Object -First 1
+          if (-not $exe) { throw "OmniAnalyzer.exe not found in dist" }
+          "exe path: $($exe.FullName)"
+          "exe bytes: $($exe.Length)"
+          "SHA256: " + (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $dist = (Get-ChildItem -Path dist -Recurse -File | Measure-Object -Property Length -Sum)
+          "dist files: $($dist.Count) bytes: $($dist.Sum)"
+      - name: Run the exe and wait for it, with a limit
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist -Recurse -Filter OmniAnalyzer.exe | Select-Object -First 1
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $out = Join-Path $env:RUNNER_TEMP 'version.txt'
+          $err = Join-Path $env:RUNNER_TEMP 'version.err.txt'
+          $startlog = Join-Path $env:RUNNER_TEMP 'startup-version.log'
+          Remove-Item $startlog -ErrorAction SilentlyContinue
+          $env:OMNI_STARTUP_LOG = $startlog
+          # Reading a missing or empty capture with -Raw returns $null, and a
+          # Trim on that threw away the very output this step exists to show.
+          function Show($path, $label) {
+            if (-not (Test-Path $path)) { "$label <no file>"; return }
+            $raw = [string](Get-Content $path -Raw)
+            "$label" + (($raw -replace '\s+', ' ').Trim())
+          }
+          $proc = Start-Process -FilePath $exe.FullName -ArgumentList '--version' -NoNewWindow -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $proc.WaitForExit(90000)) {
+            "the exe did not exit within 90 seconds; what it printed and how it is sitting follow"
+            Show $out "captured stdout:"
+            Show $err "captured stderr:"
+            Show $startlog "startup log:"
+            Get-Process -Id $proc.Id -ErrorAction SilentlyContinue | Format-List Id, ProcessName, CPU, WorkingSet, Responding, MainWindowTitle | Out-String
+            $printed = ((Get-Content $out -Raw) + (Get-Content $err -Raw))
+            $proc.Kill()
+            if ($printed -match 'OmniAnalyzer 0\.1\.0') {
+              throw "the exe printed its version and then did not exit: the answer is right, the process stays alive"
+            }
+            throw "OmniAnalyzer.exe --version printed nothing and did not exit within 90 seconds"
+          }
+          "exit code: $($proc.ExitCode)"
+          $ver = (((Get-Content $out -Raw) + " " + (Get-Content $err -Raw)) -replace '\s+', ' ').Trim()
+          "version output: $ver"
+          if ($ver -notmatch 'OmniAnalyzer 0\.1\.0') { throw "unexpected --version output: $ver" }
+      - name: The app opens, names its window and stays responsive for 30 seconds
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist -Recurse -Filter OmniAnalyzer.exe | Select-Object -First 1
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $log = Join-Path $env:RUNNER_TEMP 'startup.log'
+          Remove-Item $log -ErrorAction SilentlyContinue
+          $env:OMNI_STARTUP_LOG = $log
+          $out = Join-Path $env:RUNNER_TEMP 'window.txt'
+          $err = Join-Path $env:RUNNER_TEMP 'window.err.txt'
+          $proc = Start-Process -FilePath $exe.FullName -NoNewWindow -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          Start-Sleep -Seconds 30
+          $text = if (Test-Path $log) { [string](Get-Content $log -Raw) } else { '' }
+          $errors = if (Test-Path $err) { [string](Get-Content $err -Raw) } else { '' }
+          "startup log: " + (($text -replace '\s+', ' ').Trim())
+          "captured stderr: " + (($errors -replace '\s+', ' ').Trim())
+          if ($proc.HasExited) { throw "the app exited within 30 seconds instead of opening its window" }
+          $live = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+          if (-not $live) { throw "the app process disappeared within 30 seconds" }
+          "still running after 30s; responding: $($live.Responding) rss: $($live.WorkingSet64)"
+          $responding = $live.Responding
+          $proc.Kill()
+          # A PyInstaller failure dialog is a window too, and it answers the
+          # mouse, so "alive and responding" proves nothing on its own. The
+          # startup log is what separates an opened app from a shown error.
+          if ($errors -match 'Unhandled exception|Failed to execute script|Traceback|ModuleNotFoundError|ImportError') {
+            throw "the app printed a startup failure: $errors"
+          }
+          if ($text -notmatch 'OMNI-STARTUP-OK') {
+            throw "no OMNI-STARTUP-OK line: the program never reached its own code"
+          }
+          if ($text -match 'OMNI-STARTUP-FAILED') {
+            throw "the app logged a startup failure: $text"
+          }
+          if ($text -notmatch 'window-title=OmniAnalyzer') {
+            throw "the window it opened was not the application's: $text"
+          }
+          if (-not $responding) { throw "the app opened but stopped responding within 30 seconds" }
+
+      - name: Window check, informational
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist -Recurse -Filter OmniAnalyzer.exe | Select-Object -First 1
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $out = Join-Path $env:RUNNER_TEMP 'check.txt'
+          $err = Join-Path $env:RUNNER_TEMP 'check.err.txt'
+          $proc = Start-Process -FilePath $exe.FullName -ArgumentList '--check' -NoNewWindow -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $proc.WaitForExit(120000)) {
+            $proc.Kill()
+            "check did not return within 120 seconds"
+            exit 1
+          }
+          "check exit code: $($proc.ExitCode)"
+          Get-Content $out -Raw
+          Get-Content $err -Raw
+
+  # Two builds of the same commit that differ in one thing: whether the exe owns
+  # a console. A hang in the windowed build and a clean exit in the console build
+  # names the cause as the windowed stdout path, not the application.
+  diagnose:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[ui]"
+          pip install pyinstaller==6.11.1
+      - name: Build the windowed exe (what ships)
+        run: pyinstaller packaging\omnianalyzer.spec --noconfirm --distpath dist-windowed
+      - name: Build the console exe (same code, one difference)
+        env:
+          OMNI_CONSOLE: '1'
+        run: pyinstaller packaging\omnianalyzer.spec --noconfirm --distpath dist-console
+      - name: Probe both, and say exactly what each one did
+        shell: pwsh
+        run: |
+          function Show($path, $label) {
+            if (-not (Test-Path $path)) { "$label <no file>"; return }
+            $raw = [string](Get-Content $path -Raw)
+            "$label" + (($raw -replace '\s+', ' ').Trim())
+          }
+          function Probe($exe, $label) {
+            $out = Join-Path $env:RUNNER_TEMP "$label.out.txt"
+            $err = Join-Path $env:RUNNER_TEMP "$label.err.txt"
+            $log = Join-Path $env:RUNNER_TEMP "$label.startup.log"
+            Remove-Item $out, $err, $log -ErrorAction SilentlyContinue
+            $env:OMNI_STARTUP_LOG = $log
+            $env:QT_QPA_PLATFORM = 'offscreen'
+            "=== $label ==="
+            "exe: $exe"
+            $proc = Start-Process -FilePath $exe -ArgumentList '--version' -NoNewWindow -PassThru `
+              -RedirectStandardOutput $out -RedirectStandardError $err
+            $exited = $proc.WaitForExit(60000)
+            "exited within 60s: $exited"
+            if ($exited) {
+              "exit code: $($proc.ExitCode)"
+            } else {
+              "still alive after 60s; window title: " + (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue).MainWindowTitle
+              $proc.Kill()
+            }
+            Show $out "stdout:"
+            Show $err "stderr:"
+            Show $log "startup log:"
+          }
+          $windowed = Get-ChildItem -Path dist-windowed -Recurse -Filter OmniAnalyzer.exe | Select-Object -First 1
+          $console = Get-ChildItem -Path dist-console -Recurse -Filter OmniAnalyzer.exe | Select-Object -First 1
+          "windowed bytes: $($windowed.Length)"
+          "console bytes: $($console.Length)"
+          Probe $windowed.FullName 'windowed'
+          Probe $console.FullName 'console'
+
+  # The installer builds its own copy of the application, but it only starts
+  # once the smoke job has proved the packaged exe answers: a Setup built from a
+  # binary that never opened is worse than no Setup, because it looks finished.
+  installer:
+    runs-on: windows-latest
+    needs: smoke
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[ui]"
+          pip install pyinstaller==6.11.1
+      - name: Build with PyInstaller
+        run: pyinstaller packaging\omnianalyzer.spec --noconfirm
+      - name: Build installer with NSIS
+        run: |
+          choco install nsis --no-progress -y
+          & "C:\Program Files (x86)\NSIS\makensis.exe" packaging\installer.nsi
+          Get-ChildItem dist -Filter *.exe | ForEach-Object { "$($_.Name) $($_.Length)" }
+      - name: Install, verify and uninstall silently
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter "OmniAnalyzer-Setup-*.exe" | Select-Object -First 1
+          if (-not $setup) { throw "setup exe not built" }
+          "setup: $($setup.FullName) $($setup.Length) bytes"
+          "SHA256: " + (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $installed = "$env:ProgramFiles\OmniAnalyzer\OmniAnalyzer.exe"
+          if (-not (Test-Path $installed)) { throw "not installed at $installed" }
+          "installed exe bytes: " + (Get-Item $installed).Length
+          # The installer runs elevated and asks NSIS for the all-users shell
+          # folders, so its desktop shortcut lands on the public desktop. Check
+          # the place it actually documents, and report the per-user one too
+          # rather than asserting a location the script never writes to.
+          $desktopLnk = "$env:PUBLIC\Desktop\OmniAnalyzer.lnk"
+          $userLnk = "$env:USERPROFILE\Desktop\OmniAnalyzer.lnk"
+          $menuLnk = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\OmniAnalyzer\OmniAnalyzer.lnk"
+          "public desktop shortcut: " + (Test-Path $desktopLnk)
+          "user desktop shortcut: " + (Test-Path $userLnk)
+          "start menu shortcut: " + (Test-Path $menuLnk)
+          if (-not (Test-Path $desktopLnk)) { throw "desktop shortcut missing from the public desktop" }
+          if (-not (Test-Path $menuLnk)) { throw "start menu shortcut missing" }
+          $uninst = "$env:ProgramFiles\OmniAnalyzer\Uninstall.exe"
+          if (-not (Test-Path $uninst)) { throw "uninstaller missing" }
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $out = Join-Path $env:RUNNER_TEMP 'installed-version.txt'
+          $err = Join-Path $env:RUNNER_TEMP 'installed-version.err.txt'
+          $proc = Start-Process -FilePath $installed -ArgumentList '--version' -NoNewWindow -PassThru `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          $versionOk = $proc.WaitForExit(90000)
+          if ($versionOk) {
+            "installed version output: " + ((((Get-Content $out -Raw) + " " + (Get-Content $err -Raw)) -replace '\s+', ' ').Trim())
+          } else {
+            $proc.Kill()
+            "installed exe --version did not return within 90 seconds"
+          }
+          Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 5
+          "still installed: " + (Test-Path $installed)
+          if (Test-Path $installed) { throw "uninstall did not remove $installed" }
+          if (-not $versionOk) { throw "the installed exe never answered --version; install and uninstall are verified" }
+      # No artifact from a failed run: a Setup that never installed, opened or
+      # uninstalled is not a build anyone may be handed.
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: omnianalyzer-windows-setup
+          path: dist/OmniAnalyzer-Setup-*.exe
+          if-no-files-found: error

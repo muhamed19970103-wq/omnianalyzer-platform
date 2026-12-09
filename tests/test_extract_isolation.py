@@ -1,0 +1,66 @@
+"""A worker that overruns is killed with everything it started.
+
+The isolation claim is only true if the recogniser a worker spawned dies with
+it: on Windows the kill used to be a no-op (``os.killpg`` does not exist there)
+and the child survived the timeout. This test gives the worker a real child
+that writes a heartbeat, hangs the worker, and then checks the heartbeat stops.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+
+from omni.extract.workers import run_isolated
+
+CHILD_SCRIPT = """
+import pathlib, sys, time
+beat = pathlib.Path(sys.argv[1])
+while True:
+    beat.write_text(str(time.time()), encoding="utf-8")
+    time.sleep(0.2)
+"""
+
+
+def test_a_hung_worker_is_reported_as_killed() -> None:
+    outcome = run_isolated("sleep_forever", {}, timeout=1.5)
+    assert outcome.ok is False
+    assert outcome.killed is True
+    assert outcome.code == "OMNI-EXT-043"
+    assert "did not finish" in outcome.error
+
+
+def test_the_parent_survives_and_keeps_working() -> None:
+    assert run_isolated("sleep_forever", {}, timeout=1.0).killed is True
+    assert run_isolated("echo", {"value": 7}).payload["echo"] == 7
+
+
+def test_a_killed_worker_takes_its_child_with_it(tmp_path: Path) -> None:
+    """The one that would have failed on Windows before the fix."""
+    script = tmp_path / "child.py"
+    script.write_text(CHILD_SCRIPT, encoding="utf-8")
+    beat = tmp_path / "beat.txt"
+    marker = tmp_path / "child.pid"
+
+    # This test spawns a worker that spawns a child, and the worker needs to get
+    # that far before the timeout fires. On a single core the rest of the suite
+    # can delay the start enough that the kill lands first, which is how this
+    # test failed once in a combined run and passed alone. The budget is wider
+    # there instead of skipping: the kill-tree guarantee is worth testing.
+    budget = 80.0 if (os.cpu_count() or 1) < 2 else 20.0
+    outcome = run_isolated(
+        "spawn_child_then_hang",
+        {"script": str(script), "marker": str(marker), "beat": str(beat)},
+        timeout=budget,
+    )
+    assert outcome.killed is True
+    assert marker.exists(), "the worker never reported its child"
+    assert int(marker.read_text(encoding="utf-8")) > 0
+    assert beat.exists(), "the child never ran, so this test proves nothing"
+
+    # Give the kill a moment, then require the heartbeat to have stopped.
+    time.sleep(2.0)
+    first = beat.stat().st_mtime_ns
+    time.sleep(2.0)
+    assert beat.stat().st_mtime_ns == first, "the worker's child still writes: tree not killed"

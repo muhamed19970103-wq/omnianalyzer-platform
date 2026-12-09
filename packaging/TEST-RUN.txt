@@ -1,0 +1,56 @@
+OmniAnalyzer - commercial packaging / updates / licensing
+source commit: sha: 866490591efb5de0741c306d6b7ba3d86303ee38 short: 8664905 
+python: Python 3.12.16  |  platform: Linux 7.3.4 x86_64
+run at: 2026-12-09 09:23 UTC
+
+==================================================================
+1) new tests: installer authoring, signing, download/resume, install/rollback, licensing, licence UI
+==================================================================
+........................................................................ [ 79%]
+...................                                                      [100%]
+91 passed in 6.85s
+
+==================================================================
+2) pre-existing commercial + licensing suites (regression after the __init__ rewrite)
+==================================================================
+.....................................................                    [100%]
+53 passed in 0.57s
+
+==================================================================
+3) lint: ruff check + ruff format --check on everything added or changed
+==================================================================
+All checks passed!
+ruff check exit: 0
+19 files already formatted
+ruff format exit: 0
+
+==================================================================
+4) end-to-end smoke run: licence key -> activate -> download -> stage -> apply -> rollback -> tampered manifest
+==================================================================
+trusted keys: ('OMNI-TEST',)
+key prefix: OMNI1.OMNI-T segments: 4
+decode ok: True
+activation: True ترخيص ساري حتى 2027-01-01 success
+status: valid
+expired decision: انتهى الترخيص في 2027-01-01 (مكتب النيل)
+tampered: False missing
+update: available True 0.2.0
+downloaded: 244 True
+staged: 2
+applied: installed 0.2.0 ['OmniAnalyzer.exe', 'version.txt']
+rollback: rolled-back unknown ['old.txt']
+history: [('installed', '0.2.0'), ('rolled-back', 'unknown')]
+tampered manifest: bad_signature
+STATE ROOT: /tmp/omni-smoke-_rr17oco
+smoke exit: 0
+
+==================================================================
+5) what could NOT be run here
+==================================================================
+MSI compilation: WiX 5.0.2 was installed and run against both .wxs files.
+It stops on Directory/@Name (WIX0389) because the WiX Linux build treats a
+plain relative directory name as invalid; the same error appears on a
+minimal two-line WiX example, so it is the tool's Linux behaviour, not this
+authoring. The MSIs themselves can only be produced on Windows:
+  powershell -ExecutionPolicy Bypass -File packaging\build-msi.ps1 -SmokeTest
+No Windows machine was available in this run, so no .msi was produced.

@@ -1,0 +1,165 @@
+"""The dashboard screen: numbers from one query, and a bar the reader can press."""
+
+from __future__ import annotations
+
+import os
+
+import duckdb
+import pandas as pd
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog
+
+from omni.ui import b_theme
+from omni.ui.app import create_app
+from omni.ui.grid import DuckTableModel
+from omni.ui.shell.dashboard import DashboardScreen
+
+
+def model() -> DuckTableModel:
+    """Three cities, two of them repeated, so a grouping has something to add up."""
+    frame = pd.DataFrame(
+        {
+            "city": ["القاهرة", "القاهرة", "الجيزة", "الإسكندرية"],
+            "kind": ["مبيعات", "مشتريات", "مبيعات", "مبيعات"],
+            "amount": [100.0, 50.0, 300.0, 25.0],
+        }
+    )
+    connection = duckdb.connect()
+    connection.register("src", frame)
+    return DuckTableModel(connection, "src")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def app():
+    """One application for the whole module."""
+    return create_app([])
+
+
+@pytest.fixture
+def screen():
+    """A dashboard over the fixture table, shown so it can be pressed."""
+    board = DashboardScreen(model())
+    board.resize(900, 520)
+    board.show()
+    QApplication.instance().processEvents()
+    yield board
+    board.close()
+
+
+def test_the_cards_are_the_database_s_own_numbers(screen) -> None:
+    """Total, row count and average come from one query, not from the bars."""
+    assert screen.totals() == {"total": 475.0, "rows": 4.0, "average": 118.75}
+    assert [card.value.text() for card in screen.cards] == ["475.00", "4", "118.75"]
+
+
+def test_the_bars_group_the_measure_biggest_first(screen) -> None:
+    """One bar per category, the largest first, and no more than the cap."""
+    assert screen.series() == [("الجيزة", 300.0), ("القاهرة", 150.0), ("الإسكندرية", 25.0)]
+    assert len(screen.chart.series()) == 3
+
+
+def test_a_press_on_a_bar_narrows_the_whole_screen(screen) -> None:
+    """The press is a real click on the widget, not a call to a method."""
+    chart = screen.chart
+    # The second bar is القاهرة; the press lands where that bar is drawn.
+    point = chart.bar_rect(1).center()
+    QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=point)
+    assert screen.active_filters() == {"city": "القاهرة"}
+    assert [card.value.text() for card in screen.cards] == ["150.00", "2", "75.00"]
+    assert len(screen.chips()) == 1
+
+
+def test_a_chip_takes_its_filter_back(screen) -> None:
+    """The chip names the filter and clears it when pressed."""
+    screen.filter_by("city", "القاهرة")
+    chip = screen.chips()[0]
+    assert "القاهرة" in chip.text()
+    chip.click()
+    assert screen.active_filters() == {}
+    assert [card.value.text() for card in screen.cards] == ["475.00", "4", "118.75"]
+
+
+def test_another_grouping_redraws_the_bars(screen) -> None:
+    """Choosing a different column changes the grouping, not just the title."""
+    assert screen.dimension_box.count() >= 2
+    screen.dimension_box.setCurrentText("kind")
+    assert [label for label, _value in screen.series()] == ["مبيعات", "مشتريات"]
+    assert screen.series()[0] == ("مبيعات", 425.0)
+
+
+def test_another_operation_redraws_the_cards(screen) -> None:
+    """Count and average are real aggregates over the same rows."""
+    screen.aggregation_box.setCurrentIndex(screen.aggregation_box.findData("count"))
+    assert screen.totals()["total"] == 4.0
+    screen.aggregation_box.setCurrentIndex(screen.aggregation_box.findData("avg"))
+    assert screen.totals()["total"] == 118.75
+
+
+def test_every_bar_carries_its_own_number(screen) -> None:
+    """Not only the tallest bar: each one says what it is worth."""
+    chart = screen.chart
+    assert [chart.value_text(index) for index in range(len(chart.series()))] == [
+        "300",
+        "150",
+        "25",
+    ]
+    assert chart.value_text(99) == ""
+
+
+def test_the_chart_has_a_value_axis_with_gridlines(screen) -> None:
+    """Five steps from zero to a rounded top, and a drawn line for each."""
+    chart = screen.chart
+    values = chart.grid_values()
+    assert len(values) == 5
+    assert values[0] == 0
+    assert values[-1] >= max(value for _label, value in chart.series())
+    # A gridline is a row of the grid colour across the plot.
+    image = chart.grab().toImage()
+    grid = b_theme.tokens()["color"]["light"]["border_subtle"].upper()
+    rows = 0
+    for y in range(chart.height()):
+        hits = sum(
+            1
+            for x in range(60, chart.width() - 60)
+            if image.pixelColor(x, y).name().upper() == grid
+        )
+        # The bars cover most of a line, so a tenth of the row is a drawn line.
+        if hits > (chart.width() - 120) * 0.1:
+            rows += 1
+    assert rows >= 4, f"only {rows} gridline rows were painted"
+
+
+def test_the_chart_exports_a_png_and_an_svg(screen, monkeypatch, tmp_path) -> None:
+    """Both buttons write a real file at the path the reader chose."""
+    png = tmp_path / "لوحة.png"
+    svg = tmp_path / "لوحة.svg"
+    answers = iter([(str(png), ""), (str(svg), "")])
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", staticmethod(lambda *_a, **_k: next(answers))
+    )
+    screen.export_png_button.click()
+    screen.export_svg_button.click()
+    assert png.exists()
+    assert png.stat().st_size > 1000
+    assert svg.exists()
+    assert svg.stat().st_size > 500
+    assert svg.read_text(encoding="utf-8").lstrip().startswith("<?xml")
+
+
+def test_a_table_with_no_number_says_so() -> None:
+    """A text-only table gets a sentence, not an empty box."""
+    connection = duckdb.connect()
+    connection.register("src", pd.DataFrame({"name": ["أ", "ب"]}))
+    board = DashboardScreen(DuckTableModel(connection, "src"))
+    try:
+        assert board.empty.isVisible() is False or board.empty.text() != ""
+        assert board.empty.text() == "لا يوجد عمود رقمي في هذا الجدول لتحليله"
+        assert board.chart.series() == []
+    finally:
+        board.close()

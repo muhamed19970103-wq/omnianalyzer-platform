@@ -1,0 +1,106 @@
+"""بوابة الجودة على مسار الاستيراد: تطبيع النص ثم تحقّق، قبل ما الملف يدخل.
+
+القراءة بتقول «الملف اتقرأ». البوابة دي بتقول «الملف اقرأ وفهمنا اللي جواه»:
+كل خلية نصية بتعدّي على `normalization.pipeline.normalize_field` (تطبيع عربي:
+تشكيل، مسافات، أرقام هندية، تطويل)، وكل عمود لازم يكون فيه قيمة في كل صف
+بيعدّي على `validation.checks.check_required`.
+
+النتيجة تروح كملاحظات عربية على المعاينة، لأن المستخدم لازم يشوف إن الملف
+عدّى على تحقق، وإن عددًا من الخلايا اتغيّر شكله، مش يفتكر إن القراءة الخام هي
+اللي دخلت.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from omni.normalization.pipeline import FieldPolicy, normalize_field
+from omni.validation.checks import check_required
+from omni.validation.findings import Finding
+
+__all__ = ["ImportQuality", "check_rows"]
+
+#: أقصى عدد خلايا يتم تطبيعها في المعاينة؛ المعاينة بتقرأ صفوفًا قليلة أصلًا،
+#: والسقف ده بيمنع ملفًا ضخمًا من إنه يبطّئ شاشة الاستيراد.
+MAX_NORMALIZED_CELLS = 600
+
+#: الحقل النصي في سياسة التطبيع؛ المعاينة بترجع نصوصًا، فالتصنيف النصي هو الصح.
+TEXT_KIND = "text"
+
+
+@dataclass(frozen=True, slots=True)
+class ImportQuality:
+    """ما جرى على الملف قبل عرضه: تطبيع وتحقّق."""
+
+    preview_rows: int
+    columns: int
+    normalized_cells: int = 0
+    normalized_columns: tuple[str, ...] = ()
+    findings: tuple[Finding, ...] = ()
+    rows: tuple[tuple[Any, ...], ...] = ()
+
+    @property
+    def ok(self) -> bool:
+        """هل الملف نضيف: مفيش خلية اتغيرت ومفيش مخالفة تحقّق."""
+        return self.normalized_cells == 0 and not self.findings
+
+    def notes_ar(self) -> tuple[str, ...]:
+        """جُمل عربية تُضاف لملاحظات المعاينة."""
+        notes: list[str] = []
+        if self.normalized_cells:
+            columns = "، ".join(self.normalized_columns)
+            notes.append(f"طُبّع {self.normalized_cells} خلية في: {columns}")
+        if self.findings:
+            notes.append(f"التحقّق وجد {len(self.findings)} مخالفة قبل الاستيراد")
+        if not notes:
+            notes.append("التحقّق والتطبيع مرّا على الملف ولم يتغيّر شيء")
+        return tuple(notes)
+
+
+def check_rows(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> ImportQuality:
+    """طبّع النص وتحقّق من الحقول المطلوبة على صفوف المعاينة."""
+    names = [str(name) for name in columns]
+    policy = FieldPolicy(kind=TEXT_KIND)  # type: ignore[arg-type]
+    normalized_cells = 0
+    changed: list[str] = []
+    budget = MAX_NORMALIZED_CELLS
+    cleaned: list[tuple[Any, ...]] = []
+
+    for row in rows:
+        cells: list[Any] = []
+        for index, value in enumerate(row):
+            if budget <= 0 or not isinstance(value, str) or not value:
+                cells.append(value)
+                continue
+            budget -= 1
+            field = normalize_field(names[index] if index < len(names) else "", value, policy)
+            if field.value != value:
+                normalized_cells += 1
+                name = names[index] if index < len(names) else ""
+                if name not in changed:
+                    changed.append(name)
+            # القيمة المطبَّعة هي اللي بتدخل، مش الخام: التطبيع اللي بيتبلّغ عنه
+            # وما بيتطبّقش مجرد تقرير.
+            cells.append(field.value)
+        cleaned.append(tuple(cells))
+
+    as_dicts = [
+        {names[index]: value for index, value in enumerate(row) if index < len(names)}
+        for row in rows
+    ]
+    findings: list[Finding] = []
+    for name in names:
+        if not name:
+            continue
+        findings.extend(check_required(as_dicts, name, subject="preview"))
+
+    return ImportQuality(
+        preview_rows=len(rows),
+        columns=len(names),
+        normalized_cells=normalized_cells,
+        normalized_columns=tuple(changed),
+        findings=tuple(findings),
+        rows=tuple(cleaned),
+    )

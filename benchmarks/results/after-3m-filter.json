@@ -1,0 +1,69 @@
+{
+  "label": "20261209-112913",
+  "machine": {
+    "python": "3.12.16",
+    "platform": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "cpu_count": 1,
+    "memory_mb": 1993.4,
+    "time": "2026-12-09T11:29:13"
+  },
+  "dataset": "/tmp/omni-perf-3m",
+  "rss_limit_mb": 1600,
+  "options": {
+    "source": "store"
+  },
+  "results": [
+    {
+      "op": "filter",
+      "runs": [
+        {
+          "seconds": 0.013831518000188225,
+          "rows": 150038,
+          "details": {
+            "source": "store",
+            "count_seconds": 0.0103,
+            "page_seconds": 0.0035,
+            "page_rows": 256
+          },
+          "peak_rss_mb": 131.5
+        },
+        {
+          "seconds": 0.013175278000062463,
+          "rows": 150038,
+          "details": {
+            "source": "store",
+            "count_seconds": 0.01,
+            "page_seconds": 0.0032,
+            "page_rows": 256
+          },
+          "peak_rss_mb": 131.6
+        },
+        {
+          "seconds": 0.013227508999989368,
+          "rows": 150038,
+          "details": {
+            "source": "store",
+            "count_seconds": 0.0101,
+            "page_seconds": 0.0032,
+            "page_rows": 256
+          },
+          "peak_rss_mb": 131.7
+        }
+      ],
+      "error": "",
+      "seconds": 0.0132,
+      "rows": 150038,
+      "details": {
+        "source": "store",
+        "count_seconds": 0.01,
+        "page_seconds": 0.0032,
+        "page_rows": 256
+      },
+      "peak_rss_mb": 131.7,
+      "repeats": 3,
+      "outcome": "ok",
+      "wall_seconds": 0.35
+    }
+  ]
+}

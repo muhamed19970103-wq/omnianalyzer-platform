@@ -1,0 +1,161 @@
+{
+  "$defs": {
+    "EdgeRole": {
+      "description": "How the target depends on the source of an edge.",
+      "enum": [
+        "input",
+        "output",
+        "derived_from",
+        "governed_by"
+      ],
+      "title": "EdgeRole",
+      "type": "string"
+    },
+    "LineageEdge": {
+      "additionalProperties": false,
+      "description": "A directed dependency between two nodes.",
+      "properties": {
+        "edge_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Edge Id",
+          "type": "string"
+        },
+        "from_node": {
+          "minLength": 1,
+          "title": "From Node",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/EdgeRole"
+        },
+        "to_node": {
+          "minLength": 1,
+          "title": "To Node",
+          "type": "string"
+        }
+      },
+      "required": [
+        "edge_id",
+        "from_node",
+        "to_node",
+        "role"
+      ],
+      "title": "LineageEdge",
+      "type": "object"
+    },
+    "LineageNode": {
+      "additionalProperties": false,
+      "description": "One node of the lineage graph.",
+      "properties": {
+        "attributes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Attributes",
+          "type": "object"
+        },
+        "content_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "hash of the artefact this node represents, when it has bytes",
+          "title": "Content Hash"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "engine_version": {
+          "minLength": 1,
+          "title": "Engine Version",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/NodeKind"
+        },
+        "label": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "kind",
+        "label",
+        "created_at",
+        "engine_version"
+      ],
+      "title": "LineageNode",
+      "type": "object"
+    },
+    "NodeKind": {
+      "description": "What a lineage node represents.",
+      "enum": [
+        "source",
+        "dataset",
+        "operation",
+        "value",
+        "rule",
+        "chart",
+        "report",
+        "export"
+      ],
+      "title": "NodeKind",
+      "type": "string"
+    }
+  },
+  "$id": "https://omnianalyzer.local/schemas/lineage-record.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A closed batch of lineage nodes and edges",
+  "properties": {
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/LineageEdge"
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/LineageNode"
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "record_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Record Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "record_id"
+  ],
+  "title": "LineageRecord",
+  "type": "object"
+}

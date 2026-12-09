@@ -1,0 +1,117 @@
+name: connectors-db
+
+# The connector unit tests run against a fake driver on every push (see ci.yml).
+# This workflow is the other half: the same code against real PostgreSQL and
+# MySQL servers, because a fake driver cannot prove that the catalogue queries,
+# the read-only session and the decimal wire format are the ones the engine
+# actually accepts. SQL Server and Oracle are not here: their images need an
+# accepted licence or a much longer start-up, so their integration tests stay
+# opt-in through OMNI_DB_SQLSERVER_DSN / OMNI_DB_ORACLE_DSN.
+
+on:
+  push:
+    branches: [main, "release/**"]
+    paths:
+      - "src/omni/connectors/**"
+      - "tests/fake_drivers.py"
+      - "tests/seed_connector_servers.py"
+      - "tests/test_connectors_*.py"
+      - ".github/workflows/connectors-db.yml"
+  pull_request:
+    paths:
+      - "src/omni/connectors/**"
+      - "tests/fake_drivers.py"
+      - "tests/seed_connector_servers.py"
+      - "tests/test_connectors_*.py"
+      - ".github/workflows/connectors-db.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: connectors-db-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONHASHSEED: "0"
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  real-servers:
+    name: connectors against real servers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: omni
+          POSTGRES_DB: shop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: omni
+          MYSQL_DATABASE: shop
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root --password=omni"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 36
+    env:
+      # A reader on a real server would be closer to a customer's setup; the
+      # admin login is used because the seed step creates the table itself.
+      OMNI_DB_POSTGRES_DSN: postgresql://postgres:omni@127.0.0.1:5432/shop
+      OMNI_DB_MYSQL_DSN: mysql://root:omni@127.0.0.1:3306/shop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install the package and the two drivers this job exercises
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pip install "psycopg[binary]" PyMySQL
+      - name: Seed both servers
+        # The integration tests read a table they did not create: the connector
+        # is read-only, so the fixture rows have to come from outside it.
+        run: python tests/seed_connector_servers.py
+      - name: Unit tests (fake driver, no server needed)
+        run: |
+          python -m pytest -q \
+            tests/test_connectors_engines.py \
+            tests/test_connectors_types.py \
+            tests/test_connectors_profiles.py \
+            tests/test_connectors_secrets.py \
+            tests/test_connectors_licensing.py \
+            tests/test_connectors_guard_limits.py
+      - name: Integration tests against the two real servers, none may skip
+        run: |
+          python -m pytest tests/test_connectors_integration.py -q \
+            -k "postgres or mysql" --junitxml=/tmp/connectors-integration.xml
+          python - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("/tmp/connectors-integration.xml").getroot()
+          cases = list(root.iter("testcase"))
+          skipped = [case.get("name") for case in cases if case.find("skipped") is not None]
+          if skipped:
+              print("skipped although a server was there:", skipped)
+              sys.exit(1)
+          if len(cases) < 14:
+              print(f"only {len(cases)} integration tests ran; 7 per engine are expected")
+              sys.exit(1)
+          print(f"{len(cases)} integration tests ran against real servers, none skipped")
+          PY

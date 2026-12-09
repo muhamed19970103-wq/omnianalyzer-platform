@@ -1,0 +1,6 @@
+branch: win-fixes-2
+sha: e47358e160aeda010f67f1a0ab84275d2e36e9dc
+tree: d4ca2b5bd48d58a4b9f3b59cd817f90350c5a91c
+measured: a89c8db (suite complete: true, collected 4348 / passed 4320 / failed 0 / error 0 / skipped 28)
+delta: هذا الكوميت يزيد على المقاس بثلاثة تغييرات في packaging فقط (استرجاع ocr_bundle.py وBUNDLED-OCR.md، بلوك الvendoring وفحص OCR_PROBLEMS في الspec، وomni.plugins.worker في hiddenimports) + حارس docs/removed-since-72666eb5.md — مغطاة باختبارات packaging/plugins/ocr (401 اختبار) وبوابة المبنية
+built: 2026-12-09T22:11:50Z

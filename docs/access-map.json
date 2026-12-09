@@ -1,0 +1,3742 @@
+{
+  "modules": 355,
+  "reachable": 270,
+  "orphans": 85,
+  "no_screen_imports_it": 243,
+  "packs": {
+    "omni.audit": {
+      "total": 3,
+      "reachable": 3,
+      "orphans": 0
+    },
+    "omni.assurance": {
+      "total": 16,
+      "reachable": 13,
+      "orphans": 3
+    },
+    "omni.fiscal": {
+      "total": 24,
+      "reachable": 20,
+      "orphans": 4
+    },
+    "omni.reporting": {
+      "total": 12,
+      "reachable": 6,
+      "orphans": 6
+    },
+    "omni.business": {
+      "total": 6,
+      "reachable": 0,
+      "orphans": 6
+    },
+    "omni.engineering": {
+      "total": 8,
+      "reachable": 0,
+      "orphans": 8
+    },
+    "omni.datasci": {
+      "total": 7,
+      "reachable": 0,
+      "orphans": 7
+    },
+    "omni.rules": {
+      "total": 13,
+      "reachable": 12,
+      "orphans": 1
+    },
+    "omni.validation": {
+      "total": 8,
+      "reachable": 8,
+      "orphans": 0
+    },
+    "omni.normalization": {
+      "total": 11,
+      "reachable": 11,
+      "orphans": 0
+    },
+    "omni.imports": {
+      "total": 3,
+      "reachable": 3,
+      "orphans": 0
+    },
+    "omni.extract": {
+      "total": 12,
+      "reachable": 12,
+      "orphans": 0
+    },
+    "omni.storage": {
+      "total": 14,
+      "reachable": 12,
+      "orphans": 2
+    },
+    "omni.analysis": {
+      "total": 24,
+      "reachable": 5,
+      "orphans": 19
+    },
+    "omni.provenance": {
+      "total": 2,
+      "reachable": 2,
+      "orphans": 0
+    },
+    "omni.security": {
+      "total": 3,
+      "reachable": 0,
+      "orphans": 3
+    },
+    "omni.notebook": {
+      "total": 2,
+      "reachable": 0,
+      "orphans": 2
+    },
+    "omni.batch": {
+      "total": 3,
+      "reachable": 0,
+      "orphans": 3
+    },
+    "omni.api": {
+      "total": 1,
+      "reachable": 0,
+      "orphans": 1
+    },
+    "omni.service": {
+      "total": 3,
+      "reachable": 0,
+      "orphans": 3
+    },
+    "omni.plugins": {
+      "total": 8,
+      "reachable": 7,
+      "orphans": 1
+    },
+    "omni.domain": {
+      "total": 3,
+      "reachable": 3,
+      "orphans": 0
+    },
+    "omni.connectors": {
+      "total": 15,
+      "reachable": 15,
+      "orphans": 0
+    },
+    "omni.lineage": {
+      "total": 3,
+      "reachable": 3,
+      "orphans": 0
+    },
+    "omni.viz": {
+      "total": 18,
+      "reachable": 12,
+      "orphans": 6
+    },
+    "omni.ui": {
+      "total": 62,
+      "reachable": 54,
+      "orphans": 8
+    },
+    "omni.commercial": {
+      "total": 13,
+      "reachable": 13,
+      "orphans": 0
+    },
+    "omni.licensing": {
+      "total": 7,
+      "reachable": 7,
+      "orphans": 0
+    },
+    "omni.templates": {
+      "total": 2,
+      "reachable": 2,
+      "orphans": 0
+    },
+    "omni.samples": {
+      "total": 3,
+      "reachable": 3,
+      "orphans": 0
+    },
+    "omni.oplog": {
+      "total": 2,
+      "reachable": 2,
+      "orphans": 0
+    },
+    "omni.dataset": {
+      "total": 2,
+      "reachable": 2,
+      "orphans": 0
+    },
+    "omni": {
+      "total": 1,
+      "reachable": 1,
+      "orphans": 0
+    },
+    "omni.branding": {
+      "total": 3,
+      "reachable": 3,
+      "orphans": 0
+    },
+    "omni.cli": {
+      "total": 2,
+      "reachable": 2,
+      "orphans": 0
+    },
+    "omni.core": {
+      "total": 5,
+      "reachable": 5,
+      "orphans": 0
+    },
+    "omni.desktop": {
+      "total": 1,
+      "reachable": 1,
+      "orphans": 0
+    },
+    "omni.ingest": {
+      "total": 13,
+      "reachable": 13,
+      "orphans": 0
+    },
+    "omni.readers": {
+      "total": 10,
+      "reachable": 8,
+      "orphans": 2
+    },
+    "omni.schema_export": {
+      "total": 1,
+      "reachable": 1,
+      "orphans": 0
+    },
+    "omni.trust": {
+      "total": 1,
+      "reachable": 1,
+      "orphans": 0
+    },
+    "omni.values": {
+      "total": 5,
+      "reachable": 5,
+      "orphans": 0
+    }
+  },
+  "rows": [
+    {
+      "module": "omni",
+      "pack": "omni",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.analysis",
+      "pack": "omni.analysis",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.analysis -> omni.analysis.anomaly -> omni.analysis",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.anomaly",
+      "pack": "omni.analysis",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.analysis -> omni.analysis.anomaly",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.analysis.cluster",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.adapters",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.amounts",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.benchmark",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.engine",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.keys",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.log",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.provenance_bridge",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.records",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.rules",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.dedup",
+      "pack": "omni.analysis",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.vendors -> omni.analysis.dedup",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.diff",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.linkage",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.plugin_analyzers",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.profile",
+      "pack": "omni.analysis",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.analysis -> omni.analysis.profile",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.analysis.regression",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.relational",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.scale",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.stats",
+      "pack": "omni.analysis",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance.benford -> omni.analysis.stats",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.text",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.timeseries",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.api",
+      "pack": "omni.api",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.aging",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.aging",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.benford",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance.benford",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.config",
+      "pack": "omni.assurance",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.corpus",
+      "pack": "omni.assurance",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.engine",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.assurance.holidays",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance.holidays",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.journal",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.journal",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.reproduce",
+      "pack": "omni.assurance",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.roundness",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.roundness",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.sampling",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.sampling",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.sequence",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.sequence",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.sod",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.sod",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.threeway",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.threeway",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.vendors",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.vendors",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.workingpaper",
+      "pack": "omni.assurance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.assurance.engine -> omni.assurance -> omni.assurance.workingpaper",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.audit",
+      "pack": "omni.audit",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.audit.trail -> omni.audit",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.audit.log",
+      "pack": "omni.audit",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.audit.trail -> omni.audit -> omni.audit.log",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.audit.trail",
+      "pack": "omni.audit",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.audit.trail",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.batch",
+      "pack": "omni.batch",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.batch.runner",
+      "pack": "omni.batch",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.batch.schedule",
+      "pack": "omni.batch",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.branding",
+      "pack": "omni.branding",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.branding",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.branding.catalog",
+      "pack": "omni.branding",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.grid -> omni.branding.catalog",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.branding.rtl",
+      "pack": "omni.branding",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.brand -> omni.branding.rtl",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.business",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.budget",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.cashflow",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.cohorts",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.kpi",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.scenarios",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.cli",
+      "pack": "omni.cli",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.cli",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.cli.main",
+      "pack": "omni.cli",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.commercial",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.demo -> omni.commercial",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.commercial.activation",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.commercial.activation",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.commercial.active",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.commercial.active",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.commercial.demo",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.demo",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.commercial.guards",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.grid -> omni.storage.xlsx_stream -> omni.commercial.guards",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.commercial.licence",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.demo -> omni.commercial -> omni.commercial.licence",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.commercial.licence_ui",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.commercial.licence_ui",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.commercial.signing",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.updater -> omni.commercial.updates -> omni.commercial.signing",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.commercial.state",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.state",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.commercial.support",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.demo -> omni.commercial -> omni.commercial.support",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.commercial.updater",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.updater",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.commercial.updates",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.updater -> omni.commercial.updates",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.commercial.wiring",
+      "pack": "omni.commercial",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.connectors",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.connectors.base",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors.base",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.connectors.dbapi",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.dbapi",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.connectors.drift",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.drift",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.engines",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.engines",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.erp",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.erp",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.licensing",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.licensing",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.connectors.mysql",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.engines -> omni.connectors.mysql",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.oracle",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.engines -> omni.connectors.oracle",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.postgres",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.engines -> omni.connectors.postgres",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.profiles",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.profiles",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.connectors.provenance_ref",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.provenance_ref",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.secrets",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.secrets",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.sql",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.connectors.sqlserver",
+      "pack": "omni.connectors",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.engines -> omni.connectors.sqlserver",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.core",
+      "pack": "omni.core",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.core.licence -> omni.core",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.core.errors",
+      "pack": "omni.core",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.findings -> omni.core.errors",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.core.exceptions",
+      "pack": "omni.core",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.updater -> omni.core.exceptions",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.core.ids",
+      "pack": "omni.core",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.core.licence -> omni.core -> omni.core.ids",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.core.licence",
+      "pack": "omni.core",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.core.licence",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.datasci",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.automl",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.baseline",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.entry",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.explain",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.leakage",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.tracking",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.dataset",
+      "pack": "omni.dataset",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.dataset.frame -> omni.dataset",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.dataset.frame",
+      "pack": "omni.dataset",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.dataset.frame",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.desktop",
+      "pack": "omni.desktop",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.domain",
+      "pack": "omni.domain",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.domain",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.domain.loader",
+      "pack": "omni.domain",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.domain.loader",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.domain.registry",
+      "pack": "omni.domain",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.domain -> omni.domain.registry",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.bom",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.calc",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.reliability",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.series",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.spc",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.tolerance",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.units",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.documents",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract -> omni.extract.engine -> omni.extract.documents",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.engine",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract -> omni.extract.engine",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.forms",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract -> omni.extract.engine -> omni.extract.forms",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.layout",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract -> omni.extract.engine -> omni.extract.layout",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.models",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract.models",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.normalize",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract -> omni.extract.engine -> omni.extract.documents -> omni.extract.normalize",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.ocr",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.pdf",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.pdf",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.review",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract -> omni.extract.review",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.tables",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract -> omni.extract.engine -> omni.extract.tables",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.extract.workers",
+      "pack": "omni.extract",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.extract.ocr -> omni.extract.workers",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.fiscal.auditfile",
+      "pack": "omni.fiscal",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.bank",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.bank",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.brackets",
+      "pack": "omni.fiscal",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.classify",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.classify",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.consolidation",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.consolidation",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.einvoice",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.fx",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.fx",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.incometax",
+      "pack": "omni.fiscal",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.integrity",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal.integrity",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.fiscal.ledger",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.ledger",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.mapping",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.mapping",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.money",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.money",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.packlock",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal.integrity -> omni.fiscal.packlock",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.packs",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.packs",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.ratios",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.ratios",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.recompute",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.recompute",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.risk",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.risk",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.settings",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.variance -> omni.fiscal.settings",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.sourcecheck",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal.integrity -> omni.fiscal.sourcecheck",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.transferpricing",
+      "pack": "omni.fiscal",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.variance",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.variance",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.vat",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.vat",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.withholding",
+      "pack": "omni.fiscal",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.withholding",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.imports",
+      "pack": "omni.imports",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.imports.quality",
+      "pack": "omni.imports",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.imports.service",
+      "pack": "omni.imports",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ingest",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ingest.encoding",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.encoding",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.engine",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest -> omni.ingest.engine",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.formulas",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest -> omni.ingest.engine -> omni.ingest.formulas",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.headers",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest -> omni.ingest.engine -> omni.ingest.headers",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.infer",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.streaming -> omni.ingest.infer",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.locale",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.streaming -> omni.ingest.locale",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.models",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest -> omni.ingest.models",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.protected",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest -> omni.ingest.engine -> omni.ingest.protected",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.readers",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.readers",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.reports",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.readers -> omni.ingest.reports",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.sniff",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest -> omni.ingest.engine -> omni.ingest.sniff",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ingest.streaming",
+      "pack": "omni.ingest",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.streaming",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.licensing",
+      "pack": "omni.licensing",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.licensing.keys -> omni.licensing",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.licensing.editions",
+      "pack": "omni.licensing",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.commercial.activation -> omni.licensing.editions",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.licensing.gate",
+      "pack": "omni.licensing",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.commercial.activation -> omni.licensing.gate",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.licensing.keys",
+      "pack": "omni.licensing",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.licensing.keys",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.licensing.mint",
+      "pack": "omni.licensing",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.licensing.keys -> omni.licensing -> omni.licensing.mint",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.licensing.models",
+      "pack": "omni.licensing",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.commercial.activation -> omni.licensing.models",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.licensing.verify",
+      "pack": "omni.licensing",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.commercial.wiring -> omni.commercial.activation -> omni.licensing.verify",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.lineage",
+      "pack": "omni.lineage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.lineage.graph -> omni.lineage",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.lineage.graph",
+      "pack": "omni.lineage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.lineage.graph",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.lineage.models",
+      "pack": "omni.lineage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.lineage.graph -> omni.lineage.models",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.normalization",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.currencies",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.money -> omni.normalization.currencies",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.dates",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.dates",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.money",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.money",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.names",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.names",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.numbers",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.numbers",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.pipeline",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.reasons",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.dates -> omni.normalization.reasons",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.rules",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.trace -> omni.normalization.rules",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.text",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.text",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.normalization.trace",
+      "pack": "omni.normalization",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.trace",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.notebook",
+      "pack": "omni.notebook",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.notebook.views",
+      "pack": "omni.notebook",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.oplog",
+      "pack": "omni.oplog",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.oplog.engine -> omni.oplog",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.oplog.engine",
+      "pack": "omni.oplog",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.oplog.engine",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.plugins",
+      "pack": "omni.plugins",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.plugins",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.plugins.extensions",
+      "pack": "omni.plugins",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.plugins.extensions",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.plugins.loader",
+      "pack": "omni.plugins",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.plugins -> omni.plugins.loader",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.plugins.manifest",
+      "pack": "omni.plugins",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.plugins -> omni.plugins.manifest",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.plugins.registry",
+      "pack": "omni.plugins",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.plugins.extensions -> omni.plugins.registry",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.plugins.sandbox",
+      "pack": "omni.plugins",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.plugins -> omni.plugins.sandbox",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.plugins.sdk",
+      "pack": "omni.plugins",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.plugins -> omni.plugins.sdk",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.plugins.worker",
+      "pack": "omni.plugins",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.provenance",
+      "pack": "omni.provenance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.provenance_ref -> omni.provenance.models -> omni.provenance",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.provenance.models",
+      "pack": "omni.provenance",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.connectors.sql -> omni.connectors -> omni.connectors.provenance_ref -> omni.provenance.models",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.readers",
+      "pack": "omni.readers",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.readers",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.bank",
+      "pack": "omni.readers",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.bounds",
+      "pack": "omni.readers",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.readers.mail -> omni.readers.bounds",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.isolate",
+      "pack": "omni.readers",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.readers.isolate",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.mail",
+      "pack": "omni.readers",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.readers.mail",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.msg",
+      "pack": "omni.readers",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.readers.msg",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.ooxml",
+      "pack": "omni.readers",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.readers -> omni.readers.ooxml",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.structured",
+      "pack": "omni.readers",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.readers.structured",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.tabular",
+      "pack": "omni.readers",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.contracts -> omni.readers.tabular",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.worker",
+      "pack": "omni.readers",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting",
+      "pack": "omni.reporting",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.reporting.project_report -> omni.reporting",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.engine",
+      "pack": "omni.reporting",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.reporting.project_report -> omni.reporting.engine",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.figures",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.html",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.model",
+      "pack": "omni.reporting",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.reporting.project_report -> omni.reporting.model",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.pdf",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.project_report",
+      "pack": "omni.reporting",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.reporting.project_report",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.reporting.provenance",
+      "pack": "omni.reporting",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.reporting.project_report -> omni.reporting.provenance",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.templates",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.word",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.xlsx",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.xlsx_stream",
+      "pack": "omni.reporting",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.reporting.xlsx_stream",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.rules",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.checksums",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.conflicts",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.conflicts",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.contracts",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.contracts",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.engine",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.engine",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.evaluator",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.evaluator",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.loader",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.loader",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.models",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.models",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.normalize",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.normalize",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.plugin_packs",
+      "pack": "omni.rules",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.quality",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.quality",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.signing",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.signing",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.testing",
+      "pack": "omni.rules",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.fiscal -> omni.fiscal.einvoice -> omni.rules.checksums -> omni.rules -> omni.rules.testing",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.samples",
+      "pack": "omni.samples",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.samples",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.samples.demo",
+      "pack": "omni.samples",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.samples -> omni.samples.demo",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.samples.projects",
+      "pack": "omni.samples",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.samples -> omni.samples.projects",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.schema_export",
+      "pack": "omni.schema_export",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.schema_export",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.security",
+      "pack": "omni.security",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.security.pii",
+      "pack": "omni.security",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.security.rbac",
+      "pack": "omni.security",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.service",
+      "pack": "omni.service",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.service.auth",
+      "pack": "omni.service",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.service.server",
+      "pack": "omni.service",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.storage.bench",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "cli",
+      "route": "omni.cli.main -> omni.storage.bench",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.storage.budget",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage.budget",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.storage.cache",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage -> omni.storage.cache",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage.cancel",
+      "pack": "omni.storage",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage.catalog",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage -> omni.storage.catalog",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage.chunking",
+      "pack": "omni.storage",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage.columnar",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage.columnar",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.storage.crypto",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage -> omni.storage.crypto",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage.project",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage -> omni.storage.project",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.storage.store",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage -> omni.storage.store",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.storage.versioning",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.storage -> omni.storage.versioning",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.storage.xlsx_direct",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.grid -> omni.storage.xlsx_stream -> omni.storage.xlsx_direct",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage.xlsx_stream",
+      "pack": "omni.storage",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.grid -> omni.storage.xlsx_stream",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.templates",
+      "pack": "omni.templates",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.templates",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.templates.library",
+      "pack": "omni.templates",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.templates -> omni.templates.library",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.trust",
+      "pack": "omni.trust",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.trust",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.app",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.b_theme",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.b_theme",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.brand",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.brand",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.alerts",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.alerts",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.badges",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.badges",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.base",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell.trust -> omni.ui.components.base",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.buttons",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.buttons",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.cards",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.cards",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.data_table",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.data_table",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.design",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.data_table -> omni.ui.components.design",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.fields",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.fields",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.filter_bar",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.filter_bar",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.gallery",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.gallery",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.kpi",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.kpi",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.labels",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.data_table -> omni.ui.components.labels",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.numbers",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.data_table -> omni.ui.components.numbers",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.qss",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.states",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.states",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.status",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.status",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.surface",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.data_table -> omni.ui.components.surface",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.components.table",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.components -> omni.ui.components.table",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.designer",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.fonts",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.fonts",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.grid",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.grid",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.inspector",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.inspector",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.jobs",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.ui.jobs",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.pipeline",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.pipeline",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.project_file",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.project_file",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.review",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.review",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.analysis",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.analysis",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.assurance_screen",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.assurance_screen",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.b_shell",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.b_shell",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.breadcrumbs",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.breadcrumbs",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.controller",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.dashboard",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.dashboard",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.db_connect",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.import_screen -> omni.ui.shell.db_connect",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.failures",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.failures",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.home",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.home",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.import_screen",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.import_screen",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.jobs_center",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.jobs_center",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.notifications",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.notifications",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.onboarding",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.shell.palette",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.palette",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.review_screen",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.review_screen",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.ribbon",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.ribbon",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.search",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.search",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.templates_gallery",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.templates_gallery",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.tour",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell -> omni.ui.shell.controller -> omni.ui.shell.tour",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.shell.trust",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.shell.trust",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.theme",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.theme",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.token_lint",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.tokens",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.components.qss -> omni.ui.tokens",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.views",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.views.dashboards",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.viz_theme",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.widgets",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.widgets.chrome",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.widgets.icons",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.ui.window",
+      "pack": "omni.ui",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.validation",
+      "pack": "omni.validation",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.checks -> omni.validation",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.validation.arithmetic",
+      "pack": "omni.validation",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.checks -> omni.validation.arithmetic",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.validation.checks",
+      "pack": "omni.validation",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.checks",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.validation.checksums",
+      "pack": "omni.validation",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.checks -> omni.validation -> omni.validation.checksums",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.validation.codes",
+      "pack": "omni.validation",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.findings -> omni.validation.codes",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.validation.confidence",
+      "pack": "omni.validation",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.checks -> omni.validation -> omni.validation.confidence",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.validation.findings",
+      "pack": "omni.validation",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.findings",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.validation.ledger",
+      "pack": "omni.validation",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.validation.checks -> omni.validation -> omni.validation.ledger",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.values",
+      "pack": "omni.values",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.streaming -> omni.ingest.locale -> omni.values.text -> omni.values",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.values.money",
+      "pack": "omni.values",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.money -> omni.values.money",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.values.quantity",
+      "pack": "omni.values",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.streaming -> omni.ingest.locale -> omni.values.text -> omni.values -> omni.values.quantity",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.values.temporal",
+      "pack": "omni.values",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.imports.quality -> omni.normalization.pipeline -> omni.normalization.dates -> omni.values.temporal",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.values.text",
+      "pack": "omni.values",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.imports -> omni.imports.service -> omni.ingest.streaming -> omni.ingest.locale -> omni.values.text",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.grid -> omni.viz.aggregate -> omni.viz",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.aggregate",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.grid -> omni.viz.aggregate",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.viz.cache",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.categories",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.viz.render -> omni.viz.categories",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.crossfilter",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.dashboard",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.viz.templates -> omni.viz.dashboard",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.design_style",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.viz.render -> omni.viz.design_style",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.viz.engine_bridge",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.entry",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.export",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.lint",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.viz.render -> omni.viz.lint",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.marks_extra",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.viz.render -> omni.viz.marks_extra",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.models",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.grid -> omni.viz.aggregate -> omni.viz.models",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.viz.palettes",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.theme -> omni.viz.palettes",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.viz.plugin_charts",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.render",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.viz.render",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.viz.shaping",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.viz.render -> omni.viz.shaping",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.viz.templates",
+      "pack": "omni.viz",
+      "reachable": true,
+      "via": "ui",
+      "route": "omni.desktop -> omni.ui.app -> omni.ui.window -> omni.ui.designer -> omni.viz.templates",
+      "imported_by_a_screen": true
+    }
+  ],
+  "orphan_rows": [
+    {
+      "module": "omni.assurance.config",
+      "pack": "omni.assurance",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.corpus",
+      "pack": "omni.assurance",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.assurance.reproduce",
+      "pack": "omni.assurance",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.auditfile",
+      "pack": "omni.fiscal",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.brackets",
+      "pack": "omni.fiscal",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.incometax",
+      "pack": "omni.fiscal",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.fiscal.transferpricing",
+      "pack": "omni.fiscal",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.figures",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.html",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.pdf",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.templates",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.word",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.reporting.xlsx",
+      "pack": "omni.reporting",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.budget",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.cashflow",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.cohorts",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.kpi",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.business.scenarios",
+      "pack": "omni.business",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.bom",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.calc",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.reliability",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.series",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.spc",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.tolerance",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.engineering.units",
+      "pack": "omni.engineering",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.automl",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.baseline",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.entry",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.explain",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.leakage",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.datasci.tracking",
+      "pack": "omni.datasci",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.rules.plugin_packs",
+      "pack": "omni.rules",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage.cancel",
+      "pack": "omni.storage",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.storage.chunking",
+      "pack": "omni.storage",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cluster",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.adapters",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.amounts",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.benchmark",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.engine",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.keys",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.log",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.provenance_bridge",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.records",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.cross_source.rules",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.diff",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.linkage",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.plugin_analyzers",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.regression",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.relational",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.scale",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.text",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.analysis.timeseries",
+      "pack": "omni.analysis",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.security",
+      "pack": "omni.security",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.security.pii",
+      "pack": "omni.security",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.security.rbac",
+      "pack": "omni.security",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.notebook",
+      "pack": "omni.notebook",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.notebook.views",
+      "pack": "omni.notebook",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.batch",
+      "pack": "omni.batch",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.batch.runner",
+      "pack": "omni.batch",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.batch.schedule",
+      "pack": "omni.batch",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.api",
+      "pack": "omni.api",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.service",
+      "pack": "omni.service",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.service.auth",
+      "pack": "omni.service",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.service.server",
+      "pack": "omni.service",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.plugins.worker",
+      "pack": "omni.plugins",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.cache",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.crossfilter",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.engine_bridge",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.entry",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.export",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.viz.plugin_charts",
+      "pack": "omni.viz",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.shell.onboarding",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.token_lint",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.views",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.views.dashboards",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.viz_theme",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.widgets",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.widgets.chrome",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.ui.widgets.icons",
+      "pack": "omni.ui",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": true
+    },
+    {
+      "module": "omni.readers.bank",
+      "pack": "omni.readers",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    },
+    {
+      "module": "omni.readers.worker",
+      "pack": "omni.readers",
+      "reachable": false,
+      "via": "",
+      "route": "",
+      "imported_by_a_screen": false
+    }
+  ]
+}

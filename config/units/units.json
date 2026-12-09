@@ -1,0 +1,276 @@
+{
+  "schema_version": "1.0",
+  "pack_id": "units",
+  "version": "2026.2.0",
+  "title_ar": "جدول الوحدات والتحويل",
+  "review_required": true,
+  "note_ar": "الإصدار 2026.2.0 يضيف أربع وحدات قُرئت سطورها من الملحق B.9 نفسه: جالون أمريكي سائل، وضغط جوي قياسي، وبوصة زئبق، ومليمتر زئبق. ولا تبقى وحدة مطلوبة بلا سطر من المصدر.",
+  "sources": [
+    {
+      "id": "nist-sp811-2008",
+      "title_en": "NIST Special Publication 811 (2008 Edition), Guide for the Use of the International System of Units (SI)",
+      "issuer": "National Institute of Standards and Technology",
+      "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication811e2008.pdf",
+      "fetched_at": "2026-12-08",
+      "document_sha256": "788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f",
+      "local_file": "docs/sources/nist-sp811-2008.pdf"
+    }
+  ],
+  "conversions": [
+    {
+      "from": "foot",
+      "from_symbol": "ft",
+      "to": "meter",
+      "to_symbol": "m",
+      "quantity": "length",
+      "factor": "0.3048",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 74",
+      "line_text": "foot (ft) ................................................................ meter (m) .................................................... 3.048 E−01"
+    },
+    {
+      "from": "inch",
+      "from_symbol": "in",
+      "to": "meter",
+      "to_symbol": "m",
+      "quantity": "length",
+      "factor": "0.0254",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 74",
+      "line_text": "inch (in) ............................................................... meter (m) ...................................................... 2.54 E−02"
+    },
+    {
+      "from": "mile",
+      "from_symbol": "mi",
+      "to": "meter",
+      "to_symbol": "m",
+      "quantity": "length",
+      "factor": "1609.344",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 74",
+      "line_text": "mile (mi) .............................................................. meter (m) ..............................................1.609 344 E+03"
+    },
+    {
+      "from": "yard",
+      "from_symbol": "yd",
+      "to": "meter",
+      "to_symbol": "m",
+      "quantity": "length",
+      "factor": "0.9144",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 75",
+      "line_text": "yard (yd) .............................................................. meter (m) .................................................... 9.144 E−01"
+    },
+    {
+      "from": "ounce_avoirdupois",
+      "from_symbol": "oz",
+      "to": "kilogram",
+      "to_symbol": "kg",
+      "quantity": "mass",
+      "factor": "0.02834952",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 75",
+      "line_text": "ounce (avoirdupois) (oz) ...................................... kilogram (kg) ....................................... 2.834 952 E−02"
+    },
+    {
+      "from": "pound_avoirdupois",
+      "from_symbol": "lb",
+      "to": "kilogram",
+      "to_symbol": "kg",
+      "quantity": "mass",
+      "factor": "0.4535924",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 75",
+      "line_text": "pound (avoirdupois) (lb)22 .................................... kilogram (kg) ....................................... 4.535 924 E−01"
+    },
+    {
+      "from": "tonne",
+      "from_symbol": "t",
+      "to": "kilogram",
+      "to_symbol": "kg",
+      "quantity": "mass",
+      "factor": "1.0E+3",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 75",
+      "line_text": "tonne (called “metric ton” in U.S.) (t) ................. kilogram (kg) ................................................... 1.0 E+03"
+    },
+    {
+      "from": "bar",
+      "from_symbol": "bar",
+      "to": "pascal",
+      "to_symbol": "Pa",
+      "quantity": "pressure",
+      "factor": "1.0E+5",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 77",
+      "line_text": "bar (bar) ............................................................... pascal (Pa) ....................................................... 1.0 E+05"
+    },
+    {
+      "from": "psi",
+      "from_symbol": "psi",
+      "to": "pascal",
+      "to_symbol": "Pa",
+      "quantity": "pressure",
+      "factor": "6894.757",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 78",
+      "line_text": "pound-force per square inch (psi) (lbf / in2) ........ pascal (Pa) ............................................ 6.894 757 E+03"
+    },
+    {
+      "from": "btu_it",
+      "from_symbol": "Btu_IT",
+      "to": "joule",
+      "to_symbol": "J",
+      "quantity": "energy",
+      "factor": "1055.056",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 70",
+      "line_text": "British thermal unitIT (BtuIT)9 .............................. joule (J) ................................................. 1.055 056 E+03"
+    },
+    {
+      "from": "calorie_th",
+      "from_symbol": "cal_th",
+      "to": "joule",
+      "to_symbol": "J",
+      "quantity": "energy",
+      "factor": "4.184",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 70",
+      "line_text": "calorieth (calth)10 .................................................... joule (J) ........................................................ 4.184 E+00"
+    },
+    {
+      "from": "kilowatt_hour",
+      "from_symbol": "kWh",
+      "to": "joule",
+      "to_symbol": "J",
+      "quantity": "energy",
+      "factor": "3.6E+6",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 71",
+      "line_text": "kilowatt hour (kW · h) ......................................... joule (J) ............................................................ 3.6 E+06"
+    },
+    {
+      "from": "cubic_foot",
+      "from_symbol": "ft3",
+      "to": "cubic_meter",
+      "to_symbol": "m3",
+      "quantity": "volume",
+      "factor": "0.02831685",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 80",
+      "line_text": "cubic foot (ft3) ...................................................... cubic meter (m3) ................................... 2.831 685 E−02"
+    },
+    {
+      "from": "cubic_inch",
+      "from_symbol": "in3",
+      "to": "cubic_meter",
+      "to_symbol": "m3",
+      "quantity": "volume",
+      "factor": "0.00001638706",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 80",
+      "line_text": "cubic inch (in3 )13 .................................................. cubic meter (m3) ................................... 1.638 706 E−05"
+    },
+    {
+      "from": "cubic_yard",
+      "from_symbol": "yd3",
+      "to": "cubic_meter",
+      "to_symbol": "m3",
+      "quantity": "volume",
+      "factor": "0.7645549",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 80",
+      "line_text": "cubic yard (yd3) .................................................... cubic meter (m3) ................................... 7.645 549 E−01"
+    },
+    {
+      "from": "liter",
+      "from_symbol": "L",
+      "to": "cubic_meter",
+      "to_symbol": "m3",
+      "quantity": "volume",
+      "factor": "0.0010",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 80",
+      "line_text": "liter (L)19 .............................................................. cubic meter (m3)............................................... 1.0 E−03"
+    },
+    {
+      "from": "gallon_us",
+      "from_symbol": "gal",
+      "to": "cubic_meter",
+      "to_symbol": "m3",
+      "quantity": "volume",
+      "factor": "0.003785412",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 62",
+      "line_text": "gallon (U.S.) (gal) ................................................ cubic meter (m3) ................................... 3.785 412 E−03"
+    },
+    {
+      "from": "atmosphere_standard",
+      "from_symbol": "atm",
+      "to": "pascal",
+      "to_symbol": "Pa",
+      "quantity": "pressure",
+      "factor": "1.01325E+5",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 57",
+      "line_text": "atmosphere, standard (atm) .................................. pascal (Pa) .............................................. 1.013 25 E+05"
+    },
+    {
+      "from": "inch_of_mercury",
+      "from_symbol": "inHg",
+      "to": "pascal",
+      "to_symbol": "Pa",
+      "quantity": "pressure",
+      "factor": "3386.389",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 62",
+      "line_text": "inch of mercury, conventional (inHg)12 ............... pascal (Pa)............................................. 3.386 389 E+03"
+    },
+    {
+      "from": "millimeter_of_mercury",
+      "from_symbol": "mmHg",
+      "to": "pascal",
+      "to_symbol": "Pa",
+      "quantity": "pressure",
+      "factor": "133.3224",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 64",
+      "line_text": "millimeter of mercury, conventional (mmHg)12 .. pascal (Pa) ............................................ 1.333 224 E+02"
+    }
+  ],
+  "temperature_formulas": [
+    {
+      "from": "degree_celsius",
+      "to": "kelvin",
+      "formula": "T_K = t_degC + 273.15",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 78",
+      "line_text": "TEMPERATURE"
+    },
+    {
+      "from": "degree_fahrenheit",
+      "to": "degree_celsius",
+      "formula": "t_degC = (t_degF - 32) / 1.8",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 78",
+      "line_text": "degree Fahrenheit (ºF) .......................................... degree Celsius (ºC) ................... t / ºC = (t / ºF ! 32) / 1.8"
+    },
+    {
+      "from": "degree_fahrenheit",
+      "to": "kelvin",
+      "formula": "T_K = (t_degF + 459.67) / 1.8",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 78",
+      "line_text": "degree Fahrenheit (ºF) .......................................... kelvin (K) ........................... T / K = (t / ºF + 459.67) / 1.8"
+    },
+    {
+      "from": "kelvin",
+      "to": "degree_celsius",
+      "formula": "t_degC = T_K - 273.15",
+      "source_id": "nist-sp811-2008",
+      "citation": "Appendix B.9, PDF page 78",
+      "line_text": "kelvin (K) ............................................................. degree Celsius (ºC) ....................... t / ºC = T / K ! 273.15"
+    }
+  ],
+  "unsupported": []
+}

@@ -1,0 +1,1067 @@
+"""The renderer: one spec in, one faithful picture out.
+
+Three promises shape this module. A chart draws only the rows it was given, and
+says so when it aggregated or dropped any of them. Arabic is joined and ordered
+before it reaches the canvas, while numbers keep their Latin left-to-right run.
+And a picture is reproducible: the same spec and rows produce the same bytes, so
+a golden image means something.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, cast
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
+from matplotlib.font_manager import FontProperties, fontManager
+from matplotlib.ticker import FuncFormatter, MaxNLocator
+
+from omni.viz.categories import OTHER_LABEL, CategoryCap, cap_categories
+from omni.viz.design_style import ChartStyle, thousands
+from omni.viz.lint import LintIssue, assert_clean
+from omni.viz.models import (
+    Aggregate,
+    Channel,
+    ChartSpec,
+    MarkType,
+)
+from omni.viz.palettes import categorical, check_contrast
+from omni.viz.shaping import (
+    arabic_digits,
+    arabic_month,
+    format_number,
+    integrity_label,
+    shape,
+)
+
+__all__ = ["SUPPORTED_MARKS", "RenderError", "RenderResult", "render"]
+
+#: Marks this renderer draws. A mark outside the set is refused by name rather
+#: than drawn as something else.
+SUPPORTED_MARKS = frozenset(
+    {
+        MarkType.COLUMN,
+        MarkType.BAR,
+        MarkType.LINE,
+        MarkType.AREA,
+        MarkType.POINT,
+        MarkType.TICK,
+        MarkType.HISTOGRAM,
+        MarkType.HEATMAP,
+        MarkType.CONTROL_CHART,
+        MarkType.WATERFALL,
+        MarkType.PARETO,
+        MarkType.BOX,
+        MarkType.VIOLIN,
+        MarkType.GAUGE,
+        MarkType.FUNNEL,
+        MarkType.CANDLESTICK,
+        MarkType.GANTT,
+        MarkType.PIE,
+        MarkType.DONUT,
+        MarkType.TREEMAP,
+        MarkType.SUNBURST,
+        MarkType.SANKEY,
+        MarkType.NETWORK,
+        MarkType.MAP,
+        MarkType.RADAR,
+        MarkType.CALENDAR_HEATMAP,
+        MarkType.BULLET,
+    }
+)
+
+#: Marks the spec allows but this phase does not draw, with the reason. Every
+#: mark that used to sit here now has a renderer in ``omni.viz.marks_extra``;
+#: small multiples is the one left, because it is a panel grid rather than a mark.
+UNSUPPORTED_REASON: dict[MarkType, str] = {
+    MarkType.SMALL_MULTIPLES: ("needs a panel grid; draw one chart per panel and compose them"),
+}
+
+ARABIC_FONT_PATHS = (
+    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf",
+)
+
+#: A candle carries open, high, low and close.
+OHLC_COLUMNS = 4
+
+#: WCAG floor for graphical objects; a fill below it is drawn with a dark edge.
+MIN_CONTRAST = 3.0
+
+AGGREGATE_FUNCTIONS: dict[Aggregate, str] = {
+    Aggregate.SUM: "sum",
+    Aggregate.MEAN: "mean",
+    Aggregate.MEDIAN: "median",
+    Aggregate.MIN: "min",
+    Aggregate.MAX: "max",
+    Aggregate.COUNT: "count",
+    Aggregate.COUNT_DISTINCT: "nunique",
+    Aggregate.STDDEV: "std",
+    Aggregate.VAR: "var",
+    Aggregate.P01: "p01",
+    Aggregate.P05: "p05",
+    Aggregate.P95: "p95",
+    Aggregate.P99: "p99",
+}
+
+
+#: An ISO period as a data column writes it: ``2026-10`` or ``2026-10-05``.
+ISO_PERIOD = re.compile(r"^(\d{4})-(\d{2})(?:-(\d{2}))?$")
+
+
+def _arabic_period_ticks(axes: Any) -> None:
+    """Rewrite ISO date ticks as the Arabic period they name.
+
+    A month axis reading "2026-10" under an Arabic title is the same defect as a
+    caption nobody can read: the reader says أكتوبر ٢٠٢٦, and a chart that prints
+    the column's raw ISO string has not been read by anyone who speaks Arabic.
+    """
+    for setter, getter in (
+        (axes.set_xticklabels, axes.get_xticklabels),
+        (axes.set_yticklabels, axes.get_yticklabels),
+    ):
+        current = [label.get_text() for label in getter()]
+        rewritten = [_arabic_period(text) for text in current]
+        if rewritten != current:
+            # The labels are installed rather than edited in place: a fixed
+            # formatter regenerates tick text on draw and would drop the edit.
+            setter(rewritten)
+
+
+def _arabic_period(text: str) -> str:
+    """One ISO tick as the Arabic period it names, or the text unchanged."""
+    match = ISO_PERIOD.match(text.strip())
+    if match is None:
+        return text
+    year, month, day = match.groups()
+    period = arabic_month(f"{year}-{month}")
+    return period if day is None else f"{arabic_digits(str(int(day)))} {period}"
+
+
+class RenderError(ValueError):
+    """Raised when a spec cannot be drawn faithfully."""
+
+
+#: Where the aggregation notice sits inside the frame, in axes fractions, and
+#: how large it is drawn. It sits with the marks it describes: a caption under
+#: the chart is easy to read past.
+INTEGRITY_NOTICE_LEFT = 0.005
+INTEGRITY_NOTICE_RIGHT = 0.995
+INTEGRITY_NOTICE_Y = 1.01
+INTEGRITY_NOTICE_SIZE = 7.5
+
+
+def _draw_integrity_notice(
+    axes: Any, text: str, *, foreground: str, background: str, side: str = "right"
+) -> None:
+    """Write the aggregation or downsampling notice inside the frame.
+
+    A reader who cannot see that the numbers were folded, capped or reduced will
+    read them as the rows that came in. The sentence saying what was done goes on
+    the chart, not only in the caption.
+    """
+    # The value axis title sits on the right in an RTL chart and on the left in an
+    # LTR one, so the notice takes the opposite corner and does not cover it.
+    on_right = side == "right"
+    axes.text(
+        INTEGRITY_NOTICE_RIGHT if on_right else INTEGRITY_NOTICE_LEFT,
+        INTEGRITY_NOTICE_Y,
+        shape(text, direction="ltr"),
+        transform=axes.transAxes,
+        ha="right" if on_right else "left",
+        va="bottom",
+        fontsize=INTEGRITY_NOTICE_SIZE,
+        color=foreground,
+        fontproperties=_arabic_font(),
+        zorder=6,
+        bbox={
+            "boxstyle": "round,pad=0.3",
+            "facecolor": background,
+            "edgecolor": foreground,
+            "linewidth": 0.6,
+            "alpha": 0.92,
+        },
+    )
+
+
+@dataclass(frozen=True)
+class RenderResult:
+    """What was written, and what the reader must be told about it.
+
+    ``values`` is the measured column as drawn, so a caller can prove the
+    picture carries the engine's numbers rather than a copy that drifted.
+    """
+
+    path: Path
+    fmt: str
+    width_px: int
+    height_px: int
+    marks_drawn: int
+    warnings: tuple[LintIssue, ...]
+    values: tuple[float, ...] = ()
+    direction: str = "rtl"
+    x_inverted: bool = False
+    integrity_text: str = ""
+    tick_labels: tuple[str, ...] = ()
+    value_axis_side: str = "left"
+    axis_titles: tuple[tuple[str, str], ...] = ()
+    boxes: tuple[tuple[str, tuple[float, float, float, float]], ...] = ()
+    aggregation: CategoryCap = field(default_factory=CategoryCap)
+
+
+def _arabic_font() -> FontProperties:
+    """Register the Arabic face and hand back a font with a Latin fallback.
+
+    Noto Naskh Arabic carries no Latin letters, so a label mixing Arabic and a
+    unit or a number needs a fallback family: without it matplotlib drops the
+    Latin glyphs and warns instead of drawing them.
+    """
+    families: list[str] = []
+    for candidate in ARABIC_FONT_PATHS:
+        path = Path(candidate)
+        if path.exists():
+            fontManager.addfont(str(path))
+            families.append("Noto Naskh Arabic")
+            break
+    families.append("DejaVu Sans")
+    matplotlib.rcParams["font.family"] = families
+    return FontProperties(family=families)
+
+
+def _frame(rows: Any) -> Any:
+    """Accept pandas, polars or a list of mappings and return a DataFrame."""
+    if hasattr(rows, "to_pandas"):
+        return rows.to_pandas()
+    if hasattr(rows, "columns") and hasattr(rows, "itertuples"):
+        return rows
+    if isinstance(rows, Sequence):
+        return pd.DataFrame(list(rows))
+    raise RenderError(f"rows of type {type(rows).__name__} cannot be drawn")
+
+
+def _aggregate(frame: Any, spec: ChartSpec) -> tuple[Any, list[str]]:
+    """Apply the declared aggregates and describe them for the integrity line."""
+    labels: list[str] = []
+    x_ref = spec.encoding.get(Channel.X)
+    y_ref = spec.encoding.get(Channel.Y)
+    if x_ref is None or y_ref is None or y_ref.aggregate is None:
+        return frame, labels
+    function = AGGREGATE_FUNCTIONS[y_ref.aggregate]
+    if function in ("p01", "p05", "p95", "p99"):
+        quantile = int(function[1:]) / 100.0
+        grouped = frame.groupby(x_ref.field, sort=False)[y_ref.field].quantile(quantile)
+    else:
+        grouped = frame.groupby(x_ref.field, sort=False)[y_ref.field].agg(function)
+    aggregated = grouped.reset_index()
+    labels.append(f"{y_ref.aggregate.value}({y_ref.field})")
+    return aggregated, labels
+
+
+#: The marks drawn by :mod:`omni.viz.marks_extra`, mapped to the name of the
+#: function that draws each one. The names, not the functions, because that module
+#: raises this module's error and importing it here would be a cycle. A mark
+#: cannot be listed as supported without an entry here.
+EXTRA_MARK_DRAWERS: dict[MarkType, str] = {
+    MarkType.TREEMAP: "draw_treemap",
+    MarkType.SUNBURST: "draw_sunburst",
+    MarkType.SANKEY: "draw_sankey",
+    MarkType.NETWORK: "draw_network",
+    MarkType.MAP: "draw_map",
+    MarkType.RADAR: "draw_radar",
+    MarkType.CALENDAR_HEATMAP: "draw_calendar_heatmap",
+    MarkType.BULLET: "draw_bullet",
+}
+
+#: Marks whose x axis is a list of categories drawn one per mark, and therefore
+#: the marks a category cap protects. A histogram bins numbers and a heatmap is a
+#: grid, so neither is capped.
+CAPPED_MARKS: tuple[MarkType, ...] = (
+    MarkType.COLUMN,
+    MarkType.BAR,
+    MarkType.LINE,
+    MarkType.AREA,
+    MarkType.POINT,
+    MarkType.PARETO,
+)
+
+MAX_TICK_LABELS = 14
+
+
+def _thin_labels(labels: list[str], limit: int = MAX_TICK_LABELS) -> list[str]:
+    """Keep every k-th label when there are too many to read side by side.
+
+    Every bar stays; only the text thins, so the picture keeps all its data and
+    the axis stays legible.
+    """
+    if len(labels) <= limit:
+        return labels
+    stride = -(-len(labels) // limit)
+    return [label if index % stride == 0 else "" for index, label in enumerate(labels)]
+
+
+def _tick_text(values: Sequence[Any], *, numeric: bool) -> list[str]:
+    """Axis labels: numbers stay Latin and grouped, text is shaped."""
+    if numeric:
+        return [format_number(float(value), places=0) for value in values]
+    return [shape(str(value)) for value in values]
+
+
+VALUE_AXIS_MARKS: frozenset[MarkType] = frozenset(
+    {
+        MarkType.COLUMN,
+        MarkType.BAR,
+        MarkType.LINE,
+        MarkType.AREA,
+        MarkType.POINT,
+        MarkType.HISTOGRAM,
+        MarkType.CONTROL_CHART,
+        MarkType.WATERFALL,
+        MarkType.PARETO,
+        MarkType.BOX,
+        MarkType.VIOLIN,
+        MarkType.CANDLESTICK,
+        MarkType.GANTT,
+        MarkType.HEATMAP,
+    }
+)
+
+
+def _channel_axes(spec: ChartSpec) -> tuple[Channel, Channel]:
+    """Which channel rides the horizontal axis, and which the vertical one.
+
+    A horizontal bar carries its categories on the vertical axis, so the value
+    channel is the horizontal one there and the titles must follow.
+    """
+    if spec.mark is MarkType.BAR:
+        return Channel.Y, Channel.X
+    return Channel.X, Channel.Y
+
+
+def _style_axis(
+    axes: Axes,
+    spec: ChartSpec,
+    font: FontProperties | None,
+    style: ChartStyle | None = None,
+) -> dict[str, str]:
+    """Direction, gridlines, spines and axis titles; returns the titles applied."""
+    theme = spec.theme
+    if style is not None:
+        background: str = style.background or "none"
+        foreground = style.foreground
+    else:
+        background = "#101418" if theme.dark_mode else "#FFFFFF"
+        foreground = "#E8EAED" if theme.dark_mode else "#1A1A1A"
+    axes.set_facecolor(background)
+    axes.figure.set_facecolor(background)
+    for spine in ("top", "right"):
+        axes.spines[spine].set_visible(False)
+    for spine in ("left", "bottom"):
+        axes.spines[spine].set_color(foreground)
+    axes.tick_params(colors=foreground, labelsize=10)
+    if theme.direction == "rtl":
+        axes.yaxis.tick_right()
+        axes.yaxis.set_label_position("right")
+        if spec.mark in VALUE_AXIS_MARKS:
+            # in RTL the value axis stands where the reader starts, beside the ticks
+            axes.spines["left"].set_visible(False)
+            axes.spines["right"].set_visible(True)
+            axes.spines["right"].set_color(foreground)
+    x_channel, y_channel = _channel_axes(spec)
+    titles = {
+        axis.channel: axis.title_ar if theme.direction == "rtl" else axis.title_en
+        for axis in spec.axes
+    }
+    applied: dict[str, str] = {}
+    x_title = titles.get(x_channel, "")
+    if x_title:
+        axes.set_xlabel(
+            shape(x_title, direction=theme.direction),
+            color=foreground,
+            fontproperties=font,
+            fontsize=10,
+        )
+        applied["x"] = x_title
+    y_title = titles.get(y_channel, "")
+    if y_title:
+        text = shape(y_title, direction=theme.direction)
+        if theme.direction == "rtl":
+            # a rotated Arabic y title reads sideways; in RTL it sits above the axis
+            axes.text(
+                1.0,
+                1.02,
+                text,
+                transform=axes.transAxes,
+                ha="right",
+                va="bottom",
+                color=foreground,
+                fontproperties=font,
+                fontsize=10,
+            )
+        else:
+            axes.set_ylabel(text, color=foreground, fontproperties=font, fontsize=10)
+        applied["y"] = y_title
+    if any(axis.gridlines for axis in spec.axes):
+        axes.grid(True, color=foreground, alpha=0.12, linewidth=0.6)
+        axes.set_axisbelow(True)
+    return applied
+
+
+def _draw_column_like(
+    axes: Axes, x: Sequence[Any], y: Sequence[float], colors: Sequence[str], spec: ChartSpec
+) -> int:
+    """Bars whose length encodes the value, always from a zero baseline."""
+    positions = np.arange(len(x))
+    drawn = 0
+    for index, (position, value) in enumerate(zip(positions, y, strict=True)):
+        colour = colors[index % len(colors)]
+        axes.bar(
+            position,
+            value,
+            width=0.62,
+            color=colour,
+            edgecolor="#1A1A1A" if check_contrast(spec.theme.palette_id) else None,
+            linewidth=0.8,
+        )
+        drawn += 1
+    axes.set_xticks(positions)
+    axes.set_xticklabels(
+        _thin_labels(_tick_text(x, numeric=False)), fontproperties=_arabic_font(), fontsize=9
+    )
+    axes.axhline(0.0, color="#1A1A1A", linewidth=0.8)
+    return drawn
+
+
+def _draw_line(
+    axes: Axes,
+    x: Sequence[Any],
+    y: Sequence[float],
+    colours: Sequence[str],
+    spec: ChartSpec,
+    *,
+    fill: bool,
+) -> int:
+    """A series over an ordered axis; the marker edge follows the theme."""
+    edge = "#E8EAED" if spec.theme.dark_mode else "#1A1A1A"
+    positions = np.arange(len(x))
+    colour = colours[0]
+    style = "-"
+    axes.plot(
+        positions,
+        y,
+        color=colour,
+        linestyle=style,
+        linewidth=1.8,
+        marker="o",
+        markersize=3.2,
+        markeredgecolor=edge,
+    )
+    if fill:
+        axes.fill_between(positions, y, color=colour, alpha=0.22)
+    axes.set_xticks(positions)
+    axes.set_xticklabels(
+        _thin_labels(_tick_text(x, numeric=False)), fontproperties=_arabic_font(), fontsize=9
+    )
+    return len(y)
+
+
+def _draw_control_chart(
+    axes: Axes, x: Sequence[Any], y: Sequence[float], colours: Sequence[str], spec: ChartSpec
+) -> int:
+    """Points with a centre line and 3-sigma limits, each labelled on the chart."""
+    drawn = _draw_line(axes, x, y, colours, spec, fill=False)
+    mean = float(np.mean(y))
+    sigma = float(np.std(y, ddof=1)) if len(y) > 1 else 0.0
+    upper, lower = mean + 3 * sigma, mean - 3 * sigma
+    font = _arabic_font()
+    # sigma is the statistical symbol, not a Latin o
+    limits = ((mean, "المتوسط"), (upper, "حد أعلى 3σ"), (lower, "حد أدنى 3σ"))  # noqa: RUF001
+    for value, label in limits:
+        axes.axhline(
+            value,
+            color=colours[1 % len(colours)] if label != "المتوسط" else "#1A1A1A",
+            linewidth=1.0,
+            linestyle="--",
+        )
+        axes.annotate(
+            shape(label),
+            xy=(0.995, value),
+            xycoords=("axes fraction", "data"),
+            ha="right",
+            va="bottom",
+            fontsize=8,
+            fontproperties=font,
+            color="#1A1A1A",
+        )
+    return drawn
+
+
+def _draw_waterfall(
+    axes: Axes,
+    x: Sequence[Any],
+    y: Sequence[float],
+    colours: Sequence[str],
+    spec: ChartSpec,
+) -> int:
+    """Bars that accumulate, so each step shows what it added or took away."""
+    running = 0.0
+    gain = colours[0]
+    loss = "#D55E00" if not spec.theme.dark_mode else "#F0A050"
+    for position, value in enumerate(y):
+        colour = gain if value >= 0 else loss
+        axes.bar(
+            position,
+            value,
+            bottom=running,
+            width=0.62,
+            color=colour,
+            linewidth=0.6,
+            edgecolor="#1A1A1A",
+        )
+        running += value
+    axes.set_xticks(np.arange(len(x)))
+    axes.set_xticklabels(
+        _thin_labels(_tick_text(x, numeric=False)), fontproperties=_arabic_font(), fontsize=9
+    )
+    axes.axhline(0.0, color="#1A1A1A", linewidth=0.8)
+    return len(y)
+
+
+def _draw_pareto(
+    axes: Axes, x: Sequence[Any], y: Sequence[float], colours: Sequence[str], _spec: ChartSpec
+) -> int:
+    """Sorted bars plus the cumulative share, the two halves of a Pareto read."""
+    order = np.argsort(np.asarray(y, dtype=float))[::-1]
+    values = np.asarray(y, dtype=float)[order]
+    labels = [x[index] for index in order]
+    positions = np.arange(len(values))
+    axes.bar(positions, values, color=colours[0], width=0.62, edgecolor="#1A1A1A", linewidth=0.6)
+    axes.set_xticks(positions)
+    axes.set_xticklabels(
+        _tick_text(labels, numeric=False), fontproperties=_arabic_font(), fontsize=9
+    )
+    twin = axes.twinx()
+    total = float(values.sum()) or 1.0
+    cumulative = np.cumsum(values) / total * 100.0
+    twin.plot(
+        positions,
+        cumulative,
+        color=colours[2 % len(colours)],
+        marker="o",
+        markersize=3,
+        linewidth=1.4,
+    )
+    twin.set_ylim(0, 105)
+    twin.tick_params(colors="#1A1A1A", labelsize=8)
+    return len(values)
+
+
+def _draw_heatmap(axes: Axes, frame: Any, spec: ChartSpec) -> int:
+    """A magnitude grid, coloured along a sequential ramp, never a rainbow."""
+    x_field = spec.encoding[Channel.X].field
+    y_field = spec.encoding[Channel.Y].field
+    value_field = spec.encoding[Channel.COLOR].field
+    pivot = frame.pivot_table(index=y_field, columns=x_field, values=value_field, aggfunc="sum")
+    values = pivot.to_numpy(dtype=float)
+    axes.imshow(values, aspect="auto", cmap="Blues")
+    axes.set_xticks(np.arange(len(pivot.columns)))
+    axes.set_xticklabels(
+        _tick_text(list(pivot.columns), numeric=False), fontproperties=_arabic_font(), fontsize=9
+    )
+    axes.set_yticks(np.arange(len(pivot.index)))
+    axes.set_yticklabels(
+        _tick_text(list(pivot.index), numeric=False), fontproperties=_arabic_font(), fontsize=9
+    )
+    return int(values.size)
+
+
+def _draw_box(axes: Axes, frame: Any, spec: ChartSpec, *, violin: bool) -> int:
+    """A distribution per category, so spread is visible and not just the mean."""
+    x_field = spec.encoding[Channel.X].field
+    y_field = spec.encoding[Channel.Y].field
+    groups = [
+        frame.loc[frame[x_field] == key, y_field].to_numpy(dtype=float)
+        for key in frame[x_field].unique()
+    ]
+    positions = np.arange(len(groups))
+    colour = categorical(spec.theme.palette_id, 1)[0]
+    if violin:
+        parts = axes.violinplot(groups, positions=positions, showmedians=True, widths=0.7)
+        for body in cast("list[Any]", parts["bodies"]):
+            body.set_alpha(0.7)
+            body.set_facecolor(colour)
+    else:
+        boxes = axes.boxplot(groups, positions=positions, widths=0.5, patch_artist=True)
+        for patch in boxes["boxes"]:
+            patch.set_facecolor(colour)
+    axes.set_xticks(positions)
+    axes.set_xticklabels(
+        _tick_text(list(frame[x_field].unique()), numeric=False),
+        fontproperties=_arabic_font(),
+        fontsize=9,
+    )
+    return sum(len(group) for group in groups)
+
+
+def _draw_gauge(axes: Axes, value: float, spec: ChartSpec) -> int:
+    """One number against its declared range, with the number printed."""
+    domain = None
+    for scale in spec.scales:
+        if scale.channel.value == "y" and scale.domain is not None:
+            domain = scale.domain
+    low, high = (domain[0], domain[1]) if domain else (0.0, 100.0)
+    if high <= low:
+        raise RenderError("gauge needs an increasing domain")
+    share = min(max((value - low) / (high - low), 0.0), 1.0)
+    axes.set_xlim(0, 1)
+    axes.set_ylim(0, 1)
+    axes.axis("off")
+    axes.barh(0.5, 1.0, height=0.25, color="#E0E0E0", edgecolor="#1A1A1A", linewidth=0.6)
+    axes.barh(
+        0.5,
+        share,
+        height=0.25,
+        color=categorical(spec.theme.palette_id, 1)[0],
+        edgecolor="#1A1A1A",
+        linewidth=0.6,
+    )
+    axes.text(0.5, 0.15, format_number(value, places=2), ha="center", fontsize=16, color="#1A1A1A")
+    return 1
+
+
+def _draw_funnel(
+    axes: Axes, x: Sequence[Any], y: Sequence[float], colours: Sequence[str], _spec: ChartSpec
+) -> int:
+    """Stages that narrow, drawn widest first with the value on each stage."""
+    values = np.asarray(y, dtype=float)
+    positions = np.arange(len(values))
+    for index, value in enumerate(values):
+        width = value / (values.max() or 1.0)
+        axes.barh(
+            index,
+            width,
+            height=0.6,
+            color=colours[index % len(colours)],
+            edgecolor="#1A1A1A",
+            linewidth=0.6,
+        )
+        axes.text(width + 0.02, index, format_number(value, places=0), va="center", fontsize=8)
+    axes.set_yticks(positions)
+    axes.set_yticklabels(
+        _thin_labels(_tick_text(x, numeric=False)), fontproperties=_arabic_font(), fontsize=9
+    )
+    axes.invert_yaxis()
+    return len(values)
+
+
+def _draw_candlestick(axes: Axes, frame: Any, spec: ChartSpec) -> int:
+    """Open, high, low, close per period, from the four declared columns."""
+    x_field = spec.encoding[Channel.X].field
+    y_field = spec.encoding[Channel.Y].field
+    detail = spec.encoding.get(Channel.DETAIL)
+    if detail is None:
+        raise RenderError("candlestick needs a detail column holding open/high/low/close")
+    rows = frame[y_field].tolist()
+    if not isinstance(rows[0], (list, tuple)) or len(rows[0]) != OHLC_COLUMNS:
+        raise RenderError(
+            "candlestick detail must be four columns per row (open, high, low, close)"
+        )
+    for index, (opened, high, low, closed) in enumerate(rows):
+        colour = "#009E73" if closed >= opened else "#D55E00"
+        axes.vlines(index, low, high, color="#1A1A1A", linewidth=0.8)
+        axes.bar(
+            index,
+            abs(closed - opened) or 0.001,
+            bottom=min(opened, closed),
+            width=0.5,
+            color=colour,
+        )
+    axes.set_xticks(np.arange(len(rows)))
+    axes.set_xticklabels(
+        _tick_text(frame[x_field].tolist(), numeric=False),
+        fontproperties=_arabic_font(),
+        fontsize=9,
+    )
+    return len(rows)
+
+
+def _draw_gantt(axes: Axes, frame: Any, spec: ChartSpec) -> int:
+    """Tasks as spans: start on x, duration as width."""
+    x_field = spec.encoding[Channel.X].field
+    y_field = spec.encoding[Channel.Y].field
+    starts = frame[x_field].tolist()
+    durations = frame[y_field].tolist()
+    for index, (start, duration) in enumerate(zip(starts, durations, strict=True)):
+        axes.barh(
+            index,
+            float(duration),
+            left=float(start),
+            height=0.5,
+            color=categorical(spec.theme.palette_id, 1)[0],
+        )
+    axes.set_yticks(np.arange(len(starts)))
+    axes.set_yticklabels(
+        [shape(str(value)) for value in starts], fontproperties=_arabic_font(), fontsize=8
+    )
+    return len(starts)
+
+
+def _draw_pie(
+    axes: Axes,
+    labels: Sequence[str],
+    values: Sequence[float],
+    colours: Sequence[str],
+    spec: ChartSpec,
+    *,
+    donut: bool,
+) -> int:
+    """Draw slices of one whole, with a legend and the total in the middle."""
+    font = _arabic_font()
+    theme = spec.theme
+    ink = "#E8EAED" if theme.dark_mode else "#16202C"
+    wedges, _texts = axes.pie(
+        [float(value) for value in values],
+        colors=[colours[index % len(colours)] for index in range(len(values))],
+        startangle=90,
+        counterclock=theme.direction == "ltr",
+        wedgeprops={"width": 0.42, "linewidth": 1.2, "edgecolor": "none"} if donut else None,
+    )
+    if donut:
+        total = sum(float(value) for value in values)
+        axes.text(
+            0,
+            0,
+            f"{round(total):,}",
+            ha="center",
+            va="center",
+            fontproperties=font,
+            fontsize=13,
+            color=ink,
+            fontweight="bold",
+        )
+        axes.text(
+            0,
+            -0.16,
+            shape("إجمالي المصروفات", direction=theme.direction),
+            ha="center",
+            va="center",
+            fontproperties=font,
+            fontsize=8,
+            color=ink,
+        )
+    axes.legend(
+        wedges,
+        [shape(str(label), direction=theme.direction) for label in labels],
+        loc="center left",
+        bbox_to_anchor=(1.0, 0.5),
+        frameon=False,
+        prop=font,
+        fontsize=8,
+        labelcolor=ink,
+    )
+    axes.set_aspect("equal")
+    # A pie has no axes: leaving them on drew stray value ticks beside the legend.
+    axes.set_axis_off()
+    return len(wedges)
+
+
+def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
+    spec: ChartSpec,
+    rows: Any,
+    path: str | Path,
+    *,
+    fmt: str = "png",
+    size: tuple[float, float] = (9.0, 5.0),
+    dpi: int = 144,
+    strict: bool = True,
+    style: ChartStyle | None = None,
+) -> RenderResult:
+    """Draw one chart and write it to ``path``.
+
+    ``strict`` refuses a chart that fails an error-level lint rule; with it off
+    the same findings come back as warnings, which is only useful for inspecting
+    a deliberately bad chart. ``style`` paints the chart from the design tokens
+    instead of the renderer's own defaults.
+    """
+    if spec.mark not in SUPPORTED_MARKS:
+        reason = UNSUPPORTED_REASON.get(spec.mark, "no renderer")
+        raise RenderError(f"mark {spec.mark.value!r} cannot be drawn: {reason}")
+    frame = _frame(rows)
+    values = frame[spec.encoding[Channel.Y].field].tolist() if Channel.Y in spec.encoding else None
+    numeric_values = (
+        [float(value) for value in values]
+        if values and all(isinstance(v, (int, float)) for v in values)
+        else None
+    )
+    issues = assert_clean(spec, values=numeric_values) if strict else ()
+    warnings = tuple(issues)
+
+    frame, aggregation_labels = _aggregate(frame, spec)
+    cap = CategoryCap(drawn=len(frame), total_categories=len(frame))
+    if spec.mark in CAPPED_MARKS and Channel.X in spec.encoding and Channel.Y in spec.encoding:
+        frame, cap = cap_categories(
+            frame,
+            spec.encoding[Channel.X].field,
+            spec.encoding[Channel.Y].field,
+        )
+        if cap.applied:
+            aggregation_labels.append(f"top {cap.limit} + {OTHER_LABEL}")
+    font = _arabic_font()
+    figure: Figure
+    figure, axes = plt.subplots(figsize=size, dpi=dpi)
+    try:
+        axis_titles = _style_axis(axes, spec, font, style)
+
+        colours = (
+            style.colours
+            if style is not None and style.colours
+            else categorical(spec.theme.palette_id, 8)
+        )
+        if Channel.COLOR not in spec.encoding:
+            # one measure, one colour: a rainbow of bars encodes nothing
+            colours = (colours[0],)
+        theme = spec.theme
+        title = spec.title_ar if theme.direction == "rtl" else spec.title_en
+        if style is None or style.show_title:
+            figure.suptitle(
+                shape(title, direction=theme.direction),
+                fontproperties=font,
+                fontsize=13,
+                color="#1A1A1A" if not theme.dark_mode else "#E8EAED",
+            )
+
+        drawn = 0
+        drawn_values: list[float] = []
+        category_labels: list[str] = []
+        if spec.mark in (MarkType.COLUMN,):
+            x = frame[spec.encoding[Channel.X].field].tolist()
+            y = frame[spec.encoding[Channel.Y].field].astype(float).tolist()
+            drawn = _draw_column_like(axes, x, y, colours, spec)
+            drawn_values = [float(value) for value in y]
+            category_labels = [str(value) for value in x]
+        elif spec.mark in (MarkType.PIE, MarkType.DONUT):
+            slices = frame[spec.encoding[Channel.COLOR].field].astype(str).tolist()
+            weights = frame[spec.encoding[Channel.SIZE].field].astype(float).tolist()
+            drawn = _draw_pie(
+                axes,
+                slices,
+                weights,
+                categorical(spec.theme.palette_id, len(slices)),
+                spec,
+                donut=spec.mark is MarkType.DONUT,
+            )
+            category_labels = [str(value) for value in slices]
+            drawn_values = [float(value) for value in weights]
+        elif spec.mark is MarkType.BAR:
+            x = frame[spec.encoding[Channel.X].field].tolist()
+            y = frame[spec.encoding[Channel.Y].field].astype(float).tolist()
+            positions = np.arange(len(y))
+            axes.barh(positions, y, color=colours[0], edgecolor="#1A1A1A", linewidth=0.6)
+            axes.set_yticks(positions)
+            axes.set_yticklabels(
+                _thin_labels([shape(str(value)) for value in x]), fontproperties=font, fontsize=9
+            )
+            axes.invert_yaxis()
+            drawn = len(y)
+            drawn_values = [float(value) for value in y]
+            category_labels = [str(value) for value in x]
+        elif spec.mark in (MarkType.LINE, MarkType.AREA):
+            x = frame[spec.encoding[Channel.X].field].tolist()
+            y = frame[spec.encoding[Channel.Y].field].astype(float).tolist()
+            drawn = _draw_line(axes, x, y, colours, spec, fill=spec.mark is MarkType.AREA)
+            drawn_values = [float(value) for value in y]
+            category_labels = [str(value) for value in x]
+        elif spec.mark is MarkType.POINT:
+            x = frame[spec.encoding[Channel.X].field].tolist()
+            y = frame[spec.encoding[Channel.Y].field].astype(float).to_numpy()
+            axes.scatter(
+                np.arange(len(y)), y, color=colours[0], s=18, edgecolor="#1A1A1A", linewidth=0.4
+            )
+            axes.set_xticks(np.arange(len(x)))
+            axes.set_xticklabels(
+                _thin_labels([shape(str(value)) for value in x]), fontproperties=font, fontsize=9
+            )
+            drawn = len(y)
+            drawn_values = [float(value) for value in y]
+            category_labels = [str(value) for value in x]
+        elif spec.mark is MarkType.TICK:
+            x = frame[spec.encoding[Channel.X].field].astype(float).to_numpy()
+            axes.vlines(x, 0, 1, color=colours[0], linewidth=0.9)
+            drawn = len(x)
+        elif spec.mark is MarkType.HISTOGRAM:
+            x = frame[spec.encoding[Channel.X].field].astype(float).to_numpy()
+            axes.hist(
+                x,
+                bins=min(40, max(5, len(x) // 10 or 5)),
+                color=colours[0],
+                edgecolor="#1A1A1A",
+                linewidth=0.4,
+            )
+            drawn = len(x)
+        elif spec.mark is MarkType.HEATMAP:
+            drawn = _draw_heatmap(axes, frame, spec)
+        elif spec.mark is MarkType.CONTROL_CHART:
+            x = frame[spec.encoding[Channel.X].field].tolist()
+            y = frame[spec.encoding[Channel.Y].field].astype(float).tolist()
+            drawn = _draw_control_chart(axes, x, y, colours, spec)
+        elif spec.mark is MarkType.WATERFALL:
+            x = frame[spec.encoding[Channel.X].field].tolist()
+            y = frame[spec.encoding[Channel.Y].field].astype(float).tolist()
+            drawn = _draw_waterfall(axes, x, y, colours, spec)
+        elif spec.mark is MarkType.PARETO:
+            x = frame[spec.encoding[Channel.X].field].tolist()
+            y = frame[spec.encoding[Channel.Y].field].astype(float).tolist()
+            drawn = _draw_pareto(axes, x, y, colours, spec)
+        elif spec.mark in (MarkType.BOX, MarkType.VIOLIN):
+            drawn = _draw_box(axes, frame, spec, violin=spec.mark is MarkType.VIOLIN)
+        elif spec.mark is MarkType.GAUGE:
+            drawn = _draw_gauge(axes, float(frame[spec.encoding[Channel.Y].field].iloc[0]), spec)
+        elif spec.mark is MarkType.FUNNEL:
+            x = frame[spec.encoding[Channel.X].field].tolist()
+            y = frame[spec.encoding[Channel.Y].field].astype(float).tolist()
+            drawn = _draw_funnel(axes, x, y, colours, spec)
+        elif spec.mark is MarkType.CANDLESTICK:
+            drawn = _draw_candlestick(axes, frame, spec)
+        elif spec.mark is MarkType.GANTT:
+            drawn = _draw_gantt(axes, frame, spec)
+        elif spec.mark in EXTRA_MARK_DRAWERS:
+            # Imported here rather than at module scope: marks_extra raises the
+            # renderer's own error, so a module-level import would be a cycle.
+            from omni.viz import marks_extra  # noqa: PLC0415
+
+            drawer = getattr(marks_extra, EXTRA_MARK_DRAWERS[spec.mark])
+            drawn, drawn_values, category_labels = drawer(axes, frame, spec, colours)
+        elif spec.mark is MarkType.SMALL_MULTIPLES:
+            raise RenderError(
+                "small multiples needs a panel grid; draw one chart per panel and compose them"
+            )
+
+        x_inverted = False
+        if theme.direction == "rtl" and spec.mark in (
+            MarkType.COLUMN,
+            MarkType.BAR,
+            MarkType.LINE,
+            MarkType.AREA,
+            MarkType.POINT,
+            MarkType.WATERFALL,
+            MarkType.PARETO,
+        ):
+            # RTL reads from the right: the first category sits there, and a horizontal
+            # bar's zero baseline sits next to the category labels it belongs to
+            axes.invert_xaxis()
+            x_inverted = True
+
+        if style is not None and style.grouped_numbers:
+            value_axis = axes.xaxis if spec.mark is MarkType.BAR else axes.yaxis
+            value_axis.set_major_formatter(FuncFormatter(thousands))
+            # Grouped labels are wider than bare numbers, so the axis needs
+            # fewer of them; without this they overlap into one grey smear.
+            value_axis.set_major_locator(MaxNLocator(nbins=4))
+        _arabic_period_ticks(axes)
+        integrity = integrity_label(spec.integrity, lang="ar" if theme.direction == "rtl" else "en")
+        caption_parts = [f"مصدر البيانات: {spec.provenance_node_id}"]
+        if aggregation_labels:
+            caption_parts.append(", ".join(aggregation_labels))
+        if integrity:
+            caption_parts.append(integrity)
+            _draw_integrity_notice(
+                axes,
+                integrity,
+                foreground="#E8EAED" if theme.dark_mode else "#1A1A1A",
+                background="#101418" if theme.dark_mode else "#FFFFFF",
+                side="left" if theme.direction == "rtl" else "right",
+            )
+        if style is None or style.show_caption:
+            figure.text(
+                0.01,
+                0.015,
+                shape(" • ".join(caption_parts), direction="ltr"),
+                fontsize=7,
+                color="#4A4A4A" if not theme.dark_mode else "#B0B0B0",
+                ha="left",
+                fontproperties=_arabic_font(),
+            )
+        rect = (0, 0.04, 1, 0.95) if style is None or style.show_caption else (0, 0, 1, 1)
+        figure.tight_layout(rect=rect)
+
+        boxes: list[tuple[str, tuple[float, float, float, float]]] = []
+        if spec.mark in (MarkType.LINE, MarkType.AREA, MarkType.POINT) and drawn_values:
+            # A line or a point has no bar to outline, so the box marks the vertex.
+            figure_height = figure.bbox.height
+            for index, value in enumerate(drawn_values):
+                x_px, y_px = axes.transData.transform((index, value))
+                y_px = figure_height - y_px
+                boxes.append(
+                    (
+                        category_labels[index] if index < len(category_labels) else "",
+                        (
+                            round(float(x_px) - 7.0, 2),
+                            round(float(y_px) - 7.0, 2),
+                            round(float(x_px) + 7.0, 2),
+                            round(float(y_px) + 7.0, 2),
+                        ),
+                    )
+                )
+        elif spec.mark in (MarkType.COLUMN, MarkType.BAR) and axes.patches:
+            renderer = cast(Any, figure.canvas).get_renderer()
+            figure_height = figure.bbox.height
+            for index, patch in enumerate(axes.patches):
+                extent = patch.get_window_extent(renderer)
+                label = category_labels[index] if index < len(category_labels) else ""
+                boxes.append(
+                    (
+                        label,
+                        (
+                            round(float(extent.x0), 2),
+                            round(float(figure_height - extent.y1), 2),
+                            round(float(extent.x1), 2),
+                            round(float(figure_height - extent.y0), 2),
+                        ),
+                    )
+                )
+
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        face = figure.get_facecolor()
+        if style is not None and style.background is None:
+            face = "none"
+        save_kwargs: dict[str, Any] = {"dpi": dpi, "facecolor": face}
+        if fmt in ("png",):
+            save_kwargs["metadata"] = {"Software": "OmniAnalyzer"}
+        figure.savefig(target, format=fmt, **save_kwargs)
+        plt.close(figure)
+        width_px = round(size[0] * dpi)
+        height_px = round(size[1] * dpi)
+        return RenderResult(
+            path=target,
+            fmt=fmt,
+            width_px=width_px,
+            height_px=height_px,
+            marks_drawn=drawn,
+            warnings=warnings,
+            values=tuple(drawn_values),
+            direction=theme.direction,
+            x_inverted=x_inverted,
+            integrity_text=" • ".join(caption_parts),
+            tick_labels=tuple(label.get_text() for label in axes.get_xticklabels()),
+            value_axis_side="right"
+            if theme.direction == "rtl" and spec.mark in VALUE_AXIS_MARKS
+            else "left",
+            axis_titles=tuple(sorted(axis_titles.items())),
+            boxes=tuple(boxes),
+            aggregation=cap,
+        )
+    finally:
+        # A render that raises before its savefig must not leave the figure
+        # registered with pyplot for the life of the process.
+        plt.close(figure)

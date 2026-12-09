@@ -1,0 +1,265 @@
+/* =========================================================================
+   OmniAnalyzer 2.0.3 — حزمة الضرائب — مصر — داكن · DARK
+   Generated from tokens.final.json (no hand edits). Regenerate: qss_gen.py
+   Load:  app.setStyleSheet(open("tax-dark.qss").read())
+   Fonts: Cairo (Arabic) + Inter (Latin) must be installed app-side.
+   ========================================================================= */
+/* tokens used (from tokens.final.json / dark) ----------
+   --bg: #0B1018
+   --canvas: #101823
+   --panel: #141C28
+   --row-alt: #121A25
+   --sel: #1B2A3B
+   --navy: #0F2C49
+   --navy2: #081A2C
+   --line: #24303F
+   --line2: #1C2734
+   --grid: #22303F
+   --text: #E6EDF6
+   --muted: #A7B6C8
+   --faint: #8296AC
+   --blue: #4FA3D1
+   --blue-l: #5FB0DC
+   --blue-d: #2E8FC4
+   --on-blue: #07131F
+   --teal: #2DD4BF
+   --ok: #4ADE80
+   --warn: #F5A524
+   --bad: #F26D6D
+   --hdr: #1A2432
+   --hdr-h: #202C3B
+   --pin: #1A2432
+   --pin-h: #22303F
+   --tot: #1E2A39
+   --r-card: 10px
+   --r-btn: 8px
+   --r-in: 6px
+   --sh-card: 0 1px 2px rgba(0,0,0,.35), 0 8px 22px rgba(0,0,0,.30)
+   --sh-pop: 0 12px 30px rgba(0,0,0,.55)
+   --sh-accent: 0 6px 20px rgba(79,163,209,.26)
+   --grad-primary: linear-gradient(150deg,#5FB0DC,#2E8FC4)
+   --grad-side: linear-gradient(180deg,#0F2C49,#081A2C)
+   --grad-bar: linear-gradient(90deg,#2E8FC4,#5FB0DC)
+   --grad-step: linear-gradient(90deg,#14B8A6,#2DD4BF)
+   --focus: 0 0 0 3px rgba(79,163,209,.28)
+   --hover: rgba(255,255,255,.05)
+   --press: rgba(255,255,255,.10)
+   --dis-bg: #161F2B
+   --dis-text: #5E7189
+   --dis-line: #24303F
+   --chart-1: #4FA3D1
+   --chart-2: #4ADE80
+   --chart-3: #F5A524
+   --chart-4: #F26D6D
+   --chart-5: #8AA4FF
+   --titlebar: #07192B
+   --on-titlebar: #BFD0E2
+   --on-titlebar-f: #93A8BE
+   --side-top: #0F2C49
+   --side-bot: #081A2C
+   --side-mid: #0B2136
+   --side-text: #C3D3E4
+   --side-link: #BCCDDF
+   --side-muted: #8FA6BC
+   --side-tree: #AFC2D6
+   --side-icon: #3A5673
+   --side-avatar: #8FF3E6
+   --brand: #E0A32B
+   --step-start: #14B8A6
+*/
+
+/* ---------- base ---------- */
+QWidget {
+    background: transparent;
+    color: #E6EDF6;
+    font-family: "Cairo", "Inter", "Segoe UI", sans-serif;
+    font-size: 10.5px;
+}
+QMainWindow, QDialog, QWizard, QWizardPage { background: #101823; }
+QWidget#Canvas, QScrollArea#Canvas, QStackedWidget#Canvas { background: #101823; }
+QWidget#Surface, QFrame#Surface { background: #141C28; }
+
+/* titlebar */
+QWidget#TitleBar { background: #07192B; border: 0; }
+QWidget#TitleBar QLabel { color: #BFD0E2; font-size: 9.5px; background: transparent; }
+QWidget#TitleBar QLabel#AppTitle { font-weight: 700; }
+QWidget#TitleBar QPushButton#WinBtn {
+    background: transparent; border: 0; color: #BFD0E2;
+    min-width: 22px; max-width: 22px; min-height: 18px; max-height: 18px;
+}
+QWidget#TitleBar QPushButton#WinBtn:hover { background: rgba(255,255,255,0.14); }
+QWidget#TitleBar QPushButton#WinBtn[close="true"]:hover { background: #AC2B25; }
+
+
+/* sidebar rail — vertical gradient in BOTH themes (mock: #0F2C49 -> #0A2038 / #081A2C) */
+QWidget#Sidebar, QFrame#Sidebar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0F2C49, stop:1 #081A2C);
+    border-left: 1px solid rgba(0,0,0,0.25);
+}
+QWidget#Sidebar QLabel, QFrame#Sidebar QLabel { color: #C3D3E4; background: transparent; }
+QWidget#Sidebar QLabel[role="brand-sub"], QLabel#SidebarGroup { color: #8FA6BC; font-size: 7.5px; }
+QLabel#SidebarGroup { font-weight: 800; letter-spacing: 0.3px; }
+QPushButton#NavLink, QWidget#Sidebar QPushButton[kind="nav"] {
+    background: transparent; border: 0; border-radius: 6px;
+    color: #BCCDDF; font-size: 10px; text-align: right; padding: 5px 8px;
+}
+QPushButton#NavLink:hover { background: rgba(255,255,255,0.07); }
+QPushButton#NavLink:checked {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(45,212,191,0.20), stop:1 rgba(45,212,191,0.02));
+    color: #FFFFFF; font-weight: 800; border-right: 2px solid #2DD4BF;
+}
+QLabel#SidebarBadge { background: rgba(255,255,255,0.12); border-radius: 9px; color: #BFD0E2; font-size: 7.5px; padding: 0 5px; }
+QLabel#BrandMark { color: #E0A32B; }
+QLabel#SidebarAvatar { color: #8FF3E6; }
+QLabel#SidebarIconMuted { color: #3A5673; }
+
+/* breadcrumbs / ribbon */
+QWidget#Breadcrumbs { background: #141C28; border-bottom: 1px solid #24303F; }
+QWidget#Breadcrumbs QLabel { color: #8296AC; font-size: 9.5px; }
+QWidget#Breadcrumbs QLabel#Current { color: #E6EDF6; font-weight: 700; }
+QWidget#Ribbon { background: #141C28; border-bottom: 1px solid #24303F; }
+QWidget#Ribbon QLabel { color: #A7B6C8; font-size: 9.5px; }
+QWidget#Ribbon QLabel#RibbonTitle { color: #E6EDF6; font-weight: 800; }
+
+/* cards */
+QFrame#Card, QFrame[card="true"] {
+    background: #141C28; border: 1px solid #24303F; border-radius: 11px;
+}
+QFrame#Card > QWidget { background: transparent; }
+QLabel#CardTitle { font-size: 11px; font-weight: 800; color: #E6EDF6; }
+QLabel#CardSub   { font-size: 8.5px; color: #8296AC; }
+
+/* buttons */
+QPushButton {
+    background: #141C28; border: 1px solid #24303F; border-radius: 8px;
+    color: #E6EDF6; padding: 4px 12px; font-size: 10px;
+}
+QPushButton:hover  { background: #1B2A3B; border-color: #4FA3D1; }
+QPushButton:pressed { background: #202C3B; }
+QPushButton:disabled { background: #161F2B; color: #5E7189; border-color: #24303F; }
+QPushButton:focus { border: 1px solid #4FA3D1; }
+QPushButton[kind="primary"] {
+    background: #4FA3D1; border: 1px solid #4FA3D1; color: #07131F; font-weight: 800;
+}
+QPushButton[kind="primary"]:hover { background: #5FB0DC; border-color: #5FB0DC; }
+QPushButton[kind="primary"]:pressed { background: #2E8FC4; }
+QPushButton[kind="ghost"] { background: transparent; border: 1px solid transparent; color: #A7B6C8; }
+QPushButton[kind="ghost"]:hover { background: #1B2A3B; color: #4FA3D1; }
+QPushButton[kind="danger"] { color: #F26D6D; border-color: #F26D6D; }
+
+/* inputs */
+QLineEdit, QSpinBox, QDoubleSpinBox, QDateEdit, QComboBox, QTextEdit {
+    background: #141C28; border: 1px solid #24303F; border-radius: 7px;
+    padding: 3px 8px; selection-background-color: #1B2A3B; selection-color: #E6EDF6;
+    min-height: 20px;
+}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus,
+QComboBox:focus, QTextEdit:focus { border: 1px solid #4FA3D1; }
+QLineEdit:disabled, QComboBox:disabled { background: #161F2B; color: #5E7189; }
+QComboBox::drop-down { border: 0; width: 18px; }
+QComboBox QAbstractItemView {
+    background: #141C28; border: 1px solid #24303F; selection-background-color: #1B2A3B;
+    selection-color: #E6EDF6;
+}
+
+/* check / radio */
+QCheckBox, QRadioButton { spacing: 6px; color: #E6EDF6; }
+QCheckBox::indicator, QRadioButton::indicator { width: 13px; height: 13px; }
+QCheckBox::indicator { border: 1px solid #24303F; border-radius: 3px; background: #141C28; }
+QCheckBox::indicator:checked { background: #4FA3D1; border-color: #4FA3D1; }
+QCheckBox::indicator:disabled { background: #161F2B; border-color: #24303F; }
+QRadioButton::indicator { border: 1px solid #24303F; border-radius: 7px; background: #141C28; }
+QRadioButton::indicator:checked { border: 4px solid #4FA3D1; background: #141C28; }
+
+/* tables */
+QTableView, QTreeView, QListView {
+    background: #141C28; alternate-background-color: #121A25;
+    border: 1px solid #24303F; border-radius: 9px;
+    gridline-color: #22303F; selection-background-color: #1B2A3B; selection-color: #E6EDF6;
+}
+QTableView::item, QTreeView::item { padding: 2px 6px; border: 0; }
+QTableView::item:selected, QTreeView::item:selected { background: #1B2A3B; color: #E6EDF6; }
+QTableView::item[total="true"] { background: #1E2A39; font-weight: 800; }
+QTableView::item[pinned="true"] { background: #1A2432; }
+QHeaderView::section {
+    background: #1A2432; color: #A7B6C8; border: 0; border-bottom: 1px solid #24303F;
+    border-left: 1px solid #1C2734; padding: 4px 8px; font-size: 8.5px; font-weight: 800;
+}
+QHeaderView::section:hover { background: #202C3B; }
+QHeaderView::section[pinned="true"] { background: #22303F; }
+QTableCornerButton::section { background: #1A2432; border: 0; }
+
+/* tabs */
+QTabWidget::pane { border: 0; border-top: 1px solid #24303F; background: #141C28; }
+QTabBar { background: #141C28; }
+QTabBar::tab {
+    background: transparent; color: #A7B6C8; padding: 6px 10px;
+    border: 0; border-bottom: 2px solid transparent; font-size: 10px;
+}
+QTabBar::tab:hover { color: #E6EDF6; }
+QTabBar::tab:selected { color: #4FA3D1; font-weight: 800; border-bottom: 2px solid #4FA3D1; }
+
+/* progress */
+QProgressBar {
+    background: #1C2734; border: 0; border-radius: 2px; max-height: 4px;
+    text-align: center; color: transparent;
+}
+QProgressBar::chunk { background: #4FA3D1; border-radius: 2px; }
+QProgressBar[state="ok"]::chunk   { background: #4ADE80; }
+QProgressBar[state="bad"]::chunk  { background: #F26D6D; }
+QProgressBar[state="warn"]::chunk { background: #F5A524; }
+
+/* scrollbars */
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #24303F; border-radius: 5px; min-height: 28px; }
+QScrollBar::handle:vertical:hover { background: #A7B6C8; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar::handle:horizontal { background: #24303F; border-radius: 5px; min-width: 28px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+/* statusbar / menus / tooltip */
+QStatusBar { background: #101823; border-top: 1px solid #24303F; color: #A7B6C8; font-size: 9.5px; }
+QStatusBar::item { border: 0; }
+QMenuBar { background: #141C28; border-bottom: 1px solid #24303F; }
+QMenuBar::item { padding: 4px 9px; background: transparent; }
+QMenuBar::item:selected { background: #1B2A3B; color: #4FA3D1; }
+QMenu { background: #141C28; border: 1px solid #24303F; padding: 4px; }
+QMenu::item { padding: 4px 18px; border-radius: 6px; }
+QMenu::item:selected { background: #1B2A3B; color: #4FA3D1; }
+QToolTip { background: #141C28; color: #E6EDF6; border: 1px solid #24303F; padding: 3px 6px; }
+
+/* splitter / slider */
+QSplitter::handle { background: #1C2734; }
+QSplitter::handle:hover { background: #4FA3D1; }
+QSlider::groove:horizontal { height: 3px; background: #24303F; border-radius: 2px; }
+QSlider::sub-page:horizontal { background: #4FA3D1; border-radius: 2px; }
+QSlider::handle:horizontal {
+    width: 11px; height: 11px; margin: -4px 0; border-radius: 6px;
+    background: #141C28; border: 2px solid #4FA3D1;
+}
+
+/* badges (set via QLabel.setProperty("badge", ...)) */
+QLabel[badge] { border-radius: 6px; padding: 1px 6px; font-size: 8px; font-weight: 800; }
+QLabel[badge="ok"]   { color: #4ADE80;   background: #161F2B; border: 1px solid #4ADE80; }
+QLabel[badge="bad"]  { color: #F26D6D;  background: #161F2B; border: 1px solid #F26D6D; }
+QLabel[badge="warn"] { color: #F5A524; background: #161F2B; border: 1px solid #F5A524; }
+QLabel[badge="info"] { color: #4FA3D1; background: #1B2A3B;    border: 1px solid #4FA3D1; }
+QLabel[faint="true"] { color: #8296AC; font-size: 8px; }
+QLabel[role="num"] { font-family: "Inter", monospace; }
+/* tabular figures: QFont.setFeature(QFont.Tag("tnum"), 1) app-side (Qt 6.7+) */
+
+/* ---------- tax pack ---------- */
+QTableView#ReconTable::item[diff="true"] { color: #F26D6D; font-weight: 800; }
+QTableView#ReconTable::item[credit="true"] { color: #A7B6C8; }
+QFrame#RuleCard { background: #101823; border: 1px solid #24303F; border-radius: 9px; }
+QLabel#RuleId { font-family: "Inter", monospace; font-size: 9px; font-weight: 800; color: #E6EDF6; }
+QLabel#RuleState { font-size: 7.5px; font-weight: 800; color: #4ADE80; }
+QLabel#RuleKey { font-size: 8.5px; color: #A7B6C8; }
+QLabel#RuleVal { font-size: 8.5px; font-weight: 700; color: #E6EDF6; }
+QFrame#ProfessionalFlag { background: #101823; border: 1px solid #F5A524; border-radius: 9px; }
+QFrame#ProfessionalFlag QLabel { color: #F5A524; font-weight: 800; font-size: 9px; }
+QFrame#DifferenceBreak { background: #101823; border-top: 1px solid #24303F; }
+QLabel#DiffLabel { font-size: 9px; color: #A7B6C8; }
+QLabel#DiffValue { font-size: 9px; font-weight: 800; color: #F26D6D; }
+QFrame#EInvoiceStrip { background: #141C28; border: 1px solid #24303F; border-radius: 11px; }

@@ -1,0 +1,174 @@
+"""The exporters: live formulas, right-to-left layout, and a real PDF."""
+
+from __future__ import annotations
+
+import shutil
+from decimal import Decimal
+from pathlib import Path
+
+import pymupdf
+import pytest
+from docx import Document
+from openpyxl import load_workbook
+
+from omni.reporting import engine, pdf, word, xlsx
+from omni.reporting.model import ReportError
+from omni.reporting.provenance import ProvenanceRef, file_sha256
+
+SOURCE = Path("docs/sources/nist-sp811-2008.pdf")
+
+
+@pytest.fixture(scope="module")
+def ref() -> ProvenanceRef:
+    """A source that really exists, with its real hash."""
+    return ProvenanceRef(
+        source_id="nist-sp811",
+        path=str(SOURCE),
+        sha256=file_sha256(SOURCE),
+        page=62,
+        quote="1 gallon (US liquid) = 3.785 412 E-03 m3",
+    )
+
+
+@pytest.fixture(scope="module")
+def report(ref: ProvenanceRef):
+    """A two-figure report with one derived total."""
+    first = engine.number(
+        "الجالون الأمريكي", "US gallon", lambda: Decimal("0.003785412"), unit="m3", ref=ref
+    )
+    second = engine.number(
+        "جالونان", "two gallons", lambda: Decimal("0.007570824"), unit="m3", ref=ref
+    )
+    total = engine.formula(
+        "المجموع",
+        "total",
+        "{الجالون الأمريكي} + {جالونان}",
+        dependencies=("الجالون الأمريكي", "جالونان"),
+        unit="m3",
+        ref=ref,
+    )
+    table = engine.table(
+        "تحويلات",
+        "conversions",
+        ["البند", "القيمة"],
+        ["Item", "Value"],
+        [["الجالون الأمريكي", first], ["جالونان", second], ["المجموع", total]],
+    )
+    section = engine.section("الوحدات", "Units", [table])
+    return engine.build(
+        "تقرير اختبار",
+        "test report",
+        profession="engineer",
+        sections=[section],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+
+
+def test_xlsx_writes_numbers_as_numbers(report, tmp_path: Path) -> None:
+    path = xlsx.to_xlsx(report, tmp_path / "r.xlsx")
+    sheet = load_workbook(path).active
+    values = [cell.value for row in sheet.iter_rows() for cell in row]
+    assert 0.003785412 in values
+    assert isinstance(values[values.index(0.003785412)], float)
+
+
+def test_xlsx_keeps_the_formula_live(report, tmp_path: Path) -> None:
+    path = xlsx.to_xlsx(report, tmp_path / "r.xlsx")
+    sheet = load_workbook(path).active
+    formulas = [
+        c.value
+        for row in sheet.iter_rows()
+        for c in row
+        if isinstance(c.value, str) and c.value.startswith("=")
+    ]
+    assert len(formulas) == 1
+    expression = formulas[0]
+    assert "B" in expression
+    assert "+" in expression
+    assert "الجالون" not in expression
+
+
+def test_xlsx_keeps_the_exact_decimal_text(report, tmp_path: Path) -> None:
+    path = xlsx.to_xlsx(report, tmp_path / "r.xlsx")
+    sheet = load_workbook(path).active
+    exact = [c.value for row in sheet.iter_rows(min_col=4, max_col=4) for c in row if c.value]
+    assert "0.003785412" in exact
+
+
+def test_xlsx_source_cell_links_to_the_page(report, tmp_path: Path) -> None:
+    path = xlsx.to_xlsx(report, tmp_path / "r.xlsx")
+    sheet = load_workbook(path).active
+    links = [
+        c.hyperlink.target
+        for row in sheet.iter_rows(min_col=5, max_col=5)
+        for c in row
+        if c.hyperlink
+    ]
+    assert links
+    assert all(link.endswith("#page=62") for link in links)
+
+
+def test_xlsx_refuses_a_formula_over_a_missing_dependency(ref, tmp_path: Path) -> None:
+    total = engine.formula(
+        "المجموع",
+        "total",
+        "{غير موجود}",
+        dependencies=("غير موجود",),
+        unit="m3",
+        ref=ref,
+    )
+    table = engine.table("t", "t", ["البند", "القيمة"], ["Item", "Value"], [["المجموع", total]])
+    section = engine.section("s", "s", [table])
+    broken = engine.build(
+        "t",
+        "t",
+        profession="engineer",
+        sections=[section],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    with pytest.raises(ReportError, match="not in the rows above"):
+        xlsx.to_xlsx(broken, tmp_path / "bad.xlsx")
+
+
+def test_docx_declares_right_to_left(report, tmp_path: Path) -> None:
+    path = word.to_docx(report, tmp_path / "r.docx")
+    document = Document(path)
+    xml = document.element.xml
+    assert "<w:bidi" in xml
+    assert "w:rtl" in xml
+    assert "bidiVisual" in xml
+
+
+def test_docx_carries_the_numbers_and_their_sources(report, tmp_path: Path) -> None:
+    path = word.to_docx(report, tmp_path / "r.docx")
+    document = Document(path)
+    text = "\n".join(p.text for p in document.paragraphs)
+    cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    assert "0.003785412" in cells
+    formulas = [cell for cell in cells if cell.startswith("=")]
+    assert formulas == ["=B2 + B3"]
+    assert any("nist-sp811" in cell for cell in cells)
+    assert "تقرير اختبار" in text
+    links = [r.target_ref for r in document.part.rels.values() if "hyperlink" in r.reltype]
+    assert links
+    assert all(link.endswith("#page=62") for link in links)
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_pdf_is_a_real_pdf_with_arabic_text(report, tmp_path: Path) -> None:
+    path = pdf.to_pdf(report, tmp_path / "r.pdf")
+    assert path.read_bytes().startswith(b"%PDF")
+    document = pymupdf.open(path)
+    assert document.page_count >= 1
+    text = "".join(page.get_text() for page in document)
+    assert "nist-sp811" in text
+    assert "0.003785412" in text
+    assert any("\u0600" <= char <= "\u06ff" for char in text)
+
+
+def test_pdf_refuses_without_a_converter(report, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(pdf.shutil, "which", lambda _name: None)
+    with pytest.raises(ReportError, match="no converter"):
+        pdf.to_pdf(report, tmp_path / "r.pdf")

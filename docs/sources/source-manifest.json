@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "note_ar": "حزم الضرايب المنشورة مابتتعدلش بعد الإصدار (packlock)، وبعضها بيستشهد بمستند بالـurl والـhash من غير ما يخزّن بايتاته. الملف ده بيسجل نسخة مخزّنة في docs/sources لكل مستند زي ده، والفحص بيتأكد إن هاش الملف المخزّن هو نفسه الهاش اللي الحزمة بتذكره، ولو اختلف بيبلّغ عنه مكسور.",
+  "documents": [
+    {
+      "pack_id": "eg-vat",
+      "source_id": "eg-vat-law-149-2026",
+      "local_file": "docs/sources/eg-vat-law-149-2026-ar.pdf",
+      "sha256": "30730fb8d96ac63d5460e59343f0e1118b78401f1cec4533bf212fea09611f8f",
+      "bytes": 110807,
+      "pages": 4,
+      "url": "https://eta.gov.eg/sites/default/files/2026-08/law.no_.149.of_.2026.pdf",
+      "fetched_at": "2026-12-09",
+      "note_ar": "قانون 149 لسنة 2026 بتعديل قانون القيمة المضافة. نُزّل في 2026-12-09 وهاشه مطابق للهاش اللي الحزمة بتذكره."
+    },
+    {
+      "pack_id": "eg-vat",
+      "source_id": "eg-vat-149-2026-corrigendum",
+      "local_file": "docs/sources/eg-laws-149-150-151-2026-corrigendum-ar.pdf",
+      "sha256": "adc98f6a621ed3ec07664f93d541cb5b0713d4ec17c7f581c0125b57ab3f5f89",
+      "bytes": 251475,
+      "pages": 2,
+      "url": "https://eta.gov.eg/sites/default/files/2026-08/law.no_.149.150.151.of_.2026.retractation.pdf",
+      "fetched_at": "2026-12-09",
+      "note_ar": "استدراك 2026-08-08 على القوانين 149 و150 و151. صحّح في قانون 151 «المادة الرابعة» من «يناير 2022» إلى «يناير 2023»، وصحّح صياغة المادة 28 مكررًا في قانون القيمة المضافة."
+    }
+  ]
+}

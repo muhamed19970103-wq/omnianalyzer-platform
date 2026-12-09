@@ -1,0 +1,48 @@
+{
+  "label": "after-10m",
+  "machine": {
+    "python": "3.12.16",
+    "platform": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "cpu_count": 1,
+    "memory_mb": 1993.4,
+    "time": "2026-12-09T11:53:30"
+  },
+  "dataset": "/tmp/omni-perf",
+  "rss_limit_mb": 1600,
+  "options": {
+    "source": "store",
+    "streaming": true
+  },
+  "results": [
+    {
+      "op": "export_xlsx",
+      "runs": [
+        {
+          "seconds": 531.566400536,
+          "rows": 10000000,
+          "details": {
+            "source": "store",
+            "bytes": 816917919,
+            "sheets": 10,
+            "path": "/tmp/omni-perf/export-stream.xlsx"
+          },
+          "peak_rss_mb": 455.2
+        }
+      ],
+      "error": "",
+      "seconds": 531.5664,
+      "rows": 10000000,
+      "details": {
+        "source": "store",
+        "bytes": 816917919,
+        "sheets": 10,
+        "path": "/tmp/omni-perf/export-stream.xlsx"
+      },
+      "peak_rss_mb": 455.2,
+      "repeats": 1,
+      "outcome": "ok",
+      "wall_seconds": 531.91
+    }
+  ]
+}

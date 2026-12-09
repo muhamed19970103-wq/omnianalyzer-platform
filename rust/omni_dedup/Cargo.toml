@@ -1,0 +1,12 @@
+[package]
+name = "omni_dedup"
+version = "0.1.0"
+edition = "2021"
+description = "Fast string similarity for duplicate detection inside OmniAnalyzer"
+
+[lib]
+name = "omni_dedup"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.27", features = ["extension-module"] }

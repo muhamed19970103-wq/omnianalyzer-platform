@@ -1,0 +1,785 @@
+{
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "Identity of the producer, for the audit trail.",
+      "properties": {
+        "actor_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        },
+        "kind": {
+          "$ref": "#/$defs/ActorKind"
+        }
+      },
+      "required": [
+        "kind",
+        "actor_id"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ActorKind": {
+      "description": "Who or what produced the value.",
+      "enum": [
+        "user",
+        "system",
+        "importer",
+        "rule",
+        "scheduler"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
+    "BBox": {
+      "additionalProperties": false,
+      "description": "Axis-aligned rectangle in PDF/Image user space (points, origin top-left).",
+      "properties": {
+        "x0": {
+          "minimum": 0,
+          "title": "X0",
+          "type": "number"
+        },
+        "x1": {
+          "minimum": 0,
+          "title": "X1",
+          "type": "number"
+        },
+        "y0": {
+          "minimum": 0,
+          "title": "Y0",
+          "type": "number"
+        },
+        "y1": {
+          "minimum": 0,
+          "title": "Y1",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "BBox",
+      "type": "object"
+    },
+    "ByteRangeLocation": {
+      "additionalProperties": false,
+      "description": "A byte range inside a binary container.",
+      "properties": {
+        "kind": {
+          "const": "byte_range",
+          "default": "byte_range",
+          "title": "Kind",
+          "type": "string"
+        },
+        "length": {
+          "exclusiveMinimum": 0,
+          "title": "Length",
+          "type": "integer"
+        },
+        "offset": {
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "offset",
+        "length"
+      ],
+      "title": "ByteRangeLocation",
+      "type": "object"
+    },
+    "CellLocation": {
+      "additionalProperties": false,
+      "description": "A single spreadsheet cell.",
+      "properties": {
+        "a1": {
+          "description": "A1 notation, e.g. 'C17'",
+          "minLength": 1,
+          "title": "A1",
+          "type": "string"
+        },
+        "column": {
+          "description": "1-based column number",
+          "minimum": 1,
+          "title": "Column",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "cell",
+          "default": "cell",
+          "title": "Kind",
+          "type": "string"
+        },
+        "row": {
+          "description": "1-based row number as shown to the user",
+          "minimum": 1,
+          "title": "Row",
+          "type": "integer"
+        },
+        "sheet": {
+          "minLength": 1,
+          "title": "Sheet",
+          "type": "string"
+        },
+        "sheet_index": {
+          "description": "0-based sheet order in the workbook",
+          "minimum": 0,
+          "title": "Sheet Index",
+          "type": "integer"
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "detected table inside the sheet",
+          "title": "Table Id"
+        }
+      },
+      "required": [
+        "sheet",
+        "row",
+        "column",
+        "a1",
+        "sheet_index"
+      ],
+      "title": "CellLocation",
+      "type": "object"
+    },
+    "Confidence": {
+      "additionalProperties": false,
+      "description": "A confidence score with its basis and supporting signals.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/ConfidenceBasis"
+        },
+        "review_required": {
+          "default": false,
+          "title": "Review Required",
+          "type": "boolean"
+        },
+        "score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Score",
+          "type": "number"
+        },
+        "signals": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Signals",
+          "type": "object"
+        }
+      },
+      "required": [
+        "score",
+        "basis"
+      ],
+      "title": "Confidence",
+      "type": "object"
+    },
+    "ConfidenceBasis": {
+      "description": "Why the confidence score has the value it has.",
+      "enum": [
+        "exact",
+        "checksum_verified",
+        "deterministic_rule",
+        "cross_checked",
+        "statistical",
+        "model_score",
+        "heuristic"
+      ],
+      "title": "ConfidenceBasis",
+      "type": "string"
+    },
+    "DatabaseRowLocation": {
+      "additionalProperties": false,
+      "description": "A row of a database table, addressed by primary key.",
+      "properties": {
+        "kind": {
+          "const": "db_row",
+          "default": "db_row",
+          "title": "Kind",
+          "type": "string"
+        },
+        "primary_key": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "minProperties": 1,
+          "title": "Primary Key",
+          "type": "object"
+        },
+        "query_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Query Sha256",
+          "type": "string"
+        },
+        "table": {
+          "minLength": 1,
+          "title": "Table",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "primary_key",
+        "query_sha256"
+      ],
+      "title": "DatabaseRowLocation",
+      "type": "object"
+    },
+    "IntegrityStatus": {
+      "description": "Whether the source digest was re-checked after reading.",
+      "enum": [
+        "verified",
+        "unverified",
+        "not_applicable"
+      ],
+      "title": "IntegrityStatus",
+      "type": "string"
+    },
+    "JsonPointerLocation": {
+      "additionalProperties": false,
+      "description": "A value inside a JSON/XML document (RFC 6901 pointer).",
+      "properties": {
+        "kind": {
+          "const": "json_pointer",
+          "default": "json_pointer",
+          "title": "Kind",
+          "type": "string"
+        },
+        "pointer": {
+          "pattern": "^(/([^/~]|~[01])*)*$",
+          "title": "Pointer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pointer"
+      ],
+      "title": "JsonPointerLocation",
+      "type": "object"
+    },
+    "LineLocation": {
+      "additionalProperties": false,
+      "description": "A line inside a text-like source (log file, CSV, code).",
+      "properties": {
+        "column": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Column"
+        },
+        "kind": {
+          "const": "line",
+          "default": "line",
+          "title": "Kind",
+          "type": "string"
+        },
+        "line": {
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "line"
+      ],
+      "title": "LineLocation",
+      "type": "object"
+    },
+    "Method": {
+      "description": "How a value was obtained.",
+      "enum": [
+        "direct_read",
+        "cached_value",
+        "formula_evaluation",
+        "ocr",
+        "layout_analysis",
+        "table_detection",
+        "type_inference",
+        "computation",
+        "join",
+        "aggregation",
+        "rule_application",
+        "manual_entry",
+        "import_mapping"
+      ],
+      "title": "Method",
+      "type": "string"
+    },
+    "MethodRecord": {
+      "additionalProperties": false,
+      "description": "The method plus the exact tool and version that performed it.",
+      "properties": {
+        "deterministic": {
+          "default": true,
+          "description": "False for methods whose output may change between identical runs",
+          "title": "Deterministic",
+          "type": "boolean"
+        },
+        "name": {
+          "$ref": "#/$defs/Method"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Parameters",
+          "type": "object"
+        },
+        "tool": {
+          "description": "component that produced the value",
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        },
+        "tool_version": {
+          "minLength": 1,
+          "title": "Tool Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "tool",
+        "tool_version"
+      ],
+      "title": "MethodRecord",
+      "type": "object"
+    },
+    "PageLocation": {
+      "additionalProperties": false,
+      "description": "A region of a PDF page or an image.",
+      "properties": {
+        "bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BBox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "page",
+          "default": "page",
+          "title": "Kind",
+          "type": "string"
+        },
+        "page": {
+          "description": "1-based page number",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "rotation": {
+          "default": 0.0,
+          "description": "page /Rotate in degrees",
+          "title": "Rotation",
+          "type": "number"
+        }
+      },
+      "required": [
+        "page"
+      ],
+      "title": "PageLocation",
+      "type": "object"
+    },
+    "RangeLocation": {
+      "additionalProperties": false,
+      "description": "A rectangular spreadsheet range.",
+      "properties": {
+        "columns": {
+          "minimum": 1,
+          "title": "Columns",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "range",
+          "default": "range",
+          "title": "Kind",
+          "type": "string"
+        },
+        "range_a1": {
+          "description": "e.g. 'A1:F120'",
+          "minLength": 1,
+          "title": "Range A1",
+          "type": "string"
+        },
+        "rows": {
+          "minimum": 1,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "sheet": {
+          "minLength": 1,
+          "title": "Sheet",
+          "type": "string"
+        },
+        "sheet_index": {
+          "minimum": 0,
+          "title": "Sheet Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sheet",
+        "range_a1",
+        "rows",
+        "columns",
+        "sheet_index"
+      ],
+      "title": "RangeLocation",
+      "type": "object"
+    },
+    "RowLocation": {
+      "additionalProperties": false,
+      "description": "A row of a derived dataset (used for computed values).",
+      "properties": {
+        "column": {
+          "minLength": 1,
+          "title": "Column",
+          "type": "string"
+        },
+        "dataset_id": {
+          "minLength": 1,
+          "title": "Dataset Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "row",
+          "default": "row",
+          "title": "Kind",
+          "type": "string"
+        },
+        "row_index": {
+          "minimum": 0,
+          "title": "Row Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dataset_id",
+        "row_index",
+        "column"
+      ],
+      "title": "RowLocation",
+      "type": "object"
+    },
+    "SourceKind": {
+      "description": "What kind of thing the bytes came from.",
+      "enum": [
+        "file",
+        "database",
+        "api",
+        "email",
+        "web",
+        "manual",
+        "computed"
+      ],
+      "title": "SourceKind",
+      "type": "string"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "One physical or logical source of a value.",
+      "properties": {
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "integrity": {
+          "$ref": "#/$defs/IntegrityStatus",
+          "default": "unverified"
+        },
+        "integrity_verified_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Integrity Verified At"
+        },
+        "kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "mime_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mime Type"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "source_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "uri": {
+          "description": "file:// path, db://dsn/table, https:// ...",
+          "minLength": 1,
+          "title": "Uri",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "kind",
+        "uri",
+        "sha256",
+        "size_bytes",
+        "captured_at"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "TextSpanLocation": {
+      "additionalProperties": false,
+      "description": "A character span inside an extracted text stream.",
+      "properties": {
+        "end": {
+          "description": "exclusive character offset",
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "text_span",
+          "default": "text_span",
+          "title": "Kind",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "start": {
+          "description": "inclusive character offset",
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "text_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Text Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "text_sha256"
+      ],
+      "title": "TextSpanLocation",
+      "type": "object"
+    },
+    "WholeSourceLocation": {
+      "additionalProperties": false,
+      "description": "The value applies to the source as a whole (e.g. a file-level checksum).",
+      "properties": {
+        "kind": {
+          "const": "whole_source",
+          "default": "whole_source",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "title": "WholeSourceLocation",
+      "type": "object"
+    }
+  },
+  "$id": "https://omnianalyzer.local/schemas/provenance.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Provenance record for a single value",
+  "properties": {
+    "actor": {
+      "$ref": "#/$defs/Actor"
+    },
+    "confidence": {
+      "$ref": "#/$defs/Confidence"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "lineage_node_id": {
+      "minLength": 1,
+      "title": "Lineage Node Id",
+      "type": "string"
+    },
+    "location": {
+      "discriminator": {
+        "mapping": {
+          "byte_range": "#/$defs/ByteRangeLocation",
+          "cell": "#/$defs/CellLocation",
+          "db_row": "#/$defs/DatabaseRowLocation",
+          "json_pointer": "#/$defs/JsonPointerLocation",
+          "line": "#/$defs/LineLocation",
+          "page": "#/$defs/PageLocation",
+          "range": "#/$defs/RangeLocation",
+          "row": "#/$defs/RowLocation",
+          "text_span": "#/$defs/TextSpanLocation",
+          "whole_source": "#/$defs/WholeSourceLocation"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/CellLocation"
+        },
+        {
+          "$ref": "#/$defs/RangeLocation"
+        },
+        {
+          "$ref": "#/$defs/PageLocation"
+        },
+        {
+          "$ref": "#/$defs/TextSpanLocation"
+        },
+        {
+          "$ref": "#/$defs/ByteRangeLocation"
+        },
+        {
+          "$ref": "#/$defs/RowLocation"
+        },
+        {
+          "$ref": "#/$defs/DatabaseRowLocation"
+        },
+        {
+          "$ref": "#/$defs/JsonPointerLocation"
+        },
+        {
+          "$ref": "#/$defs/LineLocation"
+        },
+        {
+          "$ref": "#/$defs/WholeSourceLocation"
+        }
+      ],
+      "title": "Location"
+    },
+    "method": {
+      "$ref": "#/$defs/MethodRecord"
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notes"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "minItems": 1,
+      "title": "Sources",
+      "type": "array"
+    },
+    "transformation_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Transformation Ids",
+      "type": "array"
+    },
+    "value_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Value Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "value_id",
+    "sources",
+    "location",
+    "method",
+    "confidence",
+    "lineage_node_id",
+    "actor",
+    "created_at"
+  ],
+  "title": "Provenance",
+  "type": "object"
+}

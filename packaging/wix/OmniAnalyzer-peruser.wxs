@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OmniAnalyzer — the per-user installer (no elevation, no admin prompt).
+
+  Build:
+      wix build packaging\wix\OmniAnalyzer-peruser.wxs ^
+          -arch x64 -ext WixToolset.UI.wixext ^
+          -bindpath app=dist\OmniAnalyzer ^
+          -d Version=0.1.0 ^
+          -culture en-US ^
+          -o dist\OmniAnalyzer-0.1.0-x64-peruser.msi
+
+  Same program, installed under the user's own profile instead of Program Files:
+  the case where the person running it has no administrator on the machine (a
+  laptop at a site, a locked-down office PC). Everything else is the same on
+  purpose — same files, same shortcuts, same registry shape — so the updater and
+  the licence code do not have to care which of the two installed them.
+
+  A different UpgradeCode from the machine-wide package: the two are separate
+  products, they cannot upgrade each other, and each refuses to install while the
+  other is registered.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="OmniAnalyzer (للمستخدم الحالي)"
+           Manufacturer="Muhamed Shedeed"
+           Version="$(var.Version)"
+           UpgradeCode="7f2b4c1e-9d3a-4b6e-8c5f-1a2b3c4d5e61"
+           Scope="perUser"
+           Compressed="yes"
+           Language="1033"
+           InstallerVersion="500"
+           Codepage="65001">
+
+    <SummaryInformation Description="OmniAnalyzer — منصة تحليل بيانات صناعية (تثبيت للمستخدم)" />
+
+    <MajorUpgrade DowngradeErrorMessage="فيه نسخة أحدث من OmniAnalyzer مثبتة للمستخدم ده؛ شيلها الأول أو استخدم المثبت الأحدث."
+                  Schedule="afterInstallValidate"
+                  AllowSameVersionUpgrades="yes" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <!-- ARPNOMODIFY is set by the WixUI_InstallDir dialog set; declaring it here is a duplicate property (WIX0091). -->
+    <Property Id="ARPCONTACT" Value="support@omnianalyzer.invalid" />
+
+    <!-- A machine-wide copy is a different product; do not install a second one
+         beside it. -->
+    <Property Id="OMNI_MACHINE_INSTALL">
+      <RegistrySearch Id="FindMachineInstall"
+                      Root="HKLM"
+                      Key="Software\OmniAnalyzer"
+                      Name="Version"
+                      Type="raw" />
+    </Property>
+    <Launch Condition="NOT OMNI_MACHINE_INSTALL"
+           Message="فيه نسخة OmniAnalyzer متثبتة لكل المستخدمين على الجهاز ده. استخدم المثبت العام بدل ده، أو شيل النسخة القديمة الأول." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="OmniAnalyzer" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ProgramMenuDir" Name="OmniAnalyzer" />
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder" />
+
+    <!-- One feature, always installed. A separate optional "desktop icon"
+         feature needs a custom dialog to flip its level at run time (WiX v5
+         removed Feature/Condition), and a component condition would leave the
+         shortcut behind after an upgrade. The shortcut is created with the
+         product and the user may delete it like any other. -->
+    <Feature Id="Main" Title="OmniAnalyzer" Level="1" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="VersionRegistration" />
+      <ComponentRef Id="ApplicationShortcuts" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="!(bindpath.app)\**" />
+    </ComponentGroup>
+
+    <Component Id="VersionRegistration" Directory="INSTALLFOLDER"
+               Guid="b1000000-0000-4000-8000-000000000003">
+      <RegistryKey Root="HKCU" Key="Software\OmniAnalyzer">
+        <RegistryValue Name="Version" Type="string" Value="$(var.Version)" KeyPath="yes" />
+        <RegistryValue Name="Scope" Type="string" Value="perUser" />
+        <RegistryValue Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" />
+      </RegistryKey>
+      <RemoveFolder Id="RemoveINSTALLFOLDER" Directory="INSTALLFOLDER" On="uninstall" />
+    </Component>
+
+    <Component Id="ApplicationShortcuts" Directory="ProgramMenuDir"
+               Guid="b1000000-0000-4000-8000-000000000001">
+      <Shortcut Id="StartMenuShortcut"
+                Name="OmniAnalyzer"
+                Description="منصة تحليل البيانات الصناعية"
+                Target="[INSTALLFOLDER]OmniAnalyzer.exe"
+                WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="RemoveProgramMenuDir" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\OmniAnalyzer" Name="StartMenuShortcut"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopShortcut" Directory="DesktopFolder"
+               Guid="b1000000-0000-4000-8000-000000000002">
+      <Shortcut Id="DesktopShortcutLink"
+                Name="OmniAnalyzer"
+                Description="منصة تحليل البيانات الصناعية"
+                Target="[INSTALLFOLDER]OmniAnalyzer.exe"
+                WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\OmniAnalyzer" Name="DesktopShortcut"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="packaging/wix/license.rtf" />
+  </Package>
+</Wix>

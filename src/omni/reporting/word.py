@@ -1,0 +1,183 @@
+"""Word export with Arabic right-to-left layout.
+
+Word shapes Arabic itself, so the text goes in unshaped and the document
+declares the direction instead: every paragraph carries ``w:bidi``, every run
+carries ``w:rtl``, and tables carry ``w:bidiVisual`` so the first column reads
+as the rightmost one. Numbers stay left-to-right inside their cell.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from docx import Document
+from docx.document import Document as DocxDocument
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt
+from docx.text.paragraph import Paragraph
+from docx.text.run import Run
+
+from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
+
+__all__ = ["to_docx"]
+
+ARABIC_FONT = "Noto Naskh Arabic"
+BODY_SIZE = Pt(11)
+
+
+def _set_bidi(paragraph: Paragraph) -> None:
+    """Mark a paragraph as right-to-left."""
+    properties = paragraph._p.get_or_add_pPr()
+    properties.append(OxmlElement("w:bidi"))
+
+
+def _set_rtl(run: Run, *, arabic: bool = True) -> None:
+    """Mark a run as right-to-left, in the complex-script font."""
+    run.font.rtl = arabic
+    fonts = run._element.get_or_add_rPr().get_or_add_rFonts()
+    fonts.set(qn("w:cs"), ARABIC_FONT)
+
+
+def _hyperlink(paragraph: Paragraph, url: str, text: str) -> None:
+    """Add a real clickable link, so the source is one click from the figure."""
+    relationship = paragraph.part.relate_to(
+        url,
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+        is_external=True,
+    )
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), relationship)
+    run = OxmlElement("w:r")
+    properties = OxmlElement("w:rPr")
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "1155CC")
+    underline = OxmlElement("w:u")
+    underline.set(qn("w:val"), "single")
+    properties.append(color)
+    properties.append(underline)
+    run.append(properties)
+    body = OxmlElement("w:t")
+    body.text = text
+    run.append(body)
+    link.append(run)
+    paragraph._p.append(link)
+
+
+def _paragraph(
+    document: DocxDocument, text: str, *, bold: bool = False, size: Pt = BODY_SIZE
+) -> Paragraph:
+    """A right-to-left paragraph in the body font."""
+    paragraph = document.add_paragraph()
+    _set_bidi(paragraph)
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    run = paragraph.add_run(text)
+    run.bold = bold
+    run.font.size = size
+    run.font.name = ARABIC_FONT
+    _set_rtl(run)
+    return paragraph
+
+
+def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
+    """Write one table with its source column as links."""
+    _paragraph(document, table.caption_ar if lang == "ar" else table.caption_en, bold=True)
+    headers = table.headers_ar if lang == "ar" else table.headers_en
+    width = max([len(headers)] + [len(row) for row in table.rows])
+    grid = document.add_table(rows=1, cols=width + 1)
+    grid.style = "Table Grid"
+    bidi = OxmlElement("w:bidiVisual")
+    grid._tbl.tblPr.append(bidi)
+    header_cells = grid.rows[0].cells
+    for index, name in enumerate([*headers, "المصدر" if lang == "ar" else "Source"]):
+        header_cells[index].text = ""
+        run = header_cells[index].paragraphs[0].add_run(name)
+        run.bold = True
+        run.font.size = BODY_SIZE
+        run.font.name = ARABIC_FONT
+        _set_rtl(run)
+        _set_bidi(header_cells[index].paragraphs[0])
+    addresses: dict[str, str] = {}
+    for offset, cells in enumerate(table.rows, start=2):
+        row = grid.add_row().cells
+        for index, cell in enumerate(cells):
+            target = row[index].paragraphs[0]
+            if isinstance(cell, (NumberCell, FormulaCell)):
+                if isinstance(cell, NumberCell):
+                    addresses[cell.label_ar] = f"B{offset}"
+                    run = target.add_run(str(cell.value))
+                    run.font.name = "Consolas"
+                else:
+                    expression = cell.expression
+                    for name in cell.dependencies:
+                        if name not in addresses:
+                            raise ReportError(
+                                f"{cell.label_ar}: dependency {name!r} is not in the rows above it"
+                            )
+                        expression = expression.replace("{" + name + "}", addresses[name])
+                    run = target.add_run("=" + expression)
+                    run.italic = True
+                    run.font.name = "Consolas"
+                run.font.size = BODY_SIZE
+                _set_rtl(run, arabic=False)
+                target.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                link = row[-1].paragraphs[0]
+                link.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                _hyperlink(link, cell.ref.href(), f"{cell.ref.source_id} p{cell.ref.page}")
+            else:
+                _set_bidi(target)
+                run = target.add_run(str(cell))
+                run.font.size = BODY_SIZE
+                run.font.name = ARABIC_FONT
+                _set_rtl(run)
+
+
+def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
+    """Write the report to a Word document."""
+    if lang not in ("ar", "en"):
+        raise ReportError(f"lang must be 'ar' or 'en', not {lang!r}")
+    document = Document()
+    style = document.styles["Normal"]
+    style.font.name = ARABIC_FONT
+    style.font.size = BODY_SIZE
+    fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
+    fonts.set(qn("w:cs"), ARABIC_FONT)
+    _paragraph(
+        document, report.title_ar if lang == "ar" else report.title_en, bold=True, size=Pt(18)
+    )
+    for section in report.sections:
+        _paragraph(
+            document,
+            section.heading_ar if lang == "ar" else section.heading_en,
+            bold=True,
+            size=Pt(14),
+        )
+        for block in section.blocks:
+            if isinstance(block, Table):
+                _write_table(document, block, lang)
+            elif isinstance(block, Figure):
+                if block.image_path and Path(block.image_path).exists():
+                    document.add_picture(block.image_path, width=Inches(6.0))
+                    _paragraph(
+                        document,
+                        block.caption_ar if lang == "ar" else block.caption_en,
+                    )
+                else:
+                    _paragraph(document, f"[chart {block.chart_id}] {block.spec_path}")
+            else:
+                _paragraph(document, block.text_ar if lang == "ar" else block.text_en)
+    _paragraph(document, "ملحق المصادر" if lang == "ar" else "Sources", bold=True, size=Pt(14))
+    for source in report.sources():
+        line = document.add_paragraph()
+        line.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        run = line.add_run(
+            f"{source.source_id} | {source.path} | p{source.page} | sha256 {source.sha256}"
+        )
+        run.font.name = "Consolas"
+        run.font.size = Pt(9)
+        _set_rtl(run, arabic=False)
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    document.save(str(target))
+    return target

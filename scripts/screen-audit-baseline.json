@@ -1,0 +1,8 @@
+{
+  "note": "Literals that are true statements rather than measurements. Every entry needs a reason: a figure typed into a screen is the defect this audit exists for.",
+  "allowed": [
+    {"text": "F3", "reason": "a keyboard shortcut printed on a button, not a measurement"},
+    {"text": "5432", "reason": "PostgreSQL's own default port, offered as a form default"},
+    {"text": "0.2", "reason": "a zoom factor printed as text, not a figure about the data"}
+  ]
+}

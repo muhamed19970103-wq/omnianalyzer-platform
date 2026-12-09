@@ -1,0 +1,48 @@
+# OmniAnalyzer — متطلبات بناء ويندوز (نسخة Wine)
+# نفس إصدارات requirements.txt بالظبط، بفرق واحد مقصود:
+#   PySide6 (الميتا-باكدج) اتحولت لـ PySide6-Essentials + shiboken6
+#   وشيلنا PySide6-Addons، لأن البرنامج بيحمّل QtCore و QtGui و QtWidgets بس.
+#   الدليل: تشغيل البرنامج كامل بـ --check وعدّ الموديولات المحمّلة طلّع
+#   PySide6, PySide6.QtCore, PySide6.QtGui, PySide6.QtWidgets, PySide6.support
+#   ومفيش أي موديول تاني. الـAddons (WebEngine, Multimedia, Charts, 3D ...) مش مستخدمة.
+#   التوفير المقاس: wheel الـAddons لويندوز حجمه 38.7 ميجا على PyPI، وملفاتها بعد
+#   فك الضغط أكبر من كده بكتير، فالتنزيل وفك الضغط ومسح PyInstaller ليها كلهم بيقصّروا.
+#
+# لو PyInstaller شكى من موديول PySide6 ناقص (مش متوقع): استبدل السطرين
+#   PySide6-Essentials==6.12.1
+#   shiboken6==6.12.1
+# بالسطر القديم:
+#   PySide6==6.12.1
+#
+# كل الحزم دي ليها wheel لويندوز cp312 (اتأكدت من PyPI واحدة واحدة)،
+# فالأمر بيتنفّذ بـ --only-binary=:all: من غير أي تصريف على Wine.
+pydantic==2.14.4
+pyarrow==19.0.1
+polars==1.44.2
+duckdb==1.5.6
+orjson==3.13.0
+python-dateutil==2.9.0.post0
+tzdata==2026.6
+hijridate==2.6.0
+pyyaml==6.0.4
+typer==0.29.3
+rich==13.9.4
+cryptography==51.0.1
+zstandard==0.26.0
+pandas==3.1.2
+openpyxl==3.1.5
+numpy==2.5.5
+matplotlib==3.11.2
+python-calamine==0.10.0
+pymupdf==1.28.2
+python-docx==1.2.0
+python-pptx==1.0.2
+msoffcrypto-tool==5.4.2
+olefile==0.47
+defusedxml==0.7.1
+fastavro==1.14.0
+charset-normalizer==3.5.3
+opencv-python-headless==4.14.0.94
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1
+pyinstaller==6.22.3

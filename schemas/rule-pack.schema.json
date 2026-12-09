@@ -1,0 +1,521 @@
+{
+  "$defs": {
+    "EffectiveWindow": {
+      "additionalProperties": false,
+      "description": "The dates on which a rule is in force (inclusive).",
+      "properties": {
+        "effective_from": {
+          "format": "date",
+          "title": "Effective From",
+          "type": "string"
+        },
+        "effective_to": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective To"
+        }
+      },
+      "required": [
+        "effective_from"
+      ],
+      "title": "EffectiveWindow",
+      "type": "object"
+    },
+    "Expression": {
+      "additionalProperties": false,
+      "description": "A node of the closed rule expression language.\n\nShape::\n\n    {\"op\": \"and\", \"args\": [ {...}, {...} ]}\n    {\"ref\": \"invoice.total\"}\n    {\"const\": \"123.45\"}",
+      "properties": {
+        "args": {
+          "items": {
+            "$ref": "#/$defs/Expression"
+          },
+          "title": "Args",
+          "type": "array"
+        },
+        "const": {
+          "default": null,
+          "title": "Const"
+        },
+        "op": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Op"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        }
+      },
+      "title": "Expression",
+      "type": "object"
+    },
+    "FieldSpec": {
+      "additionalProperties": false,
+      "description": "An input field a rule reads.",
+      "properties": {
+        "description_ar": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Description Ar",
+          "type": "string"
+        },
+        "description_en": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Description En",
+          "type": "string"
+        },
+        "dtype": {
+          "enum": [
+            "money",
+            "decimal",
+            "integer",
+            "text",
+            "date",
+            "boolean",
+            "quantity"
+          ],
+          "title": "Dtype",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_.]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "dtype",
+        "description_ar",
+        "description_en"
+      ],
+      "title": "FieldSpec",
+      "type": "object"
+    },
+    "Jurisdiction": {
+      "additionalProperties": false,
+      "description": "The legal scope a rule applies to.",
+      "properties": {
+        "country_code": {
+          "description": "ISO 3166-1 alpha-2, e.g. 'EG'",
+          "pattern": "^[A-Z]{2}$",
+          "title": "Country Code",
+          "type": "string"
+        },
+        "subdivision": {
+          "anyOf": [
+            {
+              "maxLength": 8,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. 'EG-C'",
+          "title": "Subdivision"
+        },
+        "tax_system": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tax System"
+        }
+      },
+      "required": [
+        "country_code"
+      ],
+      "title": "Jurisdiction",
+      "type": "object"
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "description": "A single declarative check.",
+      "properties": {
+        "category": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Category",
+          "type": "string"
+        },
+        "description_ar": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Description Ar",
+          "type": "string"
+        },
+        "description_en": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Description En",
+          "type": "string"
+        },
+        "expression": {
+          "$ref": "#/$defs/Expression"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/FieldSpec"
+          },
+          "minItems": 1,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "jurisdiction": {
+          "$ref": "#/$defs/Jurisdiction"
+        },
+        "message_ar": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Message Ar",
+          "type": "string"
+        },
+        "message_en": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Message En",
+          "type": "string"
+        },
+        "name_ar": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name Ar",
+          "type": "string"
+        },
+        "name_en": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name En",
+          "type": "string"
+        },
+        "remediation_ar": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remediation Ar"
+        },
+        "rule_id": {
+          "maxLength": 80,
+          "minLength": 3,
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/RuleSeverity"
+        },
+        "source_refs": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Refs",
+          "type": "array"
+        },
+        "tests": {
+          "items": {
+            "$ref": "#/$defs/RuleTestCase"
+          },
+          "minItems": 1,
+          "title": "Tests",
+          "type": "array"
+        },
+        "window": {
+          "$ref": "#/$defs/EffectiveWindow"
+        }
+      },
+      "required": [
+        "rule_id",
+        "name_ar",
+        "name_en",
+        "description_ar",
+        "description_en",
+        "severity",
+        "category",
+        "jurisdiction",
+        "window",
+        "source_refs",
+        "inputs",
+        "expression",
+        "message_ar",
+        "message_en",
+        "tests"
+      ],
+      "title": "Rule",
+      "type": "object"
+    },
+    "RuleSeverity": {
+      "description": "How a failed rule is presented to the user.",
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "RuleSeverity",
+      "type": "string"
+    },
+    "RuleSource": {
+      "additionalProperties": false,
+      "description": "A citation that a rule is derived from.\n\n``document_sha256`` is mandatory: a rule must point at the exact bytes of the\nregulation or guidance it encodes, so that a later revision is detectable.",
+      "properties": {
+        "citation": {
+          "description": "article / section / paragraph reference",
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Citation",
+          "type": "string"
+        },
+        "document_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Document Sha256",
+          "type": "string"
+        },
+        "language": {
+          "default": "ar",
+          "maxLength": 16,
+          "title": "Language",
+          "type": "string"
+        },
+        "publisher": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Publisher",
+          "type": "string"
+        },
+        "retrieved_at": {
+          "format": "date-time",
+          "title": "Retrieved At",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "source_id",
+        "title",
+        "publisher",
+        "document_sha256",
+        "retrieved_at",
+        "citation"
+      ],
+      "title": "RuleSource",
+      "type": "object"
+    },
+    "RuleTestCase": {
+      "additionalProperties": false,
+      "description": "One executable example that pins a rule's behaviour.",
+      "properties": {
+        "case_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Case Id",
+          "type": "string"
+        },
+        "expect_message_contains": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expect Message Contains"
+        },
+        "expect_result": {
+          "title": "Expect Result",
+          "type": "boolean"
+        },
+        "given": {
+          "additionalProperties": true,
+          "minProperties": 1,
+          "title": "Given",
+          "type": "object"
+        }
+      },
+      "required": [
+        "case_id",
+        "given",
+        "expect_result"
+      ],
+      "title": "RuleTestCase",
+      "type": "object"
+    }
+  },
+  "$id": "https://omnianalyzer.local/schemas/rule-pack.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A versioned, sourced, testable rule pack",
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "jurisdiction": {
+      "$ref": "#/$defs/Jurisdiction"
+    },
+    "pack_id": {
+      "maxLength": 80,
+      "minLength": 3,
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "title": "Pack Id",
+      "type": "string"
+    },
+    "reviewed_by": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "qualified professional who signed off",
+      "title": "Reviewed By"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/Rule"
+      },
+      "minItems": 1,
+      "title": "Rules",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/RuleSource"
+      },
+      "minItems": 1,
+      "title": "Sources",
+      "type": "array"
+    },
+    "supersedes": {
+      "anyOf": [
+        {
+          "maxLength": 80,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supersedes"
+    },
+    "title_ar": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Title Ar",
+      "type": "string"
+    },
+    "title_en": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Title En",
+      "type": "string"
+    },
+    "version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
+      "title": "Version",
+      "type": "string"
+    },
+    "window": {
+      "$ref": "#/$defs/EffectiveWindow"
+    }
+  },
+  "required": [
+    "pack_id",
+    "version",
+    "title_ar",
+    "title_en",
+    "jurisdiction",
+    "window",
+    "sources",
+    "rules",
+    "created_at"
+  ],
+  "title": "RulePack",
+  "type": "object"
+}

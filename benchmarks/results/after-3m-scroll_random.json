@@ -1,0 +1,85 @@
+{
+  "label": "20261209-112913",
+  "machine": {
+    "python": "3.12.16",
+    "platform": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "cpu_count": 1,
+    "memory_mb": 1993.4,
+    "time": "2026-12-09T11:29:13"
+  },
+  "dataset": "/tmp/omni-perf-3m",
+  "rss_limit_mb": 1600,
+  "options": {
+    "source": "store"
+  },
+  "results": [
+    {
+      "op": "scroll_random",
+      "runs": [
+        {
+          "seconds": 0.45544579400007024,
+          "rows": 51200,
+          "details": {
+            "source": "store",
+            "pages": 200,
+            "ms_per_page": 2.28,
+            "slowest_page_ms": 15.11,
+            "page_hits": 0,
+            "page_misses": 200,
+            "fetches": 200,
+            "last_fetch_ms": 1.94
+          },
+          "peak_rss_mb": 229.0
+        },
+        {
+          "seconds": 0.441471945000103,
+          "rows": 51200,
+          "details": {
+            "source": "store",
+            "pages": 200,
+            "ms_per_page": 2.21,
+            "slowest_page_ms": 3.83,
+            "page_hits": 0,
+            "page_misses": 200,
+            "fetches": 200,
+            "last_fetch_ms": 1.92
+          },
+          "peak_rss_mb": 229.6
+        },
+        {
+          "seconds": 0.434860867999987,
+          "rows": 51200,
+          "details": {
+            "source": "store",
+            "pages": 200,
+            "ms_per_page": 2.17,
+            "slowest_page_ms": 3.69,
+            "page_hits": 0,
+            "page_misses": 200,
+            "fetches": 200,
+            "last_fetch_ms": 1.89
+          },
+          "peak_rss_mb": 229.6
+        }
+      ],
+      "error": "",
+      "seconds": 0.4349,
+      "rows": 51200,
+      "details": {
+        "source": "store",
+        "pages": 200,
+        "ms_per_page": 2.17,
+        "slowest_page_ms": 3.69,
+        "page_hits": 0,
+        "page_misses": 200,
+        "fetches": 200,
+        "last_fetch_ms": 1.89
+      },
+      "peak_rss_mb": 229.8,
+      "repeats": 3,
+      "outcome": "ok",
+      "wall_seconds": 1.71
+    }
+  ]
+}

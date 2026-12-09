@@ -1,0 +1,24 @@
+{
+  "name": "high_contrast",
+  "color": {
+    "background": "#000000",
+    "surface": "#0B0B0B",
+    "foreground": "#FFFFFF",
+    "muted": "#D0D0D0",
+    "accent": "#FFD400",
+    "accent_text": "#FFD400",
+    "border": "#FFFFFF",
+    "grid_alternate": "#121212",
+    "selection": "#00407A",
+    "highlight": "#FFB000",
+    "success": "#00FF88",
+    "success_bg": "#001A0D",
+    "warning": "#FFD400",
+    "warning_bg": "#1A1500",
+    "danger": "#FF6B6B",
+    "danger_bg": "#1A0000",
+    "info": "#66CCFF",
+    "info_bg": "#001219",
+    "on_accent": "#000000"
+  }
+}

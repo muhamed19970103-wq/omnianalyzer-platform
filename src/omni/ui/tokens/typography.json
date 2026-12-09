@@ -1,0 +1,54 @@
+{
+  "type": {
+    "body": {
+      "size": 12,
+      "weight": 400
+    },
+    "title": {
+      "size": 13,
+      "weight": 600
+    },
+    "headline": {
+      "size": 15,
+      "weight": 700
+    },
+    "caption": {
+      "size": 11,
+      "weight": 400
+    }
+  },
+  "space": {
+    "xs": 2,
+    "sm": 4,
+    "md": 6,
+    "lg": 10,
+    "xl": 16,
+    "header_x": 8
+  },
+  "radius": {
+    "sm": 4,
+    "md": 6,
+    "pill": 11
+  },
+  "size": {
+    "scrollbar": 12,
+    "scrollbar_min": 28,
+    "row": 30,
+    "control": 32,
+    "control_sm": 26,
+    "badge": 22,
+    "icon": 16
+  },
+  "elevation": {
+    "none": 0,
+    "low": 1
+  },
+  "motion": {
+    "fast": 120,
+    "normal": 200
+  },
+  "font": {
+    "families": "Noto Naskh Arabic, Segoe UI, DejaVu Sans, sans-serif",
+    "tabular_numerals": "tnum"
+  }
+}

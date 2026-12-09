@@ -1,0 +1,13 @@
+%% Operation log and replay: the same log must produce the same hash.
+flowchart LR
+  OP1["op 1<br/>load csv<br/>in: file sha256"] --> OP2["op 2<br/>filter"]
+  OP2 --> OP3["op 3<br/>with_column"]
+  OP3 --> OP4["op 4<br/>sort"]
+  OP4 --> OP5["op 5<br/>group_by"]
+  OP5 --> H1["output hash<br/>sha256(dataset)"]
+  H1 --> LOG[("operation log<br/>append-only, hash chained")]
+  LOG --> REPLAY["replay(engine_version)"]
+  REPLAY --> H2["replayed hash"]
+  H2 --> CMP{"H1 == H2 ?"}
+  CMP -->|yes| OK["deterministic"]
+  CMP -->|no| FAIL["replay mismatch<br/>audit event + block export"]

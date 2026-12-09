@@ -1,0 +1,660 @@
+"""A live dashboard over the open table: filters, KPI cards and a chart you can press.
+
+The design asks for a dashboard whose numbers and picture come from one query, so
+a bar and a card can never disagree. Every figure here is read from the table's
+own DuckDB connection with the active filters in the WHERE clause, and the bars
+are drawn by this widget rather than pasted in as an image, because a bar the
+reader can press has to know where it is.
+
+A press on a bar adds a filter, and every other part of the screen narrows with
+it. The chips above the chart say what is narrowing and take it back.
+"""
+
+# ruff: noqa: S608 - every identifier passes through _ident(); values are bound.
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtSvg import QSvgGenerator
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from omni.branding.catalog import t
+from omni.ui import b_theme
+from omni.ui.shell.b_shell import KpiCard
+
+__all__ = ["BarChart", "DashboardScreen"]
+
+#: How many categories a bar chart shows before the rest are folded into «أخرى».
+MAX_BARS = 12
+
+
+class BarChart(QWidget):
+    """Bars drawn from a series, each one pressable."""
+
+    bar_clicked = Signal(int)
+
+    def __init__(self, parent: Any = None) -> None:
+        """An empty chart that paints its own axes and bars."""
+        super().__init__(parent)
+        self.setObjectName("barChart")
+        self.setMinimumHeight(240)
+        self.setMouseTracking(True)
+        self._series: list[tuple[str, float]] = []
+        self._hover = -1
+        self._mode = "light"
+
+    def set_series(self, series: list[tuple[str, float]]) -> int:
+        """Replace the bars, and hand back how many were drawn."""
+        self._series = [(str(label), float(value)) for label, value in series]
+        self._hover = -1
+        self.update()
+        return len(self._series)
+
+    def series(self) -> list[tuple[str, float]]:
+        """The bars as they stand."""
+        return list(self._series)
+
+    def set_theme(self, mode: str) -> None:
+        """Repaint in the mode the window is in."""
+        self._mode = mode
+        self.update()
+
+    def _slot(self) -> float:
+        """The width one bar owns inside the plot box."""
+        left, _top, right, _base = self._plot()
+        return (right - left) / max(len(self._series), 1)
+
+    def _pad(self) -> int:
+        """Room for the axis labels on the reading side."""
+        return 56
+
+    def _axis_width(self) -> int:
+        """The strip the value labels take on the reading side of the plot."""
+        return 56
+
+    def grid_values(self) -> list[float]:
+        """The value axis: five lines from zero to a rounded top."""
+        if not self._series:
+            return []
+        tallest = max(value for _label, value in self._series)
+        if tallest <= 0:
+            return [0.0] * 5
+        step = _nice_step(tallest / 4)
+        return [round(step * index, 6) for index in range(5)]
+
+    def value_text(self, index: int) -> str:
+        """What one bar says above itself."""
+        if not 0 <= index < len(self._series):
+            return ""
+        return _number_text(self._series[index][1])
+
+    def _slot_left(self, index: int) -> int:
+        """The left edge of one slot, measured from the reading edge."""
+        left, _top, right, _base = self._plot()
+        slot = self._slot()
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+            # Arabic reads from the right, so the biggest bar is the first on the right.
+            return int(right - (index + 1) * slot)
+        return int(left + index * slot)
+
+    def bar_rect(self, index: int) -> QRect:
+        """Where one bar is drawn, so a press or a test can point at it."""
+        slot = self._slot()
+        left = self._slot_left(index)
+        return QRect(int(left + slot * 0.15), 0, int(slot * 0.7), self.height())
+
+    def bar_at(self, point: QPoint) -> int | None:
+        """Which bar a point lands on, or nothing outside the plot."""
+        if not self._series:
+            return None
+        left, top, right, base = self._plot()
+        if not (top <= point.y() <= base):
+            return None
+        x = point.x()
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+            if not (left <= x <= right):
+                return None
+            index = int((right - x) / self._slot())
+        else:
+            if not (left <= x <= right):
+                return None
+            index = int((x - left) / self._slot())
+        if 0 <= index < len(self._series):
+            return index
+        return None
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt API
+        """A press on a bar reports which one."""
+        index = self.bar_at(event.position().toPoint())
+        if index is not None:
+            self.bar_clicked.emit(index)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt API
+        """Track the bar under the pointer, so it can lift on hover."""
+        hover = self.bar_at(event.position().toPoint())
+        if hover != self._hover:
+            self._hover = -1 if hover is None else hover
+            self.update()
+        super().mouseMoveEvent(event)
+
+    def _plot(self) -> tuple[int, int, int, int]:
+        """The plot box: left, top, right, base."""
+        axis = self._axis_width()
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+            # Arabic reads from the right, so the numbers sit on the right edge.
+            return 12, 22, self.width() - axis, self.height() - 34
+        return axis, 22, self.width() - 12, self.height() - 34
+
+    def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt API
+        """Draw the bars, their labels and the value of the tallest one."""
+        painter = QPainter(self)
+        # Straight gridlines have to land on a whole pixel, so shapes are drawn
+        # without smoothing and only the text is smoothed.
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        tokens = b_theme.tokens()["color"][self._mode]
+        painter.fillRect(self.rect(), QColor(tokens["bg_surface"]))
+        if not self._series:
+            painter.setPen(QPen(QColor(tokens["text_faint"])))
+            painter.drawText(
+                self.rect(), Qt.AlignmentFlag.AlignCenter, t("shell.dashboard.no_data")
+            )
+            painter.end()
+            return
+        left, top, right, base = self._plot()
+        values = self.grid_values()
+        ceiling = values[-1] if values and values[-1] else 1.0
+        slot = (right - left) / max(len(self._series), 1)
+        metrics = QFontMetrics(self.font())
+        # The value axis: a line and a number at every step, so the bars can be
+        # read without guessing from the tallest one.
+        grid_pen = QPen(QColor(tokens["border_subtle"]))
+        grid_pen.setStyle(Qt.PenStyle.DashLine)
+        painter.setPen(QPen(QColor(tokens["text_faint"])))
+        for step_value in values:
+            y = int(base - (base - top) * (step_value / ceiling))
+            painter.setPen(grid_pen)
+            painter.drawLine(left, y, right, y)
+            painter.setPen(QPen(QColor(tokens["text_faint"])))
+            text = _number_text(step_value)
+            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+                painter.drawText(
+                    right + 4,
+                    y - 8,
+                    self.width() - right - 6,
+                    16,
+                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                    text,
+                )
+            else:
+                painter.drawText(
+                    2,
+                    y - 8,
+                    left - 6,
+                    16,
+                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                    text,
+                )
+        for index, (label, value) in enumerate(self._series):
+            bar_left = int(self._slot_left(index) + slot * 0.15)
+            width = int(slot * 0.7)
+            height = int((base - top) * (value / ceiling)) if ceiling else 0
+            colour = QColor(tokens.get(f"chart_{index % 5 + 1}", tokens["accent_primary"]))
+            if index == self._hover:
+                colour = colour.lighter(112)
+            painter.fillRect(bar_left, base - height, width, height, colour)
+            # Every bar carries its own number, not only the tallest.
+            painter.setPen(QPen(QColor(tokens["text_primary"])))
+            painter.drawText(
+                bar_left - int(slot * 0.1),
+                base - height - 18,
+                int(slot * 0.9),
+                16,
+                int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter),
+                self.value_text(index),
+            )
+            painter.setPen(QPen(QColor(tokens["text_secondary"])))
+            text = metrics.elidedText(label, Qt.TextElideMode.ElideRight, int(slot))
+            painter.drawText(
+                self._slot_left(index),
+                base + 6,
+                int(slot),
+                18,
+                int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop),
+                text,
+            )
+        painter.setPen(QPen(QColor(tokens["border_default"])))
+        painter.drawLine(left, base, right, base)
+        painter.end()
+
+
+class DashboardScreen(QWidget):
+    """The dashboard: settings on the reading edge, cards and a chart beside them."""
+
+    def __init__(  # noqa: PLR0915 - one screen, built once
+        self, model: Any = None, theme_name: str = "light", parent: Any = None
+    ) -> None:
+        """Build the screen empty; ``set_model`` fills it from a table."""
+        super().__init__(parent)
+        self.setObjectName("dashboardScreen")
+        self._model: Any = None
+        self._theme = theme_name
+        self._filters: dict[str, str] = {}
+        self._dimension = ""
+        self._measure = ""
+        self._aggregation = "sum"
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
+
+        header = QHBoxLayout()
+        self.title = QLabel(t("shell.ribbon.dashboard"), self)
+        self.title.setObjectName("screenTitle")
+        header.addWidget(self.title)
+        header.addStretch(1)
+        self.dimension_box = QComboBox(self)
+        self.dimension_box.setObjectName("dashDimension")
+        self.measure_box = QComboBox(self)
+        self.measure_box.setObjectName("dashMeasure")
+        self.aggregation_box = QComboBox(self)
+        self.aggregation_box.setObjectName("dashAggregation")
+        for label, key in (
+            (t("shell.dashboard.sum"), "sum"),
+            (t("shell.dashboard.avg"), "avg"),
+            (t("shell.dashboard.count"), "count"),
+        ):
+            self.aggregation_box.addItem(label, key)
+        for widget, caption in (
+            (self.dimension_box, t("shell.dashboard.group_by")),
+            (self.measure_box, t("shell.dashboard.measure")),
+            (self.aggregation_box, t("shell.dashboard.operation")),
+        ):
+            box = QHBoxLayout()
+            caption_label = QLabel(caption, self)
+            caption_label.setObjectName("muted")
+            box.addWidget(caption_label)
+            box.addWidget(widget)
+            header.addLayout(box)
+        self.export_png_button = QPushButton(t("shell.dashboard.export_png"), self)
+        self.export_png_button.setObjectName("dashExportPng")
+        self.export_svg_button = QPushButton(t("shell.dashboard.export_svg"), self)
+        self.export_svg_button.setObjectName("dashExportSvg")
+        for button in (self.export_png_button, self.export_svg_button):
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            header.addWidget(button)
+        # The button's own checked flag is not a path, so it is dropped here.
+        self.export_png_button.clicked.connect(lambda _checked=False: self.export_png())
+        self.export_svg_button.clicked.connect(lambda _checked=False: self.export_svg())
+        layout.addLayout(header)
+
+        self.cards_row = QHBoxLayout()
+        self.cards_row.setSpacing(8)
+        self.cards = [
+            KpiCard(title, self)
+            for title in (
+                t("shell.dashboard.grand_total"),
+                t("shell.dashboard.row_count"),
+                t("shell.dashboard.avg"),
+            )
+        ]
+        for card in self.cards:
+            self.cards_row.addWidget(card, 1)
+        layout.addLayout(self.cards_row)
+
+        self.chips_row = QHBoxLayout()
+        self.chips_row.setSpacing(6)
+        self.chips_row.addStretch(1)
+        layout.addLayout(self.chips_row)
+
+        self.chart = BarChart(self)
+        layout.addWidget(self.chart, 1)
+
+        self.empty = QLabel(t("shell.dashboard.pick_measure"), self)
+        self.empty.setObjectName("emptyHint")
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty.setVisible(False)
+        layout.addWidget(self.empty)
+
+        self.chart.bar_clicked.connect(self._on_bar)
+        self.dimension_box.currentTextChanged.connect(self._on_dimension)
+        self.measure_box.currentTextChanged.connect(self._on_measure)
+        self.aggregation_box.currentIndexChanged.connect(self._on_aggregation)
+        if model is not None:
+            self.set_model(model)
+
+    # -- model -----------------------------------------------------------------
+
+    def set_model(self, model: Any) -> int:
+        """Fill the choices from a table's own columns and draw the first view."""
+        self._model = model
+        self._filters = {}
+        text_columns = [name for name in model.columns if name not in model.numeric_columns()]
+        numeric = model.numeric_columns()
+        self.dimension_box.blockSignals(True)
+        self.measure_box.blockSignals(True)
+        self.dimension_box.clear()
+        self.dimension_box.addItems(text_columns or model.columns)
+        self.measure_box.clear()
+        self.measure_box.addItems(numeric)
+        self.dimension_box.blockSignals(False)
+        self.measure_box.blockSignals(False)
+        self._dimension = self.dimension_box.currentText()
+        self._measure = self.measure_box.currentText()
+        return self.refresh()
+
+    def set_theme(self, mode: str) -> None:
+        """Paint the chart in the window's mode."""
+        self._theme = mode
+        self.chart.set_theme(mode)
+
+    # -- the query -------------------------------------------------------------
+
+    def _where(self) -> tuple[str, list[Any]]:
+        """The filters as a WHERE clause, with the table's own filters included."""
+        clauses: list[str] = []
+        params: list[Any] = []
+        if self._model is not None:
+            table_where, table_params = self._model.where_clause()
+            if table_where:
+                clauses.append(table_where.removeprefix(" WHERE "))
+                params.extend(table_params)
+        for field, value in self._filters.items():
+            clauses.append(f"CAST({_ident(field)} AS VARCHAR) = ?")
+            params.append(value)
+        if not clauses:
+            return "", []
+        return " WHERE " + " AND ".join(clauses), params
+
+    def series(self) -> list[tuple[str, float]]:
+        """The bars: the measure grouped by the dimension, biggest first.
+
+        ``MAX_BARS`` counts bars, not groups: the groups past the last bar are
+        added up into one «أخرى» bar, so the bars still add up to the total the
+        card above them shows. Truncating instead of folding was the defect: the
+        bars summed to 2,350 while the card read 5,851 on the same screen.
+        """
+        if self._model is None or not self._dimension or not self._measure:
+            return []
+        where, params = self._where()
+        expression = self._expression()
+        label = f"CAST({_ident(self._dimension)} AS VARCHAR)"
+        # Every identifier is quoted by _ident and every value is bound.
+        sql = (
+            f"SELECT {label} AS label, {expression} AS value "
+            f"FROM {self._model.source}{where} "
+            f"GROUP BY 1 ORDER BY 2 DESC NULLS LAST LIMIT {MAX_BARS}"
+        )
+        rows = self._model.query(sql, params)
+        bars = [(str(name), float(value or 0)) for name, value in rows]
+        rest = self._rest_total([name for name, _value in bars], where, params, expression, label)
+        if rest is not None:
+            bars.append((t("shell.dashboard.other"), rest))
+        return bars
+
+    def _rest_total(
+        self, shown: list[str], where: str, params: list[Any], expression: str, label: str
+    ) -> float | None:
+        """What the groups past the last bar add up to, or None when none are left.
+
+        The bar is only added when the query really was cut short, so a table
+        with exactly ``MAX_BARS`` groups draws no empty «أخرى» bar.
+        """
+        if len(shown) < MAX_BARS:
+            return None
+        placeholders = ", ".join("?" for _ in shown)
+        clause = f"{where} AND " if where else " WHERE "
+        # Every identifier is quoted by _ident and every value is bound.
+        sql = (
+            f"SELECT {expression} FROM {self._model.source}{clause}"
+            f"{label} NOT IN ({placeholders})"
+        )
+        rows = self._model.query(sql, [*params, *shown])
+        total = float(rows[0][0] or 0) if rows else 0.0
+        return total or None
+
+    def _expression(self) -> str:
+        """The aggregate the reader chose, over the measure column."""
+        column = _ident(self._measure)
+        if self._aggregation == "count":
+            return f"count({column})"
+        if self._aggregation == "avg":
+            return f"avg({column})"
+        return f"sum({column})"
+
+    def totals(self) -> dict[str, float]:
+        """The three cards: the aggregate, the rows behind it, and their average."""
+        if self._model is None or not self._measure:
+            return {}
+        where, params = self._where()
+        sql = (
+            f"SELECT {self._expression()}, count(*), avg({_ident(self._measure)}) "
+            f"FROM {self._model.source}{where}"
+        )
+        row = self._model.query(sql, params)
+        if not row:
+            return {}
+        total, rows, average = row[0]
+        return {
+            "total": float(total or 0),
+            "rows": float(rows or 0),
+            "average": float(average or 0),
+        }
+
+    def refresh(self) -> int:
+        """Redraw the cards and the bars, and say whether there was anything to draw."""
+        if self._model is None:
+            self._show_empty(t("shell.dashboard.open_project_first"))
+            return 0
+        numeric = self._model.numeric_columns()
+        if not numeric:
+            self._show_empty(t("shell.dashboard.no_numeric_column"))
+            return 0
+        try:
+            series = self.series()
+            totals = self.totals()
+        except Exception:  # a query that fails leaves no figures, not the last good ones
+            self._show_empty(t("shell.dashboard.query_failed"))
+            self.chart.set_series([])
+            return 0
+        if not series:
+            self._show_empty(t("shell.dashboard.no_data_in_range"))
+            self.chart.set_series([])
+            return 0
+        self.empty.setVisible(False)
+        self.chart.setVisible(True)
+        self.chart.set_series(series)
+        if totals:
+            self.cards[0].set_value(f"{totals['total']:,.2f}", "", "flat")
+            self.cards[1].set_value(f"{int(totals['rows']):,}", "", "flat")
+            self.cards[2].set_value(f"{totals['average']:,.2f}", "", "flat")
+        self._rebuild_chips()
+        return len(series)
+
+    def _show_empty(self, text: str) -> None:
+        """Say why there is nothing to draw, instead of an empty box."""
+        self.empty.setText(text)
+        self.empty.setVisible(True)
+        self.chart.setVisible(False)
+        for card in self.cards:
+            card.set_value("—", "", "flat")
+
+    # -- export ----------------------------------------------------------------
+
+    def export_png(self, path: str | Path | None = None) -> Path | None:
+        """Write the chart as a PNG, and hand back where it went."""
+        target = Path(path) if path is not None else self._ask_path("png")
+        if target is None:
+            return None
+        target = target.with_suffix(".png")
+        if not self.chart.grab().save(str(target), "PNG"):
+            raise OSError(f"could not write {target}")
+        return target
+
+    def export_svg(self, path: str | Path | None = None) -> Path | None:
+        """Write the chart as a vector SVG, so it scales in a report."""
+        target = Path(path) if path is not None else self._ask_path("svg")
+        if target is None:
+            return None
+        target = target.with_suffix(".svg")
+        generator = QSvgGenerator()
+        generator.setFileName(str(target))
+        generator.setSize(QSize(self.chart.width(), self.chart.height()))
+        generator.setViewBox(self.chart.rect())
+        generator.setTitle("OmniAnalyzer")
+        painter = QPainter()
+        painter.begin(generator)
+        try:
+            self.chart.render(painter, QPoint(0, 0))
+        finally:
+            painter.end()
+        return target
+
+    def _ask_path(self, suffix: str) -> Path | None:
+        """Ask where to write, and say nothing was chosen by returning nothing."""
+        chosen, _selected = QFileDialog.getSaveFileName(
+            self,
+            t("shell.dashboard.export_dashboard"),
+            str(Path.home() / f"{t('shell.dashboard.file_prefix')}{suffix}"),
+            f"*.{suffix}",
+        )
+        return Path(str(chosen)) if chosen else None
+
+    # -- filters ---------------------------------------------------------------
+
+    def chart_state(self) -> dict[str, str]:
+        """What the chart is drawn from: the grouping, the measure and the operation."""
+        return {
+            "dimension": self._dimension,
+            "measure": self._measure,
+            "aggregation": self._aggregation,
+        }
+
+    def restore_state(
+        self, *, filters: dict[str, str] | None = None, chart: dict[str, str] | None = None
+    ) -> int:
+        """Put saved filters and chart settings back, over the columns that are there.
+
+        A setting whose column is not in the open table is dropped rather than
+        applied: a filter on a column that is not there would empty the screen,
+        and an empty screen reads as lost data.
+        """
+        columns = set(getattr(self._model, "columns", []) or [])
+        if chart:
+            dimension = str(chart.get("dimension", ""))
+            measure = str(chart.get("measure", ""))
+            if dimension in columns and measure in columns:
+                self._dimension = dimension
+                self._measure = measure
+                self._aggregation = str(chart.get("aggregation", "sum"))
+        for field, value in dict(filters or {}).items():
+            if field in columns:
+                self._filters[field] = str(value)
+        return self.refresh()
+
+    def filter_by(self, field: str, value: str) -> int:
+        """Narrow the dashboard to one value and redraw everything."""
+        self._filters[field] = value
+        return self.refresh()
+
+    def clear_filter(self, field: str | None = None) -> int:
+        """Take one filter back, or all of them."""
+        if field is None:
+            self._filters.clear()
+        else:
+            self._filters.pop(field, None)
+        return self.refresh()
+
+    def active_filters(self) -> dict[str, str]:
+        """What is narrowing the dashboard right now."""
+        return dict(self._filters)
+
+    def chips(self) -> list[QPushButton]:
+        """The chips on screen, one per active filter."""
+        found: list[QPushButton] = []
+        for index in range(self.chips_row.count()):
+            item = self.chips_row.itemAt(index)
+            widget = item.widget() if item is not None else None
+            if isinstance(widget, QPushButton):
+                found.append(widget)
+        return found
+
+    def _rebuild_chips(self) -> None:
+        """One chip per active filter, each of which takes its filter back."""
+        for chip in self.chips():
+            self.chips_row.removeWidget(chip)
+            chip.deleteLater()
+        for field, value in self._filters.items():
+            chip = QPushButton(f"{field}: {value}  ✕", self)
+            chip.setObjectName("filterChip")
+            chip.setCursor(Qt.CursorShape.PointingHandCursor)
+            chip.clicked.connect(lambda _checked=False, name=field: self.clear_filter(name))
+            self.chips_row.insertWidget(self.chips_row.count() - 1, chip)
+
+    def _on_bar(self, index: int) -> int:
+        """A press on a bar narrows the dashboard to that category."""
+        series = self.chart.series()
+        if not 0 <= index < len(series):
+            return 0
+        return self.filter_by(self._dimension, series[index][0])
+
+    def _on_dimension(self, name: str) -> int:
+        """A new grouping redraws the bars."""
+        if not name or name == self._dimension:
+            return 0
+        self._dimension = name
+        self._filters.pop(name, None)
+        return self.refresh()
+
+    def _on_measure(self, name: str) -> int:
+        """A new measure redraws the bars and the cards."""
+        if not name or name == self._measure:
+            return 0
+        self._measure = name
+        return self.refresh()
+
+    def _on_aggregation(self, index: int) -> int:
+        """A new operation redraws with it."""
+        key = self.aggregation_box.itemData(index)
+        if not key or key == self._aggregation:
+            return 0
+        self._aggregation = str(key)
+        return self.refresh()
+
+
+def _ident(name: str) -> str:
+    """Quote one identifier the way the rest of the query layer does."""
+    return '"' + str(name).replace('"', '""') + '"'
+
+
+def _nice_step(raw: float) -> float:
+    """Round a step up to 1, 2, 2.5 or 5 times a power of ten, so axis numbers read."""
+    if raw <= 0:
+        return 1.0
+    magnitude = float(10.0 ** math.floor(math.log10(raw)))
+    # A fine ladder keeps the tallest bar near the top of the plot instead of
+    # leaving half the picture empty above it.
+    for factor in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10):
+        if raw <= factor * magnitude:
+            return factor * magnitude
+    return float(10 * magnitude)
+
+
+def _number_text(value: float) -> str:
+    """A figure on a chart: whole numbers plain, fractions with two places."""
+    return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.2f}"

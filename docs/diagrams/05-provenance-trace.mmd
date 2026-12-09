@@ -1,0 +1,19 @@
+%% One-click trace: a number in a report back to the byte that produced it.
+sequenceDiagram
+  autonumber
+  actor U as User (auditor)
+  participant R as Report cell
+  participant P as Provenance store
+  participant L as Lineage graph
+  participant D as Dataset version
+  participant S as Source file
+  U->>R: click "1,240.00"
+  R->>P: provenance(value_id)
+  P-->>R: source sha256, cell C12, method, confidence
+  R->>L: ancestors(lineage_node_id)
+  L-->>R: 5 operations (filter, join, group, round, rule)
+  R->>D: dataset hash at each step
+  D-->>R: row counts, schema, column lineage
+  R->>S: re-hash file
+  S-->>R: sha256 unchanged
+  R-->>U: full chain + confidence + review flag

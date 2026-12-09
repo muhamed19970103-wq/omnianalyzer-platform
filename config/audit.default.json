@@ -1,0 +1,47 @@
+{
+  "roles": {
+    "إعداد": "prepare",
+    "اعتماد": "approve",
+    "ترحيل": "post",
+    "دفع": "pay",
+    "تسوية بنكية": "bank_reconciliation"
+  },
+  "conflicts": [
+    [
+      "prepare",
+      "approve"
+    ],
+    [
+      "prepare",
+      "post"
+    ],
+    [
+      "approve",
+      "pay"
+    ],
+    [
+      "post",
+      "pay"
+    ],
+    [
+      "prepare",
+      "bank_reconciliation"
+    ],
+    [
+      "approve",
+      "bank_reconciliation"
+    ]
+  ],
+  "fraud_rates": {
+    "unbalanced": 0.03,
+    "round_amount": 0.05,
+    "weekend_posting": 0.02,
+    "backdated": 0.02,
+    "related_party": 0.01
+  },
+  "round_base": 1000,
+  "weekend": [
+    4,
+    5
+  ]
+}

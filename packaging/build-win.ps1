@@ -1,0 +1,96 @@
+<#
+.SYNOPSIS
+    Builds the OmniAnalyzer Windows installer: the app, then the setup file.
+
+.DESCRIPTION
+    Four steps, each one checked before the next starts:
+
+      1. a build virtual environment next to the sources;
+      2. the pinned wheels, installed with --only-binary so nothing compiles;
+      3. PyInstaller, which produces dist\OmniAnalyzer\OmniAnalyzer.exe;
+      4. NSIS, which produces dist\OmniAnalyzer-Setup-<version>.exe.
+
+    The script prints the setup path, its size and its SHA256, because those are
+    the three facts the person testing the build needs before double-clicking.
+
+    The build is unsigned on purpose: code signing was dropped from the plan, so
+    Windows SmartScreen will warn on first run. That is expected, not a failure.
+
+.PARAMETER Python
+    The interpreter used to create the build environment. Default: python.
+
+.PARAMETER Venv
+    The build environment folder. Default: .venv-win (git-ignored).
+
+.PARAMETER SkipInstaller
+    Stop after PyInstaller, when only the app folder is wanted.
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File packaging\build-win.ps1
+#>
+[CmdletBinding()]
+param(
+    [string]$Python = "python",
+    [string]$Venv = ".venv-win",
+    [switch]$SkipInstaller
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+Set-Location $root
+Write-Host "repository: $root"
+
+Write-Host "== 1/4  build environment in $Venv"
+if (-not (Test-Path $Venv)) {
+    & $Python -m venv $Venv
+    if ($LASTEXITCODE -ne 0) { throw "could not create the build environment with $Python" }
+}
+$py = Join-Path $Venv "Scripts\python.exe"
+if (-not (Test-Path $py)) { throw "no interpreter at $py" }
+
+Write-Host "== 2/4  pinned wheels, no source builds"
+& $py -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+& $py -m pip install --only-binary=:all: -r "packaging\requirements-win-build.txt"
+if ($LASTEXITCODE -ne 0) { throw "dependency install failed; the report above names the package" }
+
+Write-Host "== 3/4  PyInstaller"
+& $py -m PyInstaller --noconfirm --clean "packaging\omnianalyzer.spec"
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
+$exe = Join-Path $root "dist\OmniAnalyzer\OmniAnalyzer.exe"
+if (-not (Test-Path $exe)) { throw "PyInstaller produced no $exe" }
+
+# The build must answer before it is packaged: a binary that cannot print its
+# own version would fail the same way on the tester's machine.
+Write-Host "== 3b   the built app answers --version"
+& $exe --version
+if ($LASTEXITCODE -ne 0) { throw "the built app exited with $LASTEXITCODE on --version" }
+
+if ($SkipInstaller) {
+    Write-Host "app folder: $(Split-Path -Parent $exe)"
+    exit 0
+}
+
+Write-Host "== 4/4  NSIS installer"
+$makensis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+if (-not $makensis) {
+    foreach ($candidate in @(
+        "$env:ProgramFiles\NSIS\makensis.exe",
+        "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+    )) {
+        if (Test-Path $candidate) { $makensis = $candidate; break }
+    }
+}
+if (-not $makensis) { throw "makensis not found; install NSIS or pass it on PATH" }
+& $makensis "packaging\installer.nsi"
+if ($LASTEXITCODE -ne 0) { throw "NSIS failed" }
+
+$setup = Get-ChildItem "dist\OmniAnalyzer-Setup-*.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
+if (-not $setup) { throw "no setup file in dist" }
+$hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+
+Write-Host ""
+Write-Host "setup  : $($setup.FullName)"
+Write-Host "size   : $($setup.Length) bytes"
+Write-Host "sha256 : $hash"
+Write-Host "unsigned: SmartScreen will warn on first run; that is expected."

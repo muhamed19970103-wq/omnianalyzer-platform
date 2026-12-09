@@ -1,0 +1,18 @@
+%% End-to-end data flow with the trust artefacts produced at every stage.
+flowchart LR
+  SRC[("source file<br/>sha256")] --> CON["connectors<br/>format detection"]
+  CON --> ING["ingestion<br/>parse, bounded memory"]
+  ING --> PROV1["provenance record<br/>per cell / page / field"]
+  ING --> NORM["normalization<br/>typed values"]
+  NORM --> VAL["validation<br/>rules engine"]
+  VAL --> ANA["analysis<br/>polars / duckdb"]
+  ANA --> PACK["domain pack<br/>audit / tax / accounting"]
+  PACK --> VIZ["chart spec"]
+  PACK --> REP["report / working paper"]
+  PROV1 --> LIN[("lineage graph")]
+  NORM --> LIN
+  VAL --> LIN
+  ANA --> LIN
+  VIZ --> LIN
+  REP --> LIN
+  LIN --> TRACE["one-click trace<br/>value -> source"]

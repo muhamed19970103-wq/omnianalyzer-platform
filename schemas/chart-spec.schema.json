@@ -1,0 +1,655 @@
+{
+  "$defs": {
+    "Aggregate": {
+      "description": "Aggregate functions permitted in an encoding or a transform.",
+      "enum": [
+        "sum",
+        "mean",
+        "median",
+        "min",
+        "max",
+        "count",
+        "count_distinct",
+        "stddev",
+        "var",
+        "p01",
+        "p05",
+        "p95",
+        "p99"
+      ],
+      "title": "Aggregate",
+      "type": "string"
+    },
+    "Axis": {
+      "additionalProperties": false,
+      "description": "Axis presentation.",
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/Channel"
+        },
+        "gridlines": {
+          "default": true,
+          "title": "Gridlines",
+          "type": "boolean"
+        },
+        "label_format": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label Format"
+        },
+        "title_ar": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title Ar",
+          "type": "string"
+        },
+        "title_en": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title En",
+          "type": "string"
+        },
+        "truncation": {
+          "$ref": "#/$defs/AxisTruncation"
+        }
+      },
+      "required": [
+        "channel",
+        "title_ar",
+        "title_en"
+      ],
+      "title": "Axis",
+      "type": "object"
+    },
+    "AxisTruncation": {
+      "additionalProperties": false,
+      "description": "Whether an axis starts at zero, and if not, why.",
+      "properties": {
+        "break_reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Break Reason"
+        },
+        "declared_in_label": {
+          "default": false,
+          "title": "Declared In Label",
+          "type": "boolean"
+        },
+        "policy": {
+          "default": "zero",
+          "enum": [
+            "zero",
+            "full_range",
+            "explicit_break"
+          ],
+          "title": "Policy",
+          "type": "string"
+        }
+      },
+      "title": "AxisTruncation",
+      "type": "object"
+    },
+    "Channel": {
+      "description": "Encoding channels of the grammar.",
+      "enum": [
+        "x",
+        "y",
+        "color",
+        "size",
+        "shape",
+        "opacity",
+        "row",
+        "column",
+        "text",
+        "tooltip",
+        "detail",
+        "angle",
+        "radius",
+        "geo"
+      ],
+      "title": "Channel",
+      "type": "string"
+    },
+    "DataRef": {
+      "additionalProperties": false,
+      "description": "The exact dataset slice a chart was built from.",
+      "properties": {
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        },
+        "dataset_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Dataset Hash",
+          "type": "string"
+        },
+        "dataset_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Dataset Id",
+          "type": "string"
+        },
+        "query_id": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query Id"
+        },
+        "row_count": {
+          "minimum": 0,
+          "title": "Row Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dataset_id",
+        "dataset_hash",
+        "row_count",
+        "columns"
+      ],
+      "title": "DataRef",
+      "type": "object"
+    },
+    "Downsampling": {
+      "additionalProperties": false,
+      "description": "How a large series was reduced before drawing.",
+      "properties": {
+        "method": {
+          "default": "lttb",
+          "enum": [
+            "lttb",
+            "hexbin",
+            "bin"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "source_points": {
+          "exclusiveMinimum": 0,
+          "title": "Source Points",
+          "type": "integer"
+        },
+        "target_points": {
+          "exclusiveMinimum": 0,
+          "maximum": 10000000,
+          "title": "Target Points",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "target_points",
+        "source_points"
+      ],
+      "title": "Downsampling",
+      "type": "object"
+    },
+    "FieldRef": {
+      "additionalProperties": false,
+      "description": "A column reference with an optional aggregate.",
+      "properties": {
+        "aggregate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Aggregate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "dtype": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Dtype",
+          "type": "string"
+        },
+        "field": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "dtype"
+      ],
+      "title": "FieldRef",
+      "type": "object"
+    },
+    "Integrity": {
+      "additionalProperties": false,
+      "description": "What the chart did to the data, stated so it can be shown on the chart.",
+      "properties": {
+        "aggregated": {
+          "default": false,
+          "title": "Aggregated",
+          "type": "boolean"
+        },
+        "aggregation_labels": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aggregation Labels",
+          "type": "array"
+        },
+        "downsampling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Downsampling"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "plotted_row_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plotted Row Count"
+        },
+        "provenance_required": {
+          "default": true,
+          "title": "Provenance Required",
+          "type": "boolean"
+        },
+        "source_row_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Row Count"
+        }
+      },
+      "title": "Integrity",
+      "type": "object"
+    },
+    "Legend": {
+      "additionalProperties": false,
+      "description": "Legend presentation.",
+      "properties": {
+        "position": {
+          "default": "right",
+          "enum": [
+            "right",
+            "left",
+            "top",
+            "bottom",
+            "none"
+          ],
+          "title": "Position",
+          "type": "string"
+        },
+        "title_ar": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title Ar"
+        },
+        "title_en": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title En"
+        },
+        "visible": {
+          "default": true,
+          "title": "Visible",
+          "type": "boolean"
+        }
+      },
+      "title": "Legend",
+      "type": "object"
+    },
+    "MarkType": {
+      "description": "Supported mark types. Phase 12 implements rendering; Phase 0 fixes the set.",
+      "enum": [
+        "bar",
+        "column",
+        "line",
+        "area",
+        "point",
+        "tick",
+        "box",
+        "violin",
+        "heatmap",
+        "treemap",
+        "sunburst",
+        "sankey",
+        "waterfall",
+        "funnel",
+        "radar",
+        "gauge",
+        "bullet",
+        "pareto",
+        "control_chart",
+        "candlestick",
+        "gantt",
+        "map",
+        "network",
+        "calendar_heatmap",
+        "small_multiples",
+        "histogram",
+        "pie",
+        "donut"
+      ],
+      "title": "MarkType",
+      "type": "string"
+    },
+    "Scale": {
+      "additionalProperties": false,
+      "description": "A scale definition for one channel.",
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/Channel"
+        },
+        "clamp": {
+          "default": false,
+          "title": "Clamp",
+          "type": "boolean"
+        },
+        "domain": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Domain"
+        },
+        "nice": {
+          "default": true,
+          "title": "Nice",
+          "type": "boolean"
+        },
+        "padding": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Padding",
+          "type": "number"
+        },
+        "type": {
+          "$ref": "#/$defs/ScaleType"
+        },
+        "zero": {
+          "default": false,
+          "title": "Zero",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "channel",
+        "type"
+      ],
+      "title": "Scale",
+      "type": "object"
+    },
+    "ScaleType": {
+      "description": "Scale types.",
+      "enum": [
+        "linear",
+        "log",
+        "time",
+        "band",
+        "ordinal",
+        "quantile",
+        "symlog"
+      ],
+      "title": "ScaleType",
+      "type": "string"
+    },
+    "Theme": {
+      "additionalProperties": false,
+      "description": "Visual theme, including text direction and palette.",
+      "properties": {
+        "dark_mode": {
+          "default": false,
+          "title": "Dark Mode",
+          "type": "boolean"
+        },
+        "direction": {
+          "default": "rtl",
+          "enum": [
+            "rtl",
+            "ltr"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "font_arabic": {
+          "default": "Noto Naskh Arabic",
+          "maxLength": 100,
+          "title": "Font Arabic",
+          "type": "string"
+        },
+        "font_latin": {
+          "default": "Inter",
+          "maxLength": 100,
+          "title": "Font Latin",
+          "type": "string"
+        },
+        "palette_id": {
+          "default": "okabe_ito",
+          "description": "colour-blind-safe palette identifier; see docs/chart-spec.md",
+          "maxLength": 60,
+          "title": "Palette Id",
+          "type": "string"
+        }
+      },
+      "title": "Theme",
+      "type": "object"
+    },
+    "Transform": {
+      "additionalProperties": false,
+      "description": "One declared transformation.",
+      "properties": {
+        "params": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "type": {
+          "$ref": "#/$defs/TransformType"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "Transform",
+      "type": "object"
+    },
+    "TransformType": {
+      "description": "Declared data transformations applied before marks are drawn.",
+      "enum": [
+        "aggregate",
+        "bin",
+        "filter",
+        "window",
+        "downsample_lttb",
+        "hexbin",
+        "calculate",
+        "pivot_longer"
+      ],
+      "title": "TransformType",
+      "type": "string"
+    }
+  },
+  "$id": "https://omnianalyzer.local/schemas/chart-spec.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A reproducible grammar-of-graphics chart specification",
+  "properties": {
+    "axes": {
+      "items": {
+        "$ref": "#/$defs/Axis"
+      },
+      "title": "Axes",
+      "type": "array"
+    },
+    "chart_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Chart Id",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "data": {
+      "$ref": "#/$defs/DataRef"
+    },
+    "encoding": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FieldRef"
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/Channel"
+      },
+      "title": "Encoding",
+      "type": "object"
+    },
+    "integrity": {
+      "$ref": "#/$defs/Integrity"
+    },
+    "legend": {
+      "$ref": "#/$defs/Legend"
+    },
+    "mark": {
+      "$ref": "#/$defs/MarkType"
+    },
+    "provenance_node_id": {
+      "minLength": 1,
+      "title": "Provenance Node Id",
+      "type": "string"
+    },
+    "scales": {
+      "items": {
+        "$ref": "#/$defs/Scale"
+      },
+      "title": "Scales",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "subtitle_ar": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Subtitle Ar"
+    },
+    "theme": {
+      "$ref": "#/$defs/Theme"
+    },
+    "title_ar": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Title Ar",
+      "type": "string"
+    },
+    "title_en": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Title En",
+      "type": "string"
+    },
+    "transforms": {
+      "items": {
+        "$ref": "#/$defs/Transform"
+      },
+      "title": "Transforms",
+      "type": "array"
+    }
+  },
+  "required": [
+    "chart_id",
+    "title_ar",
+    "title_en",
+    "mark",
+    "data",
+    "encoding",
+    "created_at",
+    "provenance_node_id"
+  ],
+  "title": "ChartSpec",
+  "type": "object"
+}

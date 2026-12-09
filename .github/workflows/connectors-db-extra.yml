@@ -1,0 +1,106 @@
+name: connectors-db-extra
+
+# The two engines the main connectors-db workflow leaves out, kept in their own
+# file on purpose: this one runs only when a person starts it. It has never been
+# executed (GitHub Actions is paused on this repository for billing), so treat it
+# as a prepared recipe, not as evidence. The seven integration tests per engine
+# in tests/test_connectors_integration.py have never run against a real SQL
+# Server or Oracle server; INTEGRATION-DB.md section 9.2 says what that leaves
+# unproven.
+#
+#   SQL Server  mcr.microsoft.com/mssql/server:2022-latest, needs ACCEPT_EULA
+#   Oracle      gvenzl/oracle-free:23-slim, a free image with a healthcheck
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: connectors-db-extra-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONHASHSEED: "0"
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  real-servers-mssql-oracle:
+    name: connectors against real SQL Server and Oracle
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Omni!Passw0rd"
+          MSSQL_PID: Developer
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P $MSSQL_SA_PASSWORD -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+      oracle:
+        image: gvenzl/oracle-free:23-slim
+        env:
+          ORACLE_PASSWORD: omni
+          APP_USER: omni
+          APP_USER_PASSWORD: omni
+        ports:
+          - 1521:1521
+        options: >-
+          --health-cmd healthcheck.sh
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 40
+    env:
+      # The integration tests do not need a seeded table: with an empty database
+      # they fall back to the engine's own CAST, which is the decimal test.
+      OMNI_DB_SQLSERVER_DSN: sqlserver://sa:Omni!Passw0rd@127.0.0.1:1433/master
+      OMNI_DB_ORACLE_DSN: oracle://omni:omni@127.0.0.1:1521/FREEPDB1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install the ODBC driver SQL Server needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unixodbc-dev curl gnupg apt-transport-https
+          curl -sSL https://packages.microsoft.com/keys/microsoft.asc \
+            | sudo gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
+          echo "deb [signed-by=/usr/share/keyrings/microsoft-prod.gpg] \
+          https://packages.microsoft.com/ubuntu/22.04/prod jammy main" \
+            | sudo tee /etc/apt/sources.list.d/mssql-release.list
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+          odbcinst -q -d -n "ODBC Driver 18 for SQL Server"
+      - name: Install the package and the two drivers this job exercises
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pip install pyodbc oracledb
+      - name: Integration tests against the two real servers, none may skip
+        run: |
+          python -m pytest tests/test_connectors_integration.py -q \
+            -k "sqlserver or oracle" --junitxml=/tmp/connectors-extra.xml
+          python - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("/tmp/connectors-extra.xml").getroot()
+          cases = list(root.iter("testcase"))
+          skipped = [case.get("name") for case in cases if case.find("skipped") is not None]
+          if skipped:
+              print("skipped although a server was there:", skipped)
+              sys.exit(1)
+          if len(cases) < 14:
+              print(f"only {len(cases)} integration tests ran; 7 per engine are expected")
+              sys.exit(1)
+          print(f"{len(cases)} integration tests ran against real servers, none skipped")
+          PY

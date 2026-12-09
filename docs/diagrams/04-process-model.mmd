@@ -1,0 +1,26 @@
+%% Process and memory model. The UI never parses a file and never dies with a parser.
+flowchart TB
+  subgraph UI["UI process - PySide6"]
+    QML["Qt widgets / RTL Arabic"]
+    JOBS["job client<br/>cancel + progress"]
+  end
+  subgraph ENGINE["engine process - Python 3.12"]
+    SCHED["scheduler<br/>thread pool: cpu-bound"]
+    IOPOOL["io pool<br/>async readers"]
+    MM["memory manager<br/>budget + spill"]
+    CACHE[("content-addressed cache")]
+  end
+  subgraph WORKERS["isolated worker processes"]
+    W1["spreadsheet parser"]
+    W2["pdf / ocr parser"]
+    W3["rust extension (PyO3)"]
+  end
+  QML --> JOBS
+  JOBS <-->|"grpc / local socket<br/>cancellable"| SCHED
+  SCHED --> MM
+  IOPOOL --> MM
+  MM --> CACHE
+  SCHED -->|"spawn + timeout"| W1
+  SCHED -->|"spawn + timeout"| W2
+  SCHED --> W3
+  W1 -.->|"crash: exit code, no UI impact"| SCHED

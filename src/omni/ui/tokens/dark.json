@@ -1,0 +1,24 @@
+{
+  "name": "dark",
+  "color": {
+    "background": "#101418",
+    "surface": "#171C22",
+    "foreground": "#E8EAED",
+    "muted": "#A7B0BA",
+    "accent": "okabe_ito:1",
+    "accent_text": "#8FC2F0",
+    "border": "#2A323B",
+    "grid_alternate": "#141A20",
+    "selection": "#22405F",
+    "highlight": "#FF8A3D",
+    "success": "#5BD68B",
+    "success_bg": "#1E2A22",
+    "warning": "#F0B357",
+    "warning_bg": "#2B2418",
+    "danger": "#FF8A80",
+    "danger_bg": "#33201E",
+    "info": "#7FB6F0",
+    "info_bg": "#1B2634",
+    "on_accent": "#FFFFFF"
+  }
+}

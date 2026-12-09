@@ -28,7 +28,7 @@ jobs:
   build-and-gate:
     name: Build exe and run gates
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,37 +57,152 @@ jobs:
           python -m pytest -q
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
 
-      - name: Workers answer on stdio
+      - name: Workers answer on their real protocols
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          # The ping payload follows the worker stdio contract in the tree.
-          # The point of the step: the worker process starts, reads one request
-          # and answers with a line. If the contract changes, this changes with it.
-          $request = '{"op":"ping"}'
-          foreach ($module in @("omni.readers.worker", "omni.plugins.worker")) {
-            Write-Host "=== $module"
-            $reply = $request | python -m $module 2>&1 | Out-String
-            $code = $LASTEXITCODE
-            Write-Host $reply
-            if ($code -ne 0) { throw "$module exited with code $code" }
-            if ([string]::IsNullOrWhiteSpace($reply)) { throw "$module answered nothing on stdio" }
+          # readers.worker reads one pickle of (task, args) and writes one pickled
+          # outcome; plugins.worker reads one JSON request and writes one JSON
+          # answer. This drives both the way the application drives them.
+          $gate = @'
+          """Both workers must answer on the protocol they were built for."""
+          import json
+          import pickle
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+
+          def call(module, payload, timeout=300):
+              return subprocess.run(
+                  [sys.executable, "-m", module],
+                  input=payload,
+                  capture_output=True,
+                  timeout=timeout,
+              )
+
+
+          def main():
+              work = Path(tempfile.mkdtemp(prefix="omni-gate-"))
+              csv = work / "ledger.csv"
+              csv.write_text(
+                  "item,qty,amount\ncement,12,2400.00\nsteel,7,5600.00\n",
+                  encoding="utf-8",
+              )
+
+              from omni.imports.service import ImportRequest
+
+              request = ImportRequest(csv, "gate_table")
+              payload = pickle.dumps(("preview", (request, 1)), protocol=pickle.HIGHEST_PROTOCOL)
+              done = call("omni.readers.worker", payload)
+              print("readers.worker exit:", done.returncode)
+              if done.stderr:
+                  print("readers.worker stderr:", done.stderr.decode("utf-8", "replace")[:2000])
+              if done.returncode != 0:
+                  print("FAIL: omni.readers.worker exited", done.returncode)
+                  return 1
+              status, value = pickle.loads(done.stdout)
+              print("readers.worker status:", status, "rows:", getattr(value, "row_count", None))
+              if status != "ok":
+                  print("FAIL: the reader reported", value)
+                  return 1
+              if not getattr(value, "row_count", 0):
+                  print("FAIL: the reader returned no rows")
+                  return 1
+
+              plugin = work / "gate_plugin.py"
+              plugin.write_text(
+                  'def run(payload):\n    return {"echo": payload.get("n")}\n',
+                  encoding="utf-8",
+              )
+              answer = json.dumps(
+                  {"entry": str(plugin), "callable": "run", "payload": {"n": 7}}
+              ).encode()
+              done = call("omni.plugins.worker", answer)
+              print("plugins.worker exit:", done.returncode)
+              if done.stderr:
+                  print("plugins.worker stderr:", done.stderr.decode("utf-8", "replace")[:2000])
+              if done.returncode != 0:
+                  print("FAIL: omni.plugins.worker exited", done.returncode)
+                  return 1
+              reply = json.loads(done.stdout.decode("utf-8"))
+              print("plugins.worker answer:", reply)
+              if not reply.get("ok") or reply.get("value", {}).get("echo") != 7:
+                  print("FAIL: the plugin worker did not answer the call")
+                  return 1
+              print("both workers answered")
+              return 0
+
+
+          raise SystemExit(main())
+          '@
+          $gate | Set-Content -Path worker_gate.py -Encoding utf8
+          python worker_gate.py
+          if ($LASTEXITCODE -ne 0) { throw "worker gate failed with exit code $LASTEXITCODE" }
+
+      - name: Vendor the OCR engine (tesseract + ara/eng/osd)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # packaging/omnianalyzer.spec stops the build when packaging/vendor/tesseract
+          # is missing or incomplete, so this fills it the way
+          # packaging/BUNDLED-OCR.md says, then asks the tree's own predicate.
+          choco install tesseract --no-progress -y
+          $install = @("C:\Program Files\Tesseract-OCR", "C:\Program Files (x86)\Tesseract-OCR") |
+            Where-Object { Test-Path (Join-Path $_ "tesseract.exe") } |
+            Select-Object -First 1
+          if (-not $install) {
+            $found = Get-Command tesseract.exe -ErrorAction SilentlyContinue
+            if ($found) { $install = Split-Path $found.Source }
           }
+          if (-not $install) { throw "tesseract was not found after the install" }
+          Write-Host "tesseract install: $install"
+
+          $tessdata = Join-Path $install "tessdata"
+          New-Item -ItemType Directory -Force -Path $tessdata | Out-Null
+          $ara = Join-Path $tessdata "ara.traineddata"
+          if (-not (Test-Path $ara)) {
+            Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata" -OutFile $ara -UseBasicParsing
+          }
+          if ((Get-Item $ara).Length -lt 500000) { throw "ara.traineddata did not download properly" }
+          # BUNDLED-OCR.md: keep tessdata to the three models the program asks
+          # for, so the build ships no model under another licence.
+          Get-ChildItem -Path $tessdata -Filter *.traineddata |
+            Where-Object { $_.Name -notin @("ara.traineddata", "eng.traineddata", "osd.traineddata") } |
+            Remove-Item -Force
+
+          $env:TESSDATA_PREFIX = $tessdata
+          $langs = & (Join-Path $install "tesseract.exe") --list-langs 2>&1 | Out-String
+          Write-Host $langs
+          foreach ($language in @("ara", "eng", "osd")) {
+            if ($langs -notmatch "(?m)^$language\s*$") { throw "tesseract does not list $language" }
+          }
+
+          $vendor = "packaging/vendor/tesseract"
+          New-Item -ItemType Directory -Force -Path $vendor | Out-Null
+          Copy-Item -Path (Join-Path $install "*") -Destination $vendor -Recurse -Force
+          Get-ChildItem -Path $vendor -Filter tesseract.exe | ForEach-Object { "vendored: $($_.FullName)" }
+          "vendored size MB: " + [math]::Round(((Get-ChildItem -Path $vendor -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), 1)
+
+          $predicate = 'import sys; sys.path.insert(0, "packaging"); from pathlib import Path; from ocr_bundle import problems; found = problems(Path(".")); print("OCR problems:", found); sys.exit(1 if found else 0)'
+          python -c $predicate
+          if ($LASTEXITCODE -ne 0) { throw "ocr_bundle.problems still reports a gap; the build would stop here" }
 
       - name: Build exe (PyInstaller)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           if (-not (Test-Path "packaging/omnianalyzer.spec")) { throw "packaging/omnianalyzer.spec is missing" }
-          python -m PyInstaller --noconfirm --clean packaging/omnianalyzer.spec
+          python -m PyInstaller --noconfirm packaging/omnianalyzer.spec
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
-          $exe = @("dist/OmniAnalyzer/OmniAnalyzer.exe", "dist/OmniAnalyzer.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          $exe = Get-ChildItem -Path dist -Recurse -Filter OmniAnalyzer.exe | Select-Object -First 1
           if (-not $exe) { throw "no OmniAnalyzer.exe under dist/ after the build" }
-          $full = (Resolve-Path $exe).Path
-          Write-Host "exe: $full"
-          "EXE_PATH=$full" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "exe: $($exe.FullName) $($exe.Length) bytes"
+          "SHA256: " + (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          "EXE_PATH=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: File gate (exe opens CSV and PDF)
+      - name: Gates on the built exe (version, OCR, CSV, PDF)
         shell: pwsh
         env:
           PDF_B64: "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMTI3ID4+CnN0cmVhbQpCVAovRjEgMTAgVGYKNDAgNzgwIFRkCjEyIFRMCihJdGVtICAgUXR5ICAgQW1vdW50KSBUaiBUKgooQ2VtZW50IGJhZ3MgICAxMiAgIDI0MDAuMDApIFRqIFQqCihTdGVlbCBiYXJzICAgNyAgIDU2MDAuMDApIFRqIFQqCkVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzMzggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo1MTYKJSVFT0YK"
@@ -99,36 +214,60 @@ jobs:
           New-Item -ItemType Directory -Force -Path $work | Out-Null
 
           $csvPath = Join-Path $work "ledger.csv"
-          Set-Content -Path $csvPath -Value @("item,qty,amount", "cement,12,2400.00", "steel,7,5600.00") -Encoding utf8
+          $csvText = "item,qty,amount`r`ncement,12,2400.00`r`nsteel,7,5600.00`r`n"
+          [IO.File]::WriteAllText($csvPath, $csvText, (New-Object System.Text.UTF8Encoding($false)))
 
           $pdfPath = Join-Path $work "invoice.pdf"
           [IO.File]::WriteAllBytes($pdfPath, [Convert]::FromBase64String($env:PDF_B64))
           if ((Get-Item $pdfPath).Length -lt 500) { throw "the PDF fixture was not written" }
 
+          # The shipped build is windowed, so stdout only exists when the process
+          # is started with a redirect. Every wait is bounded: a step that never
+          # returns hides the failure instead of reporting it.
           function Invoke-App {
-            param([string]$Label, [string]$App, [string[]]$AppArgs)
-            $outFile = Join-Path $work "$Label.out.txt"
-            $errFile = Join-Path $work "$Label.err.txt"
-            $proc = Start-Process -FilePath $App -ArgumentList $AppArgs -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
-            if (-not $proc.WaitForExit(180000)) {
+            param([string]$Label, [string[]]$AppArgs, [int]$Seconds = 180)
+            $out = Join-Path $work "$Label.out.txt"
+            $err = Join-Path $work "$Label.err.txt"
+            $startlog = Join-Path $work "$Label.startup.log"
+            Remove-Item $out, $err, $startlog -ErrorAction SilentlyContinue
+            $env:OMNI_STARTUP_LOG = $startlog
+            $proc = Start-Process -FilePath $exe -ArgumentList $AppArgs -NoNewWindow -PassThru `
+              -RedirectStandardOutput $out -RedirectStandardError $err
+            if (-not $proc.WaitForExit($Seconds * 1000)) {
               try { $proc.Kill() } catch { }
-              throw "$Label hung for 180s and was killed"
+              throw "$Label did not return within $Seconds seconds"
             }
-            $stdout = ""
-            $stderr = ""
-            if (Test-Path $outFile) { $stdout = (Get-Content $outFile -Raw -Encoding UTF8) }
-            if (Test-Path $errFile) { $stderr = (Get-Content $errFile -Raw -Encoding UTF8) }
+            $text = ""
+            foreach ($path in @($out, $err, $startlog)) {
+              if (Test-Path $path) { $text += [string](Get-Content $path -Raw -Encoding UTF8) }
+            }
             Write-Host "--- $Label (exit $($proc.ExitCode))"
-            Write-Host $stdout
-            if ($stderr) { Write-Host "stderr: $stderr" }
+            Write-Host (($text -replace '\s+', ' ').Trim())
             if ($proc.ExitCode -ne 0) { throw "$Label exited with code $($proc.ExitCode)" }
-            if ([string]::IsNullOrWhiteSpace($stdout)) { throw "$Label printed nothing" }
-            if ($stdout -notmatch '\d') { throw "$Label printed no counts, so no rows were read" }
+            if ([string]::IsNullOrWhiteSpace($text)) { throw "$Label printed nothing" }
+            return $text
           }
 
-          Invoke-App -Label "check" -App $exe -AppArgs @("--check")
-          Invoke-App -Label "csv" -App $exe -AppArgs @("--check", "--file", $csvPath)
-          Invoke-App -Label "pdf" -App $exe -AppArgs @("--check", "--file", $pdfPath)
+          $version = Invoke-App -Label "version" -AppArgs @("--version") -Seconds 120
+          if ($version -notmatch "OmniAnalyzer\s+\d+\.\d+\.\d+") { throw "unexpected --version output: $version" }
+
+          $ocr = Invoke-App -Label "ocr" -AppArgs @("--ocr-check") -Seconds 180
+          if ($ocr -notmatch "arabic:\s*yes") { throw "the built exe cannot read Arabic: $ocr" }
+          if ($ocr -notmatch "languages:.*ara") { throw "the built exe does not list ara: $ocr" }
+
+          $sample = Invoke-App -Label "check" -AppArgs @("--check") -Seconds 180
+          if ($sample -notmatch "(\d+)\s*صفًا") { throw "the app did not report rows for its sample project: $sample" }
+
+          $csvOut = Invoke-App -Label "csv" -AppArgs @("--check", "--file", $csvPath) -Seconds 180
+          if ($csvOut -notmatch "(\d+)\s*صفًا") { throw "the app did not report rows for the CSV: $csvOut" }
+          $csvRows = [int]$Matches[1]
+          if ($csvRows -lt 2) { throw "the CSV holds two data rows and the app reported $csvRows" }
+
+          $pdfOut = Invoke-App -Label "pdf" -AppArgs @("--check", "--file", $pdfPath) -Seconds 240
+          if ($pdfOut -notmatch "(\d+)\s*صفًا") { throw "the app did not report rows for the PDF: $pdfOut" }
+          $pdfRows = [int]$Matches[1]
+          if ($pdfRows -lt 1) { throw "the PDF holds one page and the app reported $pdfRows" }
+          Write-Host "file gate passed: csv rows $csvRows, pdf rows $pdfRows"
 
       - name: Summary
         shell: pwsh
@@ -137,9 +276,10 @@ jobs:
             "### Windows build + gates",
             "",
             "- Suite: pass",
-            "- Workers: omni.readers.worker and omni.plugins.worker answered on stdio",
+            "- Workers: omni.readers.worker (pickle) and omni.plugins.worker (JSON) answered on their real protocols",
+            "- OCR: tesseract vendored into packaging/vendor/tesseract with ara, eng, osd",
             "- exe: $env:EXE_PATH",
-            "- File gate: the exe opened a CSV and a PDF and printed counts",
+            "- exe gates: --version, --ocr-check (arabic: yes), --check, --check on a CSV, --check on a PDF",
             "- QT_QPA_PLATFORM=offscreen builds the window and counts tabs. It is NOT a visual check: window title, fonts and RTL still need a real Windows desktop."
           )
           $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

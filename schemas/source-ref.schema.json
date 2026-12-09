@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "IntegrityStatus": {
+      "description": "Whether the source digest was re-checked after reading.",
+      "enum": [
+        "verified",
+        "unverified",
+        "not_applicable"
+      ],
+      "title": "IntegrityStatus",
+      "type": "string"
+    },
+    "SourceKind": {
+      "description": "What kind of thing the bytes came from.",
+      "enum": [
+        "file",
+        "database",
+        "api",
+        "email",
+        "web",
+        "manual",
+        "computed"
+      ],
+      "title": "SourceKind",
+      "type": "string"
+    }
+  },
+  "$id": "https://omnianalyzer.local/schemas/source-ref.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A source of a value with its SHA-256 digest",
+  "properties": {
+    "captured_at": {
+      "format": "date-time",
+      "title": "Captured At",
+      "type": "string"
+    },
+    "integrity": {
+      "$ref": "#/$defs/IntegrityStatus",
+      "default": "unverified"
+    },
+    "integrity_verified_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Integrity Verified At"
+    },
+    "kind": {
+      "$ref": "#/$defs/SourceKind"
+    },
+    "mime_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mime Type"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "size_bytes": {
+      "minimum": 0,
+      "title": "Size Bytes",
+      "type": "integer"
+    },
+    "source_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Source Id",
+      "type": "string"
+    },
+    "uri": {
+      "description": "file:// path, db://dsn/table, https:// ...",
+      "minLength": 1,
+      "title": "Uri",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_id",
+    "kind",
+    "uri",
+    "sha256",
+    "size_bytes",
+    "captured_at"
+  ],
+  "title": "SourceRef",
+  "type": "object"
+}

@@ -1,0 +1,39 @@
+%% OmniAnalyzer - module map (Phase 0/1 implemented modules marked [P1])
+flowchart TB
+  subgraph L0["Layer 0 - primitives"]
+    CORE["omni.core<br/>ids / canonical json / exceptions / error taxonomy"]
+  end
+  subgraph L1["Layer 1 - typed values"]
+    VALUES["omni.values<br/>money / quantity / temporal / text"]
+  end
+  subgraph L2["Layer 2 - trust"]
+    PROV["omni.provenance"]
+    LIN["omni.lineage"]
+    OPL["omni.oplog"]
+    AUD["omni.audit"]
+  end
+  subgraph L3["Layer 3 - data"]
+    DS["omni.dataset<br/>immutable Arrow dataset"]
+  end
+  subgraph L4["Layer 4 - contracts"]
+    RULES["omni.rules"]
+    VIZ["omni.viz"]
+  end
+  subgraph L5["Layer 5 - surface"]
+    CLI["omni.cli"]
+  end
+  CORE --> VALUES
+  CORE --> PROV
+  CORE --> LIN
+  VALUES --> DS
+  PROV --> DS
+  LIN --> DS
+  OPL --> DS
+  DS --> RULES
+  DS --> VIZ
+  PROV --> AUD
+  OPL --> AUD
+  RULES --> CLI
+  VIZ --> CLI
+  DS --> CLI
+  OPL --> CLI

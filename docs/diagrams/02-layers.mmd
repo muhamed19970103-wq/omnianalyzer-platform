@@ -1,0 +1,10 @@
+%% Allowed import direction. An arrow means "may import from".
+flowchart LR
+  L0["core"] --> L1["values"]
+  L1 --> L2["provenance / lineage / oplog / audit"]
+  L2 --> L3["dataset"]
+  L3 --> L4["rules / viz"]
+  L4 --> L5["cli / ui / api"]
+  UI["ui (PySide6)"] -.->|forbidden| L3
+  PACKS["domain packs"] --> L4
+  PACKS --> L3
