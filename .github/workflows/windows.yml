@@ -1,0 +1,145 @@
+name: Windows build and gates
+
+# Manual runs and pushes to main only. Private repos bill Windows minutes at 2x,
+# so this deliberately does not fire on every branch push.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  PYINSTALLER_VERSION: "6.11.1"
+  # GitHub runners have no display. Qt runs offscreen so the app can build its
+  # window and count tabs. This is NOT a substitute for the visual check
+  # (window title, fonts, RTL), which stays on a real Windows desktop.
+  QT_QPA_PLATFORM: "offscreen"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  build-and-gate:
+    name: Build exe and run gates
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          python -m pip install -e ".[dev,ui]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev,ui] failed" }
+          python -m pip install "pyinstaller==$env:PYINSTALLER_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "pyinstaller install failed" }
+
+      - name: Suite (pytest)
+        shell: pwsh
+        run: |
+          python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
+
+      - name: Workers answer on stdio
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The ping payload follows the worker stdio contract in the tree.
+          # The point of the step: the worker process starts, reads one request
+          # and answers with a line. If the contract changes, this changes with it.
+          $request = '{"op":"ping"}'
+          foreach ($module in @("omni.readers.worker", "omni.plugins.worker")) {
+            Write-Host "=== $module"
+            $reply = $request | python -m $module 2>&1 | Out-String
+            $code = $LASTEXITCODE
+            Write-Host $reply
+            if ($code -ne 0) { throw "$module exited with code $code" }
+            if ([string]::IsNullOrWhiteSpace($reply)) { throw "$module answered nothing on stdio" }
+          }
+
+      - name: Build exe (PyInstaller)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path "packaging/omnianalyzer.spec")) { throw "packaging/omnianalyzer.spec is missing" }
+          python -m PyInstaller --noconfirm --clean packaging/omnianalyzer.spec
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
+          $exe = @("dist/OmniAnalyzer/OmniAnalyzer.exe", "dist/OmniAnalyzer.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "no OmniAnalyzer.exe under dist/ after the build" }
+          $full = (Resolve-Path $exe).Path
+          Write-Host "exe: $full"
+          "EXE_PATH=$full" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: File gate (exe opens CSV and PDF)
+        shell: pwsh
+        env:
+          PDF_B64: "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMTI3ID4+CnN0cmVhbQpCVAovRjEgMTAgVGYKNDAgNzgwIFRkCjEyIFRMCihJdGVtICAgUXR5ICAgQW1vdW50KSBUaiBUKgooQ2VtZW50IGJhZ3MgICAxMiAgIDI0MDAuMDApIFRqIFQqCihTdGVlbCBiYXJzICAgNyAgIDU2MDAuMDApIFRqIFQqCkVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzMzggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo1MTYKJSVFT0YK"
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = $env:EXE_PATH
+          if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
+          $work = Join-Path $env:RUNNER_TEMP "gate"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+
+          $csvPath = Join-Path $work "ledger.csv"
+          Set-Content -Path $csvPath -Value @("item,qty,amount", "cement,12,2400.00", "steel,7,5600.00") -Encoding utf8
+
+          $pdfPath = Join-Path $work "invoice.pdf"
+          [IO.File]::WriteAllBytes($pdfPath, [Convert]::FromBase64String($env:PDF_B64))
+          if ((Get-Item $pdfPath).Length -lt 500) { throw "the PDF fixture was not written" }
+
+          function Invoke-App {
+            param([string]$Label, [string]$App, [string[]]$AppArgs)
+            $outFile = Join-Path $work "$Label.out.txt"
+            $errFile = Join-Path $work "$Label.err.txt"
+            $proc = Start-Process -FilePath $App -ArgumentList $AppArgs -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+            if (-not $proc.WaitForExit(180000)) {
+              try { $proc.Kill() } catch { }
+              throw "$Label hung for 180s and was killed"
+            }
+            $stdout = ""
+            $stderr = ""
+            if (Test-Path $outFile) { $stdout = (Get-Content $outFile -Raw -Encoding UTF8) }
+            if (Test-Path $errFile) { $stderr = (Get-Content $errFile -Raw -Encoding UTF8) }
+            Write-Host "--- $Label (exit $($proc.ExitCode))"
+            Write-Host $stdout
+            if ($stderr) { Write-Host "stderr: $stderr" }
+            if ($proc.ExitCode -ne 0) { throw "$Label exited with code $($proc.ExitCode)" }
+            if ([string]::IsNullOrWhiteSpace($stdout)) { throw "$Label printed nothing" }
+            if ($stdout -notmatch '\d') { throw "$Label printed no counts, so no rows were read" }
+          }
+
+          Invoke-App -Label "check" -App $exe -AppArgs @("--check")
+          Invoke-App -Label "csv" -App $exe -AppArgs @("--check", "--file", $csvPath)
+          Invoke-App -Label "pdf" -App $exe -AppArgs @("--check", "--file", $pdfPath)
+
+      - name: Summary
+        shell: pwsh
+        run: |
+          $lines = @(
+            "### Windows build + gates",
+            "",
+            "- Suite: pass",
+            "- Workers: omni.readers.worker and omni.plugins.worker answered on stdio",
+            "- exe: $env:EXE_PATH",
+            "- File gate: the exe opened a CSV and a PDF and printed counts",
+            "- QT_QPA_PLATFORM=offscreen builds the window and counts tabs. It is NOT a visual check: window title, fonts and RTL still need a real Windows desktop."
+          )
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
