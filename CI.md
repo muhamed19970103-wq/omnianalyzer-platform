@@ -9,22 +9,31 @@ The only workflow wired up here is `.github/workflows/windows.yml`, on
 minutes at 2x, and `tests/test_workflows_are_manual_only.py` forbids an automatic
 trigger in any workflow of this repository.
 
-## خطواته / What it runs
+## جوبين، ومش مربوطين ببعض / Two jobs, no `needs`
 
-1. Python 3.12 + `pip install -e ".[dev,ui]"` + PyInstaller 6.11.1.
-2. السويت: `python -m pytest -q`.
-3. العاملان على بروتوكولهم الحقيقي: `omni.readers.worker` (pickle داخل/خارج) و
-   `omni.plugins.worker` (JSON داخل/خارج) — كل واحد لازم يرد رد صالح.
-4. تجهيز OCR: تثبيت Tesseract، إضافة `ara.traineddata`، التأكد إن `ara/eng/osd`
+**١. `build-and-gate` — ده اللي بيطلّع النتيجة:**
+
+1. Python 3.12 + `pip install -r packaging/requirements-win-build.txt` (النسخ المقفولة: pyinstaller 6.22.3، PySide6-Essentials) + `pip install -e .`.
+2. تجهيز OCR: تثبيت Tesseract، إضافة `ara` و`osd`، التأكد إن `ara/eng/osd`
    موجودين، نسخهم في `packaging/vendor/tesseract`، وبعدين سؤال الحارس نفسه
-   (`packaging/ocr_bundle.py:problems`) — لو رجّع أي نقص، الوركفلو يفشل هنا.
-5. بناء `packaging/omnianalyzer.spec`.
-6. بوابات على الـexe المبنية: `--version` · `--ocr-check` (لازم `arabic: yes`) ·
+   (`packaging/ocr_bundle.py:problems`) — لو رجّع أي نقص، الجوب يفشل هنا.
+3. بناء `packaging/omnianalyzer.spec`.
+4. بوابات على الـexe المبنية: `--version` · `--ocr-check` (لازم `arabic: yes`) ·
    `--check` · `--check --file <csv>` · `--check --file <pdf>` — كل واحدة لازم
-   ترجّع عدّ صفوف، وكل تشغيل له مهلة محدودة.
+   ترجّع عدّ صفوف، وكل تشغيل له مهلة محدودة. البوابات بتشتغل كلها الأول وبتفشل
+   في الآخر، فالبوابة اللي بتفشل مش بتخفي أرقام اللي بعدها.
+5. العاملان على بروتوكولهم الحقيقي: `omni.readers.worker` (pickle داخل/خارج) و
+   `omni.plugins.worker` (JSON داخل/خارج) — بيشتغل حتى لو بوابة فشلت.
+6. رفع الـartifact: `OmniAnalyzer.exe` + لستة كل ملفات `dist/` بأحجامها +
+   لوج كل بوابة.
 7. ملخص في صفحة التشغيل.
 
-أي خطوة تفشل → الوركفلو يفشل.
+**٢. `suite-windows`:** السويت لوحدها (`python -m pytest -q`). فشلها بيحمّر
+الوركفلو، بس **مش بيمنع** الجوب الأول من إنه يبني ويقيس ويطلّع أرقام.
+
+**١. `build-and-gate`** answers one question with numbers: does the built exe open
+a CSV and a PDF and show rows on Windows. **٢. `suite-windows`** runs the suite
+on its own, so a Windows-only collection error is visible without hiding the exe.
 
 ## حدوده / Limits
 
