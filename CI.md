@@ -15,7 +15,8 @@ trigger in any workflow of this repository.
 
 1. Python 3.12 + `pip install -r packaging/requirements-win-build.txt` (النسخ المقفولة: pyinstaller 6.22.3، PySide6-Essentials) + `pip install -e .`.
 2. تجهيز OCR: تثبيت Tesseract، إضافة `ara` و`osd`، التأكد إن `ara/eng/osd`
-   موجودين، نسخهم في `packaging/vendor/tesseract`، وبعدين سؤال الحارس نفسه
+   موجودين، نسخهم في `vendor/tesseract` في **جذر المستودع** (مش جوه `packaging/`)،
+   وبعدين سؤال الحارس نفسه
    (`packaging/ocr_bundle.py:problems`) — لو رجّع أي نقص، الجوب يفشل هنا.
 3. بناء `packaging/omnianalyzer.spec`.
 4. بوابات على الـexe المبنية: `--version` · `--ocr-check` (لازم `arabic: yes`) ·

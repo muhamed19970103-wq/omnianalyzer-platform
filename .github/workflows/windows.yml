@@ -66,9 +66,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          # packaging/omnianalyzer.spec stops the build when packaging/vendor/tesseract
-          # is missing or incomplete, so this fills it the way
-          # packaging/BUNDLED-OCR.md says, then asks the tree's own predicate.
+          New-Item -ItemType Directory -Force -Path "gate-logs" | Out-Null
+          # packaging/omnianalyzer.spec stops the build when vendor/tesseract is
+          # missing or incomplete. The folder sits at the REPOSITORY ROOT, not
+          # under packaging/: ocr_bundle.VENDOR_FOLDER is "vendor/tesseract" and
+          # the spec calls problems(ROOT) with ROOT = Path(SPECPATH).parent, the
+          # repository root. This fills it, then asks the tree's own predicate.
           choco install tesseract --no-progress -y
           $install = @("C:\Program Files\Tesseract-OCR", "C:\Program Files (x86)\Tesseract-OCR") |
             Where-Object { Test-Path (Join-Path $_ "tesseract.exe") } |
@@ -102,10 +105,24 @@ jobs:
             if ($langs -notmatch "(?m)^$language\s*$") { throw "tesseract does not list $language" }
           }
 
-          $vendor = "packaging/vendor/tesseract"
+          $vendor = "vendor/tesseract"
           New-Item -ItemType Directory -Force -Path $vendor | Out-Null
           Copy-Item -Path (Join-Path $install "*") -Destination $vendor -Recurse -Force
           "vendored size MB: " + [math]::Round(((Get-ChildItem -Path $vendor -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB), 1)
+
+          # Show the folder as the build will see it, so the report can carry it.
+          Write-Host "=== $vendor"
+          Get-ChildItem -Path $vendor | ForEach-Object {
+            if ($_.PSIsContainer) { Write-Host "  [dir]  $($_.Name)" } else { Write-Host "  $($_.Length)`t$($_.Name)" }
+          }
+          Write-Host "=== $vendor/tessdata"
+          Get-ChildItem -Path (Join-Path $vendor "tessdata") | ForEach-Object { Write-Host "  $($_.Length)`t$($_.Name)" }
+          foreach ($required in @("tesseract.exe", "tessdata/ara.traineddata", "tessdata/eng.traineddata", "tessdata/osd.traineddata")) {
+            if (-not (Test-Path (Join-Path $vendor $required))) { throw "$vendor/$required is missing after the copy" }
+          }
+          $vendorLines = @("=== vendor/tesseract") + (Get-ChildItem -Path $vendor | ForEach-Object { if ($_.PSIsContainer) { "  [dir]  $($_.Name)" } else { "  $($_.Length)`t$($_.Name)" } })
+          $vendorLines += @("=== vendor/tesseract/tessdata") + (Get-ChildItem -Path (Join-Path $vendor "tessdata") | ForEach-Object { "  $($_.Length)`t$($_.Name)" })
+          $vendorLines | Set-Content -Path "gate-logs/vendor.txt" -Encoding utf8
 
           $predicate = 'import sys; sys.path.insert(0, "packaging"); from pathlib import Path; from ocr_bundle import problems; found = problems(Path(".")); print("OCR problems:", found); sys.exit(1 if found else 0)'
           python -c $predicate
