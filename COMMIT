@@ -1,6 +1,6 @@
 branch: win-fixes-2
-sha: e47358e160aeda010f67f1a0ab84275d2e36e9dc
-tree: d4ca2b5bd48d58a4b9f3b59cd817f90350c5a91c
-measured: a89c8db (suite complete: true, collected 4348 / passed 4320 / failed 0 / error 0 / skipped 28)
-delta: هذا الكوميت يزيد على المقاس بثلاثة تغييرات في packaging فقط (استرجاع ocr_bundle.py وBUNDLED-OCR.md، بلوك الvendoring وفحص OCR_PROBLEMS في الspec، وomni.plugins.worker في hiddenimports) + حارس docs/removed-since-72666eb5.md — مغطاة باختبارات packaging/plugins/ocr (401 اختبار) وبوابة المبنية
-built: 2026-12-09T22:11:50Z
+sha: c6748d6fe66e39cf8cbf36200e5e1fdf685d840f
+tree: 885bb7b325a2fea11b9104cacbc30ac15f7fe778
+measured: c6748d6 (suite complete: true, collected 4362 / passed 4334 / failed 0 / error 0 / skipped 28) — نفس الكوميت، مفيش فرق بين المقاس والمسلَّم
+delta: لا شيء — الشجرة اللي اتقاست هي الشجرة اللي في الزيب
+built: 2026-12-09T22:34:30Z
