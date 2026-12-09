@@ -8,11 +8,12 @@ name: connectors-db
 # accepted licence or a much longer start-up, so their integration tests stay
 # opt-in through OMNI_DB_SQLSERVER_DSN / OMNI_DB_ORACLE_DSN.
 
+# Runs only when a person starts it: GitHub Actions minutes on a private
+# repository are paid, and a push-triggered build spent them without being
+# asked. Start it from the Actions tab.
 on:
-  # Manual only. This repository runs one automatic workflow (windows.yml) so a
-  # private repo's minutes are not spent on database containers on every push.
-  # Start it from the Actions tab or with `gh workflow run connectors-db.yml`.
   workflow_dispatch:
+
 concurrency:
   group: connectors-db-${{ github.ref }}
   cancel-in-progress: true

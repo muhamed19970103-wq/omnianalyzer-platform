@@ -1,10 +1,9 @@
 name: windows-build
 
+# Runs only when a person starts it: GitHub Actions minutes on a private
+# repository are paid, and a push-triggered build spent them without being
+# asked. Start it from the Actions tab.
 on:
-  # Manual only. This repository runs one automatic workflow (windows.yml) so a
-  # private repo's minutes are not spent twice, and this one has no OCR vendoring
-  # step, so its PyInstaller step stops until packaging/vendor/tesseract exists.
-  # Start it from the Actions tab or with `gh workflow run build-windows.yml`.
   workflow_dispatch:
 
 jobs:
@@ -23,7 +22,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[ui]"
-          pip install pyinstaller==6.11.1
+          pip install pyinstaller==6.22.3
       - name: Build with PyInstaller
         run: pyinstaller packaging\omnianalyzer.spec --noconfirm
       - uses: actions/upload-artifact@v4
@@ -50,7 +49,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[ui]"
-          pip install pyinstaller==6.11.1
+          pip install pyinstaller==6.22.3
       - name: Build with PyInstaller
         run: pyinstaller packaging\omnianalyzer.spec --noconfirm
       - name: Version and hashes
@@ -174,7 +173,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[ui]"
-          pip install pyinstaller==6.11.1
+          pip install pyinstaller==6.22.3
       - name: Build the windowed exe (what ships)
         run: pyinstaller packaging\omnianalyzer.spec --noconfirm --distpath dist-windowed
       - name: Build the console exe (same code, one difference)
@@ -235,7 +234,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[ui]"
-          pip install pyinstaller==6.11.1
+          pip install pyinstaller==6.22.3
       - name: Build with PyInstaller
         run: pyinstaller packaging\omnianalyzer.spec --noconfirm
       - name: Build installer with NSIS

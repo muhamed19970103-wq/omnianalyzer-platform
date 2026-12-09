@@ -1,10 +1,13 @@
 # CI في المستودع ده / CI in this repository
 
 الوركفلو الوحيد الشغّال هنا: `.github/workflows/windows.yml` — على `windows-latest`،
-بيشتغل بـ`workflow_dispatch` أو push على `main` بس (دقايق ويندوز بتتحاسب الضعف).
+بيتشغّل بـ`workflow_dispatch` بس (دقايق ويندوز بتتحاسب الضعف، والشجرة عندها اختبار
+`tests/test_workflows_are_manual_only.py` بيمنع أي زناد تلقائي في أي وركفلو).
 
 The only workflow wired up here is `.github/workflows/windows.yml`, on
-`windows-latest`, started by `workflow_dispatch` or a push to `main`.
+`windows-latest`, started by `workflow_dispatch` only: private repos bill Windows
+minutes at 2x, and `tests/test_workflows_are_manual_only.py` forbids an automatic
+trigger in any workflow of this repository.
 
 ## خطواته / What it runs
 
@@ -33,7 +36,6 @@ The only workflow wired up here is `.github/workflows/windows.yml`, on
 
 ## ملفات الوركفلو التانية في الشجرة
 
-الشجرة فيها `.github/workflows/build-windows.yml` و`ci.yml` و`connectors-db*.yml`.
-اتدفعوا مع الشجرة زي ما هم، ومش متعدّلين. لو اشتغلوا على push، `build-windows.yml`
-هيفشل عند PyInstaller لأن الـvendor بتاع الـOCR مش في المستودع (بيتجهّز في
-`windows.yml` وقت التشغيل) — شوف تقرير أول تشغيل.
+الشجرة فيها `.github/workflows/build-windows.yml` و`ci.yml` و`connectors-db*.yml`،
+وكلها `workflow_dispatch` بس. `build-windows.yml` مالوش خطوة vendor للـOCR، فلو
+اتشغّل بإيده هيفشل عند PyInstaller — الـvendor بيتجهّز في `windows.yml` وقت التشغيل.

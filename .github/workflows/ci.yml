@@ -1,9 +1,9 @@
 name: ci
 
+# Runs only when a person starts it: GitHub Actions minutes on a private
+# repository are paid, and a push-triggered build spent them without being
+# asked. Start it from the Actions tab.
 on:
-  # Manual only. This repository runs one automatic workflow (windows.yml) so a
-  # private repo's minutes are not spent on the same suite twice. Start this one
-  # from the Actions tab or with `gh workflow run ci.yml`.
   workflow_dispatch:
 
 concurrency:

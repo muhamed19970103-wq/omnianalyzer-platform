@@ -75,7 +75,7 @@ omni-desktop --file "C:\data\ledger.xlsx" --sheet "الدفتر"
 ## 5) بناء ملف exe
 
 ```powershell
-pip install "pyinstaller==6.11.1"
+pip install "pyinstaller==6.22.3"
 pyinstaller packaging\omnianalyzer.spec
 ```
 

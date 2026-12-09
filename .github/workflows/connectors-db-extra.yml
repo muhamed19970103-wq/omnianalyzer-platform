@@ -11,6 +11,9 @@ name: connectors-db-extra
 #   SQL Server  mcr.microsoft.com/mssql/server:2022-latest, needs ACCEPT_EULA
 #   Oracle      gvenzl/oracle-free:23-slim, a free image with a healthcheck
 
+# Runs only when a person starts it: GitHub Actions minutes on a private
+# repository are paid, and a push-triggered build spent them without being
+# asked. Start it from the Actions tab.
 on:
   workflow_dispatch:
 

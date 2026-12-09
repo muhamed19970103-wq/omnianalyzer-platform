@@ -1,11 +1,10 @@
 name: Windows build and gates
 
-# Manual runs and pushes to main only. Private repos bill Windows minutes at 2x,
-# so this deliberately does not fire on every branch push.
+# Manual only. tests/test_workflows_are_manual_only.py in the tree holds every
+# workflow in this repository to that rule, and a private repo bills Windows
+# minutes at 2x. Start it from the Actions tab or with `gh workflow run windows.yml`.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 concurrency:
   group: windows-${{ github.ref }}
