@@ -148,6 +148,8 @@ def _money_columns(connection: Any, source: Path, delimiter: str, encoding: str)
                 f"max({_decimals(name)}) AS s{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
                 f"{_numeric_text(name)} IS NULL) AS n{index}",
+                f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
+                f"{column} <> {_unformatted(name)}) AS x{index}",
             )
         )
     row = connection.execute(
@@ -157,8 +159,13 @@ def _money_columns(connection: Any, source: Path, delimiter: str, encoding: str)
         return {}
     candidates: dict[str, int] = {}
     for index, name in enumerate(names):
-        filled, scale, failed = row[index * 3 : index * 3 + 3]
+        filled, scale, failed, decorated = row[index * 4 : index * 4 + 4]
         if not filled or failed:
+            continue
+        # A value like «1,250.00» or «(900.00)» cannot be cast by the reader itself:
+        # the type is applied to the raw text, so those columns are typed after the
+        # copy by :func:`retype_parquet`, which cleans them first.
+        if decorated:
             continue
         decimals = int(scale or 0)
         # A column with no decimal point at all is an id or a count: DuckDB's own

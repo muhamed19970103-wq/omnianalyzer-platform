@@ -34,8 +34,9 @@ def test_a_thousands_separator_and_parentheses_become_a_number(tmp_path) -> None
         'C-004,شركة الدلتا,"(150.00)",2026-01-08\n',
     )
     kinds = {row[0]: row[1] for row in connection.execute("DESCRIBE t").fetchall()}
-    assert kinds["المبلغ"] == "DOUBLE"
-    assert connection.execute('SELECT sum("المبلغ") FROM t').fetchone()[0] == 4850.5
+    # الفلوس DECIMAL بمنزلتين زي الملف، مش DOUBLE: مجموعها لازم يطلع 4850.50 بالظبط.
+    assert kinds["المبلغ"] == "DECIMAL(38,2)"
+    assert str(connection.execute('SELECT sum("المبلغ") FROM t').fetchone()[0]) == "4850.50"
     assert connection.execute('SELECT count(*) FROM t WHERE "المبلغ" < 0').fetchone()[0] == 2
 
 
@@ -76,6 +77,38 @@ def test_the_parquet_path_types_the_same_column_the_same_way(tmp_path) -> None:
     connection = duckdb.connect()
     execute(ImportRequest(path, "t"), connection, storage=tmp_path / "store")
     kinds = {row[0]: row[1] for row in connection.execute("DESCRIBE t").fetchall()}
-    assert kinds["المبلغ"] == "DOUBLE"
+    assert kinds["المبلغ"] == "DECIMAL(38,2)"
     assert kinds["التاريخ"] == "DATE"
-    assert connection.execute('SELECT sum("المبلغ") FROM t').fetchone()[0] == 350.0
+    assert str(connection.execute('SELECT sum("المبلغ") FROM t').fetchone()[0]) == "350.00"
+
+
+class TestImportedAmountsStayExact:
+    """المبالغ بتتقرا DECIMAL بمقياس الملف، مش DOUBLE.
+
+    العيب المقاس على ٢٠٠ ألف صف بقيمة 0.07: المجموع كان 13999.999999963004 بدل
+    14000.00، وكل تقرير مبني على الاستيراد كان بيورث الغلط.
+    """
+
+    def test_a_column_of_cents_totals_exactly(self, tmp_path) -> None:
+        """٢٠٠٠ صف × 0.07 = 140.00 بالظبط، والنوع DECIMAL(38,2)."""
+        rows = "بند,المبلغ\n" + "".join(f"B{i},0.07\n" for i in range(2000))
+        connection = _table(tmp_path, rows)
+        kinds = {row[0]: row[1] for row in connection.execute("DESCRIBE t").fetchall()}
+
+        assert kinds["المبلغ"] == "DECIMAL(38,2)"
+        assert str(connection.execute('SELECT sum("المبلغ") FROM t').fetchone()[0]) == "140.00"
+
+    def test_the_scale_comes_from_the_file_not_a_fixed_guess(self, tmp_path) -> None:
+        """عمود بثلاث منازل يطلع DECIMAL(38,3): المقياس مقاس مش مفترض."""
+        connection = _table(tmp_path, "بند,المبلغ\nA,1.005\nB,2.015\n")
+        kinds = {row[0]: row[1] for row in connection.execute("DESCRIBE t").fetchall()}
+
+        assert kinds["المبلغ"] == "DECIMAL(38,3)"
+        assert str(connection.execute('SELECT sum("المبلغ") FROM t').fetchone()[0]) == "3.020"
+
+    def test_a_column_with_more_decimals_than_money_falls_back_to_float(self, tmp_path) -> None:
+        """عمود فيه دقة أكتر من أي مبلغ حقيقي يفضل DOUBLE بدل ما يتقرّب."""
+        connection = _table(tmp_path, "بند,القيمة\nA,1.234567890123456789012345\nB,2.5\n")
+        kinds = {row[0]: row[1] for row in connection.execute("DESCRIBE t").fetchall()}
+
+        assert kinds["القيمة"] == "DOUBLE"

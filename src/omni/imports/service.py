@@ -49,6 +49,7 @@ from omni.readers.msg import read_msg
 from omni.readers.structured import read_generic_xml, read_structured
 from omni.storage import columnar
 from omni.storage.budget import MemoryBudget
+from omni.storage.columnar import MAX_MONEY_SCALE
 
 #: The file kinds the import screen accepts today, by suffix.
 SUPPORTED_KINDS: dict[str, str] = {
@@ -1128,12 +1129,54 @@ def _duckdb_text_into(request: ImportRequest, connection: duckdb.DuckDBPyConnect
     return int(first[0]) if first else 0
 
 
-def _numeric_text(name: str) -> str:
-    """One text column read as a number: thousands separators, (900) as minus."""
+def _cleaned(name: str) -> str:
+    """One text value with the accounting decorations removed, still text."""
     column = _ident(name)
+    return f"replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '')"
+
+
+def _numeric_text(name: str, kind: str = "DOUBLE") -> str:
+    """One text column read as a number: thousands separators, (900) as minus."""
+    return f"try_cast({_cleaned(name)} AS {kind})"
+
+
+def _decimals(name: str) -> str:
+    """The decimal places a cleaned text value carries, as a number."""
+    cleaned = _cleaned(name)
     return (
-        f"try_cast(replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '') AS DOUBLE)"
+        f"CASE WHEN position('.' IN {cleaned}) > 0 "
+        f"THEN length({cleaned}) - position('.' IN {cleaned}) ELSE 0 END"
     )
+
+
+def _money_types(
+    connection: duckdb.DuckDBPyConnection, table: str, money: dict[str, int]
+) -> dict[str, str]:
+    """The exact type for each numeric text column, or DOUBLE when it cannot be exact.
+
+    A scale taken from the data can still overflow DECIMAL's 38 digits, and a cast
+    that fails leaves the column a float rather than lose a value.
+    """
+    guards = []
+    for index, (name, decimals) in enumerate(money.items()):
+        kind = "BIGINT" if decimals == 0 else f"DECIMAL(38,{decimals})"
+        guards.append(
+            f"count(*) FILTER (WHERE {_ident(name)} IS NOT NULL AND "
+            f"try_cast({_cleaned(name)} AS {kind}) IS NULL) AS g{index}"
+        )
+    checked = (
+        connection.execute(
+            f"SELECT {', '.join(guards)} FROM {_ident(table)}"  # noqa: S608
+        ).fetchone()
+        or ()
+    )
+    chosen: dict[str, str] = {}
+    for index, (name, decimals) in enumerate(money.items()):
+        if checked[index]:
+            chosen[name] = "DOUBLE"
+        else:
+            chosen[name] = "BIGINT" if decimals == 0 else f"DECIMAL(38,{decimals})"
+    return chosen
 
 
 def _cast_accounting_numbers(  # noqa: PLR0912 - one branch per shape it finds
@@ -1164,6 +1207,7 @@ def _cast_accounting_numbers(  # noqa: PLR0912 - one branch per shape it finds
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
                 f"try_cast(trim({column}) AS TIMESTAMP) IS NULL) AS t{index}",
                 f"count({column}) AS c{index}",
+                f"max({_decimals(name)}) AS s{index}",
             )
         )
     # Every identifier is quoted by _ident; the expressions are built here.
@@ -1171,16 +1215,25 @@ def _cast_accounting_numbers(  # noqa: PLR0912 - one branch per shape it finds
     if row is None:
         return {}
     chosen: dict[str, str] = {}
+    money: dict[str, int] = {}
     for index, name in enumerate(texts):
-        failed_number, failed_date, failed_time, filled = row[index * 4 : index * 4 + 4]
+        failed_number, failed_date, failed_time, filled, scale = row[index * 5 : index * 5 + 5]
         if not filled:
             continue
         if not failed_number:
-            chosen[name] = "DOUBLE"
+            decimals = int(scale or 0)
+            if decimals == 0:
+                money[name] = 0
+            elif decimals <= MAX_MONEY_SCALE:
+                money[name] = decimals
+            else:
+                chosen[name] = "DOUBLE"
         elif not failed_date:
             chosen[name] = "DATE"
         elif not failed_time:
             chosen[name] = "TIMESTAMP"
+    if money:
+        chosen.update(_money_types(connection, table, money))
     if not chosen:
         return {}
     select: list[str] = []
@@ -1190,6 +1243,8 @@ def _cast_accounting_numbers(  # noqa: PLR0912 - one branch per shape it finds
             select.append(f"{column} AS {column}")
         elif chosen[name] == "DOUBLE":
             select.append(f"{_numeric_text(name)} AS {column}")
+        elif chosen[name].startswith(("DECIMAL", "BIGINT")):
+            select.append(f"{_numeric_text(name, chosen[name])} AS {column}")
         else:
             select.append(f"try_cast(trim({column}) AS {chosen[name]}) AS {column}")
     staging = f"{table}__typed"
