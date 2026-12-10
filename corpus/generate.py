@@ -105,7 +105,9 @@ SEEDED_COUNT = 3
 LABEL = "SYNTHETIC"
 
 
-def build_seeded(seed: int, destination: Path = FILES, count: int = SEEDED_COUNT) -> dict[str, Path]:
+def build_seeded(
+    seed: int, destination: Path = FILES, count: int = SEEDED_COUNT
+) -> dict[str, Path]:
     """Generate the seeded family: same seed, same bytes; the label is inside the file."""
     import random  # noqa: PLC0415 - only the seeded family needs it
 

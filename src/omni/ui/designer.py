@@ -458,6 +458,7 @@ class ChartEditor(QWidget):
             if values and all(EDGE_SEPARATOR in value for value in values):
                 return str(name)
         return ""
+
     def mark_encoding(self, mark: MarkType) -> dict[Channel, FieldRef]:
         """The channels a mark reads that the two-field editor does not fill itself.
 

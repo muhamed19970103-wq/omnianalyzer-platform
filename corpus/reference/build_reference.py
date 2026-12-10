@@ -35,8 +35,7 @@ TARGET = HERE / "clean.expected.json"
 # The command that would produce the external reference. Written out because it was
 # not run here: there is no LibreOffice on this machine.
 LIBREOFFICE_COMMAND = (
-    'soffice --headless --convert-to xlsx --outdir corpus/reference '
-    'corpus/files/clean.xlsx'
+    "soffice --headless --convert-to xlsx --outdir corpus/reference corpus/files/clean.xlsx"
 )
 
 
@@ -77,7 +76,9 @@ def compute(path: Path = SOURCE) -> dict:
                 "price": str(price),
                 "total": str(total),
                 # الصيغة الحقيقية من الخلية نفسها، مش معاد بناؤها من أسماء الأعمدة.
-                "formula_in_source": row[3] if isinstance(row[3], str) and row[3].startswith("=") else None,
+                "formula_in_source": row[3]
+                if isinstance(row[3], str) and row[3].startswith("=")
+                else None,
             }
         )
     return {

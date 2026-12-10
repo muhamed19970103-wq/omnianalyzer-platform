@@ -34,7 +34,9 @@ def report(records: list[dict[str, Any]]) -> dict[str, dict[str, dict[str, Any]]
     for record in records:
         kind = record.get("type")
         if kind not in TYPES:
-            raise ValueError(f"النوع {kind!r} مش واحد من {TYPES}: مفيش قسم له، وما ينفعش يتحسب في قسم تاني")
+            raise ValueError(
+                f"النوع {kind!r} مش واحد من {TYPES}: مفيش قسم له، وما ينفعش يتحسب في قسم تاني"
+            )
         split = record.get("split")
         if not split:
             raise ValueError("كل قياس لازم يكون له split")

@@ -74,10 +74,14 @@ def check(manifest_path: Path = MANIFEST, root: Path = ROOT) -> list[str]:
         if entry.get("type") == "real":
             # ملف حقيقي ما يدخلش الريبو العام إلا بإخفاء هوية موثّق ومتحقَّق.
             if entry.get("anonymised") is not True:
-                problems.append(f"{where}: ملف حقيقي لازم يكون معاه anonymised: true (docs/anonymization.md)")
+                problems.append(
+                    f"{where}: ملف حقيقي لازم يكون معاه anonymised: true (docs/anonymization.md)"
+                )
             record = entry.get("anonymisation")
             if not isinstance(record, dict) or record.get("procedure") != ANONYMISATION_DOC:
-                problems.append(f"{where}: ملف حقيقي لازم يشاور على إجراء إخفاء الهوية {ANONYMISATION_DOC}")
+                problems.append(
+                    f"{where}: ملف حقيقي لازم يشاور على إجراء إخفاء الهوية {ANONYMISATION_DOC}"
+                )
             elif record.get("re_detect_findings") != 0:
                 problems.append(
                     f"{where}: ملف حقيقي لازم يكون re_detect_findings = 0 بعد الإخفاء (المقيس: {record.get('re_detect_findings')!r})"
@@ -101,7 +105,9 @@ def check(manifest_path: Path = MANIFEST, root: Path = ROOT) -> list[str]:
             problems.append(f"{where}: الحجم مختلف ({len(data)} != {entry.get('bytes')})")
 
     files_dir = Path(root) / "corpus" / "files"
-    on_disk = {path.relative_to(Path(root)) for path in sorted(files_dir.rglob("*")) if path.is_file()}
+    on_disk = {
+        path.relative_to(Path(root)) for path in sorted(files_dir.rglob("*")) if path.is_file()
+    }
     for stray in sorted(on_disk - listed):
         problems.append(f"ملف في corpus/files/ مش في المانيفست: {stray}")
     return problems

@@ -103,7 +103,6 @@ def refuse_an_oversized_page(number: int, width_pt: float, height_pt: float, dpi
     )
 
 
-
 @dataclass(slots=True)
 class ExtractOptions:
     """Everything the caller may decide about one document."""
@@ -296,9 +295,7 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
                 continue
             render_dpi = PADDLE_DPI if settings.ocr_engine == "paddle" else settings.dpi
             try:
-                refuse_an_oversized_page(
-                    number, page.rect.width, page.rect.height, render_dpi
-                )
+                refuse_an_oversized_page(number, page.rect.width, page.rect.height, render_dpi)
             except ExtractError as exc:
                 # A page the machine cannot hold is reported with its own code and
                 # both languages, and the rest of the document still reads. The
