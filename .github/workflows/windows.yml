@@ -368,6 +368,7 @@ jobs:
           $env:SMOKE_ROOT = $root
           $env:SMOKE_NAME = "مشروع دخان"
           $env:SMOKE_ROWS = "30"
+          $env:SMOKE_ID_FILE = Join-Path $env:RUNNER_TEMP "smoke-dataset-id.txt"
           python .github/smoke/create_project.py
           if ($LASTEXITCODE -ne 0) { throw "creating the project failed" }
           if (-not (Test-Path $root)) { throw "no project folder on disk: $root" }

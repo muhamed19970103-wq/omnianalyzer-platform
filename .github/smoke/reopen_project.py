@@ -15,8 +15,10 @@ from omni.storage.project import Project
 root = Path(os.environ["SMOKE_ROOT"])
 rows = int(os.environ.get("SMOKE_ROWS", "30"))
 
+id_file = os.environ.get("SMOKE_ID_FILE")
+dataset = Path(id_file).read_text(encoding="utf-8").strip() if id_file else "sales"
 project = Project.open(root)
-latest = project.versions.latest("sales")
+latest = project.versions.latest(dataset)
 assert latest is not None, "the reopened project has no version for 'sales'"
 assert latest.rows == rows, f"reopened rows {latest.rows} != {rows}"
 assert project.versions.materialise(latest).num_rows == rows

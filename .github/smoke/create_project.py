@@ -28,5 +28,10 @@ table = pa.table(
     }
 )
 version = project.commit_table(dataset, table, operation_id="smoke-1")
+# The dataset id is generated, not the name: hand it to the process that reopens
+# the project instead of guessing it there.
+id_file = os.environ.get("SMOKE_ID_FILE")
+if id_file:
+    Path(id_file).write_text(dataset, encoding="utf-8")
 project.close()
 print(f"created {root} version={version.version} rows={rows}")
