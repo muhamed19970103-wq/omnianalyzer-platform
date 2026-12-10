@@ -176,9 +176,11 @@ def test_a_difference_says_where_it_is_in_both_sources() -> None:
     )
     comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
     row = next(item for item in comparison.rows if item.status == STATUS_DIFFERS)
-    assert row.left_location == "اكسل!row 2"
-    assert row.right_location == "بي دي اف!row 2"
-    assert row.where == "اكسل!row 2 | بي دي اف!row 2"
+    # الشكل القديم كان «اكسل!row 2»: إنجليزي وتقني في وش المحاسب. الشكل
+    # الحالي: اسم المصدر زي ما هو، وكلمة عربية، ومن غير `!`.
+    assert row.left_location == "اكسل صف 2"
+    assert row.right_location == "بي دي اف صف 2"
+    assert row.where == "اكسل صف 2، بي دي اف صف 2"
 
 
 def test_a_row_in_one_source_only_names_the_place_it_has() -> None:
@@ -189,9 +191,9 @@ def test_a_row_in_one_source_only_names_the_place_it_has() -> None:
     )
     comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
     only_left = next(item for item in comparison.rows if item.status == STATUS_ONLY_LEFT)
-    assert only_left.left_location == "اكسل!row 3"
+    assert only_left.left_location == "اكسل صف 3"
     assert only_left.right_location == ""
-    assert only_left.where == "اكسل!row 3"
+    assert only_left.where == "اكسل صف 3"
 
 
 def test_a_location_column_wins_over_the_view_row() -> None:
@@ -212,5 +214,71 @@ def test_a_location_column_wins_over_the_view_row() -> None:
     )
     comparison = compare_sources(connection, left, right)
     row = next(item for item in comparison.rows if item.status == STATUS_DIFFERS)
-    assert row.right_location == "صفحة 7"
-    assert row.left_location == "اكسل!row 2"
+    assert row.right_location == "بي دي اف صفحة 7"
+    assert row.left_location == "اكسل صف 2"
+
+
+def test_two_columns_pair_what_one_column_collides() -> None:
+    """مفتاح من عمودين: رقم الفاتورة لوحده بيتكرر، و«الفاتورة + العميل» بيميّز.
+
+    قبل كده الصف التاني كان بيتقرا «مكرر» ويفضل بلا قسيم، والمحاسب يشوف فرق
+    مش موجود.
+    """
+    connection = duckdb.connect()
+    for name in ("اكسل", "بي دي اف"):
+        connection.execute(
+            f'CREATE TABLE "{name}" ("رقم الفاتورة" VARCHAR, "العميل" VARCHAR, "المبلغ" VARCHAR)'
+        )
+    connection.execute('INSERT INTO "اكسل" VALUES (\'F-1\', \'النور\', \'1000.00\')')
+    connection.execute('INSERT INTO "اكسل" VALUES (\'F-1\', \'الدلتا\', \'500.00\')')
+    connection.execute('INSERT INTO "بي دي اف" VALUES (\'F-1\', \'النور\', \'1000.00\')')
+    connection.execute('INSERT INTO "بي دي اف" VALUES (\'F-1\', \'الدلتا\', \'450.00\')')
+
+    single = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    assert any(note.startswith("duplicate:") for note in single.notes)
+
+    left = SourceSpec(
+        label="اكسل", view="اكسل", amount_column="المبلغ", key_columns=("رقم الفاتورة", "العميل")
+    )
+    right = SourceSpec(
+        label="بي دي اف", view="بي دي اف", amount_column="المبلغ",
+        key_columns=("رقم الفاتورة", "العميل"),
+    )
+    paired = compare_sources(connection, left, right)
+    assert not paired.notes, paired.notes
+    assert paired.counts[STATUS_SAME] == 1
+    assert paired.counts[STATUS_DIFFERS] == 1
+    by_key = {row.key: row for row in paired.rows}
+    assert by_key["F-1 · الدلتا"].difference == Decimal("50.00")
+
+
+def test_the_total_difference_comes_before_the_rows_that_make_it() -> None:
+    """الفرق الكلي = إجمالي الأول ناقص إجمالي التاني، وبيساوي مجموع فروق الصفوف."""
+    connection = _connection(
+        [("F-1", "شركة النور", "1,000.00"), ("F-2", "مصنع الدلتا", "2500.50")],
+        [("F-1", "شركة النور", "900.00"), ("F-2", "مصنع الدلتا", "2000.50")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    totals = comparison.totals
+
+    assert totals.left == Decimal("3500.50")
+    assert totals.right == Decimal("2900.50")
+    assert totals.difference == Decimal("600.00")
+    assert totals.rows_left == 2
+    assert totals.rows_right == 2
+    row_sum = sum(row.difference for row in comparison.rows if row.difference is not None)
+    assert row_sum == totals.difference
+
+
+def test_the_total_covers_rows_that_exist_in_one_source() -> None:
+    """الصف الموجود في ناحية واحدة بيدخل في إجمالي ناحيته، فالفرق الكلي بيبان."""
+    connection = _connection(
+        [("F-1", "شركة النور", "100.00"), ("F-2", "مكتب", "400.00")],
+        [("F-1", "شركة النور", "100.00")],
+    )
+    totals = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف")).totals
+
+    assert totals.left == Decimal("500.00")
+    assert totals.right == Decimal("100.00")
+    assert totals.difference == Decimal("400.00")
+    assert (totals.rows_left, totals.rows_right) == (2, 1)

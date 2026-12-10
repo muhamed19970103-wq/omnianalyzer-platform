@@ -53,9 +53,10 @@ from omni.analysis.cross_source.linked import (
     LinkedSource,
     link_sources,
 )
+from omni.analysis.cross_source.places import PAGE_COLUMNS
 from omni.analysis.cross_source.records import SourceKind
 from omni.branding.catalog import t
-from omni.branding.counts import count_of
+from omni.branding.counts import arabic_digits, count_of
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
@@ -85,12 +86,9 @@ _PICK: Final[str] = t("shell.cross_source.pick_one")
 _MODE_LINKED: Final[str] = "linked"
 _MODE_COMPARE: Final[str] = "compare"
 
-#: أسماء أعمدة بتقول مكان الصف في المصدر الأصلي: صفحة PDF أو رقم صف الشيت.
-#: دي أسماء أعمدة في ملفات المستخدم، مش نص بيتعرض، وعشان كده القيمة واحدة في
-#: الكتالوجين: المطابقة بتحصل على اللي في الملف نفسه.
-_PAGE_COLUMNS: Final[tuple[str, ...]] = tuple(
-    part.strip() for part in t("shell.cross_source.page_columns").split(",") if part.strip()
-)
+#: أسماء أعمدة المكان جاية من محرك المقارنة: أسماء أعمدة في ملف المستخدم، مش
+#: نص واجهة، فمش بتتكتب هنا.
+_PAGE_COLUMNS: Final[tuple[str, ...]] = PAGE_COLUMNS
 
 #: أقل ارتفاع يفضل للجدول الأساسي لما اللوحة بتتظبط على صفوف كاملة.
 _MIN_TABLE_HEIGHT: Final[int] = 100
@@ -103,6 +101,9 @@ _DETAIL_SHARE: Final[float] = 0.45
 
 #: عرض اختيار «الوضع»: على قد «مقارنة مصدرين» مش بعرض الكارت.
 _MODE_WIDTH: Final[int] = 240
+
+#: العدد اللي العربية بتاخد معاه صيغة المثنى.
+_DUAL: Final[int] = 2
 
 #: أقصى عدد مصادر على الشاشة الواحدة، عشان القايمة ما تبقاش سكريول بلا آخر.
 _MAX_LINKED_SOURCES: Final[int] = 4
@@ -315,7 +316,9 @@ class CrossSourceScreen(QWidget):
         body.setSpacing(8)
         # «الوضع» اختيار من اتنين: مربع بعرض الكارت كله كان بيتقري حقل فاضي
         # كبير، والاختيار نفسه بيتقري في آخره. العرض على قد المحتوى.
-        self._mode.setMaximumWidth(_MODE_WIDTH)
+        # مش أضيق من أطول اختيار في اللغة الحالية، عشان النص مايتقصّش.
+        self._mode.setMinimumWidth(self._mode.sizeHint().width())
+        self._mode.setMaximumWidth(max(_MODE_WIDTH, self._mode.sizeHint().width()))
         mode_row = QHBoxLayout()
         mode_row.setContentsMargins(0, 0, 0, 0)
         mode_row.addWidget(self._mode)
@@ -354,6 +357,12 @@ class CrossSourceScreen(QWidget):
         self._unmapped.setObjectName("CardSub")
         self._unmapped.hide()
         body.addWidget(self._unmapped)
+        # الفرق الكلي الأول، وبعده الصفوف اللي بتكوّنه: المحاسب بيبدأ من الرقم
+        # اللي بيسأله عنه، مش من أول صف في الجدول.
+        self._totals = QLabel("", self._card)
+        self._totals.setObjectName("CardTitle")
+        self._totals.hide()
+        body.addWidget(self._totals)
         body.addWidget(self._table, 1)
         # اتجاه الفرق لازم يتقال: «الفرق» لوحده مش بيقول مين ناقص مين.
         self._note = QLabel(t("shell.cross_source.note"), self._card)
@@ -537,6 +546,7 @@ class CrossSourceScreen(QWidget):
             )
         )
         self._table.set_rows(self._rows(comparison))
+        self._show_totals(comparison)
         self._note.show()
         return comparison
 
@@ -899,19 +909,58 @@ class CrossSourceScreen(QWidget):
         return self._linked
 
     def _summary_text(self, comparison: SourceComparison) -> str:
-        """سطر واحد بيقول كام صف في كل حالة، من غير ما يخفي حاجة."""
+        """سطر واحد بجملة محاسب عن حالات الصفوف.
+
+        الجملة القديمة كانت بتفتح بـ«اتزوج ٣» — كلمة مش بتاعة المحاسب — وبتقول
+        «صفين» بدل «متطابقين» في محل الصفة. الحالات اللي عددها صفر مش بتتكتب:
+        «٠ مش مقروء» بتضيف كلمة من غير معلومة.
+        """
         counts = comparison.counts
+        only = counts.get(STATUS_ONLY_LEFT, 0) + counts.get(STATUS_ONLY_RIGHT, 0)
+        total = comparison.compared + only + counts.get(STATUS_UNREADABLE, 0)
+        parts: list[str] = []
+        for count, key in (
+            (counts.get(STATUS_DIFFERS, 0), "differs"),
+            (counts.get(STATUS_SAME, 0), "same"),
+            (only, "only"),
+            (counts.get(STATUS_UNREADABLE, 0), "unreadable"),
+        ):
+            if not count:
+                continue
+            dual = count == _DUAL
+            word = t(f"shell.cross_source.summary.{key}_two" if dual
+                     else f"shell.cross_source.summary.{key}")
+            parts.append(f"{arabic_digits(count)} {word}")
+        # الجملة بتبدأ بكلمة عربية، مش برقم: الجملة اللي بتبدأ بـ«٥» بتترسم من
+        # الشمال فيقلب ترتيبها (علامة RLM وحدها مش كفاية في Qt)، فالمحاسب بيقرا
+        # «في مصدر واحد» الأول و«٥ صفوف» الأخير.
         return t(
-            "shell.cross_source.summary",
-            compared=count_of(comparison.compared, "shell.cross_source.rows"),
-            differs=count_of(counts.get(STATUS_DIFFERS, 0), "shell.cross_source.rows"),
-            same=count_of(counts.get(STATUS_SAME, 0), "shell.cross_source.rows"),
-            only=count_of(
-                counts.get(STATUS_ONLY_LEFT, 0) + counts.get(STATUS_ONLY_RIGHT, 0),
-                "shell.cross_source.rows",
-            ),
-            unreadable=count_of(counts.get(STATUS_UNREADABLE, 0), "shell.cross_source.rows"),
+            "shell.cross_source.summary.head",
+            rows=count_of(total, "shell.cross_source.rows_head"),
+            parts=t("shell.cross_source.list_separator").join(parts)
+            if parts
+            else t("shell.cross_source.summary.clean"),
         )
+
+    def _totals_text(self, comparison: SourceComparison) -> str:
+        """الفرق الكلي وإجمالي كل مصدر في سطر واحد، بالأرقام بتنسيق واحد."""
+        totals = comparison.totals
+        return t(
+            "shell.cross_source.totals",
+            left=_money(totals.left),
+            right=_money(totals.right),
+            difference=_money(totals.difference),
+        )
+
+    def _show_totals(self, comparison: SourceComparison) -> None:
+        """اكتب سطر الإجماليات، وخلّيه مختفي لو مفيش أرقام تتجمع."""
+        if not comparison.rows:
+            self._totals.hide()
+            return
+        # السطر فوق الجدول وبس: صف مجاميع مثبّت تحت الجدول بياكل صف من اللي
+        # بيتعرض، فالفوتر يقول «١ إلى ٤ من ٥» والصف الخامس موجود تحت.
+        self._totals.setText(self._totals_text(comparison))
+        self._totals.show()
 
     def _show_unmapped(self, comparison: SourceComparison) -> None:
         """اكتب سطر الأعمدة المش مفهومة، وخلّيه مختفي لو مفيش حاجة تتقال."""

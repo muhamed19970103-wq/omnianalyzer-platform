@@ -49,6 +49,7 @@ from omni.analysis.cross_source.amounts import (
     format_amount,
     parse_amount,
 )
+from omni.analysis.cross_source.compare import Totals
 from omni.analysis.cross_source.engine import (
     DEFAULT_WEIGHTS,
     Decision,
@@ -102,6 +103,7 @@ __all__ = [
     "RefusedMerge",
     "SourceKind",
     "SourceStamp",
+    "Totals",
     "address_tokens",
     "amount_key",
     "amounts_agree",

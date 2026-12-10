@@ -22,6 +22,7 @@ from omni.analysis.cross_source.adapters import from_mapping
 from omni.analysis.cross_source.amounts import parse_amount
 from omni.analysis.cross_source.engine import MatchEngine
 from omni.analysis.cross_source.records import SourceKind, SourceStamp
+from omni.branding.catalog import t
 
 __all__ = [
     "STATUS_DIFFERS",
@@ -56,10 +57,20 @@ class SourceSpec:
     view: str
     amount_column: str
     key_column: str = ""
+    #: مفتاح من أكتر من عمود: «رقم الفاتورة + كود العميل» بيميّز الصف اللي
+    #: المفتاح الواحد بيلخبطه. لو موجود بيغلب `key_column`.
+    key_columns: tuple[str, ...] = ()
     kind: SourceKind = SourceKind.EXCEL
     #: عمود بيقول مكان الصف في الملف الأصلي (صفحة في PDF، رقم صف في الشيت).
     #: لو مش محدد، رقم الصف في العرض هو اللي بيتكتب — أضعف، بس أصدق من سكوت.
     location_column: str = ""
+
+    @property
+    def keys(self) -> tuple[str, ...]:
+        """أعمدة المفتاح اللي التزويج بيستخدمها فعلاً."""
+        if self.key_columns:
+            return tuple(name for name in self.key_columns if name)
+        return (self.key_column,) if self.key_column else ()
 
     def stamp(self, location: str) -> SourceStamp:
         """مكان القراءة اللي بيتكتب في المحرك عشان القرار يفضل قابل للتتبع."""
@@ -88,9 +99,20 @@ class RowComparison:
     @property
     def where(self) -> str:
         """مكان الفرق: المصدرين اللي الصف موجود فيهم، واللي مش موجود مش مكتوب."""
-        return " | ".join(
+        return "، ".join(
             location for location in (self.left_location, self.right_location) if location
         )
+
+
+@dataclass(frozen=True)
+class Totals:
+    """إجمالي مصدرين والفرق بينهم، بعدد الصفوف اللي دخلت في كل إجمالي."""
+
+    left: Decimal
+    right: Decimal
+    difference: Decimal
+    rows_left: int
+    rows_right: int
 
 
 @dataclass(frozen=True)
@@ -125,6 +147,23 @@ class SourceComparison:
         """عدد الصفوف اللي اتزوجت فعلًا."""
         return sum(1 for row in self.rows if row.status in (STATUS_DIFFERS, STATUS_SAME))
 
+    @property
+    def totals(self) -> Totals:
+        """إجمالي كل مصدر والفرق بينهم: الرقم اللي بيتقال قبل الصفوف.
+
+        الفرق الكلي هو إجمالي الأول ناقص إجمالي التاني، وبيساوي مجموع فروق
+        الصفوف اللي اتزوجت — عشان القارئ يقدر يوصل من الرقم الكبير للصفوف.
+        """
+        left = sum((row.left for row in self.rows if row.left is not None), Decimal("0"))
+        right = sum((row.right for row in self.rows if row.right is not None), Decimal("0"))
+        return Totals(
+            left=left,
+            right=right,
+            difference=left - right,
+            rows_left=sum(1 for row in self.rows if row.left is not None),
+            rows_right=sum(1 for row in self.rows if row.right is not None),
+        )
+
 
 def normalise_key(value: object) -> str:
     """المفتاح زي ما بيتقارن: من غير مسافات زيادة، وحروف صغيرة للاتيني."""
@@ -142,17 +181,36 @@ def _rows(connection: Any, view: str) -> tuple[list[str], list[dict[str, Any]], 
     cursor = connection.execute(f'SELECT * FROM "{view}"')  # noqa: S608
     columns = [item[0] for item in cursor.description]
     rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
-    locations = [f"{view}!row {index + 2}" for index in range(len(rows))]
+    # الرقم بس؛ الكلمة اللي جنبه («صف»/«صفحة») بتتكتب في `_place` مع اسم
+    # المصدر، عشان الشاشة تقول «sales صف 3» مش «sales!row 3».
+    locations = [str(index + 2) for index in range(len(rows))]
     return columns, rows, locations
 
 
+def _place(spec: SourceSpec, number: str, *, page: bool) -> str:
+    """المكان بالكلام اللي المحاسب بيقوله: «sales صف 3» · «invoice صفحة 2»."""
+    unit = t(
+        "shell.cross_source.place.page" if page else "shell.cross_source.place.row",
+        number=number,
+    )
+    return f"{spec.label or spec.view} {unit}"
+
+
 def _location(spec: SourceSpec, row: Mapping[str, Any], fallback: str) -> str:
-    """مكان الصف: عمود المكان اللي المستخدم حدده، وإلا رقمه في العرض."""
+    """مكان الصف: عمود المكان اللي المستخدم حدده، وإلا رقمه في العرض.
+
+    عمود المكان في PDF بيقول الصفحة، وفي الشيت بيقول رقم الصف — والكلمة بتتبع
+    نوع المصدر، عشان «صفحة» متتكتبش على صف في جدول.
+    """
     if spec.location_column:
         marked = " ".join(str(row.get(spec.location_column) or "").split())
         if marked:
-            return marked
-    return fallback
+            # رقم صافي (صفحة ٢ في PDF): الكلمة بتتكتب معاه. قيمة جاهزة زي
+            # «صفحة 7» بتتكتب زي ما هي مع اسم المصدر، من غير كلمة زيادة.
+            if marked.isdigit():
+                return _place(spec, marked, page=spec.kind is SourceKind.PDF)
+            return f"{spec.label or spec.view} {marked}"
+    return _place(spec, fallback, page=False)
 
 
 def _amount(value: object) -> tuple[Decimal | None, str, bool]:
@@ -200,7 +258,7 @@ def _unmapped(rows: Sequence[Mapping[str, Any]], spec: SourceSpec) -> tuple[str,
         return ()
     # العمودين اللي المقارنة نفسها شغالة عليهم (المبلغ والمفتاح) مفهومين، حتى لو
     # محوّل الكيانات مش عارفهم؛ ذكرهم هنا بيوهم إن فيه حاجة مش مفهومة.
-    used = {spec.amount_column, spec.key_column}
+    used = {spec.amount_column, *spec.keys}
     return tuple(column for column in report.unmapped_columns if column not in used)
 
 
@@ -210,16 +268,20 @@ def _pair_by_key(
     left: SourceSpec,
     right: SourceSpec,
 ) -> tuple[list[tuple[str, Mapping[str, Any] | None, Mapping[str, Any] | None]], list[str]]:
-    """زوّج على المفتاح اللي اختاره محمد، وسيب اللي مالوش قسيم ظاهر."""
+    """زوّج على المفتاح اللي اختاره محمد، وسيب اللي مالوش قسيم ظاهر.
+
+    المفتاح ممكن يبقى أكتر من عمود: «رقم الفاتورة» لوحده بيلخبط صفين لما نفس
+    الرقم متكرر في شهرين، و«رقم الفاتورة + كود العميل» بيميّزهم.
+    """
     pairs: list[tuple[str, Mapping[str, Any] | None, Mapping[str, Any] | None]] = []
     notes: list[str] = []
     right_index: dict[str, list[Mapping[str, Any]]] = {}
     for row in right_rows:
-        right_index.setdefault(normalise_key(row.get(right.key_column)), []).append(row)
+        right_index.setdefault(_pair_key(row, right.keys), []).append(row)
     used: set[int] = set()
     for row in left_rows:
-        raw = "" if row.get(left.key_column) is None else str(row.get(left.key_column)).strip()
-        key = normalise_key(row.get(left.key_column))
+        raw = _key_text(row, left.keys)
+        key = _pair_key(row, left.keys)
         matches = right_index.get(key, [])
         if not matches:
             pairs.append((raw, row, None))
@@ -231,9 +293,22 @@ def _pair_by_key(
         pairs.append((raw, row, partner))
     for row in right_rows:
         if id(row) not in used:
-            raw = row.get(right.key_column)
-            pairs.append(("" if raw is None else str(raw).strip(), None, row))
+            pairs.append((_key_text(row, right.keys), None, row))
     return pairs, notes
+
+
+def _key_text(row: Mapping[str, Any], columns: Sequence[str]) -> str:
+    """المفتاح زي ما بيتكتب للمستخدم: قيم الأعمدة جنب بعض."""
+    parts = []
+    for column in columns:
+        value = row.get(column)
+        parts.append("" if value is None else str(value).strip())
+    return " · ".join(parts)
+
+
+def _pair_key(row: Mapping[str, Any], columns: Sequence[str]) -> str:
+    """المفتاح اللي التزويج بيقارن بيه: نفس النص، مطبَّع عمود عمود."""
+    return "\x1f".join(normalise_key(row.get(column)) for column in columns)
 
 
 def _pair_by_engine(
@@ -311,14 +386,14 @@ def compare_sources(
     # نفسها عايشة لحد آخر الدالة، فالهوية مستقرة.
     left_at = {id(row): place for row, place in zip(left_rows, left_locations, strict=True)}
     right_at = {id(row): place for row, place in zip(right_rows, right_locations, strict=True)}
-    if left.key_column and right.key_column:
+    if left.keys and right.keys:
         pairs, notes = _pair_by_key(left_rows, right_rows, left, right)
     else:
         pairs, notes = _pair_by_engine(left_rows, right_rows, left, right)
 
     # تحذيرات المحوّل بتخص التزويج، فبتتحسب بس لما المحرك هو اللي بيزوّج. لما
     # فيه مفتاح، المحوّل مش شغّال، وسحب تحذيراته بيدفن الفرق الحقيقي في ضوضاء.
-    with_adapters = not (left.key_column and right.key_column)
+    with_adapters = not (left.keys and right.keys)
     rows: list[RowComparison] = []
     for key, left_row, right_row in pairs:
         left_value, left_bad, left_float = (

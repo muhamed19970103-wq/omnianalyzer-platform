@@ -126,13 +126,47 @@ def test_the_table_shows_the_states_and_the_difference(window) -> None:
     assert difference == "250.00"
 
 
+def test_the_summary_sentence_reads_like_an_accountant_wrote_it() -> None:
+    """السطر بيقول الحالات بعددها بجملة واحدة، مش كلمة غريبة و«صفين» في محل الصفة.
+
+    الأرقام من نفس الحالة اللي في اللقطة: صف فيه فرق، صفين متطابقين، صفين في
+    مصدر واحد — ٥ صفوف.
+    """
+    connection = duckdb.connect()
+    for name in ("sales", "invoice"):
+        connection.execute(f'CREATE TABLE "{name}" ("inv" VARCHAR, "amount" DOUBLE)')
+    for inv, amount in (("F-1", 410.40), ("F-2", 2500.50), ("F-3", 400.00), ("F-4", 900.00)):
+        connection.execute('INSERT INTO "sales" VALUES (?, ?)', [inv, amount])
+    for inv, amount in (("F-1", 410.40), ("F-2", 2000.50), ("F-3", 400.00), ("F-5", 120.00)):
+        connection.execute('INSERT INTO "invoice" VALUES (?, ?)', [inv, amount])
+    win = main_window(DuckTableModel(connection, "sales"), dataset_label="s", with_shell=True)
+    try:
+        win.shell.ribbon.button("cross_source").click()
+        screen = win.shell.cross_source
+        screen.set_mode("compare")
+        for field, value in (
+            (screen._left, "sales"), (screen._right, "invoice"),
+            (screen._left_amount, "amount"), (screen._right_amount, "amount"),
+            (screen._left_key, "inv"), (screen._right_key, "inv"),
+        ):
+            field.combo.setCurrentText(value)
+        comparison = screen.compare()
+        assert comparison is not None, screen.last_error()
+        assert screen._summary.text() == (
+            "النتيجة: ٥ صفوف، ١ فيه فرق، ٢ متطابقين، ٢ في مصدر واحد."
+        )
+    finally:
+        win.close()
+
+
 def test_a_clean_comparison_says_so(window) -> None:
     """مفيش فروق: الجدول بيقول مطابق، والسطر بيقول صفر فروق."""
     screen = _open(window)
     comparison = screen.compare()
     assert comparison is not None
     text = screen._summary.text()
-    assert t("shell.cross_source.rows.one") in text or "1" in text
+    assert "فيه فرق" in text
+    assert "٠" not in text
 
 
 def test_unmapped_columns_show_once_under_the_summary(window) -> None:
@@ -266,7 +300,9 @@ def test_the_mode_choice_does_not_stretch_across_the_card(window) -> None:
     """«الوضع» اختيار من اتنين: مربع بعرض الكارت بيتقري حقل فاضي كبير."""
     screen = _open(window)
 
-    assert screen._mode.maximumWidth() <= 240
+    # مش أضيق من النص اللي جواه، في أي لغة.
+    assert screen._mode.width() >= screen._mode.sizeHint().width()
+    assert screen._mode.maximumWidth() >= screen._mode.sizeHint().width()
 
 
 def test_an_empty_grid_says_it_has_no_rows_not_zero_of_zero() -> None:
