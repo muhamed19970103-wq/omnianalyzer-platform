@@ -30,8 +30,8 @@
 | --- | --- | --- | --- |
 | A5-01 | «Phase 9 (accounting and tax) starts only after I name the jurisdiction.» | **محقَّق** | محمد سمّى مصر (رسالة صوتية 2026-12-10، نقلها المنسّق). الشرط استُوفي بالاسم، لا بالافتراض. مسجَّل في `docs/jurisdiction-eg.md` §1 |
 | A5-02 | «Until then: create the structure rules/jurisdictions/<code>/ and an empty SOURCES.md, and write no rule from memory.» | **منفَّذ** | `rules/jurisdictions/README.md` (عقد الهيكل) + `rules/jurisdictions/EG/SOURCES.md` (سجل المصادر). ولا قاعدة جديدة كُتبت من الذاكرة في هذه النسخة |
-| A5-03 | «Every rule carries an official source reference, effective and expiry dates, a version, and a reviewed_by field (null by default).» | **مغطّى في السكيما، ناقص الربط** | `Rule.source_refs` (`min_length=1`)، `EffectiveWindow` على الحزمة والقاعدة، `version: SemVer`، و`reviewed_by: str \| None = None` في `src/omni/rules/models.py:286`. الناقص: لا فحص يربط `source_id` بسجل `rules/jurisdictions/EG/SOURCES.md` |
-| A5-04 | «The engine marks any result derived from an unreviewed rule as "not approved" visibly in the UI and in reports.» | **لم يُنفَّذ** | `grep -rn reviewed_by src` = سطر واحد (`models.py:286`) ولا مسار يمرّر الحالة إلى نتيجة `evaluate_pack` ولا إلى التقرير ولا إلى الواجهة. هذا أهم بند مفتوح في A5 |
+| A5-03 | «Every rule carries an official source reference, effective and expiry dates, a version, and a reviewed_by field (null by default).» | **منفَّذ** | `Rule.source_refs` (`min_length=1`)، `EffectiveWindow`، `version: SemVer`، و`reviewed_by: str \| None = None` في `src/omni/rules/models.py:286`. والربط بالسجل بقى مختبَرًا: `tests/test_rules_sources_registry.py` (6 اختبارات، §7) + تصحيحين في `rules/jurisdictions/EG/SOURCES.md` |
+| A5-04 | «The engine marks any result derived from an unreviewed rule as "not approved" visibly in the UI and in reports.» | **مغطّى في باتش تاني (P21-38، وكيل الضرائب)** | الشجرة اللي عندي (`5e92912b`) ما فيهاش الباتش ده؛ ما اتعملش منه حاجة هنا عشان مايحصلش تعارض |
 | A5-05 | «E-invoice schemas come from the official authority only.» | **مصدر رسمي محدد، والمخطط لم يُنزَّل** | موقع مطوّري المصلحة <https://sdk.invoicing.eta.gov.eg/>؛ تعريف البنية يُسترجع من `GET /api/v1.0/documenttypes/{id}/versions/{vid}` (JSON/XML schema بترميز base64) بـ**استدعاء موثّق**، لا كملف ثابت. آخر تحديث معلن: 2022-12-08 |
 | A5-06 | «If they are unavailable, say so and do not build the validator on guesses.» | **منفَّذ كنص صريح** | `rules/jurisdictions/EG/SOURCES.md` §2: البند مكتوب **«لم يُتحقق»** مع ما جُرِّب. لا مدقق جديد بُني على تخمين |
 
@@ -58,8 +58,8 @@
 
 | البند | الحالة | السبب | الأمر/البديل |
 | --- | --- | --- | --- |
-| علامة «not approved» في المحرك والواجهة والتقارير (A5-04) | **لم يُنفَّذ** | بوابة القراءة غير مكتملة (لا `SPEC.md` ولا `BASELINE.json` ولا تقارير a3/a4/a8) | يُنفَّذ في أول كوميت بعد نزول `phase05-shared` |
-| فحص يربط `source_id` في الحزم بسجل `SOURCES.md` (A5-03) | **لم يُنفَّذ** | نفس السبب | اختبار جديد في `tests/test_rules_*.py` |
+| علامة «not approved» في المحرك والواجهة والتقارير (A5-04) | **مغطّى في باتش تاني** | `P21-38` لوكيل الضرائب، على نفس النسخة | مش في الشجرة اللي عندي؛ ما أعدتش عمله |
+| فحص يربط `source_id` في الحزم بسجل `SOURCES.md` (A5-03) | **منفَّذ** | — | `tests/test_rules_sources_registry.py` (6 اختبارات، §7) |
 | مخطط الفاتورة الإلكترونية (A5-05/06) | **لم يُتحقق** | يحتاج اعتمادًا موثّقًا لدى المصلحة | لا بديل؛ البند يبقى معلَّمًا |
 | تدقيق مصدر كل بند في `eg-wht` و`eg-income` | **لم يُنفَّذ** | بند مستقل، خارج هذه النسخة | مراجعة بند بند مقابل `SOURCES.md` |
 | اختبارات الواجهة (24 خطأ تجميع) | **لم تُختبر** | `PySide6` غير مثبّت | `.venv/bin/pip install -e ".[ui]"` |
@@ -109,8 +109,14 @@
 | `test_registry_names_the_unverified_items` | قسم «لم يُتحقق» موجود وغير فارغ — البند الغائب لا يمرّ بصمت |
 | `test_jurisdiction_without_sources_file_is_rejected` | ولاية جديدة بلا `SOURCES.md` تُرفض |
 
-**الحالة:** التصميم مكتوب، والاختبارات **لم تُكتب** — تنتظر البوابة. لا شيء منها يمسّ
-ملفات مرحلة سابقة.
+**الحالة: منفَّذ** في `tests/test_rules_sources_registry.py` (6 اختبارات، §7). تصحيحان
+ظهرا من الفحص: معرّف قانون الدخل 91/2005 كان في السجل `eg-income-law-91-2005` والحزم
+تستشهد بـ`eg-income-tax-law-91-2005`؛ وصور قرار 405/2018 (`eg-mof-405-2018-p1/p2`)
+كانت تُستشهد بها الحزم وبلا صف في السجل. وصف بلا هاش (قانون 151/2026) بقى مهشّى.
+
+**فرق عن التصميم:** مفاتيح المصادر في `config/packs/*.json` اسمها `id` مش `source_id`،
+والملفات دي حزم مالية (مفتاح `rates`/`thresholds`) مش `RulePack` — فالفحص بيقرأ الـJSON
+مباشرة ولا يفترض السكيما.
 
 ### 6.3 ترتيب التنفيذ عند فتح البوابة
 
@@ -119,3 +125,47 @@
 3. `A5-02` كوميت مستقل: اختبار هيكل الولايات.
 4. `A5-05/06`: بند «لم يُتحقق» ظاهر في مخرج الفاتورة الإلكترونية عند غياب المخطط.
 5. تحديث هذا التقرير بأرقام «قبل/بعد» من مخرجات `pytest` الفعلية.
+
+## 7. `A5-03` — فحص يربط كل مصدر في الحزم بسجله (منفَّذ)
+
+**الاقتباس الحرفي:** «Every rule carries an official source reference, effective and
+expiry dates, a version, and a reviewed_by field (null by default).»
+
+**الملف:** `tests/test_rules_sources_registry.py` (6 اختبارات). يقرأ الشجرة الحقيقية:
+`config/packs/*.json` + `rules/jurisdictions/<code>/SOURCES.md` + البايتات في `docs/sources/`.
+
+| الاختبار | ما يثبته |
+| --- | --- |
+| `test_every_published_pack_source_is_in_the_registry` | كل `sources[].id` في أي حزمة له صف في سجل ولايته |
+| `test_the_pack_carries_the_hash_the_registry_holds` | `document_sha256` في الحزمة = الهاش في السجل لنفس المعرّف (هاشان لمستند واحد = فشل) |
+| `test_every_registry_hash_matches_the_stored_bytes` | كل صف في السجل عنده هاش + ملف موجود، والـ`sha256` للبايتات يساويه |
+| `test_the_registry_names_what_it_could_not_verify` | قسم «لم يُتحقق» موجود وفيه صفوف فعلية |
+| `test_a_secondary_source_is_named_as_one` | المصدر الثانوي معلَّم بكلمة «مصدر ثانوي» في صفه |
+| `test_jurisdiction_without_sources_file_is_rejected` | ولاية بلا `SOURCES.md` تُرفض بـ`FileNotFoundError` يذكر رمزها |
+
+**أحمر قبل / أخضر بعد:**
+
+| القياس | النتيجة |
+| --- | --- |
+| قبل (نسخة `5e92912b` + نفس الاختبار) | **2 failed, 4 passed** — «3 مصادر مش في السجل» و«صف بلا هاش» |
+| بعد | **6 passed** |
+
+**اللي الفحص كشفه واتصلّح في `rules/jurisdictions/EG/SOURCES.md`:**
+
+1. `eg-income-tax-law-91-2005` (اللي الحزم تستشهد بيه) كان اسمه في السجل
+   `eg-income-law-91-2005` — اتوحّد على اسم الحزمة والملف.
+2. `eg-mof-405-2018-p1` و`-p2` (صور قرار 405/2018 من ناشر ثانوي) كانت الحزم تستشهد
+   بيهم وبلا صف في السجل — اتضاف قسم **§1.ب «مصادر ثانوية»** بالملف والهاش
+   (`e6bd0c86…` و`8ef5aa49…`، محسوبين من البايتات المخزّنة) وبحالة «مصدر ثانوي — النص
+   الرسمي لم يُتحقق».
+3. صف قانون 151/2026 كان مكتوب فيه «يُقرأ من `sha256sum` عند الحاجة» بدل هاش — بقى
+   `08b56d57…4bc9`، مطابق لبايتات `docs/sources/eg-income-tax-law-151-2026-ar.pdf`.
+
+**الجودة:** `ruff check` + `ruff format --check` + `mypy --strict` على ملف الاختبار = نضيف.
+
+**لم يُختبر:** ولاية غير `EG` (مافيش غيرها في الشجرة)؛ الاختبار بيمشي على كل مجلد فيه
+`SOURCES.md` تلقائيًا فأول ولاية جديدة هتدخل تحت نفس الفحص.
+
+**`A5-04` مش هنا:** اتعمل في باتش `P21-38` لوكيل الضرائب على نفس النسخة (`ApprovalState`،
+`RuleOutcome.approval/approval_flag`، `PackEvaluation.unreviewed_rules`، و`approval_flag`
+في ترويسة التقارير). الشجرة اللي عندي ما فيهاش الباتش ده، وما عملتش منه حاجة.
