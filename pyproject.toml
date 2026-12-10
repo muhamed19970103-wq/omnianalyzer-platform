@@ -78,6 +78,12 @@ dev = [
   "pytest>=8.2,<9",
   "pytest-cov>=5.0,<6",
   "hypothesis>=6.100,<7",
+  # The notebook example is executed by its test in a real kernel, so the dev
+  # extra carries the whole toolchain, not just the reader: without these the
+  # test skips itself with importorskip and a broken notebook stays hidden.
+  "nbformat>=5.10,<6",
+  "nbclient>=0.10,<1",
+  "ipykernel>=6.29,<8",
   # Pinned, not ranged: the type gate has to mean the same thing on the runner
   # as it does here. A range let CI resolve a mypy that reported nine errors on
   # code this environment calls clean, and the stub packages below are what
