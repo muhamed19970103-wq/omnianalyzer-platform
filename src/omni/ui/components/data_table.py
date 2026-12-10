@@ -479,17 +479,18 @@ class _Footer(QWidget):
         self.pages_row = QHBoxLayout()
         self.pages_row.setContentsMargins(0, 0, 0, 0)
         self.pages_row.setSpacing(design.space("0_5"))
-        self.size = QComboBox(self)
-        self.size.setObjectName("FooterSize")
-        self.size.setFixedHeight(design.metric("table_footer_h") - design.space("0_5"))
+        self.page_size = QComboBox(self)
+        self.page_size.setObjectName("FooterSize")
+        self.page_size.setFixedHeight(design.metric("table_footer_h") - design.space("0_5"))
         for count in (25, 50, 100):
-            self.size.addItem(label_text("components.table.rows_per_page", count=str(count)), count)
-        self.size.setMinimumWidth(self.size.sizeHint().width() + design.space("6"))
+            label = label_text("components.table.rows_per_page", count=str(count))
+            self.page_size.addItem(label, count)
+        self.page_size.setMinimumWidth(self.page_size.sizeHint().width() + design.space("6"))
         row = QHBoxLayout(self)
         row.setContentsMargins(design.space("2_5"), 0, design.space("2_5"), 0)
         row.setSpacing(design.space("1_5"))
         row.addWidget(self.range, 1)
-        row.addWidget(self.size)
+        row.addWidget(self.page_size)
         row.addWidget(self.previous)
         row.addLayout(self.pages_row)
         row.addWidget(self.next)
@@ -497,7 +498,7 @@ class _Footer(QWidget):
             button.setFixedHeight(design.metric("table_footer_h") - design.space("0_5"))
         self.previous.clicked.connect(lambda: self.page_requested.emit(_STEP_PREV))
         self.next.clicked.connect(lambda: self.page_requested.emit(_STEP_NEXT))
-        self.size.currentIndexChanged.connect(self._size_changed)
+        self.page_size.currentIndexChanged.connect(self._size_changed)
         self.restyle()
 
     @property
@@ -596,7 +597,7 @@ class _Footer(QWidget):
         )
 
     def _size_changed(self, index: int) -> None:
-        self.size_changed.emit(int(self.size.itemData(index)))
+        self.size_changed.emit(int(self.page_size.itemData(index)))
 
     @staticmethod
     def _window(page: int, pages: int) -> list[int]:
@@ -678,9 +679,9 @@ class DataTable(ThemedWidget):
         self.view.selectionModel().selectionChanged.connect(self._row_changed)
         self.footer.page_requested.connect(self._footer_page)
         self.footer.size_changed.connect(self.set_page_size)
-        self.footer.size.blockSignals(True)
-        self.footer.size.setCurrentIndex(1)
-        self.footer.size.blockSignals(False)
+        self.footer.page_size.blockSignals(True)
+        self.footer.page_size.setCurrentIndex(1)
+        self.footer.page_size.blockSignals(False)
 
     @property
     def columns(self) -> list[Column]:

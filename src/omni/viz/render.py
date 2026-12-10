@@ -239,7 +239,7 @@ def _caption_parts(
 
 def _apply_label_formats(axes: Axes, spec: ChartSpec) -> None:
     """Install every axis's own ``label_format`` on the ticks that axis draws."""
-    x_channel, y_channel = _channel_axes(spec)
+    x_channel, _y_channel = _channel_axes(spec)
     for axis in spec.axes:
         if not axis.label_format:
             continue

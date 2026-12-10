@@ -179,7 +179,7 @@ def test_the_side_bar_follows_its_token_width_and_filters_the_accounts() -> None
     # «الضرائب» and «التقارير» are out until their screens exist, because a
     # button that does nothing is worse than none. The count comes from
     # NAV_ITEMS so adding a destination with a screen behind it is one edit.
-    from omni.ui.shell.b_shell import NAV_ITEMS
+    from omni.ui.shell.b_shell import NAV_ITEMS  # noqa: PLC0415
 
     assert len(nav.buttons) == len(NAV_ITEMS)
     assert "reviewers" in [key for key, _label in NAV_ITEMS]

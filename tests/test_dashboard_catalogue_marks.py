@@ -115,11 +115,11 @@ def test_the_engine_picture_is_scaled_to_the_card_and_not_cropped() -> None:
 
 def _screen(dataset_label: str = "") -> object:
     """شاشة داشبورد على بيانات صغيرة، بنفس اللي القالب بيرسمه."""
-    import duckdb
-    import pandas as pd
+    import duckdb  # noqa: PLC0415
+    import pandas as pd  # noqa: PLC0415
 
-    from omni.ui.grid import DuckTableModel
-    from omni.ui.shell.dashboard import DashboardScreen
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415
+    from omni.ui.shell.dashboard import DashboardScreen  # noqa: PLC0415
 
     connection = duckdb.connect()
     connection.register(
@@ -136,12 +136,12 @@ def _screen(dataset_label: str = "") -> object:
 
 def _spy_on_the_engine(monkeypatch) -> dict[str, object]:
     """نسجّل الspec والستايل اللي الشاشة بتبعتهم للمحرك."""
-    import omni.viz.render as engine
+    import omni.viz.render as engine  # noqa: PLC0415
 
     captured: dict[str, object] = {}
     real = engine.render
 
-    def spy(spec, rows, path, **kwargs):
+    def spy(spec: object, rows: object, path: object, **kwargs: object) -> object:
         captured["spec"] = spec
         captured["style"] = kwargs.get("style")
         return real(spec, rows, path, **kwargs)

@@ -23,7 +23,9 @@ from omni.viz.render import RenderError, _caption_parts, _label_formatter
         ("#,##0.0", 1234.56, "1,234.6"),
     ],
 )
-def test_a_declared_format_reaches_the_tick_label(pattern: str, value: float, expected: str) -> None:
+def test_a_declared_format_reaches_the_tick_label(
+    pattern: str, value: float, expected: str
+) -> None:
     assert _label_formatter(pattern)(value) == expected
 
 
@@ -34,7 +36,7 @@ def test_a_format_the_renderer_cannot_honour_is_refused(pattern: str) -> None:
 
 
 def _spec(**updates: object) -> object:
-    from omni.viz.models import ChartSpec
+    from omni.viz.models import ChartSpec  # noqa: PLC0415
 
     payload: dict[str, object] = {
         "chart_id": "label-format",
@@ -53,7 +55,12 @@ def _spec(**updates: object) -> object:
         },
         "axes": [
             {"channel": "x", "title_ar": "البند", "title_en": "item"},
-            {"channel": "y", "title_ar": "المبلغ", "title_en": "amount", "label_format": "#,##0.00"},
+            {
+                "channel": "y",
+                "title_ar": "المبلغ",
+                "title_en": "amount",
+                "label_format": "#,##0.00",
+            },
         ],
         "created_at": "2026-12-11T00:00:00+00:00",
         "provenance_node_id": "b" * 64,
@@ -64,12 +71,12 @@ def _spec(**updates: object) -> object:
 
 def test_the_declared_format_lands_on_the_axis_the_spec_names() -> None:
     """الصيغة بتتحط على محور القيمة نفسه، والعلامات اللي بتترسم بتحملها."""
-    import matplotlib
-    import matplotlib.pyplot as plt
+    import matplotlib  # noqa: PLC0415
+    import matplotlib.pyplot as plt  # noqa: PLC0415
 
     matplotlib.use("Agg")
 
-    from omni.viz.render import _apply_label_formats
+    from omni.viz.render import _apply_label_formats  # noqa: PLC0415
 
     figure, axes = plt.subplots()
     try:
@@ -87,20 +94,23 @@ def test_the_declared_format_lands_on_the_axis_the_spec_names() -> None:
 
 
 def test_a_chart_with_a_declared_format_renders_to_a_file(tmp_path: object) -> None:
-    from pathlib import Path
+    from pathlib import Path  # noqa: PLC0415
 
-    from omni.viz.render import render
+    from omni.viz.render import render  # noqa: PLC0415
 
     target = Path(str(tmp_path)) / "chart.png"
-    render(_spec(), [{"label": "إيجار", "value": 1200.0}, {"label": "رواتب", "value": 3400.0}], target)
-    assert target.exists() and target.stat().st_size > 0
+    series = [{"label": "إيجار", "value": 1200.0}, {"label": "رواتب", "value": 3400.0}]
+    render(_spec(), series, target)
+    assert target.exists()
+    assert target.stat().st_size > 0
 
 
 def test_the_source_line_drops_out_when_the_card_names_the_source() -> None:
     spec = _spec()
     kept = _caption_parts(spec, ChartStyle(show_caption=True), [], "")
     dropped = _caption_parts(spec, ChartStyle(show_caption=True, show_source=False), [], "")
-    assert kept and "مصدر البيانات" in kept[0]
+    assert kept
+    assert "مصدر البيانات" in kept[0]
     assert dropped == []
 
 
