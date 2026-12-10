@@ -67,12 +67,19 @@ jobs:
           if [ "${#files[@]}" -eq 0 ]; then echo "no Python files changed"; exit 0; fi
           printf '%s\n' "${files[@]}"
           python -m ruff format --check "${files[@]}"
-      - name: Types (mypy strict, changed files only)
+      - name: Types (mypy strict, changed source files only)
         # The tree reports 117 strict errors in 30 files today (measured on this
         # branch with mypy 2.4.1). Failing every pull request for a pre-existing
         # defect would block all work, so this step type-checks the files a pull
         # request touches, and the whole-tree gate stays in the manual
         # verification workflow where the 117 are visible.
+        #
+        # Only files under src/ are passed. pyproject sets `packages = ["omni"]`
+        # and `mypy_path = "src"`, and the test tree is not a package: handing
+        # mypy a path like tests/fuzz/readers.py makes it report "Source file
+        # found twice under different module" and stop before checking anything
+        # (that is how this step failed on run 48660735697). Changed test files
+        # are listed in the log instead of being silently dropped.
         env:
           BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
         run: |
@@ -80,9 +87,20 @@ jobs:
           # must fail this step. A gate that cannot compute its file list has not
           # passed, it has only stopped looking.
           git diff --name-only "$BASE" HEAD -- '*.py' > "$RUNNER_TEMP/changed.txt"
-          mapfile -t files < "$RUNNER_TEMP/changed.txt"
-          if [ "${#files[@]}" -eq 0 ]; then echo "no Python files changed"; exit 0; fi
-          printf '%s\n' "${files[@]}"
+          mapfile -t all_files < "$RUNNER_TEMP/changed.txt"
+          if [ "${#all_files[@]}" -eq 0 ]; then echo "no Python files changed"; exit 0; fi
+          printf 'changed: %s\n' "${all_files[@]}"
+          files=()
+          for path in "${all_files[@]}"; do
+            case "$path" in
+              src/*) files+=("$path") ;;
+              *) echo "not type-checked (not under src/, mypy cannot map it to a module): $path" ;;
+            esac
+          done
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no changed source files to type-check"
+            exit 0
+          fi
           python -m mypy --follow-imports=silent "${files[@]}"
       - name: Architecture and design tokens
         run: python -m pytest -q tests/test_architecture.py tests/test_theme_contract.py
