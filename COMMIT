@@ -3,10 +3,14 @@ short: f09fe50
 packaged_from: f09fe50d1d18849866d448f0d5ef7e4eb02b85bd
 archive_note: the commit that carries this file changes COMMIT only; the product
   in this archive is byte for byte the tree of f09fe50.
-tree: 1da0804 (a3339d51c6c6cc386b4d1521837fa19062e33294) plus two CI-only edits
-  in .github/workflows/windows.yml: the fixture's font URL is quoted in CSS
-  spelling, and the run now installs the Setup, opens the installed copy and
-  uninstalls it.
+tree: 1da0804 (a3339d51c6c6cc386b4d1521837fa19062e33294) plus two edits:
+  tests/corpus_pdf.py - the fixture's font URL is now written in CSS spelling
+    (quoted, forward slashes), because a Windows path lost its separators as CSS
+    escapes and the Arabic face was never loaded.
+  .github/workflows/windows.yml - the packaging run now also runs the suite on
+    Windows, installs the built Setup, opens the installed copy and uninstalls
+    it, and measures the theme last so a measurement failure cannot lose the
+    installer.
 oneline: f09fe50 Quote the fixture's font URL in CSS spelling, and install the built setup in the run
 cut_at: 2026-12-10T06:18:40Z
 built_by: .github/workflows/windows.yml in this archive. It builds the onedir exe,
