@@ -221,17 +221,23 @@ def test_the_rule_lives_in_one_place(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_the_plugin_child_uses_the_same_rule(monkeypatch: pytest.MonkeyPatch) -> None:
-    """الإضافات كانت بتكتب `-m` بإيدها كمان، فكانت هتفضل مكسورة في المبنية."""
+    """الإضافات كانت بتكتب `-m` بإيدها كمان، فكانت هتفضل مكسورة في المبنية.
+
+    الحارس بيقيس **الأمر** اللي الطفل بيتشغّل بيه، مش الدالة اللي بتشغّله. لين B
+    حوّل الإطلاق من `subprocess.run` لـ`subprocess.Popen` عشان Windows Job Object
+    والـtimeout، فالاعتراض بقى على `Popen`. الإطلاق نفسه بيتوقف هنا برمي `OSError`
+    من `Popen`، والكود بيحوّله لنتيجة فاشلة، فمفيش عملية بتتشغّل فعلًا.
+    """
     from omni.plugins import sandbox  # noqa: PLC0415 - the plugin host
 
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     seen: list[list[str]] = []
 
-    def fake_run(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
+    def fake_popen(command: list[str], **_kwargs: object) -> object:
         seen.append(list(command))
-        return subprocess.CompletedProcess(command, returncode=1, stdout="", stderr="stop here")
+        raise OSError("stop here")
 
-    monkeypatch.setattr(sandbox.subprocess, "run", fake_run)
+    monkeypatch.setattr(sandbox.subprocess, "Popen", fake_popen)
     manifest = type(
         "Manifest",
         (),
@@ -242,9 +248,11 @@ def test_the_plugin_child_uses_the_same_rule(monkeypatch: pytest.MonkeyPatch) ->
             "plugin_id": "demo",
         },
     )()
-    sandbox.run_in_sandbox(manifest, {}, timeout_s=1.0)
+    result = sandbox.run_in_sandbox(manifest, {}, timeout_s=1.0)
 
     assert seen == [[sys.executable, sandbox.PLUGIN_WORKER_FLAG]]
+    assert not result.ok
+    assert "stop here" in (result.error or "")
 
 
 def test_desktop_answers_the_plugin_flag_without_a_window(
