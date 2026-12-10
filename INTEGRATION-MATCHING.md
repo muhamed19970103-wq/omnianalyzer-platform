@@ -69,3 +69,21 @@ reconciliation.results       # كل قرار زوج: القرار + القاعد
 3. **مفيش مطابقة تزايدية** (سجل جديد ضد كيانات موجودة)؛ `reconcile` بياخد المجموعة كلها.
 4. **`probable` مش بيدمج** إلا لو `MatchPolicy(merge_probable=True)`، وحتى ساعتها القيد الصلب بيمنع الدمج المتناقض.
 5. **الأداء**: التجميع O(الأزواج المرشّحة) + تحقق خطي على كل كيان؛ مقاس على 20 ألف سجل في 0.23 ثانية قبل التغيير، ومفيش انحدار متوقع (التحقق بيشتغل على أعضاء الكيان بس).
+
+## دفعة ٢ — `Entity` عالي المستوى وخيار الدمج المرجّح
+
+`Reconciliation` بقى فيه `entity_details: tuple[Entity, ...]` و`entity_detail(record_id) -> Entity | None`. الشكل اللي التقرير بياخده:
+
+```python
+for entity in reconciliation.entity_details:
+    entity.entity_id        # "ent-<12 hex>" مشتق من بصمة أعضاء الكيان — ثابت مهما كان ترتيب القراءة
+    entity.names            # كل تهجئة استخدمها أي مصدر، زي ما هي
+    entity.members          # (EntityMember: record_id, name, source_kind, uri, location, sha256)
+    entity.hard_identifiers # (kind, (القيم زي ما اتطبعت, ...)) — "111-111-111" و"111111111" مع بعض
+    entity.bindings         # (EntityBinding: left_id, right_id, decision, rule, confidence)
+    entity.confidence       # أضعف حلقة في الكيان (1.0 لو مفيش دمج)
+    entity.needs_review     # True لو فيه دمج مرجّح أو دمج مرفوض لامس الكيان
+    entity.to_dict()        # JSON جاهز للتقرير
+```
+
+**الدمج المرجّح (`MatchPolicy(merge_probable=True)`)**: افتراضيًا مقفول. لما يتفتح، الزوج المرجّح بيتدمج **وبيفضل مكتوب إنه مرجّح**: `binding.decision == "probable"` و`binding.confidence` أقل من `confirm_threshold`، و`entity.needs_review` بيطلع `True`، و`DecisionLog` بيسجل القرار بدرجته زي أي قرار تاني. مفيش دمج بيتخبى ورا كلمة «تم».

@@ -46,7 +46,12 @@ from enum import StrEnum
 from itertools import combinations
 from typing import Final
 
-from omni.analysis.cross_source.entities import RefusedMerge, build_entities
+from omni.analysis.cross_source.entities import (
+    Entity,
+    RefusedMerge,
+    assemble,
+    build_entities,
+)
 from omni.analysis.cross_source.keys import name_tokens
 from omni.analysis.cross_source.records import EntityRecord
 from omni.analysis.cross_source.rules import RULE_LABELS_AR, Evidence, compare_records
@@ -260,6 +265,7 @@ class Reconciliation:
     results: tuple[MatchResult, ...] = ()
     clusters: tuple[tuple[str, ...], ...] = ()
     refusals: tuple[RefusedMerge, ...] = ()
+    entity_details: tuple[Entity, ...] = ()
 
     @property
     def counts(self) -> dict[str, int]:
@@ -289,6 +295,13 @@ class Reconciliation:
                 return cluster
         return (record_id,)
 
+    def entity_detail(self, record_id: str) -> Entity | None:
+        """The entity ``record_id`` belongs to, with its provenance, or None."""
+        for entity in self.entity_details:
+            if record_id in entity.record_ids:
+                return entity
+        return None
+
     def to_dict(self) -> dict[str, object]:
         """A JSON-ready view of the whole reconciliation."""
         return {
@@ -304,6 +317,7 @@ class Reconciliation:
             "clusters": [list(cluster) for cluster in self.clusters],
             "refused_merges": [refusal.to_dict() for refusal in self.refusals],
             "refused_merge_count": len(self.refusals),
+            "entity_details": [entity.to_dict() for entity in self.entity_details],
             "decisions": [result.to_dict() for result in self.results],
         }
 
@@ -502,6 +516,7 @@ class MatchEngine:
             results=decided,
             clusters=clusters,
             refusals=refusals,
+            entity_details=assemble(items, decided, clusters, refusals),
         )
 
     def _block_keys(self, record: EntityRecord) -> set[str]:
