@@ -150,6 +150,59 @@ def _hyperlink(paragraph: Paragraph, url: str, text: str) -> None:
     paragraph._p.append(link)
 
 
+def _field(paragraph: Paragraph, instruction: str, placeholder: str = "1") -> None:
+    """A live field in the page, such as the page number.
+
+    The number is not written by this exporter: Word and the PDF converter fill
+    ``PAGE`` and ``NUMPAGES`` when the document is opened or printed, so a report
+    that grows to forty pages says "of 40" without being rebuilt.
+    """
+    field_element = OxmlElement("w:fldSimple")
+    field_element.set(qn("w:instr"), instruction)
+    run = OxmlElement("w:r")
+    body = OxmlElement("w:t")
+    body.text = placeholder
+    run.append(body)
+    field_element.append(run)
+    paragraph._p.append(field_element)
+
+
+def _header_and_footer(document: DocxDocument, report: Report, lang: str) -> None:
+    """Who the report is for on top of every page, and its date and page number below."""
+    section = document.sections[0]
+    title = report.title_ar if lang == "ar" else report.title_en
+    client = report.client_ar if lang == "ar" else report.client_en
+    head = section.header.paragraphs[0]
+    head.text = ""
+    _set_bidi(head)
+    run = head.add_run(f"{client} · {title}" if client else title)
+    run.font.name = ARABIC_FONT
+    run.font.size = NOTE_SIZE
+    _set_rtl(run)
+    foot = section.footer.paragraphs[0]
+    foot.text = ""
+    # The footer is laid out left to right: a date and a page number are Latin
+    # digits, and in a right-to-left paragraph a bidi pass moves their hyphens
+    # away from them ("2026 12 10" with two stray lines). The Arabic words in it
+    # are runs of their own, so they still shape and read right to left.
+    foot.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    if report.stamp:
+        stamp = foot.add_run(f"{report.stamp} · ")
+        stamp.font.name = "Consolas"
+        stamp.font.size = NOTE_SIZE
+        _set_rtl(stamp, arabic=False)
+    label = foot.add_run("صفحة " if lang == "ar" else "Page ")
+    label.font.name = ARABIC_FONT
+    label.font.size = NOTE_SIZE
+    _set_rtl(label, arabic=(lang == "ar"))
+    _field(foot, "PAGE")
+    between = foot.add_run(" من " if lang == "ar" else " of ")
+    between.font.name = ARABIC_FONT
+    between.font.size = NOTE_SIZE
+    _set_rtl(between, arabic=(lang == "ar"))
+    _field(foot, "NUMPAGES")
+
+
 def _paragraph(
     document: DocxDocument, text: str, *, bold: bool = False, size: Pt = BODY_SIZE
 ) -> Paragraph:
@@ -263,6 +316,7 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     if lang not in ("ar", "en"):
         raise ReportError(f"lang must be 'ar' or 'en', not {lang!r}")
     document = Document()
+    _header_and_footer(document, report, lang)
     style = document.styles["Normal"]
     style.font.name = ARABIC_FONT
     style.font.size = BODY_SIZE

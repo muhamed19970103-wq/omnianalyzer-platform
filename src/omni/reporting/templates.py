@@ -12,7 +12,15 @@ from omni.plugins import extensions
 from omni.plugins.manifest import PluginKind, PluginManifest
 from omni.plugins.sandbox import PluginFailure
 
-__all__ = ["PROFESSIONS", "Template", "get", "plugin_templates", "sections_for"]
+__all__ = [
+    "BLOCK_PLANS",
+    "PROFESSIONS",
+    "Template",
+    "blocks_for",
+    "get",
+    "plugin_templates",
+    "sections_for",
+]
 
 
 @dataclass(frozen=True)
@@ -46,12 +54,14 @@ PROFESSIONS: tuple[Template, ...] = (
             "الملخص التنفيذي",
             "الأرقام ومصادرها",
             "الملاحظات والاستثناءات",
+            "مطابقة ض.ق.م",
             "ملحق الأدلة",
         ),
         sections_en=(
             "Executive summary",
             "Figures and their sources",
             "Notes and exceptions",
+            "VAT reconciliation",
             "Evidence appendix",
         ),
     ),
@@ -59,13 +69,8 @@ PROFESSIONS: tuple[Template, ...] = (
         profession="engineer",
         title_ar="تقرير هندسي",
         title_en="Engineering report",
-        sections_ar=("الملخص", "القياسات والتحويلات", "حدود الضبط والقدرة", "ملحق الأدلة"),
-        sections_en=(
-            "Summary",
-            "Measurements and conversions",
-            "Control limits and capability",
-            "Evidence appendix",
-        ),
+        sections_ar=("الملخص", "القياسات والتحويلات", "ملحق الأدلة"),
+        sections_en=("Summary", "Measurements and conversions", "Evidence appendix"),
     ),
     Template(
         profession="analyst",
@@ -79,7 +84,82 @@ PROFESSIONS: tuple[Template, ...] = (
             "Evidence appendix",
         ),
     ),
+    Template(
+        profession="audit",
+        title_ar="تقرير مراجعة",
+        title_en="Audit report",
+        sections_ar=(
+            "نطاق المراجعة وأساسها",
+            "الأرقام ومصادرها",
+            "الملاحظات والاستثناءات",
+            "ملحق الأدلة",
+        ),
+        sections_en=(
+            "Scope and basis",
+            "Figures and their sources",
+            "Findings and exceptions",
+            "Evidence appendix",
+        ),
+    ),
+    Template(
+        profession="tax",
+        title_ar="تقرير ضريبي",
+        title_en="Tax report",
+        sections_ar=("نطاق الإقرار", "الأرقام كما وردت", "مطابقة ض.ق.م", "ملحق الأدلة"),
+        sections_en=(
+            "Return scope",
+            "Figures as filed",
+            "VAT reconciliation",
+            "Evidence appendix",
+        ),
+    ),
+    Template(
+        profession="business",
+        title_ar="تقرير إداري",
+        title_en="Management report",
+        sections_ar=("السؤال والمنهج", "المؤشرات", "الملاحظات", "ملحق الأدلة"),
+        sections_en=("Question and method", "Indicators", "Notes", "Evidence appendix"),
+    ),
 )
+
+#: Which blocks each profession's report carries, in the order of its headings.
+#:
+#: The template is not one shape with another title on it: an audit report does
+#: not carry the tax reconciliation, a tax report does not carry audit findings,
+#: and an engineering report carries neither. Each key is a block
+#: ``build_from_table`` can produce; a block that has nothing to say is dropped
+#: whole rather than printed as an empty section.
+BLOCK_PLANS: dict[str, tuple[str, ...]] = {
+    "accountant": ("identity", "figures", "findings", "vat", "evidence"),
+    "engineer": ("identity", "figures", "evidence"),
+    "analyst": ("identity", "figures", "findings", "evidence"),
+    "audit": ("identity", "figures", "findings", "evidence"),
+    "tax": ("identity", "figures", "vat", "evidence"),
+    "business": ("identity", "figures", "findings", "evidence"),
+}
+
+#: What a template this build does not ship carries: everything, then trimmed.
+DEFAULT_PLAN: tuple[str, ...] = ("identity", "figures", "findings", "vat", "evidence")
+
+
+def blocks_for(profession: str, headings: int | None = None) -> tuple[str, ...]:
+    """The block keys one profession's report carries, trimmed to its headings.
+
+    A plugin template arrives with its own headings and no plan of its own, so
+    the default plan is shortened to fit - from the middle, never losing the
+    identity, the figures or the evidence appendix, which are what every report
+    has to have.
+    """
+    plan = BLOCK_PLANS.get(profession, DEFAULT_PLAN)
+    if headings is None or len(plan) <= headings:
+        return plan
+    if headings < 1:
+        return ()
+    head = tuple(key for key in plan if key in {"identity", "figures"})[:headings]
+    tail = tuple(key for key in plan if key not in {"identity", "figures"})
+    room = headings - len(head)
+    return (*head, *tail[-room:]) if room else head
+
 
 _BY_PROFESSION = {template.profession: template for template in PROFESSIONS}
 

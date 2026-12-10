@@ -19,7 +19,16 @@ from typing import Any
 import polars as pl
 
 from omni.reporting.engine import build, number, paragraph, section, table
-from omni.reporting.model import Report, ReportError
+from omni.reporting.model import (
+    Figure,
+    FormulaCell,
+    NumberCell,
+    Paragraph,
+    Report,
+    ReportError,
+    Section,
+    Table,
+)
 from omni.reporting.provenance import ProvenanceIndex, ProvenanceRef, file_sha256
 from omni.storage.project import Project
 from omni.storage.versioning import DatasetVersion
@@ -174,6 +183,7 @@ def build_from_version(
             }
         },
         root=target.parent,
+        stamp=str(chosen.created_at)[:10],
     )
     payload = report.to_dict()
     payload["dataset"] = chosen.to_dict()
@@ -193,23 +203,105 @@ def build_from_version(
     }
 
 
+def _ref_from(payload: dict[str, Any]) -> ProvenanceRef:
+    """One source row of the appendix, back as a reference."""
+    return ProvenanceRef(
+        source_id=str(payload["source_id"]),
+        path=str(payload["path"]),
+        sha256=str(payload["sha256"]),
+        page=int(payload["page"]) if payload.get("page") is not None else None,
+        quote=str(payload.get("quote", "")),
+        anchor=str(payload.get("anchor", "")),
+    )
+
+
+def _cell(raw: object, refs: dict[str, ProvenanceRef]) -> object:
+    """One table cell, back as the cell it was written from.
+
+    A stored figure is read as the decimal text it was saved as, never through a
+    float: reopening a report cannot change a digit in it.
+    """
+    if not isinstance(raw, dict):
+        return str(raw)
+    source_id = str(raw.get("source_id", ""))
+    if source_id not in refs:
+        raise ReportError(f"{raw.get('label_ar', '')}: its source {source_id!r} is not in the file")
+    ref = refs[source_id]
+    if "expression" in raw:
+        return FormulaCell(
+            label_ar=str(raw["label_ar"]),
+            label_en=str(raw["label_en"]),
+            expression=str(raw["expression"]),
+            dependencies=tuple(str(item) for item in raw.get("dependencies", ())),
+            unit=str(raw.get("unit", "")),
+            ref=ref,
+            note_ar=str(raw.get("note_ar", "")),
+        )
+    return NumberCell(
+        label_ar=str(raw["label_ar"]),
+        label_en=str(raw["label_en"]),
+        value=Decimal(str(raw["value"])),
+        unit=str(raw.get("unit", "")),
+        ref=ref,
+        note_ar=str(raw.get("note_ar", "")),
+    )
+
+
+def _block(raw: dict[str, Any], refs: dict[str, ProvenanceRef]) -> Any:
+    """One block of a saved report, back as a paragraph, a table or a figure."""
+    kind = str(raw.get("kind", ""))
+    if kind == "paragraph":
+        return Paragraph(text_ar=str(raw["ar"]), text_en=str(raw["en"]))
+    if kind == "table":
+        return Table(
+            caption_ar=str(raw["caption_ar"]),
+            caption_en=str(raw["caption_en"]),
+            headers_ar=tuple(str(item) for item in raw["headers_ar"]),
+            headers_en=tuple(str(item) for item in raw["headers_en"]),
+            rows=tuple(tuple(_cell(cell, refs) for cell in row) for row in raw["rows"]),
+        )
+    if kind == "figure":
+        image = raw.get("image_path")
+        # A picture is only there when the file is: a report reopened on another
+        # machine shows the chart's caption, not a broken box.
+        drawn = str(image) if image and Path(str(image)).is_file() else None
+        return Figure(
+            chart_id=str(raw["chart_id"]),
+            spec_path=str(raw["spec_path"]),
+            caption_ar=str(raw["caption_ar"]),
+            caption_en=str(raw["caption_en"]),
+            image_path=drawn,
+            alt_ar=str(raw.get("alt_ar", "")),
+            alt_en=str(raw.get("alt_en", "")),
+        )
+    raise ReportError(f"a saved report carries a block this build does not know: {kind!r}")
+
+
 def load_report(path: str | Path) -> Report:
-    """Re-read a built report's index so a caller can verify it again later."""
+    """Re-read a built report: its sections, its figures, and its source index.
+
+    This used to come back with the index only and no sections, so a report
+    mailed three months ago could be checked and not shown. An auditor asking
+    "what did we send" is the whole reason the file is kept.
+    """
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     root = Path(path).parent
-    sources = {
-        item["source_id"]: {
-            "path": item["path"],
-            "sha256": item["sha256"],
-            "quote": item.get("quote", ""),
-            "anchor": item.get("anchor", ""),
-        }
-        for item in payload.get("sources", [])
-    }
+    refs = {str(item["source_id"]): _ref_from(item) for item in payload.get("sources", [])}
+    sections = tuple(
+        Section(
+            heading_ar=str(raw["heading_ar"]),
+            heading_en=str(raw["heading_en"]),
+            blocks=tuple(_block(block, refs) for block in raw["blocks"]),
+        )
+        for raw in payload.get("sections", [])
+    )
     return Report(
         title_ar=payload["title_ar"],
         title_en=payload["title_en"],
         profession=payload["profession"],
-        sections=(),
-        index=ProvenanceIndex.from_mapping(sources, root),
+        sections=sections,
+        index=ProvenanceIndex.from_refs(refs.values(), root),
+        client_ar=str(payload.get("client_ar", "")),
+        client_en=str(payload.get("client_en", "")),
+        stamp=str(payload.get("stamp", "")),
     )

@@ -26,7 +26,7 @@ from omni.fiscal.vat import INVOICES, LEDGER, RETURN
 from omni.reporting.engine import build, number, paragraph, section, table
 from omni.reporting.model import Report, ReportError
 from omni.reporting.provenance import ProvenanceRef
-from omni.reporting.templates import Template
+from omni.reporting.templates import Template, blocks_for
 
 #: The two quote characters a model wraps a table name in.
 _QUOTED_PAIR: Final[int] = 2
@@ -389,6 +389,7 @@ def build_from_table(
     findings: Iterable[Any] = (),
     vat: VatEvidence | None = None,
     moment: datetime | None = None,
+    client: str = "",
 ) -> TableReport:
     """ابنِ تقرير الجدول المفتوح بالقالب المختار، واكتبه، ورجّع مكانه."""
     view = _plain(view)
@@ -414,11 +415,22 @@ def build_from_table(
     notes = _findings_block(findings)
     fiscal, vat_source = _vat_block(vat, target) if vat is not None else ([], {})
     evidence = [paragraph(t("report.table.evidence", sha=sha), "")]
-    sections = [
-        section(headings_ar[index], headings_en[index], blocks)
-        for index, blocks in enumerate((summary, figures, [*notes, *fiscal], evidence))
-        if blocks and index < len(headings_ar)
-    ]
+    # كل قالب بيعلن البلوكات اللي بيحملها وبالترتيب؛ القالب مش نفس الشكل بعنوان
+    # تاني: تقرير المراجعة مش بيحمل مطابقة ض.ق.م، والتقرير الضريبي مش بيحمل
+    # ملاحظات المراجعة، والهندسي مش بيحمل ولا واحد منهم.
+    available = {
+        "identity": summary,
+        "figures": figures,
+        "findings": notes,
+        "vat": fiscal,
+        "evidence": evidence,
+    }
+    sections = []
+    for index, key in enumerate(blocks_for(template.profession, len(headings_ar))):
+        blocks = available.get(key, [])
+        if not blocks or index >= len(headings_ar):
+            continue
+        sections.append(section(headings_ar[index], headings_en[index], blocks))
     report = build(
         template.title_ar,
         template.title_en,
@@ -434,6 +446,9 @@ def build_from_table(
             **vat_source,
         },
         root=target.parent,
+        client_ar=client,
+        client_en=client,
+        stamp=stamp.strftime("%Y-%m-%d"),
     )
     rows = int(connection.execute(f'SELECT count(*) FROM "{view}"').fetchone()[0])  # noqa: S608
     cols = len(connection.execute(f'DESCRIBE "{view}"').fetchall())

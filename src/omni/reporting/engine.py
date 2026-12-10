@@ -136,6 +136,9 @@ def build(
     sections: Sequence[Section],
     sources: Mapping[str, Mapping[str, Any]],
     root: str | Path = ".",
+    client_ar: str = "",
+    client_en: str = "",
+    stamp: str = "",
 ) -> Report:
     """Assemble the report and check every cited source against the disk."""
     active.guard(Feature.REPORT)
@@ -146,6 +149,9 @@ def build(
         profession=profession,
         sections=tuple(sections),
         index=index,
+        client_ar=client_ar,
+        client_en=client_en,
+        stamp=stamp,
     )
     for cell in report.sourced():
         if cell.ref.source_id not in sources:

@@ -204,15 +204,33 @@ def _data_uri(path: str) -> str:
     return f"data:{mime};base64,{payload}"
 
 
+def _spec_text(path: str) -> str:
+    """The chart's own spec, read so it can travel inside the page.
+
+    A drawn chart is the picture *and* the JSON that produced it: the picture is
+    what a reader sees, the spec is what lets them reproduce it. A path on the
+    machine that built the report is neither, once the file has been mailed.
+    """
+    spec = Path(path)
+    if not spec.is_file():
+        raise ReportError(f"the chart spec is not on disk: {path}")
+    return spec.read_text(encoding="utf-8")
+
+
 def _figure(block: Figure, lang: str) -> str:
     """A chart: the drawn image when there is one, always the hook and caption."""
     caption = block.caption_ar if lang == "ar" else block.caption_en
     alt = block.alt_ar if lang == "ar" else block.alt_en
     image = ""
+    # A drawn chart carries its spec inside the page; a hook that has not been
+    # drawn yet still names the spec it waits for.
     if block.image_path:
         image = f'<img src="{escape(_data_uri(block.image_path))}" alt="{escape(alt or caption)}">'
+        spec = f'data-spec="{escape(_spec_text(block.spec_path))}"'
+    else:
+        spec = f'data-spec-path="{escape(block.spec_path)}"'
     return (
-        f'<figure data-chart-id="{escape(block.chart_id)}" data-spec="{escape(block.spec_path)}">'
+        f'<figure data-chart-id="{escape(block.chart_id)}" {spec}>'
         f"{image}<figcaption>{escape(caption)}</figcaption></figure>"
     )
 

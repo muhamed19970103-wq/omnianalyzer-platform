@@ -70,7 +70,8 @@
       "path": "docs/sources/nist-sp811-2008.pdf",
       "quote": "gallon (US liquid)",
       "sha256": "788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f",
-      "source_id": "nist-sp811"
+      "source_id": "nist-sp811",
+      "anchor": ""
     }
   ],
   "title_ar": "تقرير ذهبي",

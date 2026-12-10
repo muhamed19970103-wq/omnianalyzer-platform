@@ -111,6 +111,9 @@ class ProvenanceRef:
             "sha256": self.sha256,
             "page": self.page,
             "quote": self.quote,
+            # The anchor is what a link without a page ends with. It was left out,
+            # so a report reopened from its own file lost that part of every link.
+            "anchor": self.anchor,
             "href": self.href(),
         }
 

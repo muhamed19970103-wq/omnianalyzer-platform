@@ -7,6 +7,7 @@ codes are the ones INTEGRATION.md lists under «دفعة ٣٣».
 from __future__ import annotations
 
 import base64
+import json
 import re
 import shutil
 import tempfile
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import duckdb
 import pandas as pd
+import pyarrow as pa
 import pytest
 from docx import Document
 from docx.shared import Pt
@@ -24,10 +26,12 @@ from openpyxl import load_workbook
 
 from omni.reporting import background, design, engine, html, pdf, provenance, word, xlsx
 from omni.reporting.model import ReportError
+from omni.reporting.project_report import build_from_version
 from omni.reporting.provenance import ProvenanceRef, file_sha256
 from omni.reporting.table_report import build_from_table, write_report
 from omni.reporting.templates import PROFESSIONS
 from omni.storage import xlsx_direct as direct
+from omni.storage.project import Project
 
 SOURCE = Path("docs/sources/nist-sp811-2008.pdf")
 
@@ -203,10 +207,11 @@ def test_rp06_money_is_written_with_two_decimals_and_a_thousands_separator(
 def test_rp07_a_chart_travels_inside_the_single_html_file(
     ref: ProvenanceRef, tmp_path: Path
 ) -> None:
-    _ = ref
     drawn = tmp_path / "chart.png"
     drawn.write_bytes(PNG)
-    figure = engine.figure("chart-1", "chart-1.json", "رسم", "chart")
+    spec = tmp_path / "chart-1.json"
+    spec.write_text('{"chart_id": "chart-1", "title_ar": "رسم"}', encoding="utf-8")
+    figure = engine.figure("chart-1", str(spec), "رسم", "chart")
     hook = type(figure)(
         chart_id=figure.chart_id,
         spec_path=figure.spec_path,
@@ -226,6 +231,11 @@ def test_rp07_a_chart_travels_inside_the_single_html_file(
     page = html.to_html(report, lang="ar")
     assert 'src="data:image/png;base64,' in page
     assert str(drawn) not in page
+    # The spec travels too: the picture is what a reader sees, the JSON is what
+    # lets them reproduce it.
+    assert 'data-spec="{' in page
+    assert "chart_id" in page
+    assert str(spec) not in page
 
 
 # --- RP-08: the export ran on the interface thread --------------------------
@@ -394,3 +404,198 @@ def test_rp14_write_report_writes_the_format_the_name_asks_for(
 def test_rp14_a_pdf_name_gives_a_pdf(ref: ProvenanceRef, tmp_path: Path) -> None:
     written = write_report(_money_report(ref), tmp_path / "r.pdf")
     assert written.read_bytes().startswith(b"%PDF")
+
+
+# --- RP-15: every profession shipped the same report with another title -----
+
+
+def test_rp15_each_profession_carries_its_own_blocks() -> None:
+    from omni.reporting.templates import BLOCK_PLANS, blocks_for, get  # noqa: PLC0415
+
+    assert set(BLOCK_PLANS) >= {"accountant", "engineer", "analyst", "audit", "tax", "business"}
+    for profession, plan in BLOCK_PLANS.items():
+        template = get(profession)
+        assert len(template.sections_ar) == len(plan) == len(template.sections_en)
+        assert blocks_for(profession, len(plan)) == plan
+    # The plans are genuinely different, not one list with another title.
+    assert "vat" not in blocks_for("audit", 4)
+    assert "findings" not in blocks_for("tax", 4)
+    assert "vat" not in blocks_for("engineer", 3)
+    assert "vat" in blocks_for("accountant", 5)
+    # A plugin template with fewer headings loses the middle, never the evidence.
+    assert blocks_for("something-else", 2) == ("identity", "figures")
+    assert blocks_for("something-else", 3)[-1] == "evidence"
+
+
+def test_rp15_an_audit_report_has_no_vat_section_and_a_tax_report_has_one(
+    tmp_path: Path,
+) -> None:
+    from omni.fiscal.vat import (  # noqa: PLC0415
+        INVOICES,
+        LEDGER,
+        RETURN,
+        PeriodResult,
+        ThreeWayVat,
+    )
+    from omni.reporting.table_report import VatEvidence  # noqa: PLC0415
+    from omni.reporting.templates import get  # noqa: PLC0415
+
+    frame = pd.DataFrame({"العميل": ["شركة النيل"], "المبلغ": [1000.0]})
+    connection = duckdb.connect()
+    connection.register("src", frame)
+    result = ThreeWayVat(
+        periods=(
+            PeriodResult(
+                period="2025-01",
+                totals={LEDGER: 100, RETURN: 100, INVOICES: 100},
+                counts={LEDGER: 1, RETURN: 1, INVOICES: 1},
+                agrees=True,
+            ),
+        ),
+        mismatches=(),
+        totals={LEDGER: Decimal("100"), RETURN: Decimal("100"), INVOICES: Decimal("100")},
+    )
+    vat = VatEvidence(result=result, views=("ledger", "return", "invoices"))
+    audit = build_from_table(
+        connection, "src", template=get("audit"), out=tmp_path / "audit.docx", vat=vat
+    )
+    tax = build_from_table(
+        connection, "src", template=get("tax"), out=tmp_path / "tax.docx", vat=vat
+    )
+    audit_headings = [section.heading_ar for section in audit.report.sections]
+    tax_headings = [section.heading_ar for section in tax.report.sections]
+    assert "مطابقة ض.ق.م" not in audit_headings
+    assert "مطابقة ض.ق.م" in tax_headings
+
+
+# --- RP-16: a drawn chart whose spec is missing cannot be reproduced ---------
+
+
+def test_rp16_a_drawn_chart_without_its_spec_is_refused(ref: ProvenanceRef, tmp_path: Path) -> None:
+    drawn = tmp_path / "chart.png"
+    drawn.write_bytes(PNG)
+    hook = engine.figure("chart-9", str(tmp_path / "gone.json"), "رسم", "chart")
+    figure = type(hook)(
+        chart_id=hook.chart_id,
+        spec_path=hook.spec_path,
+        caption_ar=hook.caption_ar,
+        caption_en=hook.caption_en,
+        image_path=str(drawn),
+    )
+    table = _money_report(ref).sections[0].blocks[0]
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="engineer",
+        sections=[engine.section("قسم", "section", [table, figure])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    with pytest.raises(ReportError, match="spec is not on disk"):
+        html.to_html(report)
+
+
+# --- RP-17: a saved report came back with no sections ----------------------
+
+
+def test_rp17_a_saved_report_opens_with_its_sections_and_renders(tmp_path: Path) -> None:
+    from omni.reporting.project_report import load_report  # noqa: PLC0415
+
+    root = tmp_path / "proj"
+    project = Project.create(root, "تقرير")
+    dataset = project.versions.create_dataset("sales", dataset_id="sales")
+    project.commit_table(dataset, pa.table({"region": ["القاهرة", "الجيزة"], "qty": [10, 4]}))
+    project.close()
+    built = build_from_version(root, "sales", out=tmp_path / "out" / "report.json")
+    loaded = load_report(built["report"])
+
+    assert loaded.sections, "a saved report came back with no sections"
+    assert loaded.check() is None
+    # The file it wrote and the file it reads back are the same report.
+    payload = json.loads(Path(built["report"]).read_text(encoding="utf-8"))
+    payload.pop("dataset", None)
+    assert loaded.to_dict() == payload
+    page = html.to_html(loaded, lang="ar")
+    for cell in loaded.numbers():
+        assert str(cell.value) in page
+
+
+# --- RP-18: the printed page had no header, no date and no page numbers ----
+
+
+def test_rp18_the_page_carries_a_header_a_date_and_page_numbers(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    table = _money_report(ref).sections[0].blocks[0]
+    report = engine.build(
+        "تقرير المبيعات",
+        "sales report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+        client_ar="شركة النيل",
+        client_en="Nile Co",
+        stamp="2026-12-10",
+    )
+    path = word.to_docx(report, tmp_path / "r.docx", lang="ar")
+    document = Document(str(path))
+    head = document.sections[0].header.paragraphs[0].text
+    foot = document.sections[0].footer
+    assert "شركة النيل" in head
+    assert "تقرير المبيعات" in head
+    xml = foot._element.xml
+    assert "PAGE" in xml
+    assert "NUMPAGES" in xml
+    assert "2026-12-10" in foot.paragraphs[0].text
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp18_the_pdf_shows_the_header_and_the_date(ref: ProvenanceRef, tmp_path: Path) -> None:
+    import pymupdf  # noqa: PLC0415
+
+    table = _money_report(ref).sections[0].blocks[0]
+    report = engine.build(
+        "تقرير المبيعات",
+        "sales report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+        client_ar="شركة النيل",
+        stamp="2026-12-10",
+    )
+    path = pdf.to_pdf(report, tmp_path / "r.pdf", lang="ar")
+    text = "".join(page.get_text() for page in pymupdf.open(path))
+    assert "شركة النيل" in text
+    assert "2026-12-10" in text
+
+
+# --- RP-19: the workbook could not be worked on ----------------------------
+
+
+def test_rp19_one_table_is_frozen_and_filtered(ref: ProvenanceRef, tmp_path: Path) -> None:
+    path = xlsx.to_xlsx(_money_report(ref), tmp_path / "one.xlsx", lang="ar")
+    sheet = load_workbook(path).active
+    assert sheet.freeze_panes is not None
+    assert sheet.auto_filter.ref is not None
+    assert ":" in sheet.auto_filter.ref
+
+
+def test_rp19_two_tables_get_a_sheet_each(ref: ProvenanceRef, tmp_path: Path) -> None:
+    first = _money_report(ref).sections[0].blocks[0]
+    second = _money_report(ref, columns=3).sections[0].blocks[0]
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [first, second])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    path = xlsx.to_xlsx(report, tmp_path / "two.xlsx", lang="ar")
+    workbook = load_workbook(path)
+    assert len(workbook.worksheets) == 3, [sheet.title for sheet in workbook.worksheets]
+    for sheet in workbook.worksheets[1:]:
+        assert sheet.auto_filter.ref is not None
+        assert sheet.freeze_panes == "A3"

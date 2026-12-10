@@ -266,6 +266,12 @@ class Report:
     profession: str
     sections: tuple[Section, ...]
     index: ProvenanceIndex = field(default_factory=ProvenanceIndex)
+    #: Who the report is for, printed in the page header. Empty when nobody said.
+    client_ar: str = ""
+    client_en: str = ""
+    #: The report's own date, printed in the page footer: the day it speaks about,
+    #: not the day it was exported, so a rebuilt report says the same thing.
+    stamp: str = ""
 
     def numbers(self) -> Iterator[NumberCell]:
         """Every stored figure in the report."""
@@ -306,14 +312,25 @@ class Report:
                 raise ProvenanceError(f"{cell.label_ar}: its source is not in the report index")
 
     def to_dict(self) -> dict[str, Any]:
-        """Canonical, JSON-safe form, appendix included."""
-        return {
+        """Canonical, JSON-safe form, appendix included.
+
+        A client and a date appear only when the report carries them, so a report
+        that says neither keeps exactly the shape it had before they existed.
+        """
+        payload: dict[str, Any] = {
             "title_ar": self.title_ar,
             "title_en": self.title_en,
             "profession": self.profession,
             "sections": [section.to_dict() for section in self.sections],
             "sources": [ref.to_dict() for ref in self.sources()],
         }
+        if self.client_ar:
+            payload["client_ar"] = self.client_ar
+        if self.client_en:
+            payload["client_en"] = self.client_en
+        if self.stamp:
+            payload["stamp"] = self.stamp
+        return payload
 
 
 def rows_of(table: Table) -> Sequence[tuple[object, ...]]:

@@ -18,6 +18,7 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as WorkbookImage
 from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from omni.branding.money import is_money
@@ -35,6 +36,33 @@ SOURCE_HEADER = {"ar": "المصدر", "en": "Source"}
 #: Word and HTML exports print it. An integer count carries no decimals.
 MONEY_FORMAT = "#,##0.00"
 COUNT_FORMAT = "#,##0"
+
+#: Excel's own limits: a sheet name is 31 characters and cannot hold these.
+SHEET_NAME_LIMIT = 31
+_FORBIDDEN_IN_NAME = "[]:*?/\\"
+
+#: The block a report's tables start at, and how far a reader can scroll before
+#: the header row leaves the window: the header is frozen and filtered so the
+#: client who opens the workbook can sort and filter the figures themselves.
+FREEZE_FROM = 3
+HEADER_ROW = 2
+
+
+def _sheet_name(workbook: Workbook, caption: str, lang: str) -> str:
+    """A sheet name from a table's caption: legal, unique, and readable."""
+    cleaned = "".join(
+        " " if character in _FORBIDDEN_IN_NAME else character for character in caption
+    )
+    name = (cleaned.strip() or ("جدول" if lang == "ar" else "Table"))[:SHEET_NAME_LIMIT]
+    taken = {sheet.title for sheet in workbook.worksheets}
+    if name not in taken:
+        return name
+    for index in range(2, 100):
+        suffix = f" {index}"
+        candidate = name[: SHEET_NAME_LIMIT - len(suffix)] + suffix
+        if candidate not in taken:
+            return candidate
+    raise ReportError(f"too many tables named {caption!r}")
 
 
 def _number_format(cell: NumberCell) -> str:
@@ -60,6 +88,7 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
     source_column = exact_column + 1
     worksheet.cell(row=row, column=exact_column, value=EXACT_HEADER[lang]).font = Font(bold=True)
     worksheet.cell(row=row, column=source_column, value=SOURCE_HEADER[lang]).font = Font(bold=True)
+    header_row = row
     row += 1
     addresses: dict[str, str] = {}
     for cells in table.rows:
@@ -88,6 +117,10 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
             else:
                 worksheet.cell(row=row, column=column, value=str(cell))
         row += 1
+    # The reader who wants to work on the numbers gets the header row frozen and
+    # a filter over the table: without them every scroll loses the column names.
+    worksheet.freeze_panes = f"A{header_row + 1}"
+    worksheet.auto_filter.ref = f"A{header_row}:{get_column_letter(source_column)}{row - 1}"
     return row + 1
 
 
@@ -99,40 +132,62 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     if lang not in ("ar", "en"):
         raise ReportError(f"lang must be 'ar' or 'en', not {lang!r}")
     workbook = Workbook()
-    worksheet = workbook.active
-    worksheet.title = (report.title_ar if lang == "ar" else report.title_en)[:31]
+    cover = workbook.active
+    cover.title = (report.title_ar if lang == "ar" else report.title_en)[:31]
     # An Arabic report opens on the right, like the Word and HTML exports: without
     # this the sheet reads left to right and the first column lands on the left.
-    worksheet.sheet_view.rightToLeft = lang == "ar"
-    worksheet.cell(row=1, column=1, value=report.title_ar if lang == "ar" else report.title_en)
-    worksheet.cell(row=1, column=1).font = Font(bold=True, size=14)
+    cover.sheet_view.rightToLeft = lang == "ar"
+    cover.cell(row=1, column=1, value=report.title_ar if lang == "ar" else report.title_en)
+    cover.cell(row=1, column=1).font = Font(bold=True, size=14)
+    tables = [
+        block for section in report.sections for block in section.blocks if isinstance(block, Table)
+    ]
+    # One table reads best under its own heading; several tables need a sheet
+    # each, because a filter and a frozen header only make sense over one range.
+    several = len(tables) > 1
     row = 3
     for section in report.sections:
         heading = section.heading_ar if lang == "ar" else section.heading_en
-        worksheet.cell(row=row, column=1, value=heading).font = Font(bold=True, size=12)
+        cover.cell(row=row, column=1, value=heading).font = Font(bold=True, size=12)
         row += 1
         for block in section.blocks:
             if isinstance(block, Table):
-                row = _write_table(worksheet, block, row, lang)
+                if not several:
+                    row = _write_table(cover, block, row, lang)
+                    continue
+                caption = block.caption_ar if lang == "ar" else block.caption_en
+                name = _sheet_name(workbook, caption, lang)
+                sheet = workbook.create_sheet(name)
+                sheet.sheet_view.rightToLeft = lang == "ar"
+                # The sheet is named after the table, and its first row is the
+                # caption, so the header row is row two and the data starts at row
+                # three: the frozen row is the one a reader has to keep in sight.
+                _write_table(sheet, block, 1, lang)
+                cover.cell(
+                    row=row,
+                    column=1,
+                    value=f"{caption} → {name}",
+                )
+                row += 1
             elif isinstance(block, Figure):
                 drawn = Path(block.image_path) if block.image_path else None
                 if drawn is not None and drawn.exists():
-                    worksheet.add_image(WorkbookImage(str(drawn)), f"A{row}")
-                    worksheet.cell(
+                    cover.add_image(WorkbookImage(str(drawn)), f"A{row}")
+                    cover.cell(
                         row=row + 22,
                         column=1,
                         value=f"[chart {block.chart_id}] {block.spec_path}",
                     )
                     row += 24
                 else:
-                    worksheet.cell(
+                    cover.cell(
                         row=row,
                         column=1,
                         value=f"[chart {block.chart_id}] {block.spec_path}",
                     )
                     row += 2
             else:
-                worksheet.cell(
+                cover.cell(
                     row=row, column=1, value=block.text_ar if lang == "ar" else block.text_en
                 )
                 row += 1
