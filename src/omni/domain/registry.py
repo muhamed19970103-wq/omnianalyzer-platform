@@ -41,6 +41,8 @@ PACKS: tuple[DomainPack, ...] = (
             "omni.fiscal.ratios",
             "omni.fiscal.consolidation",
             "omni.fiscal.variance",
+            "omni.fiscal.depreciation",
+            "omni.fiscal.framework",
         ),
         False,
         False,

@@ -159,3 +159,29 @@ its cause; a combo asked for a name it does not hold refuses instead of going
 empty.
 
 **Recorded:** 2026-12-10. Target: v0.1.6.
+
+---
+
+## ACC-01 — Part-period depreciation is not defined, so the engine refuses it
+
+**Where:** `config/packs/accounting-eg-2026.json` (`open_questions_ar`) and
+`src/omni/fiscal/depreciation.py` (`depreciate` takes one full tax period).
+
+**What it does:** article 25 of Income Tax Law 91 of 2005 says each rate applies
+"for each tax period". The stored text (the Ministry of Finance English
+translation) has no rule for an asset held part of a period, so the pack has no
+time-apportioned figure and the engine offers no part-period call. A user with a
+mid-year purchase or disposal gets no computed number, not a guessed one.
+
+**What "fixed" means:** an official text (the Arabic law or the executive
+regulations, neither stored) states the part-period rule; it is stored with its
+hash, added to the pack as a dated field with its source, and a test computes a
+mid-year asset against that text. Until then the item stays «لم يُختبر».
+
+**Also not tested (same entry):** the article 25-27 figures are tested against
+arithmetic on the pack's own rates. The stored law gives no worked examples
+(checked 2026-12-10: no example in articles 23-27), so there is no reference
+asset from the text to test against; every result on a real client's assets is
+«لم يُختبر».
+
+**Recorded:** 2026-12-10. Target: v0.1.6.

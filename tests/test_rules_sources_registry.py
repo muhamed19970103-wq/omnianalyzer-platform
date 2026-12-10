@@ -37,6 +37,7 @@ EG = "EG"
 #: The citations the registry does not carry, by pack. Every one is named in
 #: ``SOURCES.md`` §2 as a secondary source or as not obtainable officially.
 UNREGISTERED_TODAY: dict[str, set[str]] = {
+    "config/packs/accounting-eg-2026.json": set(),
     "config/packs/eg-vat-2026.json": set(),
     "config/packs/eg-wht-2026.json": {"eg-mof-405-2018-p1", "eg-mof-405-2018-p2"},
     "src/omni/fiscal/data/eg-income-2026.json": set(),

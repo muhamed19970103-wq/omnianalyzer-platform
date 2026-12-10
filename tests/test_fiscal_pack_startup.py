@@ -23,12 +23,12 @@ runner = CliRunner()
 
 def test_every_shipped_pack_loads_and_its_stored_sources_match() -> None:
     counts = integrity.summary()
-    assert counts["packs"] == len(integrity.PACK_FILES) == 4
-    assert counts["loaded"] == 4
-    assert counts["clean"] == 4
+    assert counts["packs"] == len(integrity.PACK_FILES) == 5
+    assert counts["loaded"] == 5
+    assert counts["clean"] == 5
     assert counts["sources_broken"] == []
     assert counts["sources_unstored"] == []
-    assert counts["sources_stored"] == counts["sources"] == 13
+    assert counts["sources_stored"] == counts["sources"] == 14
     assert counts["ledger_problems"] == []
     assert counts["manifest_problems"] == []
 
@@ -75,7 +75,7 @@ def test_the_packs_command_reports_the_tax_packs() -> None:
     result = runner.invoke(app, ["packs"])
     assert result.exit_code == 0, result.output
     fiscal = json.loads(result.stdout)["fiscal"]
-    assert fiscal["packs"] == 4
-    assert fiscal["clean"] == 4
+    assert fiscal["packs"] == 5
+    assert fiscal["clean"] == 5
     assert fiscal["ledger_problems"] == []
     assert fiscal["provisional_packs"] == 0

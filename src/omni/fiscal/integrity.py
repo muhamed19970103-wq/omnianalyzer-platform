@@ -41,6 +41,7 @@ PACK_FILES: tuple[str, ...] = (
     "config/packs/eg-wht-2026.json",
     "src/omni/fiscal/data/eg-income-2026.json",
     "src/omni/fiscal/data/eg-income-91-2005.json",
+    "config/packs/accounting-eg-2026.json",
 )
 #: Replaced versions kept on disk so the ledger can be verified against them.
 ARCHIVE_FILES: tuple[str, ...] = (
