@@ -47,7 +47,7 @@ jobs:
   # answers it with numbers even when something else in the tree is broken.
   build-and-gate:
     name: Build the exe and run the file gates
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 60
     steps:
       - name: Report the git line-ending config the runner ships with
@@ -772,7 +772,7 @@ jobs:
     # and theme file in its own process, so a hang names its file and costs one
     # file instead of the rest of the run. It is the cheapest test in the suite
     # for the defect that froze the product, so it runs on every dispatch.
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 30
     steps:
       - name: Report the git line-ending config the runner ships with
@@ -884,7 +884,16 @@ jobs:
     name: Suite on Windows
     # The suite runs in the packaging run too: the delivery decision needs the
     # suite result and the installer from one tree, not from two runs.
-    runs-on: windows-latest
+    runs-on: windows-2022
+    # The isolation tests spawn children that import polars, and polars compares
+    # the host's CPU flags against a list it ships. A host whose flags carry a
+    # name that list does not know dies at import with "unknown feature flag:
+    # 'sse3'" before the test's own code runs, which measures the runner rather
+    # than the file. This switch is polars' own, read in polars/_cpu_check.py:
+    # it turns off a warning about flags, not a safety check. The image is
+    # pinned above as well, so a new `latest` cannot move the ground again.
+    env:
+      POLARS_SKIP_CPU_CHECK: "1"
     # The suite really does take about an hour on Windows: a complete run
     # measured 3447 s (57:27). A 60 minute cap cut the previous one off with
     # pytest still going, so the cap sits above the measured time.

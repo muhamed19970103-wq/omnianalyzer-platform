@@ -64,6 +64,12 @@ def test_a_heavy_hostile_file_is_bounded(reader: str, case: str) -> None:
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "PYTHONPATH": os.pathsep.join([str(REPO / "src"), str(REPO)]),
     }
+    # The child gets a scrubbed environment, so a switch the job sets has to be
+    # carried across by name. polars reads this one at import time; a host whose
+    # CPU flags carry a name its list does not know dies before any test code.
+    for carried in ("POLARS_SKIP_CPU_CHECK",):
+        if os.environ.get(carried):
+            environment[carried] = os.environ[carried]
     try:
         done = subprocess.run(  # noqa: S603 - a fixed argv, no shell
             [sys.executable, "-m", "tests.fuzz._child", reader, case, str(CEILING_MB)],
@@ -76,9 +82,16 @@ def test_a_heavy_hostile_file_is_bounded(reader: str, case: str) -> None:
         )
     except subprocess.TimeoutExpired:
         pytest.fail(f"{reader}:{case} did not finish within {TIMEOUT_SECONDS}s: it hangs")
-    assert done.returncode == 0, (
-        f"{reader}:{case} died with {done.returncode}: {done.stderr[-400:]}"
-    )
+    if done.returncode != 0:
+        # A child that died while importing its own dependencies never reached the
+        # file: it says nothing about whether the reader refused or accepted it, and
+        # calling that a refusal would hide a broken runner behind a product verdict.
+        early = "Traceback (most recent call last)" in done.stderr and not done.stdout.strip()
+        pytest.fail(
+            f"{reader}:{case} died with {done.returncode}"
+            + (" before it ran: an import failed in the child" if early else "")
+            + f": {done.stderr[-400:]}"
+        )
     report = json.loads(done.stdout.strip().splitlines()[-1])
     assert report["outcome"] in {"accepted", "refused"}, (
         f"{reader}:{case} let {report.get('type')} escape: {report.get('message')}"
