@@ -1,0 +1,172 @@
+"""Numbers a pack states in prose must also exist in its structure.
+
+A note that repeats a figure the pack holds as a field is a copy, and copies go
+stale: move a bracket and the note keeps quoting the old one. These tests read
+the shipped packs and fail when a note carries a number the structure no longer
+holds, and when a threshold or a cap is not flagged as checked or unchecked.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from omni.fiscal.incometax import bad_debt_check
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKS = {
+    "eg-vat": ROOT / "config/packs/eg-vat-2026.json",
+    "eg-wht": ROOT / "config/packs/eg-wht-2026.json",
+    "eg-income": ROOT / "src/omni/fiscal/data/eg-income-2026.json",
+    "eg-income-91": ROOT / "src/omni/fiscal/data/eg-income-91-2005.json",
+}
+
+ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+#: A number introduced by one of these words is a reference, not a figure:
+#: an article number, a gazette issue, a decree number or a year of a law.
+REFERENCE_WORDS = ("المادة", "مادة", "العدد", "بند", "رقم", "القانون", "لسنة", "قرار", "المواد")
+#: A whole run of references, so "المواد 42 و43 و52" leaves nothing behind.
+REFERENCE_RUN = re.compile(
+    r"(?:المادة|المواد|العدد|بند|رقم|القانون|لسنة|قرار)[\s\u060c,و]*\d[\d\s\u060c,و]*"
+)
+SCALES = {"مليار": Decimal(10) ** 9, "مليون": Decimal(10) ** 6, "ألف": Decimal(10) ** 3}
+NOTE_KEYS = ("note_ar",)
+
+
+def _pack(name: str) -> dict[str, Any]:
+    return json.loads(PACKS[name].read_text(encoding="utf-8"))
+
+
+def _as_decimal(value: Any) -> Decimal | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        return Decimal(str(value))
+    if isinstance(value, str):
+        try:
+            return Decimal(value.translate(ARABIC_DIGITS).replace(",", ""))
+        except InvalidOperation:
+            return None
+    return None
+
+
+def _inventory(node: Any, found: set[Decimal] | None = None) -> set[Decimal]:
+    """Every number the pack holds as a field, with its percent and fraction forms."""
+    found = set() if found is None else found
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in NOTE_KEYS or key.endswith("_ar") or key.endswith("_en"):
+                continue
+            _inventory(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _inventory(value, found)
+    else:
+        number = _as_decimal(node)
+        if number is not None:
+            found.update({number, number * 100, number / 100})
+    return found
+
+
+def _note_numbers(text: str) -> list[tuple[Decimal, str]]:
+    out = []
+    normalized = REFERENCE_RUN.sub(" ", DATE.sub(" ", text.translate(ARABIC_DIGITS)))
+    for match in NUMBER.finditer(normalized):
+        raw = match.group(0).replace(",", "")
+        try:
+            number = Decimal(raw)
+        except InvalidOperation:  # pragma: no cover - the regex only matches digits
+            continue
+        before = normalized[: match.start()].rstrip().split()
+        if before and before[-1].endswith(REFERENCE_WORDS):
+            continue
+        if "." not in raw and Decimal(1900) <= number <= Decimal(2100):
+            continue
+        tail = normalized[match.end() : match.end() + 12]
+        percent = tail.lstrip().startswith(("%", "٪"))
+        for word, scale in SCALES.items():
+            if tail.lstrip().startswith(word):
+                number *= scale
+                break
+        out.append((number, match.group(0)))
+        if percent:
+            out.append((number / 100, match.group(0)))
+    return out
+
+
+def _notes(node: Any) -> list[str]:
+    """Every entry note that describes a figure.
+
+    The ``sources`` block is left out on purpose: a note there describes a
+    document (its gazette issue, the article numbers a corrigendum rewrites),
+    not a figure the pack holds, so its numbers are references by definition.
+    """
+    out: list[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "sources":
+                continue
+            if key in NOTE_KEYS and isinstance(value, str):
+                out.append(value)
+            else:
+                out.extend(_notes(value))
+    elif isinstance(node, list):
+        for value in node:
+            out.extend(_notes(value))
+    return out
+
+
+@pytest.mark.parametrize("name", sorted(PACKS))
+def test_every_number_in_a_note_also_exists_in_the_structure(name: str) -> None:
+    pack = _pack(name)
+    inventory = _inventory(pack)
+    stale = []
+    for note in _notes(pack):
+        for number, raw in _note_numbers(note):
+            if number not in inventory:
+                stale.append(f"{raw!r} in note {note[:60]!r}")
+    assert not stale, "numbers in prose that the structure no longer holds: " + "; ".join(stale)
+
+
+@pytest.mark.parametrize("name", sorted(PACKS))
+def test_no_threshold_is_silent_about_being_checked(name: str) -> None:
+    pack = _pack(name)
+    for entry in pack.get("thresholds") or ():
+        assert "verified" in entry, f"{name} threshold {entry.get('kind')} has no verified flag"
+    for rule in pack.get("withholding_rules") or ():
+        if "threshold" in rule:
+            assert "threshold_verified" in rule, rule["payment_type"]
+    for rule in pack.get("rates") or ():
+        if "threshold" in rule:
+            assert "threshold_verified" in rule, rule["kind"]
+
+
+def test_a_threshold_from_a_gazette_image_is_not_marked_verified() -> None:
+    pack = _pack("eg-wht")
+    for rule in pack["withholding_rules"]:
+        assert rule["threshold_verified"] is False, rule["payment_type"]
+
+
+def test_the_bad_debt_cap_is_a_threshold_not_a_rate() -> None:
+    pack = _pack("eg-income")
+    assert "bad_debt_total_cap" not in {entry["kind"] for entry in pack["rates"]}
+    cap = [entry for entry in pack["thresholds"] if entry["kind"] == "bad_debt_total_cap_pct"]
+    assert len(cap) == 1
+    assert cap[0]["value"] == "1"
+    assert "مئوية" in cap[0]["note_ar"]
+
+
+def test_the_bad_debt_check_still_applies_the_one_percent_cap() -> None:
+    within = bad_debt_check(["4000", "5000"], debtors_balance="1000000")
+    assert within["total_cap"] == "10000.00"
+    assert within["total_cap_pct"] == "1"
+    assert within["total_within_cap"] is True
+    over = bad_debt_check(["6000", "6000"], debtors_balance="1000000")
+    assert over["total_within_cap"] is False

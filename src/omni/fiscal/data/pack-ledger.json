@@ -69,7 +69,7 @@
   "sha256": "f1124aa4d76ef60c66cd68afdca895fc90fc1500536c9dc8890145265466bb8b",
   "effective_from": "2017-07-01",
   "effective_to": null,
-  "superseded_by": null
+  "superseded_by": "2026.2.3"
  },
  {
   "pack_id": "eg-income",
@@ -101,7 +101,7 @@
   "sha256": "16d54c93d17c8bee10e9030d48ca6b24121940dcc64e0ab2154547712dc7ebfa",
   "effective_from": "2024-03-01",
   "effective_to": null,
-  "superseded_by": null
+  "superseded_by": "2026.1.3"
  },
  {
   "pack_id": "eg-wht",
@@ -109,13 +109,45 @@
   "sha256": "52fec7847c0f874c541824a954688cb75141622b7e427535c7240d59eccfd451",
   "effective_from": "2005-07-01",
   "effective_to": null,
-  "superseded_by": null
+  "superseded_by": "2026.2.3"
  },
  {
   "pack_id": "eg-income",
   "version": "2026.1.5",
   "sha256": "7a9f52cb35eef84276abb4b0e6f76e63c234845275526705c7b3216a1f608143",
   "effective_from": "2026-07-29",
+  "effective_to": null,
+  "superseded_by": "2026.1.6"
+ },
+ {
+  "pack_id": "eg-wht",
+  "version": "2026.2.3",
+  "sha256": "003deafc189bb506ea918cd427f7e01afd277404edc916f0f540b42297627515",
+  "effective_from": "2005-07-01",
+  "effective_to": null,
+  "superseded_by": null
+ },
+ {
+  "pack_id": "eg-income",
+  "version": "2026.1.6",
+  "sha256": "5b1ccfa4f66b1c72387ac078bc71a6ed25d84908dfbb46f14f4e2e5007ccb5e5",
+  "effective_from": "2026-07-29",
+  "effective_to": null,
+  "superseded_by": null
+ },
+ {
+  "pack_id": "eg-income-91",
+  "version": "2026.1.3",
+  "sha256": "569af0b6ea5f36d67e849d8859a4bf80536d7da032e6b5c4728c804daa8daaa7",
+  "effective_from": "2024-03-01",
+  "effective_to": null,
+  "superseded_by": null
+ },
+ {
+  "pack_id": "eg-vat",
+  "version": "2026.2.3",
+  "sha256": "76894b8e726043a066efeeb1c955160627a8c1a3bce35490100f58a8e939c357",
+  "effective_from": "2017-07-01",
   "effective_to": null,
   "superseded_by": null
  }

@@ -265,9 +265,11 @@ def bad_debt_check(
     over the cap, none is declared exempt: the text gives no order to pick by.
     """
     loaded = pack or load_income_pack()
-    limit = _threshold(_raw(loaded), "bad_debt_single_egp")
+    raw = _raw(loaded)
+    limit = _threshold(raw, "bad_debt_single_egp")
     single = Decimal(str(limit["value"]))
-    cap_rate = loaded.rate_on("bad_debt_total_cap", loaded.effective_from).rate
+    cap_limit = _threshold(raw, "bad_debt_total_cap_pct")
+    cap_rate = Decimal(str(cap_limit["value"])) / Decimal(100)
     balance = _amount(debtors_balance, "debtors_balance")
     values = [_amount(d, f"debts[{i}]") for i, d in enumerate(debts)]
     small = [v for v in values if v <= single]
@@ -277,6 +279,9 @@ def bad_debt_check(
     return {
         "single_limit": str(single),
         "total_cap": str(cap),
+        "total_cap_pct": str(Decimal(str(cap_limit["value"]))),
+        "total_cap_source_id": cap_limit["source_id"],
+        "total_cap_citation": cap_limit["citation"],
         "candidates_total": str(total_small),
         "exempt_from_proceedings": [str(v) for v in small] if within else [],
         "needs_proceedings": [str(v) for v in values if v > single]

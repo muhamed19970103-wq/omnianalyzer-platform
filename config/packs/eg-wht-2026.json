@@ -1,7 +1,7 @@
 {
  "schema_version": "1.0",
  "pack_id": "eg-wht",
- "version": "2026.2.2",
+ "version": "2026.2.3",
  "jurisdiction": "EG",
  "title_ar": "حزمة الخصم والإضافة المصرية",
  "title_en": "Egyptian withholding pack",
@@ -58,7 +58,9 @@
    "threshold": "100",
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (70): \"5% of each amount in excess of 100 LE\"",
-   "note_ar": "5% على كل مبلغ يزيد عن 100 جنيه يُدفع لمن يزاول مهنة غير تجارية، من الجهات المذكورة في المادة 59."
+   "note_ar": "5% على كل مبلغ يزيد عن 100 جنيه يُدفع لمن يزاول مهنة غير تجارية، من الجهات المذكورة في المادة 59.",
+   "threshold_verified": false,
+   "verified": false
   }
  ],
  "rules": [
@@ -113,7 +115,8 @@
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
    "verified": false,
-   "note_ar": "المقاولات والتوريدات، عدا توريدات المحاصيل البستانية للحكومة والقطاع العام من مالكي الغراس في حدود غراسهم."
+   "note_ar": "المقاولات والتوريدات، عدا توريدات المحاصيل البستانية للحكومة والقطاع العام من مالكي الغراس في حدود غراسهم.",
+   "threshold_verified": false
   },
   {
    "payment_type": "purchases",
@@ -126,7 +129,8 @@
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
    "verified": false,
-   "note_ar": "المشتريات."
+   "note_ar": "المشتريات.",
+   "threshold_verified": false
   },
   {
    "payment_type": "services",
@@ -139,7 +143,8 @@
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
    "verified": false,
-   "note_ar": "الخدمات."
+   "note_ar": "الخدمات.",
+   "threshold_verified": false
   },
   {
    "payment_type": "cooperative_transport_members",
@@ -152,7 +157,8 @@
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
    "verified": false,
-   "note_ar": "المبالغ التي تدفعها الجمعيات التعاونية للنقل بالسيارات لأعضائها مقابل النقل بسياراتهم."
+   "note_ar": "المبالغ التي تدفعها الجمعيات التعاونية للنقل بالسيارات لأعضائها مقابل النقل بسياراتهم.",
+   "threshold_verified": false
   },
   {
    "payment_type": "agency_and_brokerage",
@@ -165,7 +171,8 @@
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
    "verified": false,
-   "note_ar": "الوكالة بالعمولة والسمسرة."
+   "note_ar": "الوكالة بالعمولة والسمسرة.",
+   "threshold_verified": false
   },
   {
    "payment_type": "tobacco_fertilizer_cement_grants",
@@ -178,7 +185,8 @@
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
    "verified": false,
-   "note_ar": "الخصومات والمنح والعمولات والحوافز الاستثنائية والإضافية التي تمنحها شركات الدخان والأسمدة والأسمنت."
+   "note_ar": "الخصومات والمنح والعمولات والحوافز الاستثنائية والإضافية التي تمنحها شركات الدخان والأسمدة والأسمنت.",
+   "threshold_verified": false
   },
   {
    "payment_type": "petroleum_telecom_etc_discounts",
@@ -191,7 +199,8 @@
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
    "verified": false,
-   "note_ar": "جميع الخصومات والمنح والعمولات التي تمنحها شركات البترول والاتصالات والأدوات الصحية والأجهزة الكهربائية والملابس والسلع الغذائية والمنظفات والصناعات الورقية وغيرها من الشركات المخاطبة بنظام الخصم."
+   "note_ar": "جميع الخصومات والمنح والعمولات التي تمنحها شركات البترول والاتصالات والأدوات الصحية والأجهزة الكهربائية والملابس والسلع الغذائية والمنظفات والصناعات الورقية وغيرها من الشركات المخاطبة بنظام الخصم.",
+   "threshold_verified": false
   },
   {
    "payment_type": "export_support_fund",
@@ -204,7 +213,8 @@
    "threshold_source_id": "eg-income-tax-law-91-2005",
    "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
    "verified": false,
-   "note_ar": "مساندة دعم الصادرات التي يمنحها صندوق تنمية الصادرات للمصدر."
+   "note_ar": "مساندة دعم الصادرات التي يمنحها صندوق تنمية الصادرات للمصدر.",
+   "threshold_verified": false
   }
  ],
  "ceilings": [

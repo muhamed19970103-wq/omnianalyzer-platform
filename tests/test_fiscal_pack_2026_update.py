@@ -53,7 +53,7 @@ class TestVatAmendment:
 
     def test_version_is_bumped(self, vat: RulePack) -> None:
         """The amendment is a new version, and the old one stays on disk."""
-        assert vat.version == "2026.2.2"
+        assert vat.version == "2026.2.3"
 
     def test_the_day_before_still_cites_the_2016_law(self, vat: RulePack) -> None:
         """2026-07-28 is the last day of the old text."""
@@ -113,7 +113,7 @@ class TestWithholdingTable:
 
     def test_version_is_bumped(self, wht: RulePack) -> None:
         """The table arrives as a new version, not a silent edit."""
-        assert wht.version == "2026.2.2"
+        assert wht.version == "2026.2.3"
 
     def test_rates_match_the_decree(self, wht_rules: dict[str, WithholdingRule]) -> None:
         """Eight payment types, each with the printed percentage."""
@@ -172,7 +172,7 @@ def test_the_page_number_release_changed_no_number() -> None:
     """
     root = Path(__file__).resolve().parents[1]
     old = json.loads((root / "config/packs/eg-vat-2026.2.1.json").read_text(encoding="utf-8"))
-    new = json.loads((root / "config/packs/eg-vat-2026.json").read_text(encoding="utf-8"))
+    new = json.loads((root / "config/packs/eg-vat-2026.2.2.json").read_text(encoding="utf-8"))
     assert (old["version"], new["version"]) == ("2026.2.1", "2026.2.2")
     assert new["rates"] == old["rates"]
     assert new["effective_from"] == old["effective_from"] == "2017-07-01"
@@ -197,3 +197,23 @@ def test_the_corrigendum_note_names_every_law_it_covers() -> None:
         assert marker in note, marker
     assert "2023" in note
     assert "2022" in note
+
+
+def test_the_verification_release_changed_no_number() -> None:
+    """eg-vat 2026.2.3 only marks the registration threshold as checked.
+
+    The value 500,000 was read back out of the stored official text (Article 16,
+    printed page 14 of 43), so the threshold carries ``verified: true``. Nothing
+    else in the pack moves.
+    """
+    root = Path(__file__).resolve().parents[1]
+    old = json.loads((root / "config/packs/eg-vat-2026.2.2.json").read_text(encoding="utf-8"))
+    new = json.loads((root / "config/packs/eg-vat-2026.json").read_text(encoding="utf-8"))
+    assert (old["version"], new["version"]) == ("2026.2.2", "2026.2.3")
+    assert new["rates"] == old["rates"]
+    assert new["rules"] == old["rules"]
+    for new_t, old_t in zip(new["thresholds"], old["thresholds"], strict=True):
+        assert new_t["value"] == old_t["value"]
+        assert new_t["citation"] == old_t["citation"]
+        assert new_t["verified"] is True
+        assert "verified" not in old_t
