@@ -264,8 +264,14 @@ def _measure_columns(page: pymupdf.Page) -> dict[str, float]:
     """Corridor strength and value column length, both from word geometry only."""
     lines = _page_lines(page)
     if not lines:
-        return {"lines": 0, "multi_column_lines": 0, "corridor": 0, "corridor_share": 0.0,
-                "columns": 0, "value_words": 0.0}
+        return {
+            "lines": 0,
+            "multi_column_lines": 0,
+            "corridor": 0,
+            "corridor_share": 0.0,
+            "columns": 0,
+            "value_words": 0.0,
+        }
     left: dict[float, set] = {}
     right: dict[float, set] = {}
     for baseline, words in lines.items():
@@ -286,8 +292,10 @@ def _measure_columns(page: pymupdf.Page) -> dict[str, float]:
             value.append(len(groups[-1]))
     value.sort()
     middle = len(value) // 2
-    median = 0.0 if not value else (
-        float(value[middle]) if len(value) % 2 else (value[middle - 1] + value[middle]) / 2
+    median = (
+        0.0
+        if not value
+        else (float(value[middle]) if len(value) % 2 else (value[middle - 1] + value[middle]) / 2)
     )
     return {
         "lines": len(lines),
@@ -371,7 +379,8 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
                     context={"page": number, "reason": type(exc).__name__},
                 ) from exc
             found_tables = [
-                table for table in getattr(retry, "tables", [])
+                table
+                for table in getattr(retry, "tables", [])
                 if _retry_is_complete(table, measured)
             ]
     # Every box the finder reported, so a rule grid that swallows a neighbour can
@@ -400,8 +409,7 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
                 rule_cells, rule_box = from_rules
                 row_height = (box.y1 - box.y0) / max(len(cells), 1)
                 swallows_neighbour = any(
-                    _overlap_share(rule_box, other) > 0.0
-                    and _gap_between(box, other) > row_height
+                    _overlap_share(rule_box, other) > 0.0 and _gap_between(box, other) > row_height
                     for position, other in enumerate(boxes)
                     if position != index
                 )
