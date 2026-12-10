@@ -386,7 +386,7 @@ def test_paddle_results_arriving_as_numpy_arrays_are_read(monkeypatch) -> None:
     class StubEngine:
         """The shape PaddleOCR 3.x actually returns: arrays, not lists."""
 
-        def predict(self, image: object) -> list[dict[str, object]]:
+        def predict(self, _image: object) -> list[dict[str, object]]:
             return [
                 {
                     "rec_texts": ["العدد ٦٢٠٢", "٥٢"],
@@ -400,7 +400,7 @@ def test_paddle_results_arriving_as_numpy_arrays_are_read(monkeypatch) -> None:
     image = page.get_pixmap(dpi=100, colorspace=pymupdf.csGRAY).tobytes("png")
 
     monkeypatch.setattr(ocr_module, "paddle_available", lambda: True)
-    monkeypatch.setattr(ocr_module, "_paddle_engine", lambda lang: StubEngine())
+    monkeypatch.setattr(ocr_module, "_paddle_engine", lambda _lang: StubEngine())
 
     words, statistics = ocr_module.ocr_image_paddle(image, page=1, dpi=150, lang="ara")
 

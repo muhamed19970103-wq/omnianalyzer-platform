@@ -22,8 +22,8 @@ from omni.extract.layout import (
     group_lines,
     has_real_columns,
     lines_from_blocks,
-    reads_right_to_left,
     reading_order,
+    reads_right_to_left,
     repeated_texts,
     split_furniture,
 )

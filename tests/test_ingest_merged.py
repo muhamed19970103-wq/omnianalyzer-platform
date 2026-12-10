@@ -37,5 +37,6 @@ def test_merged_cells_are_expanded_before_the_table_is_read(tmp_path: Path) -> N
     rows, expanded = expand_merged([list(row) for row in sheet.rows], sheet.merged_ranges)
     assert expanded == 3
     assert rows[0] == ["report", "report", "report"]
-    assert rows[4][0] == "total" and rows[4][1] == "total"
+    assert rows[4][0] == "total"
+    assert rows[4][1] == "total"
     assert rows[4][2] == 346

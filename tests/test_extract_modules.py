@@ -5,18 +5,18 @@ from __future__ import annotations
 import pymupdf
 import pytest
 
+from omni.extract import ExtractOptions, extract_document
+from omni.extract.engine import reading_order_for_page
 from omni.extract.layout import (
     column_bands,
     group_lines,
-    reads_right_to_left,
     nearest_line,
     reading_order,
+    reads_right_to_left,
     repeated_texts,
     split_furniture,
 )
 from omni.extract.models import BBox, Block, PageLayout, TableGrid, TextLine, Word
-from omni.extract.engine import reading_order_for_page
-from omni.extract import ExtractOptions, extract_document
 from omni.extract.ocr import OcrError, available_languages, ocr_image, paddle_available
 from omni.extract.tables import (
     detect_page_tables,

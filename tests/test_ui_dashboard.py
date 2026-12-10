@@ -183,7 +183,7 @@ def test_the_chart_has_a_value_axis_with_gridlines(screen) -> None:
         if hits > (chart.width() - 120) * 0.1:
             drawn.add(y)
     # كل خط شبكة مرسوم على نفس y بتاع علامته، مش على صف قرّبه.
-    left, top, right, base = chart._plot()
+    _left, top, _right, base = chart._plot()
     ceiling = values[-1]
     for value in values[1:]:
         expected = int(base - (base - top) * (value / ceiling))

@@ -40,7 +40,7 @@ def test_arabic_separator_amounts_are_read_as_numbers() -> None:
 
 
 def test_the_arabic_separators_are_folded_before_the_locale_is_applied() -> None:
-    """The Arabic decimal and thousands separators read as . and ,"""
+    """The Arabic decimal and thousands separators read as . and ,."""
     english = detect_locale(["1", "2"])[0]
     assert parse_number("١٢٣٤٫٥٦", english) == Decimal("1234.56")
     assert parse_number("١٢٣٤٬٥٦٧٫٨٩", english) == Decimal("1234567.89")

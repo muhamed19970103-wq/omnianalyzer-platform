@@ -133,7 +133,7 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
     ),
     Capability(
         name="viz.axis.round_step",
-        summary="The smallest round step at or above a raw step, from 1, 1.5, 2, 2.5, 5 times a power of ten.",
+        summary="The smallest round step at or above a raw step: 1/1.5/2/2.5/5 of a power of ten.",
         call=axis.round_step,
         module="omni.viz.axis",
     ),

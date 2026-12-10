@@ -24,13 +24,16 @@ INTERVAL_CHOICES: tuple[int, ...] = (3, 4, 5)
 #: محور بياناتها كلها صفر: خطوة ثابتة بدل أربع علامات فوق بعض.
 FLAT_TICKS: tuple[float, ...] = (0.0, 0.25, 0.5, 0.75, 1.0)
 
+#: أقصى قوة عشرة بندور فيها؛ الخطوة فوق كده مالهاش معنى على شاشة.
+MAX_MAGNITUDE: float = 1e12
+
 
 def round_step(raw: float, *, integral: bool = False) -> float:
     """The smallest round step at or above `raw`, from the allowed ladder."""
     if raw <= 0:
         return 1.0
     magnitude = float(10.0 ** math.floor(math.log10(raw)))
-    while magnitude < 1e12:
+    while magnitude < MAX_MAGNITUDE:
         for factor in ROUND_FACTORS:
             step = factor * magnitude
             # سلسلة كلها أعداد صحيحة ما بتاخدش خطوة بكسر: محور ٧ مستندات ما يقولش ١٫٥.
