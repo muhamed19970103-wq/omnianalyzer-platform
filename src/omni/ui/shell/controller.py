@@ -49,6 +49,7 @@ from omni.ui.project_file import (
 from omni.ui.shell.analysis import AnalysisScreen
 from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
+from omni.ui.widgets.chrome import ProjectBar
 from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
@@ -254,6 +255,21 @@ class Shell(QObject):
         home_strip = getattr(self.home, "kpi", None)
         if home_strip is not None:
             home_strip.setVisible(False)
+
+        # شريط المشروع من التصميم: كان مبنيًا من Phase 13B وعمره ما اتضاف لنافذة،
+        # فالقارئ كان شايف عنوان وبريد كرامب ومفيش مشروع. بيتحط في صفّه الخاص فوق
+        # شريط العنوان عشان ما يزاحمش البريد كرامب على نفس السطر.
+        self.project_bar = ProjectBar(
+            self.dataset_label, t("shell.project.ready"), "project", self.window
+        )
+        self.project_bar.setObjectName("ProjectBar")
+        project_row = QToolBar(t("shell.controller.project_toolbar"), self.window)
+        project_row.setObjectName("projectBarRow")
+        project_row.setMovable(False)
+        project_row.addWidget(self.project_bar)
+        self.window.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
+        self.window.addToolBar(Qt.ToolBarArea.TopToolBarArea, project_row)
+        self.project_row = project_row
 
         self.toolbar = QToolBar(t("shell.controller.shell_title"), self.window)
         self.toolbar.setObjectName("shellBar")
@@ -1504,6 +1520,31 @@ class Shell(QObject):
         # للدعم، مش رسالة.
         self.report_problem(t("shell.controller.load_failed", source=name), explain(message))
 
+    def update_project_bar(self, facts: dict[str, Any] | None = None) -> int:
+        """Put the open project on its bar: which file, how many rows, how many columns.
+
+        The numbers come from the table the window is showing, never from the
+        loader's message: a bar that counts one thing while the grid shows another
+        is worse than no bar.
+        """
+        bar = getattr(self, "project_bar", None)
+        if bar is None:
+            return 0
+        label = str(facts["dataset"]) if facts and "dataset" in facts else self.dataset_label
+        bar.title.setText(label)
+        model = self._grid_model()
+        rows = int(facts["rows"]) if facts and "rows" in facts else 0
+        if not rows and model is not None:
+            rows = int(model.rowCount())
+        columns = len(getattr(model, "columns", []) or []) if model is not None else 0
+        for chip in list(bar.chips):
+            bar.chip_row.removeWidget(chip)
+            chip.deleteLater()
+        bar.chips.clear()
+        bar.add_chip(t("shell.project.rows", count=f"{rows:,}"), "info")
+        bar.add_chip(t("shell.project.columns", count=str(columns)), "plain")
+        return len(bar.chips)
+
     def _after_load(self, facts: dict[str, Any]) -> None:
         """Everything the window does once a table is in front of the user."""
         started = self.load_state.get("started")
@@ -1511,6 +1552,7 @@ class Shell(QObject):
             self.load_state["elapsed_ms"] = (time.perf_counter() - started) * 1000.0
         summary = t("shell.controller.loaded", name=facts["dataset"], rows=f"{facts['rows']:,}")
         self.notify(summary, "success")
+        self.update_project_bar(facts)
         self.show_tab(getattr(self.window, "grid", None))
         if getattr(self, "dashboard", None) is not None:
             # The dashboard is built over the table that is open now, so a new

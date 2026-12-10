@@ -554,5 +554,9 @@
   "shell.dashboard.bookmark_missing": "No saved view called “{name}”",
   "shell.dashboard.bookmark_needs_name": "Name the view first",
   "shell.dashboard.card_title": "Card title",
-  "shell.dashboard.resize_handle": "Drag to change the width"
+  "shell.dashboard.resize_handle": "Drag to change the width",
+  "shell.project.ready": "Ready",
+  "shell.project.rows": "{count} rows",
+  "shell.project.columns": "{count} columns",
+  "shell.controller.project_toolbar": "Project bar"
 }

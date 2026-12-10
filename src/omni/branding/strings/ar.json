@@ -554,5 +554,9 @@
   "shell.dashboard.bookmark_missing": "مفيش عرض بالاسم «{name}»",
   "shell.dashboard.bookmark_needs_name": "اكتب اسم للعرض الأول",
   "shell.dashboard.card_title": "عنوان الكارت",
-  "shell.dashboard.resize_handle": "اسحب لتغيير العرض"
+  "shell.dashboard.resize_handle": "اسحب لتغيير العرض",
+  "shell.project.ready": "جاهز",
+  "shell.project.rows": "{count} صف",
+  "shell.project.columns": "{count} عمود",
+  "shell.controller.project_toolbar": "شريط المشروع"
 }
