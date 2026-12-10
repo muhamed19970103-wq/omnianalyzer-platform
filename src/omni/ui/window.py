@@ -43,7 +43,9 @@ from omni.storage.budget import manager_for
 from omni.trust import Confidence
 from omni.ui import b_theme
 from omni.ui.components.cards import Card
+from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
+from omni.ui.components.numbers import arabic
 from omni.ui.designer import DesignerPanel
 from omni.ui.grid import DuckTableModel, VirtualGrid
 from omni.ui.inspector import highlight_pixmap
@@ -306,7 +308,9 @@ class MainWindow(QMainWindow):
             self.range_label.setText("")
             return
         self.range_label.setText(
-            label_text("components.table.range").format(first=first, last=last, total=total)
+            label_text("components.table.range").format(
+                first=arabic(str(first)), last=arabic(str(last)), rows=rows_word(total)
+            )
         )
 
     def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802 - Qt API

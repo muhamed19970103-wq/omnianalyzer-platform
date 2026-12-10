@@ -18,6 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from omni.branding.catalog import t
 from omni.ui.app import create_app, main_window
 from omni.ui.components.data_table import Column, DataTable
+from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
 from omni.ui.grid import DuckTableModel
 from omni.ui.shell.cross_source_screen import CrossSourceScreen, _readable
@@ -312,8 +313,9 @@ def test_an_empty_grid_says_it_has_no_rows_not_zero_of_zero() -> None:
     assert table.range_text == label_text("components.table.empty")
     table.set_rows([{"a": "1"}])
     assert table.range_text == label_text(
-        "components.table.range", first="١", last="١", total="١"
+        "components.table.range", first="١", last="١", rows=rows_word(1)
     )
+    assert table.range_text == "عرض ١ إلى ١ من صف واحد"
 
 
 def test_the_second_key_reaches_the_engine_from_the_screen() -> None:

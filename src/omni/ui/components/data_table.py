@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 
 from omni.branding.money import is_money, number_text
 from omni.ui.components import design
+from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
 from omni.ui.components.numbers import DASH, arabic, format_amount
 from omni.ui.components.status import STATES, TONES, design_state, label_of
@@ -65,7 +66,7 @@ ALIGNMENTS: Final[tuple[str, ...]] = ("start", "center", "end")
 
 #: The widest range line the footer is sized for, so the pager does not jump.
 _WIDEST_RANGE = label_text("components.table.range").format(
-    first=arabic("88"), last=arabic("99"), total=arabic("1488")
+    first=arabic("88"), last=arabic("99"), rows=rows_word(1488)
 )
 
 #: The footer asks for a step, not a page: it does not hold the page itself.
@@ -489,8 +490,9 @@ class _Footer(QWidget):
         self.page_size.setObjectName("FooterSize")
         self.page_size.setFixedHeight(design.metric("table_footer_h") - design.space("0_5"))
         for count in (25, 50, 100):
-            label = label_text("components.table.rows_per_page", count=str(count))
-            self.page_size.addItem(label, count)
+            self.page_size.addItem(
+                label_text("components.table.rows_per_page", rows=rows_word(count)), count
+            )
         self.page_size.setMinimumWidth(self.page_size.sizeHint().width() + design.space("6"))
         row = QHBoxLayout(self)
         row.setContentsMargins(design.space("2_5"), 0, design.space("2_5"), 0)
@@ -523,7 +525,7 @@ class _Footer(QWidget):
                     "components.table.range",
                     first=arabic(str(first)),
                     last=arabic(str(last)),
-                    total=arabic(str(total)),
+                    rows=rows_word(total),
                 )
             )
         self.previous.setEnabled(page > 1)

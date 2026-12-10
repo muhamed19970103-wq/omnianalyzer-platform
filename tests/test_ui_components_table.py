@@ -65,9 +65,9 @@ def test_every_height_comes_from_the_design() -> None:
 def test_the_footer_says_which_rows_are_on_screen_in_arabic_digits() -> None:
     table = DataTable(COLUMNS, _rows(148), "light", page_size=18)
     assert table.page_count == 9
-    assert table.range_text == "عرض ١ إلى ١٨ من ١٤٨"
+    assert table.range_text == "عرض ١ إلى ١٨ من ١٤٨ صفًا"
     table.set_page(2)
-    assert table.range_text == "عرض ١٩ إلى ٣٦ من ١٤٨"
+    assert table.range_text == "عرض ١٩ إلى ٣٦ من ١٤٨ صفًا"
     assert len(table.rows) == 18
 
 
@@ -88,7 +88,7 @@ def test_a_new_page_size_starts_again_from_the_first_page() -> None:
     table.set_page_size(50)
     assert table.page == 1
     assert table.page_count == 2
-    assert table.range_text == "عرض ١ إلى ٥٠ من ٦٠"
+    assert table.range_text == "عرض ١ إلى ٥٠ من ٦٠ صفًا"
 
 
 def test_the_footer_buttons_move_between_pages() -> None:
@@ -119,7 +119,7 @@ def test_ordering_is_numeric_not_alphabetical() -> None:
 def test_ordering_keeps_the_pages_aligned() -> None:
     table = DataTable(COLUMNS, _rows(30), "light", page_size=10)
     table.sort_by(2)
-    assert table.range_text == "عرض ١ إلى ١٠ من ٣٠"
+    assert table.range_text == "عرض ١ إلى ١٠ من ٣٠ صفًا"
     assert table.rows[0][2] == 10.0
 
 
