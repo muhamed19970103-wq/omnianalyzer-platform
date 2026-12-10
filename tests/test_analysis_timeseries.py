@@ -20,12 +20,33 @@ class TestMovingAverage:
     """A trailing moving average has a hand-checkable definition."""
 
     def test_a_window_of_three_averages_the_last_three_points(self) -> None:
-        """The first two points have no average; the rest are means of three."""
-        assert moving_average([1.0, 2.0, 3.0, 4.0], 3) == pytest.approx((2.0, 3.0))
+        """The first two points carry no average; the rest are means of three."""
+        result = moving_average([1.0, 2.0, 3.0, 4.0], 3)
+        assert result.values[2:] == pytest.approx((2.0, 3.0))
+        assert result.values[:2] == (None, None)
 
-    def test_a_window_longer_than_the_series_yields_nothing(self) -> None:
-        """No complete window means no average."""
-        assert moving_average([1.0, 2.0], 5) == ()
+    def test_the_result_stays_aligned_with_the_series(self) -> None:
+        """Every average sits on the point it describes, so a zip by date is safe.
+
+        A shorter tuple shifted every average onto an earlier day: the mean of
+        points 3 to 5 landed on the date of point 3's predecessor.
+        """
+        series = [10.0, 20.0, 30.0, 40.0, 50.0]
+        dates = ["d1", "d2", "d3", "d4", "d5"]
+        result = moving_average(series, 3)
+
+        assert len(result.values) == len(series) == len(dates)
+        paired = dict(zip(dates, result.values, strict=True))
+        assert paired["d3"] == pytest.approx(20.0)
+        assert paired["d5"] == pytest.approx(40.0)
+        assert result.leading_unspecified == 2
+        assert result.to_dict()["leading_unspecified"] == 2
+
+    def test_a_window_longer_than_the_series_yields_no_average(self) -> None:
+        """No complete window means every point is unspecified, not an empty tuple."""
+        result = moving_average([1.0, 2.0], 5)
+        assert result.values == (None, None)
+        assert result.leading_unspecified == 2
 
     def test_a_window_below_one_is_refused(self) -> None:
         """A window of zero is not a window."""
@@ -37,9 +58,13 @@ class TestSimpleExponentialSmoothing:
     """The recursion is written out by hand in the test as well."""
 
     def test_the_level_recursion_matches_a_hand_calculation(self) -> None:
-        """With alpha 0.5 the level is the average of the new value and the old level."""
+        """With alpha 0.5 the level is the average of the new value and the old level.
+
+        The fitted values are the forecasts standing before each point: 10 with
+        nothing behind it, then 10 (the level after the first point), then 15.
+        """
         forecast = simple_exponential_smoothing([10.0, 20.0, 30.0], alpha=0.5, horizon=2)
-        assert forecast.fitted == pytest.approx((10.0, 15.0, 22.5))
+        assert forecast.fitted == pytest.approx((10.0, 10.0, 15.0))
         assert forecast.forecast == pytest.approx((22.5, 22.5))
 
     def test_the_recursion_matches_an_independent_loop(self) -> None:
@@ -72,9 +97,13 @@ class TestHoltLinear:
     """Holt's method is checked by hand, then against statsmodels."""
 
     def test_the_level_and_trend_recursion_matches_a_hand_calculation(self) -> None:
-        """Alpha and beta of 0.5 on three points gives a level and a trend."""
+        """Alpha and beta of 0.5 on three points gives a level and a trend.
+
+        Fitted: the first point itself, then the forecasts 12 and 14 that stood
+        before the second and third points. The forecast after the third is 16.75.
+        """
         forecast = holt_linear([10.0, 12.0, 15.0], alpha=0.5, beta=0.5, horizon=2)
-        assert forecast.fitted == pytest.approx((10.0, 14.0, 16.75))
+        assert forecast.fitted == pytest.approx((10.0, 12.0, 14.0))
         assert forecast.forecast == pytest.approx((16.75, 19.0))
 
     def test_the_recursion_matches_an_independent_loop(self) -> None:
@@ -124,3 +153,44 @@ class TestMetrics:
         """Two series of different lengths cannot be compared point by point."""
         with pytest.raises(ValueError, match="same length"):
             forecast_metrics([1.0], [1.0, 2.0])
+
+
+class TestFittedValuesAreForecasts:
+    """A fitted value must be a forecast that could have been made, not hindsight.
+
+    ``fitted[i]`` used to be the level after observation ``i`` was folded in, so the
+    number compared with that observation already contained it. At alpha of one the
+    reported error was exactly zero on any series, which reads as a perfect forecast
+    of pure noise. The tests below pin the alignment that makes the error real.
+    """
+
+    def test_a_fitted_value_equals_the_forecast_from_the_points_before_it(self) -> None:
+        """Fitted at i is what the method would have said with only the first i points."""
+        for index in range(2, len(SERIES)):
+            prefix = SERIES[:index]
+            forecast = simple_exponential_smoothing(prefix, alpha=0.4, horizon=1)
+            full = simple_exponential_smoothing(SERIES, alpha=0.4, horizon=1)
+            assert full.fitted[index] == pytest.approx(forecast.forecast[0], rel=1e-12)
+
+    def test_a_holt_fitted_value_equals_the_forecast_from_the_points_before_it(self) -> None:
+        """The same alignment for the method with a trend."""
+        for index in range(3, len(SERIES)):
+            prefix = SERIES[:index]
+            forecast = holt_linear(prefix, alpha=0.4, beta=0.2, horizon=1)
+            full = holt_linear(SERIES, alpha=0.4, beta=0.2, horizon=1)
+            assert full.fitted[index] == pytest.approx(forecast.forecast[0], rel=1e-12)
+
+    def test_the_first_fitted_value_is_the_first_observation(self) -> None:
+        """Nothing precedes the first point, so there is nothing to forecast it from."""
+        assert simple_exponential_smoothing(SERIES, alpha=0.5).fitted[0] == SERIES[0]
+        assert holt_linear(SERIES, alpha=0.5, beta=0.5).fitted[0] == SERIES[0]
+
+    def test_alpha_of_one_reports_the_naive_error_and_not_zero(self) -> None:
+        """With alpha 1 the forecast is yesterday's value, and the error is the change."""
+        forecast = simple_exponential_smoothing(SERIES, alpha=1.0)
+        metrics = forecast_metrics(SERIES, forecast.fitted)
+        expected = sum(
+            abs(SERIES[index] - SERIES[index - 1]) for index in range(1, len(SERIES))
+        ) / len(SERIES)
+        assert metrics.mae == pytest.approx(expected, rel=1e-12)
+        assert metrics.mae > 0.0

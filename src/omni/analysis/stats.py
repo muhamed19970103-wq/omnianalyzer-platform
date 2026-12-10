@@ -118,6 +118,30 @@ def normal_sf(z: float) -> float:
     return 0.5 * math.erfc(z / math.sqrt(2.0))
 
 
+def normal_cdf(z: float) -> float:
+    """The lower tail of the standard normal distribution."""
+    return 0.5 * math.erfc(-z / math.sqrt(2.0))
+
+
+def normal_ppf(p: float) -> float:
+    """The standard normal quantile: the z whose lower tail is ``p``.
+
+    Found by bisection on :func:`normal_cdf` rather than a rational approximation,
+    so the number comes from the same function the tests compare with scipy and
+    there is no second set of constants to keep right.
+    """
+    if not 0.0 < p < 1.0:
+        raise ValueError("p must be between zero and one")
+    low, high = -40.0, 40.0
+    for _ in range(200):
+        middle = (low + high) / 2.0
+        if normal_cdf(middle) < p:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2.0
+
+
 def t_sf(t: float, df: float) -> float:
     """The upper tail of Student's t distribution."""
     if df <= 0:

@@ -57,24 +57,60 @@ class Metrics:
         }
 
 
-def moving_average(values: Sequence[float], window: int) -> tuple[float, ...]:
-    """A trailing moving average; the first window-1 points have no value."""
+@dataclass(frozen=True, slots=True)
+class MovingAverage:
+    """A trailing moving average that keeps its place in the series.
+
+    ``values`` is the same length as the input, with ``None`` where the window is
+    not full yet. A shorter tuple looks tidier and is a trap: pairing it with the
+    dates by position shifts every average onto the wrong day, and nothing in the
+    result says it happened. ``leading_unspecified`` says how many points at the
+    front carry no average, so a caller can skip them on purpose.
+    """
+
+    window: int
+    values: tuple[float | None, ...]
+    leading_unspecified: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        """A JSON-ready view."""
+        return {
+            "window": self.window,
+            "leading_unspecified": self.leading_unspecified,
+            "values": [None if value is None else round(value, 10) for value in self.values],
+        }
+
+
+def moving_average(values: Sequence[float], window: int) -> MovingAverage:
+    """A trailing moving average, aligned with the series it came from."""
     if window < 1:
         raise ValueError("window must be at least one")
     series = [float(value) for value in values]
-    out: list[float] = []
+    out: list[float | None] = []
     for index in range(len(series)):
         if index + 1 < window:
+            out.append(None)
             continue
         chunk = series[index + 1 - window : index + 1]
         out.append(math.fsum(chunk) / window)
-    return tuple(out)
+    return MovingAverage(
+        window=window,
+        values=tuple(out),
+        leading_unspecified=min(window - 1, len(series)),
+    )
 
 
 def simple_exponential_smoothing(
     values: Sequence[float], *, alpha: float, horizon: int = 1
 ) -> Forecast:
-    """Simple exponential smoothing, with the first value as the starting level."""
+    """Simple exponential smoothing, with the first value as the starting level.
+
+    ``fitted[i]`` is the forecast that was standing before observation ``i`` was
+    seen, so comparing it with the series measures forecast error. The first point
+    has no forecast behind it and is reported as itself. Appending the updated
+    level instead would report a fit that already contains the point it is
+    compared with, which reads as a perfect forecast at ``alpha`` of one.
+    """
     if not 0.0 < alpha <= 1.0:
         raise ValueError("alpha must be in (0, 1]")
     series = [float(value) for value in values]
@@ -83,8 +119,8 @@ def simple_exponential_smoothing(
     level = series[0]
     fitted = [level]
     for value in series[1:]:
-        level = alpha * value + (1 - alpha) * level
         fitted.append(level)
+        level = alpha * value + (1 - alpha) * level
     return Forecast(
         method="simple exponential smoothing",
         fitted=tuple(fitted),
@@ -96,7 +132,12 @@ def simple_exponential_smoothing(
 def holt_linear(
     values: Sequence[float], *, alpha: float, beta: float, horizon: int = 1
 ) -> Forecast:
-    """Holt's linear trend method, initialised from the first two observations."""
+    """Holt's linear trend method, initialised from the first two observations.
+
+    As in :func:`simple_exponential_smoothing`, ``fitted[i]`` is the forecast made
+    from the first ``i`` points, so the error it shows is an error the method could
+    actually have made.
+    """
     if not 0.0 < alpha <= 1.0:
         raise ValueError("alpha must be in (0, 1]")
     if not 0.0 <= beta <= 1.0:
@@ -108,10 +149,10 @@ def holt_linear(
     trend = series[1] - series[0]
     fitted = [level]
     for value in series[1:]:
+        fitted.append(level + trend)
         previous_level = level
         level = alpha * value + (1 - alpha) * (level + trend)
         trend = beta * (level - previous_level) + (1 - beta) * trend
-        fitted.append(level + trend)
     forecast = tuple(level + step * trend for step in range(1, horizon + 1))
     return Forecast(
         method="holt linear trend",

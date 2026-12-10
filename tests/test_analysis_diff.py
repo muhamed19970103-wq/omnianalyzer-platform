@@ -91,3 +91,39 @@ class TestDigest:
         """A file that does not exist is an error, not an empty digest."""
         with pytest.raises(FileNotFoundError):
             digest(tmp_path / "missing.txt")
+
+
+class TestRepeatedKeys:
+    """A key that repeats must not hide the rows behind it."""
+
+    def test_a_change_on_a_repeated_key_is_reported(self) -> None:
+        """Two rows share the key; the first one changed and the diff says so.
+
+        Indexing the rows by key kept only the last row of the key, so the change
+        from 100 to 150 disappeared and the table was reported unchanged.
+        """
+        before = [{"id": "A", "amount": 100}, {"id": "A", "amount": 200}]
+        after = [{"id": "A", "amount": 150}, {"id": "A", "amount": 200}]
+        result = diff_rows(before, after, key="id")
+
+        assert len(result.changed) == 1
+        assert result.changed[0].changes[0].before == 100
+        assert result.changed[0].changes[0].after == 150
+        assert result.unchanged == 1
+        assert result.duplicate_keys == ("A",)
+
+    def test_an_extra_row_on_a_repeated_key_is_an_addition(self) -> None:
+        """A fourth row on the same key is added, not a change to the third."""
+        before = [{"id": "A", "amount": 100}, {"id": "A", "amount": 200}]
+        after = [{"id": "A", "amount": 100}, {"id": "A", "amount": 200}, {"id": "A", "amount": 300}]
+        result = diff_rows(before, after, key="id")
+
+        assert result.added == ("A",)
+        assert result.changed == ()
+        assert result.unchanged == 2
+
+    def test_unique_keys_report_no_duplicates(self) -> None:
+        """An ordinary keyed table still compares exactly as before."""
+        result = diff_rows(BEFORE, AFTER, key="id")
+        assert result.duplicate_keys == ()
+        assert result.to_dict()["duplicate_keys"] == []

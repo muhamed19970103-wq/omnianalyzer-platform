@@ -7,12 +7,16 @@ missing as ranges, and names every number that appears more than once.
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 _TRAILING = re.compile(r"(\d+)\s*$")
+#: A whole number written with a decimal point and zeros, such as "123.00".
+_WHOLE_TEXT = re.compile(r"[+-]?\d+\.0+$")
 #: Two or more consecutive missing numbers are reported as one range.
 MIN_RANGE_LENGTH = 2
 
@@ -60,20 +64,44 @@ class SequenceReport:
         }
 
 
+def _one_number(value: Any) -> int | None:
+    """The number a value carries, or ``None`` when it carries none.
+
+    A voucher column read out of a workbook arrives as integers, but the same
+    column with a single blank cell arrives as floats, and ``str(123.0)`` ends in
+    a digit: the trailing-number rule then read the ``.0`` as the number zero and
+    turned a whole series into duplicates of zero. A numeric value that is a whole
+    number is its own number here, whatever type it arrived in.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, (float, Decimal)):
+        finite = math.isfinite(value) if isinstance(value, float) else value.is_finite()
+        whole = int(value) if finite else None
+        return whole if whole is not None and whole == value else None
+    text = str(value).strip()
+    if text.isdigit():
+        return int(text)
+    if _WHOLE_TEXT.match(text):
+        # "123.00" is a whole number written with a point, not a number whose last
+        # digit is zero: the digits after the point carry no place value here.
+        return int(Decimal(text))
+    match = _TRAILING.search(text)
+    return int(match.group(1)) if match else None
+
+
 def parse_numbers(values: list[Any]) -> tuple[list[int], tuple[str, ...]]:
     """Read the trailing number out of each value, keeping the ones that fail."""
     numbers: list[int] = []
     unparsed: list[str] = []
     for value in values:
-        text = str(value).strip()
-        if text.isdigit():
-            numbers.append(int(text))
-            continue
-        match = _TRAILING.search(text)
-        if match is None:
-            unparsed.append(text)
+        number = _one_number(value)
+        if number is None:
+            unparsed.append(str(value).strip())
         else:
-            numbers.append(int(match.group(1)))
+            numbers.append(number)
     return numbers, tuple(unparsed)
 
 

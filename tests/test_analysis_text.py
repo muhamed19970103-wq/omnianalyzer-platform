@@ -75,6 +75,16 @@ class TestLanguage:
         assert detect_language("12345") == "unknown"
         assert script_ratio("12345") == {"arabic": 0.0, "latin": 0.0}
 
+    def test_eastern_arabic_digits_are_not_arabic_letters(self) -> None:
+        """A cell of Arabic-Indic numbers is numbers, not Arabic prose.
+
+        The Arabic block holds the digits as well as the letters, so ١٢٣٤٥ counted
+        as five Arabic letters and a numeric column came back as "arabic".
+        """
+        assert detect_language("١٢٣٤٥") == "unknown"
+        assert script_ratio("١٢٣٤٥") == {"arabic": 0.0, "latin": 0.0}
+        assert script_ratio("فاتورة ١٢٣") == {"arabic": 1.0, "latin": 0.0}
+
     def test_the_ratio_adds_up(self) -> None:
         """The two shares sum to one when there are letters."""
         ratio = script_ratio("فاتورة invoice")

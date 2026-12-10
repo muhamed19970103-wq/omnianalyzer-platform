@@ -17,12 +17,12 @@ import json
 import math
 import random
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from typing import Any
 
-from omni.analysis.stats import beta_inc
+from omni.analysis.stats import beta_inc, normal_ppf
 
 #: A Poisson upper limit is found by bisection inside this bracket.
 _UPPER_BRACKET = 200.0
@@ -32,6 +32,13 @@ _TOLERANCE = 1e-10
 _MAX_ITERATIONS = 200
 #: Default confidence for audit sampling.
 DEFAULT_CONFIDENCE = 0.95
+#: Money is projected to the cent.
+CENT = Decimal("0.01")
+#: A stratum needs a variance, so at least two audited items.
+MIN_PROJECTION_ITEMS = 2
+#: How a stratum's number was reached, named in the report so it can be explained.
+METHOD_MEAN_PER_UNIT = "mean-per-unit"
+METHOD_FULL_AUDIT = "full-audit"
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,14 +152,31 @@ def mus_sample(amounts: Sequence[Any], size: int, *, seed: int) -> Sample:
     return Sample(method="mus", size=size, seed=seed, indexes=tuple(sorted(indexes)))
 
 
+def stratum_seed(seed: int, name: str) -> int:
+    """The seed a named stratum is drawn with, the same number in every process.
+
+    This used to be ``seed + hash(name) % 1000``, and ``hash()`` on a string is
+    salted per process: the same seed drew a different sample in every run, so a
+    documented seed could not reproduce the sample it named. The digest of the
+    name and the seed is the same everywhere.
+    """
+    digest = sha256(f"{seed}:{name}".encode()).digest()
+    return int.from_bytes(digest[:4], "big")
+
+
 def stratified_sample(
     strata: dict[str, Sequence[Any]], sizes: dict[str, int], *, seed: int
 ) -> dict[str, Sample]:
-    """Draw a separate random sample inside each stratum."""
+    """Draw a separate random sample inside each stratum.
+
+    Each stratum's own seed is :func:`stratum_seed` of the caller's seed and the
+    stratum's name, and it is the seed recorded on the sample, so the sample can
+    be drawn again from what the report prints.
+    """
     out: dict[str, Sample] = {}
     for name, members in strata.items():
         requested = sizes.get(name, 0)
-        out[name] = random_sample(requested, len(members), seed=seed + hash(name) % 1000)
+        out[name] = random_sample(requested, len(members), seed=stratum_seed(seed, name))
     return out
 
 
@@ -209,3 +233,162 @@ def mus_upper_limit(
         "upper_limit": round(float(Decimal(str(interval))) * total, 2),
         "projected_misstatement": round(float(Decimal(str(interval))) * sum(ordered), 2),
     }
+
+
+@dataclass(frozen=True, slots=True)
+class StratumSample:
+    """One stratum's sample: its size, the population it stands for, and its errors.
+
+    ``misstatements`` holds one signed number per sampled item: the difference
+    between the audited amount and the book amount, in money. Keeping the items
+    rather than their total is what makes a standard error computable; a total alone
+    cannot say how spread out the errors were.
+    """
+
+    name: str
+    population_items: int
+    misstatements: tuple[Decimal, ...]
+
+    @property
+    def sample_items(self) -> int:
+        """How many items were audited."""
+        return len(self.misstatements)
+
+
+@dataclass(frozen=True, slots=True)
+class StratumProjection:
+    """What one stratum's sample says about the whole stratum."""
+
+    name: str
+    population_items: int
+    sample_items: int
+    mean_misstatement: Decimal
+    projected_misstatement: Decimal
+    standard_error: Decimal
+    lower: Decimal
+    upper: Decimal
+    method: str = METHOD_MEAN_PER_UNIT
+
+    def to_dict(self) -> dict[str, Any]:
+        """A JSON-ready view."""
+        return {
+            "name": self.name,
+            "population_items": self.population_items,
+            "sample_items": self.sample_items,
+            "method": self.method,
+            "mean_misstatement": format(self.mean_misstatement, "f"),
+            "projected_misstatement": format(self.projected_misstatement, "f"),
+            "standard_error": format(self.standard_error, "f"),
+            "lower": format(self.lower, "f"),
+            "upper": format(self.upper, "f"),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectionReport:
+    """The projection of every stratum, and the total with its own interval."""
+
+    confidence: float
+    strata: tuple[StratumProjection, ...]
+    projected_misstatement: Decimal
+    lower: Decimal
+    upper: Decimal
+    basis: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """A JSON-ready view."""
+        return {
+            "confidence": self.confidence,
+            "basis": list(self.basis),
+            "projected_misstatement": format(self.projected_misstatement, "f"),
+            "lower": format(self.lower, "f"),
+            "upper": format(self.upper, "f"),
+            "strata": [stratum.to_dict() for stratum in self.strata],
+            "notes": list(self.notes),
+        }
+
+
+def _basis_line(name: str, method: str, count: int, items: int) -> str:
+    """One line per stratum saying which number was reached how."""
+    if method == METHOD_FULL_AUDIT:
+        return (
+            f"stratum {name!r}: audited in full ({count} of {items} items), "
+            "so its projection is the audited total with no sampling error"
+        )
+    return (
+        f"stratum {name!r}: mean-per-unit projection, the mean audited error per item "
+        f"times {items} items, from {count} audited items with a finite-population "
+        "correction on the standard error"
+    )
+
+
+def project_strata(
+    strata: Sequence[StratumSample], *, confidence: float = DEFAULT_CONFIDENCE
+) -> ProjectionReport:
+    """Project each stratum's sample errors onto its population, and combine them.
+
+    Mean-per-unit projection: the mean error per audited item times the number of
+    items in the stratum, with a finite-population correction on the standard error.
+    The strata are independent samples, so the combined interval is the sum of the
+    projections plus or minus the z of the confidence times the square root of the
+    summed variances. Money stays ``Decimal`` to the cent; only the standard error
+    goes through a square root, because it is a spread and not an amount.
+    """
+    if not 0 < confidence < 1:
+        raise ValueError("confidence must be between zero and one")
+    if not strata:
+        raise ValueError("a projection needs at least one stratum")
+    z = normal_ppf(1.0 - (1.0 - confidence) / 2.0)
+    projections: list[StratumProjection] = []
+    variance_total = 0.0
+    total = Decimal("0")
+    notes: list[str] = []
+    basis: list[str] = []
+    for stratum in strata:
+        if stratum.population_items < 1:
+            raise ValueError(f"stratum {stratum.name!r} has no population")
+        if stratum.sample_items < MIN_PROJECTION_ITEMS:
+            raise ValueError(f"stratum {stratum.name!r} needs at least two audited items")
+        if stratum.sample_items > stratum.population_items:
+            raise ValueError(f"stratum {stratum.name!r} sampled more items than it holds")
+        values = [float(value) for value in stratum.misstatements]
+        count = len(values)
+        average = math.fsum(values) / count
+        variance = math.fsum((value - average) ** 2 for value in values) / (count - 1)
+        items = stratum.population_items
+        standard_error = items * math.sqrt((1.0 - count / items) * variance / count)
+        mean_misstatement = Decimal(str(average))
+        projected = mean_misstatement * items
+        error = Decimal(str(standard_error))
+        total += projected
+        variance_total += standard_error**2
+        projections.append(
+            StratumProjection(
+                name=stratum.name,
+                population_items=items,
+                sample_items=count,
+                mean_misstatement=mean_misstatement.quantize(CENT),
+                projected_misstatement=projected.quantize(CENT),
+                standard_error=error.quantize(CENT),
+                lower=(projected - Decimal(str(z)) * error).quantize(CENT),
+                upper=(projected + Decimal(str(z)) * error).quantize(CENT),
+            )
+        )
+        method = METHOD_FULL_AUDIT if count == items else METHOD_MEAN_PER_UNIT
+        projections[-1] = replace(projections[-1], method=method)
+        basis.append(_basis_line(stratum.name, method, count, items))
+        if count == items:
+            notes.append(
+                f"stratum {stratum.name!r} was audited in full, so it adds no sampling error"
+            )
+    combined = Decimal(str(z * math.sqrt(variance_total)))
+    return ProjectionReport(
+        confidence=confidence,
+        strata=tuple(projections),
+        projected_misstatement=total.quantize(CENT),
+        lower=(total - combined).quantize(CENT),
+        upper=(total + combined).quantize(CENT),
+        basis=tuple(basis),
+        notes=tuple(notes),
+    )

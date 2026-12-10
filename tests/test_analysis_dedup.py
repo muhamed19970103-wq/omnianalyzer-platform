@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 
 from omni.analysis.dedup import (
+    MAX_COMPARISONS,
+    TooManyComparisonsError,
     backend,
     clusters,
     exact_groups,
@@ -107,3 +109,68 @@ class TestClusters:
         report = find_duplicates(["شركة النيل", "شركه النيل", "شركة النور"], threshold=0.9)
         assert report.clusters == ((0, 1, 2),)
         assert any(not match.folded_equal for match in report.matches)
+
+
+class TestWorkIsBounded:
+    """A column too large to compare pairwise is refused, not left to hang.
+
+    The pure-Python path scores every pair. Measured on this machine it takes 0.63 s
+    for 500 values, 2.50 s for 1,000 and 10.14 s for 2,000, which is quadratic: a
+    200,000-line vendor file would be 20 billion pairs and hours of a frozen window.
+    """
+
+    def _values(self, count: int) -> list[str]:
+        return [f"مورد رقم {index:06d}" for index in range(count)]
+
+    def test_a_column_above_the_cap_is_refused_with_its_size(self) -> None:
+        """4,000 values are 7,998,000 pairs, above the five million cap."""
+        with pytest.raises(TooManyComparisonsError) as caught:
+            fuzzy_matches(self._values(4000), threshold=0.9, use_rust_pairs=False)
+        message = str(caught.value)
+        assert "7998000" in message
+        assert "block_prefix" in message
+
+    def test_the_cap_is_what_the_module_declares(self) -> None:
+        """The refusal is the declared number, not a hidden one."""
+        with pytest.raises(TooManyComparisonsError, match=str(MAX_COMPARISONS)):
+            fuzzy_matches(self._values(4000), use_rust_pairs=False)
+
+    def test_a_blocking_prefix_makes_a_large_column_finish(self) -> None:
+        """Blocking compares only values that share their opening characters."""
+        alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        values = [
+            f"{alphabet[index % 26]}{alphabet[(index // 26) % 26]} مورد {index:06d}"
+            for index in range(4000)
+        ]
+        matches = fuzzy_matches(values, threshold=0.99, use_rust_pairs=False, block_prefix=2)
+        assert isinstance(matches, tuple)
+        with pytest.raises(TooManyComparisonsError):
+            fuzzy_matches(values, threshold=0.99, use_rust_pairs=False)
+
+    def test_blocking_drops_a_pair_that_differs_at_the_first_character(self) -> None:
+        """The recall the blocking gives up is written down, not discovered later."""
+        values = ["شركة النيل", "بكة النيل"]
+        assert fuzzy_matches(values, threshold=0.85, use_rust_pairs=False)
+        assert fuzzy_matches(values, threshold=0.85, use_rust_pairs=False, block_prefix=1) == ()
+
+    def test_the_report_records_how_many_pairs_were_compared(self) -> None:
+        """A reviewer can see the work behind the matches."""
+        report = find_duplicates(["شركة النيل", "شركه النيل", "مصرف القاهرة"], use_rust_pairs=False)
+        assert report.comparisons == 3
+        assert report.block_prefix is None
+        assert report.to_dict()["comparisons"] == 3
+
+    def test_the_blocked_report_counts_the_blocked_pairs(self) -> None:
+        """With blocking, the count is the pairs inside the buckets."""
+        report = find_duplicates(
+            ["شركة النيل", "شركه النيل", "مصرف القاهرة"],
+            use_rust_pairs=False,
+            block_prefix=1,
+        )
+        assert report.block_prefix == 1
+        assert report.comparisons == 1
+
+    def test_a_prefix_below_one_character_is_refused(self) -> None:
+        """A prefix of zero is no blocking at all, and would pass the cap unchecked."""
+        with pytest.raises(ValueError, match="at least one character"):
+            fuzzy_matches(["a", "b"], block_prefix=0, use_rust_pairs=False)

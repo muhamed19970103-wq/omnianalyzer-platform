@@ -16,6 +16,29 @@ class TestParsing:
         assert numbers == [123, 124]
         assert unparsed == ()
 
+    def test_float_typed_numbers_are_read_as_the_numbers_they_are(self) -> None:
+        """A voucher column with one blank cell arrives as floats, not integers.
+
+        ``str(123.0)`` ends in a digit, so the trailing-number rule read the ".0"
+        as the number zero: a series of 1, 2, 3, 4 became four zeros and was
+        reported as four duplicates of 0 with every number missing.
+        """
+        numbers, unparsed = parse_numbers([1.0, 2.0, 3.0, 4.0])
+        assert numbers == [1, 2, 3, 4]
+        assert unparsed == ()
+        assert analyse_sequence([1.0, 2.0, 3.0, 4.0]).complete is True
+
+    def test_a_whole_number_written_with_a_point_is_read_whole(self) -> None:
+        """A CSV cell of "123.00" is voucher 123, not voucher 0."""
+        numbers, _ = parse_numbers(["123.00", "124.00"])
+        assert numbers == [123, 124]
+
+    def test_a_fractional_value_has_no_voucher_number(self) -> None:
+        """Half a document number is not a document number."""
+        numbers, unparsed = parse_numbers([1.5])
+        assert numbers == []
+        assert unparsed == ("1.5",)
+
     def test_text_without_a_number_is_kept_as_unparsed(self) -> None:
         """A value with no digits is reported, not silently dropped."""
         numbers, unparsed = parse_numbers(["INV-1", "بدون رقم"])
