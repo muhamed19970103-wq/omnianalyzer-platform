@@ -143,3 +143,47 @@ def test_unmapped_columns_show_once_under_the_summary(window) -> None:
     assert t("shell.cross_source.left") in lines[0]
     assert lines[0].count("خانة غريبة") == 1
     assert all("غير مفهوم" not in row[5] for row in screen._table.rows)
+
+
+def test_every_combo_is_named_and_never_empty_on_a_fresh_screen(window) -> None:
+    """شاشة فاضية: الست خانات كلها ليها اسم، وفيها «— اختر —» مش عنصر صفر."""
+    window.shell.ribbon.button("cross_source").click()
+    screen = window.shell.cross_source
+    screen.set_connection(None, "")
+
+    for field in (
+        screen._left,
+        screen._right,
+        screen._left_amount,
+        screen._right_amount,
+        screen._left_key,
+        screen._right_key,
+    ):
+        assert field.combo.count() >= 1
+        assert field.combo.currentText() == t("shell.cross_source.pick_one")
+        assert field.combo.accessibleName().strip()
+
+
+def test_the_run_button_stays_closed_until_real_columns_are_chosen(window) -> None:
+    """«— اختر —» مش اختيار: الزرار مقفول لحد ما مصدرين وعمودين يتحددوا."""
+    window.shell.ribbon.button("cross_source").click()
+    screen = window.shell.cross_source
+    screen.set_connection(None, "")
+    assert not screen._run.isEnabled()
+
+    screen.set_connection(window.grid.model().connection, "اكسل")
+    _pick(screen)
+    assert screen._run.isEnabled()
+    assert screen._left.combo.currentText() == "اكسل"
+
+
+def test_the_accessible_names_tell_the_two_sides_apart(window) -> None:
+    """قارئ الشاشة يفرّق «المصدر الأول: عمود المبلغ» من «المصدر التاني: عمود المبلغ»."""
+    window.shell.ribbon.button("cross_source").click()
+    screen = window.shell.cross_source
+
+    left = screen._left_amount.combo.accessibleName()
+    right = screen._right_amount.combo.accessibleName()
+    assert left != right
+    assert t("shell.cross_source.left") in left
+    assert t("shell.cross_source.right") in right
