@@ -95,6 +95,14 @@ MARKS: tuple[tuple[MarkType, str], ...] = (
     (MarkType.CANDLESTICK, "شموع"),
     (MarkType.GANTT, "جانت"),
     (MarkType.SMALL_MULTIPLES, "لوحات متعددة"),
+    (MarkType.TREEMAP, "خريطة شجرية"),
+    (MarkType.SUNBURST, "شمسية هرمية"),
+    (MarkType.SANKEY, "تدفق"),
+    (MarkType.NETWORK, "شبكة علاقات"),
+    (MarkType.MAP, "خريطة إحداثيات"),
+    (MarkType.RADAR, "رادار"),
+    (MarkType.CALENDAR_HEATMAP, "تقويم حراري"),
+    (MarkType.BULLET, "مؤشر مستهدف"),
 )
 
 CHART_COLUMNS = 12
@@ -384,6 +392,75 @@ class ChartEditor(QWidget):
             Channel.COLUMN: FieldRef(field=fields[1], dtype="text"),
         }
 
+    def geo_field(self) -> str:
+        """The first text column whose every value reads as 'latitude,longitude'.
+
+        A map is drawn from real coordinates or not at all: there is no basemap and
+        no guess at a country's position, so a column that does not parse as a pair
+        of degrees is not a geo column.
+        """
+        for name in self._frame.columns:
+            if self._frame[name].dtype.kind in "ifu":
+                continue
+            values = [str(value).replace(" ", "") for value in self._frame[name].tolist()]
+            if not values:
+                continue
+            try:
+                pairs = [value.split(",") for value in values]
+                [float(pair[0]) for pair in pairs]
+                [float(pair[1]) for pair in pairs]
+            except (IndexError, ValueError):
+                continue
+            return str(name)
+        return ""
+
+    def flow_field(self) -> str:
+        """The column that carries an edge as 'source→target', or empty.
+
+        The renderer accepts a flow either as one column holding both ends or as a
+        detail column plus a colour column naming the target. The editor has one
+        category picker, so it takes the first form and refuses the second rather
+        than naming a target column the reader never chose.
+        """
+        from omni.viz.marks_extra import EDGE_SEPARATOR  # noqa: PLC0415 - one constant, read once
+
+        for name in self._frame.columns:
+            if self._frame[name].dtype.kind in "ifu":
+                continue
+            values = [str(value) for value in self._frame[name].tolist()]
+            if values and all(EDGE_SEPARATOR in value for value in values):
+                return str(name)
+        return ""
+    def mark_encoding(self, mark: MarkType) -> dict[Channel, FieldRef]:
+        """The channels a mark reads that the two-field editor does not fill itself.
+
+        Each mark in the extra gallery states what it needs and nothing is guessed:
+        a treemap labels by the chosen category, a sunburst reads its hierarchy
+        path from it, a flow reads 'source→target' from a column that carries one, a
+        map reads a coordinate column, and a calendar heatmap colours by the
+        measure. When the frame cannot supply it the mark gets no channel, and the
+        card says why instead of drawing another shape.
+        """
+        if mark is MarkType.SMALL_MULTIPLES:
+            return self.facet_encoding()
+        category = self.x_field.currentText()
+        measure = self.y_field.currentText()
+        texts = [
+            str(name) for name in self._frame.columns if self._frame[name].dtype.kind not in "ifu"
+        ]
+        if mark in (MarkType.TREEMAP, MarkType.SUNBURST):
+            field = category if category in texts else (texts[0] if texts else "")
+            return {Channel.COLOR: FieldRef(field=field, dtype="text")} if field else {}
+        if mark in (MarkType.SANKEY, MarkType.NETWORK):
+            field = self.flow_field() or (category if category in texts else "")
+            return {Channel.DETAIL: FieldRef(field=field, dtype="text")} if field else {}
+        if mark is MarkType.MAP:
+            field = self.geo_field()
+            return {Channel.GEO: FieldRef(field=field, dtype="text")} if field else {}
+        if mark is MarkType.CALENDAR_HEATMAP:
+            return {Channel.COLOR: FieldRef(field=measure, dtype="money")} if measure else {}
+        return {}
+
     def spec(self) -> Any:
         """The chart spec the editor currently describes."""
         aggregate = self.aggregate.currentData()
@@ -409,7 +486,7 @@ class ChartEditor(QWidget):
                     dtype="money",
                     aggregate=Aggregate(aggregate) if aggregate else None,
                 ),
-                **(self.facet_encoding() if mark is MarkType.SMALL_MULTIPLES else {}),
+                **(self.mark_encoding(mark)),
             },
             x_title=(x_name, x_name),
             y_title=(y_name, y_name),
@@ -767,9 +844,9 @@ class DesignerPanel(QWidget):
             self.status_message = CARD_FAILED_TEXT
             return
         spec = base.model_copy(update={"mark": card.mark})
-        if card.mark is MarkType.SMALL_MULTIPLES:
-            facets = self.editor.facet_encoding()
-            spec = spec.model_copy(update={"encoding": {**spec.encoding, **facets}})
+        extra = self.editor.mark_encoding(card.mark)
+        if extra:
+            spec = spec.model_copy(update={"encoding": {**spec.encoding, **extra}})
         reason = CARD_FAILED_TEXT
         fallback = self._fallback_spec(base)
         for candidate, is_fallback in ((spec, False), (fallback, True)):
