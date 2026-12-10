@@ -1532,11 +1532,15 @@ class Shell(QObject):
             return 0
         label = str(facts["dataset"]) if facts and "dataset" in facts else self.dataset_label
         bar.title.setText(label)
+        # الرقم من نفس المصدر اللي شريط الحالة بيقرا منه، وإلا الشريحة والشريط
+        # بيقولوا رقمين مختلفين لنفس الملف.
         model = self._grid_model()
-        rows = int(facts["rows"]) if facts and "rows" in facts else 0
-        if not rows and model is not None:
-            rows = int(model.rowCount())
-        columns = len(getattr(model, "columns", []) or []) if model is not None else 0
+        window = getattr(self, "window", None)
+        if model is not None and window is not None and hasattr(window, "dataset_counts"):
+            rows, columns = window.dataset_counts()
+        else:
+            rows = int(facts["rows"]) if facts and "rows" in facts else 0
+            columns = len(getattr(model, "columns", []) or []) if model is not None else 0
         for chip in list(bar.chips):
             bar.chip_row.removeWidget(chip)
             chip.deleteLater()

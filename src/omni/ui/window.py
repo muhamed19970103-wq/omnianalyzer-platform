@@ -315,14 +315,29 @@ class MainWindow(QMainWindow):
             self._refresh_range_label()
         return super().eventFilter(watched, event)
 
+    def dataset_counts(self) -> tuple[int, int]:
+        """The rows and columns of the open file, counted once for the whole window.
+
+        عمود الترقيم «#» بيرسمه الجدول عشان القارئ يلاقي مكانه، وهو مش عمود في
+        الملف. الشريحة فوق وشريط الحالة تحت كانوا بيعدّوا بطريقتين، فطلعوا ٥ و٦
+        على نفس الملف. الاتنين بقوا بياخدوا الرقم من هنا.
+        """
+        model = self._model
+        if model is None:
+            return 0, 0
+        names = getattr(model, "columns", None)
+        columns = len(names) if names else int(model.columnCount())
+        return int(model.rowCount()), int(columns)
+
     def status_text(self) -> str:
         """What the status bar says about the dataset."""
         # عدد واحد للصفوف: اللي بعد الفلترة. الكارت في التبويب هو اللي بيقول
         # المدى الظاهر، فالشريط مايكرّرش المدى ويقول الإجمالي بس.
         filtered = " بعد الفلترة" if getattr(self._model, "filters", {}) else ""
+        rows, columns = self.dataset_counts()
         # وقت الجلب مللي ثانية كان بيقعد جنب عدد الصفوف، فالقارئ المحاسب بيقرأ رقم
         # مش بتاعه. التشخيص مكانه السجل، والشريط بيقول اللي القارئ بيسأل عنه بس.
-        return f"{self._model.rowCount():,} صفًا{filtered} • {self._model.columnCount()} عمودًا"
+        return f"{rows:,} صفًا{filtered} • {columns} عمودًا"
 
     def _build_catalog(self, dataset_label: str) -> None:
         """The project and catalog browser."""
