@@ -545,5 +545,12 @@
   "shell.home.columns": "Columns",
   "shell.dashboard.edit_mode": "Edit mode",
   "shell.dashboard.properties": "Properties",
-  "shell.dashboard.no_selection": "Select an element on the dashboard to edit its properties"
+  "shell.dashboard.no_selection": "Select an element on the dashboard to edit its properties",
+  "shell.dashboard.bookmark_name": "View name",
+  "shell.dashboard.bookmark_save": "Save view",
+  "shell.dashboard.bookmark_saved": "Saved the view “{name}”",
+  "shell.dashboard.bookmark_applied": "Restored the view “{name}”",
+  "shell.dashboard.bookmark_deleted": "Deleted the view “{name}»",
+  "shell.dashboard.bookmark_missing": "No saved view called “{name}”",
+  "shell.dashboard.bookmark_needs_name": "Name the view first"
 }

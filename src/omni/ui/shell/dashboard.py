@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -289,6 +290,7 @@ class DashboardScreen(QWidget):
         self._measure = ""
         self._aggregation = "sum"
         self._edit = False
+        self._views: dict[str, dict[str, Any]] = {}
         self._selected: QWidget | None = None
         self.element_frames: list[QFrame] = []
         layout = QVBoxLayout(self)
@@ -336,6 +338,28 @@ class DashboardScreen(QWidget):
         self.edit_switch.setObjectName("dashEditSwitch")
         self.edit_switch.toggled.connect(self._set_edit_mode)
         header.addWidget(self.edit_switch)
+        self.bookmark_name = QLineEdit(self)
+        self.bookmark_name.setObjectName("dashBookmarkName")
+        self.bookmark_name.setPlaceholderText(t("shell.dashboard.bookmark_name"))
+        self.bookmark_name.setMaximumWidth(150)
+        self.bookmark_save = QPushButton(t("shell.dashboard.bookmark_save"), self)
+        self.bookmark_save.setObjectName("dashBookmarkSave")
+        self.bookmark_save.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.bookmark_save.clicked.connect(lambda _checked=False: self._save_named_view())
+        self.bookmark_box = QComboBox(self)
+        self.bookmark_box.setObjectName("dashBookmarkBox")
+        self.bookmark_box.setMinimumWidth(130)
+        self.bookmark_box.addItem("", "")
+        self.bookmark_box.currentIndexChanged.connect(self._on_bookmark_chosen)
+        self.bookmark_status = QLabel("", self)
+        self.bookmark_status.setObjectName("muted")
+        for widget in (
+            self.bookmark_name,
+            self.bookmark_save,
+            self.bookmark_box,
+            self.bookmark_status,
+        ):
+            header.addWidget(widget)
         layout.addLayout(header)
 
         self.cards_row = QHBoxLayout()
@@ -786,6 +810,78 @@ class DashboardScreen(QWidget):
             if field in columns:
                 self._filters[field] = str(value)
         return self.refresh()
+
+    def bookmarks(self) -> list[str]:
+        """The views saved on this screen, in the order they were saved."""
+        return list(self._views)
+
+    def save_bookmark(self, name: str) -> str:
+        """Keep the active filters and the chart settings under a name.
+
+        A view is the two things that make the screen show what the reader sees:
+        the filters narrowing it and the grouping, measure and operation behind
+        the bars. Nothing else is stored, so nothing else can come back stale.
+        """
+        cleaned = " ".join(str(name).split())
+        if not cleaned:
+            raise ValueError("a saved view needs a name")
+        self._views[cleaned] = {
+            "filters": dict(self.active_filters()),
+            "chart": dict(self.chart_state()),
+        }
+        self._rebuild_bookmark_box()
+        self.bookmark_status.setText(t("shell.dashboard.bookmark_saved", name=cleaned))
+        return cleaned
+
+    def apply_bookmark(self, name: str) -> int:
+        """Put a saved view back: its filters and its chart, over the columns that are open.
+
+        A view saved on a table with a column the open table does not have comes
+        back without that part: restore_state drops it rather than emptying the
+        screen.
+        """
+        saved = self._views.get(name)
+        if saved is None:
+            self.bookmark_status.setText(t("shell.dashboard.bookmark_missing", name=name))
+            return 0
+        self._filters.clear()
+        count = self.restore_state(filters=saved["filters"], chart=saved["chart"])
+        self.bookmark_status.setText(t("shell.dashboard.bookmark_applied", name=name))
+        return count
+
+    def delete_bookmark(self, name: str) -> bool:
+        """Forget a saved view, and take it out of the list the reader picks from."""
+        if self._views.pop(name, None) is None:
+            return False
+        self._rebuild_bookmark_box()
+        self.bookmark_status.setText(t("shell.dashboard.bookmark_deleted", name=name))
+        return True
+
+    def _save_named_view(self) -> str | None:
+        """The save button: keep the view under the name in the field, or say why not."""
+        name = self.bookmark_name.text().strip()
+        if not name:
+            self.bookmark_status.setText(t("shell.dashboard.bookmark_needs_name"))
+            return None
+        saved = self.save_bookmark(name)
+        self.bookmark_name.clear()
+        return saved
+
+    def _on_bookmark_chosen(self, index: int) -> int:
+        """Picking a saved view from the list puts it back on the screen."""
+        name = self.bookmark_box.itemText(index)
+        return self.apply_bookmark(name) if name else 0
+
+    def _rebuild_bookmark_box(self) -> None:
+        """One entry per saved view, the newest last, behind an empty first row."""
+        was_blocked = self.bookmark_box.blockSignals(True)
+        try:
+            self.bookmark_box.clear()
+            self.bookmark_box.addItem("", "")
+            for name in self._views:
+                self.bookmark_box.addItem(name, name)
+        finally:
+            self.bookmark_box.blockSignals(was_blocked)
 
     def filter_by(self, field: str, value: str) -> int:
         """Narrow the dashboard to one value and redraw everything."""

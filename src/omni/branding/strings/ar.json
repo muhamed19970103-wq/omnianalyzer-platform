@@ -545,5 +545,12 @@
   "shell.home.columns": "أعمدة",
   "shell.dashboard.edit_mode": "وضع التحرير",
   "shell.dashboard.properties": "الخصائص",
-  "shell.dashboard.no_selection": "اختَر عنصرًا من اللوحة عشان تعدّل خصائصه"
+  "shell.dashboard.no_selection": "اختَر عنصرًا من اللوحة عشان تعدّل خصائصه",
+  "shell.dashboard.bookmark_name": "اسم العرض",
+  "shell.dashboard.bookmark_save": "حفظ العرض",
+  "shell.dashboard.bookmark_saved": "تم حفظ العرض «{name}»",
+  "shell.dashboard.bookmark_applied": "رجع العرض «{name}»",
+  "shell.dashboard.bookmark_deleted": "اتشال العرض «{name}»",
+  "shell.dashboard.bookmark_missing": "مفيش عرض بالاسم «{name}»",
+  "shell.dashboard.bookmark_needs_name": "اكتب اسم للعرض الأول"
 }
