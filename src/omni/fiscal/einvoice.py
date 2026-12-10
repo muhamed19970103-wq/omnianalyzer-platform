@@ -18,10 +18,28 @@ from omni.fiscal.money import ZERO, as_decimal
 from omni.fiscal.settings import MoneySettings
 from omni.rules.checksums import egypt_trn_check
 
-__all__ = ["InvoiceIssue", "InvoiceReport", "validate_invoice"]
+__all__ = [
+    "SCHEMA_NOTE_AR",
+    "SCHEMA_VERIFIED",
+    "InvoiceIssue",
+    "InvoiceReport",
+    "validate_invoice",
+]
 
 REQUIRED = ("invoice_number", "issue_date", "seller_trn", "buyer_trn", "lines")
 ONE = Decimal("1")
+
+# The official e-invoice schema is served by the ETA from an authenticated
+# endpoint (`GET /api/v1.0/documenttypes/{id}/versions/{vid}`), not as a file we
+# can store and check against. Until it is obtained through that authority, this
+# validator proves the required fields and the invoice's own arithmetic, and the
+# flag stays false so no reader mistakes a clean report for schema conformance.
+SCHEMA_VERIFIED = False
+SCHEMA_NOTE_AR = (
+    "لم يُتحقق: مخطط الفاتورة الإلكترونية الرسمي لم يُنزَّل بعد، فالفحص هنا على الحقول "
+    "والحساب فقط وليس مطابقة للمخطط. المخطط يُقبل من مصلحة الضرائب المصرية وحدها "
+    "(https://sdk.invoicing.eta.gov.eg/)."
+)
 
 
 @dataclass(frozen=True)
@@ -49,6 +67,8 @@ class InvoiceReport:
     declared_total: Decimal | None
     trn_note_ar: str
     vat_by_rate: Mapping[str, Decimal] | None = None
+    schema_verified: bool = SCHEMA_VERIFIED
+    schema_note_ar: str = SCHEMA_NOTE_AR
 
     @property
     def is_valid(self) -> bool:
@@ -67,6 +87,8 @@ class InvoiceReport:
             "total": str(self.total),
             "declared_total": str(self.declared_total) if self.declared_total is not None else None,
             "trn_note_ar": self.trn_note_ar,
+            "schema_verified": self.schema_verified,
+            "schema_note_ar": self.schema_note_ar,
             "vat_by_rate": {
                 rate: str(value) for rate, value in sorted((self.vat_by_rate or {}).items())
             },
@@ -195,4 +217,6 @@ def validate_many(
         "invoices": [report.to_dict() for report in reports],
         "count": len(reports),
         "invalid": sum(1 for report in reports if not report.is_valid),
+        "schema_verified": SCHEMA_VERIFIED,
+        "schema_note_ar": SCHEMA_NOTE_AR,
     }

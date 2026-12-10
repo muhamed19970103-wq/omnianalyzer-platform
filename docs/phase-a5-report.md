@@ -32,8 +32,8 @@
 | A5-02 | «Until then: create the structure rules/jurisdictions/<code>/ and an empty SOURCES.md, and write no rule from memory.» | **منفَّذ** | `rules/jurisdictions/README.md` (عقد الهيكل) + `rules/jurisdictions/EG/SOURCES.md` (سجل المصادر) + `tests/test_jurisdictions_structure.py` (5 اختبارات تحرس الهيكل: رمز ISO بحرفين كبيرين، `SOURCES.md` غير فاضي، EG هي الولاية، ومجلد بلا سجل أو بحروف صغيرة يُرفض). ولا قاعدة جديدة كُتبت من الذاكرة في هذه النسخة |
 | A5-03 | «Every rule carries an official source reference, effective and expiry dates, a version, and a reviewed_by field (null by default).» | **منفَّذ** | `Rule.source_refs` (`min_length=1`)، `EffectiveWindow`، `version: SemVer`، و`reviewed_by: str \| None = None` في `src/omni/rules/models.py:286`. والربط بالسجل بقى مختبَرًا: `tests/test_rules_sources_registry.py` (6 اختبارات، §7) + تصحيحين في `rules/jurisdictions/EG/SOURCES.md` |
 | A5-04 | «The engine marks any result derived from an unreviewed rule as "not approved" visibly in the UI and in reports.» | **مغطّى في باتش تاني (P21-38، وكيل الضرائب)** | الشجرة اللي عندي (`5e92912b`) ما فيهاش الباتش ده؛ ما اتعملش منه حاجة هنا عشان مايحصلش تعارض |
-| A5-05 | «E-invoice schemas come from the official authority only.» | **مصدر رسمي محدد، والمخطط لم يُنزَّل** | موقع مطوّري المصلحة <https://sdk.invoicing.eta.gov.eg/>؛ تعريف البنية يُسترجع من `GET /api/v1.0/documenttypes/{id}/versions/{vid}` (JSON/XML schema بترميز base64) بـ**استدعاء موثّق**، لا كملف ثابت. آخر تحديث معلن: 2022-12-08 |
-| A5-06 | «If they are unavailable, say so and do not build the validator on guesses.» | **منفَّذ كنص صريح** | `rules/jurisdictions/EG/SOURCES.md` §2: البند مكتوب **«لم يُتحقق»** مع ما جُرِّب. لا مدقق جديد بُني على تخمين |
+| A5-05 | «E-invoice schemas come from the official authority only.» | **منفَّذ** | المصدر الوحيد المسجَّل: موقع مطوّري المصلحة <https://sdk.invoicing.eta.gov.eg/>، والبنية تُسترجع من `GET /api/v1.0/documenttypes/{id}/versions/{vid}` (base64) بـ**استدعاء موثّق**، لا كملف ثابت. ومخرج المدقق نفسه بقى يسمّي الجهة: `SCHEMA_NOTE_AR` في `src/omni/fiscal/einvoice.py` (§8) |
+| A5-06 | «If they are unavailable, say so and do not build the validator on guesses.» | **منفَّذ في الكود** | كل `InvoiceReport` وكل مخرج `validate_many` بقى فيه `schema_verified: false` + `schema_note_ar` بيقول **«لم يُتحقق»** ويسمّي المصلحة؛ ومفيش أي استيراد شبكة في الوحدة (اختبار AST). والسجل `rules/jurisdictions/EG/SOURCES.md` §2 بيكرر البند مع اللي جُرِّب (§8) |
 
 ## 3. ما أُنشئ في هذه النسخة
 
@@ -169,3 +169,39 @@ expiry dates, a version, and a reviewed_by field (null by default).»
 **`A5-04` مش هنا:** اتعمل في باتش `P21-38` لوكيل الضرائب على نفس النسخة (`ApprovalState`،
 `RuleOutcome.approval/approval_flag`، `PackEvaluation.unreviewed_rules`، و`approval_flag`
 في ترويسة التقارير). الشجرة اللي عندي ما فيهاش الباتش ده، وما عملتش منه حاجة.
+
+## 8. `A5-05` / `A5-06` — سطر «لم يُتحقق» في مخرج الفاتورة الإلكترونية
+
+**الاقتباس الحرفي (ADDENDUM A، سطر 36):** «E-invoice schemas come from the official
+authority only. If they are unavailable, say so and do not build the validator on guesses.»
+
+**الوضع قبل:** `omni.fiscal.einvoice.validate_invoice` يفحص الحقول المطلوبة والحساب
+والرقم الضريبي (شكلًا فقط)، ومخرجه ما كانش بيقول ولا كلمة عن إن المخطط الرسمي مش موجود.
+فاتورة نظيفة كانت بتطلع `is_valid: true` من غير أي إشارة لحدود الفحص.
+
+**التغيير (إضافي، ولا مفتاح قديم اتشال):**
+
+| الملف | التغيير |
+| --- | --- |
+| `src/omni/fiscal/einvoice.py` | `SCHEMA_VERIFIED = False` و`SCHEMA_NOTE_AR` (نص عربي فيه «لم يُتحقق» + رابط المصلحة)؛ `InvoiceReport` اكتسب `schema_verified` و`schema_note_ar`، و`to_dict()` بقى يطلعهم؛ و`validate_many` بقى يطلعهم مرة واحدة على مستوى الدفعة |
+| `tests/test_fiscal_einvoice_schema_status.py` (جديد) | 5 اختبارات |
+
+**الاختبارات الخمسة:** فاتورة نظيفة `is_valid` و`schema_verified is False` في نفس الوقت
+(الادّعاءان مختلفان)؛ `to_dict()` فيه العلم والنص؛ النص بيسمّي `sdk.invoicing.eta.gov.eg`؛
+الدفعة بتطلع العلم والنص مرة واحدة وكل فاتورة جواها كذلك؛ والوحدة مابتستوردش
+`requests/httpx/urllib/socket/aiohttp` (فحص AST على الملف نفسه).
+
+**أحمر قبل / أخضر بعد:**
+
+| القياس | النتيجة |
+| --- | --- |
+| قبل | `pytest tests/test_fiscal_einvoice_schema_status.py` = **1 collection error** (`ImportError: cannot import name 'SCHEMA_NOTE_AR'`) |
+| بعد | **5 passed** |
+| مع الوحدات المجاورة | `test_fiscal_units` + `test_fiscal_packs` + `test_validation_arithmetic` + `test_architecture` = **461 passed** |
+
+**الجودة:** `ruff check` + `ruff format --check` + `mypy --strict` على الملفين = نضيف.
+
+**لم يُختبر:** مطابقة لمخطط حقيقي (مفيش مخطط). الأمر اللي يجيب المخطط (بعد اعتماد من
+المصلحة): `GET https://sdk.invoicing.eta.gov.eg/api/v1.0/documenttypes/{id}/versions/{vid}`
+بـ`Authorization` — ولو نزل، `SCHEMA_VERIFIED` بيتحول لـ`True` والنص بيتشال في نفس الكوميت
+اللي بيضيف المدقق الحقيقي.
