@@ -68,3 +68,13 @@ python corpus/generate.py --check # يعيد التوليد ويقارن الب�
   `__label__ | SYNTHETIC — corpus/generate.py seed=… index=…`. يعني لو الملف اتنسخ
   لوحده في أي مكان، لسه باين إنه synthetic.
 - صفاته في المانيفست: `type: synthetic`، و`seed`، و`labels` فيها `seeded`.
+
+## القياس: precision/recall للـsynthetic والـreal **منفصلين**
+
+`corpus/metrics.py` بيعمل تقرير **قسم لكل نوع**، ومفيش فيه دالة بتطلّع رقم واحد:
+
+- `report(records)` → `{"synthetic": {split: {...}}, "real": {split: {...}}}`.
+- أي سجل نوعه مش `synthetic` ولا `real` → **يرفض** بدل ما يحسبه في قسم تاني.
+- `merged()` موجودة عشان **ترفض**: أي محاولة لدمج النوعين في رقم واحد بترمي خطأ.
+- precision مش معرّفة (مفيش ولا حالة موجبة) بترجع `None`، مش `0.0`، عشان ما تتقريش
+  كأنها «صفر دقة».
