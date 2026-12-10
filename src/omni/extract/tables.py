@@ -319,6 +319,7 @@ def looks_like_unruled_table(measured: dict[str, float]) -> bool:
         return True
     return measured["columns"] == 2 and measured["value_words"] <= VALUE_COLUMN_WORDS_MAX
 
+
 def _retry_is_complete(table: Any, measured: dict[str, float]) -> bool:
     """Whether the text strategy returned the page's grid rather than a slice of it.
 
@@ -340,7 +341,6 @@ def _retry_is_complete(table: Any, measured: dict[str, float]) -> bool:
     if columns < max(2, (measured["columns"] + 1) // 2):
         return False
     return len(rows) >= (measured["multi_column_lines"] + 1) // 2
-
 
 
 def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
