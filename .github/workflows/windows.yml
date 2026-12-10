@@ -624,7 +624,7 @@ jobs:
           $failed = 0
           foreach ($file in $files) {
             if (-not (Test-Path $file)) {
-              Write-Host "ui file $file: not in this tree"
+              Write-Host "ui file ${file}: not in this tree"
               $rows += ("{0} | absent" -f $file)
               continue
             }
