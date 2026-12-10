@@ -118,6 +118,12 @@
       "kind": "audit",
       "module": "src/omni/assurance/depreciation.py",
       "signoff": "docs/signoff/audit-depreciation.md"
+    },
+    {
+      "id": "audit-accruals",
+      "kind": "audit",
+      "module": "src/omni/assurance/accruals.py",
+      "signoff": "docs/signoff/audit-accruals.md"
     }
   ],
   "not_packs": [

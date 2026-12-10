@@ -18,7 +18,7 @@ the period end on that basis.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 
@@ -46,6 +46,30 @@ def _money(value: Any, *, field: str) -> Decimal:
 
 def _round(value: Decimal) -> Decimal:
     return value.quantize(PIECE, rounding=ROUND_HALF_UP)
+
+
+#: What the register's headers may say, English and Arabic, for each field we need.
+COLUMN_ALIASES: Final[dict[str, tuple[str, ...]]] = {
+    "asset_id": ("asset_id", "asset", "id", "code", "كود الأصل", "الأصل", "كود"),
+    "cost": ("cost", "historical_cost", "التكلفة", "تكلفة", "القيمة الدفترية"),
+    "useful_life_months": (
+        "useful_life_months",
+        "life_months",
+        "life",
+        "العمر بالأشهر",
+        "العمر",
+        "عدد أشهر العمر",
+    ),
+    "acquired_on": ("acquired_on", "acquired", "purchase_date", "تاريخ الشراء", "تاريخ الاقتناء"),
+    "salvage": ("salvage", "residual", "القيمة التخريدية", "قيمة تخريدية"),
+    "method": ("method", "الطريقة", "طريقة الإهلاك"),
+    "rate": ("rate", "annual_rate", "المعدل", "نسبة الإهلاك"),
+    "accumulated": ("accumulated", "accumulated_depreciation", "مجمع الإهلاك"),
+    "booked_charge": ("booked_charge", "charge", "depreciation", "إهلاك الشهر", "إهلاك الفترة"),
+}
+
+#: The fields a register cannot be read without.
+REQUIRED_FIELDS: Final[tuple[str, ...]] = ("asset_id", "cost", "useful_life_months", "acquired_on")
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +138,106 @@ class DepreciationReport:
         }
 
 
+def _as_date(value: Any, *, field: str, asset_id: str) -> date:
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, datetime):
+        return value.date()
+    try:
+        return date.fromisoformat(str(value).strip()[:10])
+    except ValueError as error:
+        raise OmniError(
+            f"{field} is not a date: {value!r}",
+            code="OMNI-ASS-007",
+            context={"asset_id": asset_id, "field": field, "value": str(value)},
+        ) from error
+
+
+def _optional(row: dict[str, Any], name: str) -> Any:
+    value = row.get(name)
+    return None if value is None or value == "" else value
+
+
+def register_from_table(table: Any) -> list[Asset]:
+    """Read a fixed-asset register from an ingested spreadsheet table.
+
+    Header names are matched in English and Arabic. A register missing one of the four fields
+    the check cannot work without is refused with the headers that were found, rather than read
+    as if the missing column were zero.
+    """
+    names = {str(name).strip().lower(): str(name) for name in table.column_names}
+
+    def column(field: str) -> str | None:
+        for alias in COLUMN_ALIASES[field]:
+            if alias.lower() in names:
+                return names[alias.lower()]
+        return None
+
+    resolved = {field: column(field) for field in COLUMN_ALIASES}
+    missing = [field for field in REQUIRED_FIELDS if resolved[field] is None]
+    if missing:
+        raise OmniError(
+            "the register is missing required columns: " + ", ".join(missing),
+            code="OMNI-ASS-006",
+            context={"missing": missing, "headers": list(names.values())},
+        )
+
+    def column_values(field: str) -> list[Any] | None:
+        name = resolved[field]
+        return None if name is None else list(table[name].to_pylist())
+
+    required: dict[str, list[Any]] = {}
+    for field in REQUIRED_FIELDS:
+        values = column_values(field)
+        assert values is not None  # checked above: the field resolved to a column  # noqa: S101
+        required[field] = values
+    optional = {
+        field: column_values(field) for field in COLUMN_ALIASES if field not in REQUIRED_FIELDS
+    }
+
+    def cell(field: str, index: int) -> Any:
+        values = optional[field]
+        return None if values is None else values[index]
+
+    assets: list[Asset] = []
+    for index in range(table.num_rows):
+        asset_id = str(required["asset_id"][index])
+        cost = _money(required["cost"][index], field="cost")
+        life = int(required["useful_life_months"][index])
+        acquired = _as_date(required["acquired_on"][index], field="acquired_on", asset_id=asset_id)
+        salvage_value = cell("salvage", index)
+        method_value = cell("method", index)
+        rate_value = cell("rate", index)
+        accumulated_value = cell("accumulated", index)
+        booked_value = cell("booked_charge", index)
+        assets.append(
+            Asset(
+                asset_id=asset_id,
+                cost=cost,
+                useful_life_months=life,
+                acquired_on=acquired,
+                salvage=(
+                    Decimal("0")
+                    if salvage_value is None
+                    else _money(salvage_value, field="salvage")
+                ),
+                method=STRAIGHT_LINE if method_value is None else str(method_value),
+                rate=None if rate_value is None else _money(rate_value, field="rate"),
+                accumulated=(
+                    Decimal("0")
+                    if accumulated_value is None
+                    else _money(accumulated_value, field="accumulated")
+                ),
+                booked_charge=(
+                    Decimal("0")
+                    if booked_value is None
+                    else _money(booked_value, field="booked_charge")
+                ),
+            )
+        )
+    return assets
+
+
 def months_elapsed(asset: Asset, period_end: date) -> int:
     """Whole months from the acquisition month to the period end, acquisition month zero."""
     months = (period_end.year - asset.acquired_on.year) * 12 + (
@@ -150,6 +274,40 @@ def schedule(asset: Asset) -> tuple[Decimal, ...]:
     monthly = _round(base / asset.useful_life_months)
     periods = [monthly] * (asset.useful_life_months - 1)
     periods.append(_round(base - monthly * (asset.useful_life_months - 1)))
+    return tuple(periods)
+
+
+def declining_schedule(asset: Asset) -> tuple[Decimal, ...]:
+    """The full declining-balance schedule, stopping when only the salvage value is left.
+
+    The charge is the rate applied to the carrying amount, and the last period takes the rest
+    so the schedule adds up to ``cost - salvage`` exactly.
+    """
+    if asset.rate is None:
+        raise OmniError(
+            "a declining-balance asset needs a monthly rate",
+            code="OMNI-ASS-003",
+            context={"asset_id": asset.asset_id},
+        )
+    if asset.rate <= 0 or asset.rate >= 1:
+        raise OmniError(
+            "a declining-balance rate must be between 0 and 1",
+            code="OMNI-ASS-005",
+            context={"asset_id": asset.asset_id, "rate": str(asset.rate)},
+        )
+    base = asset.cost - asset.salvage
+    if base <= 0:
+        return tuple(Decimal("0.00") for _ in range(asset.useful_life_months))
+    periods: list[Decimal] = []
+    carrying = asset.cost
+    for _ in range(asset.useful_life_months):
+        charge = min(_round(carrying * asset.rate), _round(carrying - asset.salvage))
+        if charge <= 0:
+            break
+        periods.append(charge)
+        carrying -= charge
+    if periods and sum(periods, Decimal("0")) < base:
+        periods[-1] = _round(periods[-1] + (base - sum(periods, Decimal("0"))))
     return tuple(periods)
 
 

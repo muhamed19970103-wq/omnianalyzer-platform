@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +18,7 @@ from omni.assurance.depreciation import (
     DECLINING_BALANCE,
     Asset,
     check_depreciation,
+    declining_schedule,
     expected_charge,
     months_elapsed,
     schedule,
@@ -252,3 +254,118 @@ def test_the_report_serialises_without_losing_the_piastres() -> None:
 
     assert payload["findings"][0]["difference"] == "-5.00"
     assert payload["total_difference"] == "5.00"
+
+
+def _register_xlsx(folder: Path, headers: list[str], rows: list[list[object]]) -> Path:
+    """Write a real .xlsx register, the way the accountant keeps it."""
+    import openpyxl  # noqa: PLC0415 - only this test needs to write a workbook
+
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet.append(headers)
+    for row in rows:
+        sheet.append(row)
+    path = folder / "register.xlsx"
+    workbook.save(path)
+    return path
+
+
+def test_a_real_xlsx_register_is_read_and_checked(tmp_path: Path) -> None:
+    from omni.assurance.depreciation import register_from_table  # noqa: PLC0415
+    from omni.ingest import ingest  # noqa: PLC0415
+
+    path = _register_xlsx(
+        tmp_path,
+        ["asset_id", "cost", "useful_life_months", "acquired_on", "accumulated", "booked_charge"],
+        [
+            ["A-1", 1200, 24, "2026-01-01", 500, 50],
+            ["A-2", 2400, 24, "2026-01-01", 500, 45],
+            ["A-3", 600, 12, "2026-01-01", 0, 0],
+        ],
+    )
+    result = ingest(path)
+    [table] = result.tables
+
+    assets = register_from_table(table.table)
+    report = check_depreciation(assets, period_end=PERIOD_END)
+
+    assert [asset.asset_id for asset in assets] == ["A-1", "A-2", "A-3"]
+    assert assets[0].acquired_on == date(2026, 1, 1)
+    rules = {finding.asset_id: finding.rule_id for finding in report.findings}
+    assert "A-1" not in rules  # booked 50 against an expected 50: nothing to report
+    assert rules["A-2"] == "DEPRECIATION_SCHEDULE_MISMATCH"
+    assert rules["A-3"] == "DEPRECIATION_MISSING_CHARGE"
+    assert report.total_difference == Decimal("55.00")  # 5.00 on A-2 plus 50.00 missing on A-3
+
+
+def test_an_arabic_header_register_is_read_too(tmp_path: Path) -> None:
+    from omni.assurance.depreciation import register_from_table  # noqa: PLC0415
+    from omni.ingest import ingest  # noqa: PLC0415
+
+    path = _register_xlsx(
+        tmp_path,
+        ["كود الأصل", "التكلفة", "العمر بالأشهر", "تاريخ الشراء", "إهلاك الشهر"],
+        [["A-9", 1200, 24, "2026-01-01", 45]],
+    )
+
+    assets = register_from_table(ingest(path).tables[0].table)
+
+    assert [asset.asset_id for asset in assets] == ["A-9"]
+    assert assets[0].booked_charge == Decimal("45")
+
+
+def test_a_register_missing_a_required_column_is_refused_with_the_headers_found(
+    tmp_path: Path,
+) -> None:
+    from omni.assurance.depreciation import register_from_table  # noqa: PLC0415
+    from omni.ingest import ingest  # noqa: PLC0415
+
+    path = _register_xlsx(tmp_path, ["asset_id", "cost"], [["A-1", 1200]])
+
+    with pytest.raises(OmniError) as raised:
+        register_from_table(ingest(path).tables[0].table)
+
+    assert raised.value.code == "OMNI-ASS-006"
+    assert set(raised.value.context["missing"]) == {"useful_life_months", "acquired_on"}
+
+
+def test_a_declining_balance_schedule_adds_up_to_the_depreciable_amount() -> None:
+    line = asset(
+        cost=Decimal("1000"),
+        useful_life_months=60,
+        acquired_on=date(2026, 1, 1),
+        method=DECLINING_BALANCE,
+        rate=Decimal("0.10"),
+    )
+
+    periods = declining_schedule(line)
+
+    assert sum(periods, Decimal("0")) == Decimal("1000.00")
+    assert periods[0] == Decimal("100.00")
+    assert periods[1] == Decimal("90.00")
+    assert len(periods) <= 60
+
+
+def test_a_declining_balance_schedule_stops_at_the_salvage_value() -> None:
+    line = asset(
+        cost=Decimal("1000"),
+        salvage=Decimal("900"),
+        useful_life_months=60,
+        acquired_on=date(2026, 1, 1),
+        method=DECLINING_BALANCE,
+        rate=Decimal("0.10"),
+    )
+
+    periods = declining_schedule(line)
+
+    assert sum(periods, Decimal("0")) == Decimal("100.00")
+    assert max(periods) <= Decimal("100.00")
+
+
+def test_a_declining_rate_outside_zero_and_one_is_refused() -> None:
+    line = asset(method=DECLINING_BALANCE, rate=Decimal("1.5"))
+
+    with pytest.raises(OmniError) as raised:
+        declining_schedule(line)
+
+    assert raised.value.code == "OMNI-ASS-005"

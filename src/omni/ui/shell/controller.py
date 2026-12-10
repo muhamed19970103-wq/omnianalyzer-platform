@@ -58,6 +58,7 @@ from omni.ui.shell.home import PREVIEW_ROWS as HOME_PREVIEW_ROWS
 from omni.ui.shell.home import HomeScreen
 from omni.ui.shell.import_screen import ImportScreen
 from omni.ui.shell.jobs_center import JobCenter
+from omni.ui.shell.month_end_screen import MonthEndScreen
 from omni.ui.shell.notifications import NotificationCenter
 from omni.ui.shell.palette import CommandPalette
 from omni.ui.shell.review_screen import ReviewScreen
@@ -206,6 +207,9 @@ class Shell(QObject):
         # «الخبراء المعتمدون»: قائمة الخبراء اللي بتتطبع على تسجيل الحزمة،
         # بتتقرا وتتعدّل من هنا مش من ملف على القرص.
         self.reviewers = ReviewersScreen(theme_name=self.theme_name, parent=self.window)
+        # «الإهلاك» كان دالة في المكتبة ومش موصولة بأي شاشة: سجل الأصول بيتقرأ
+        # من الملف، والفروق بتتعرض للمحاسب بدل ما يعيد الحساب بإيده.
+        self.month_end = MonthEndScreen(self.theme_name, self.window)
         # بطاقات الأرقام فوق بتعدّ نتائج الضمان، فلازم تتحدّث بعد كل فحص.
         self.assurance.scan_finished.connect(lambda _count: self.update_kpis())
         # The dock's list and the screen show one queue: a decision on the screen
@@ -220,6 +224,7 @@ class Shell(QObject):
             tabs.addTab(self.assurance, t("shell.assurance.title"))
             tabs.addTab(self.cross_source, t("shell.cross_source.title"))
             tabs.addTab(self.reviewers, t("shell.reviewers.title"))
+            tabs.addTab(self.month_end, t("shell.month_end.title"))
             # «اللوحات» opens the dashboard that reads the open table. The
             # design mock's own screen (views.dashboards.DashboardsScreen) is
             # not in this strip: it carried four figures written into the code,
