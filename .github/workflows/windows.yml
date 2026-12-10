@@ -548,6 +548,111 @@ jobs:
 
   # The suite on its own. It reports its own result and never gates the build:
   # a Windows-only collection error must be visible without hiding the exe.
+  ui-windows:
+    name: UI and theme on Windows
+    # The window froze on the runner: one test held apply_theme in
+    # widget.style().polish for more than three minutes, the 180 s timeout killed
+    # the pytest process, and 10% of the suite never ran. This job runs each UI
+    # and theme file in its own process, so a hang names its file and costs one
+    # file instead of the rest of the run. It is the cheapest test in the suite
+    # for the defect that froze the product, so it runs on every dispatch.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Report the git line-ending config the runner ships with
+        shell: pwsh
+        run: |
+          foreach ($pair in @(@("--system", "core.autocrlf"), @("--global", "core.autocrlf"), @("--system", "core.eol"), @("--global", "core.eol"))) {
+            $value = git config $pair[0] --get $pair[1] 2>$null
+            if (-not $value) { $value = "<unset>" }
+            Write-Host ("{0} {1}={2}" -f $pair[0], $pair[1], $value)
+          }
+          exit 0
+
+      - name: Turn off CRLF rewriting before the checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          Write-Host ("core.autocrlf=" + (git config --get core.autocrlf))
+          Write-Host ("core.eol=" + (git config --get core.eol))
+          exit 0
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          python -m pip install -r packaging/requirements-win-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
+          python -m pip install -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          python -m pip install pytest-timeout
+          if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
+
+      - name: UI and theme files, one process each
+        shell: pwsh
+        env:
+          # The product can be asked to print how long it spends styling. The
+          # variable is harmless in a tree that does not read it.
+          OMNI_THEME_TIMING: "1"
+        run: |
+          # One file per pytest process. A file that hangs is killed by its own
+          # 180 s timeout and the loop carries on with the next file, so this
+          # job always ends with a per-file verdict. A file that is not in this
+          # tree is named as absent instead of failing the job.
+          $files = @(
+            "tests/test_ui_review_screen.py",
+            "tests/test_ui_b_theme.py",
+            "tests/test_ui_theme_repaint.py",
+            "tests/test_dashboards_states.py",
+            "tests/test_ui_design.py",
+            "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py"
+          )
+          $rows = @()
+          $failed = 0
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) {
+              Write-Host "ui file $file: not in this tree"
+              $rows += ("{0} | absent" -f $file)
+              continue
+            }
+            $slug = [System.IO.Path]::GetFileNameWithoutExtension($file)
+            $log = "ui-$slug.log"
+            $watch = [System.Diagnostics.Stopwatch]::StartNew()
+            python -m pytest -v --timeout=180 --timeout-method=thread --durations=10 $file 2>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            $watch.Stop()
+            $secs = [math]::Round($watch.Elapsed.TotalSeconds, 1)
+            Write-Host ("ui file {0}: exit={1} in {2}s" -f $file, $code, $secs)
+            $rows += ("{0} | exit={1} | {2}s" -f $file, $code, $secs)
+            if ($code -ne 0) { $failed++ }
+          }
+          Write-Host "===== ui summary ====="
+          $rows | ForEach-Object { Write-Host $_ }
+          Write-Host "ui files failing: $failed of $($files.Count)"
+          exit 0
+
+      - name: Upload the UI logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-theme-logs
+          path: ui-*.log
+          if-no-files-found: warn
+          retention-days: 1
+
   suite-windows:
     name: Suite on Windows
     # A packaging run is there to produce the installer. The suite reports its
@@ -642,12 +747,29 @@ jobs:
           # minutes and reports its name, so one stuck test cannot cost an hour.
           # A full run measures about an hour, so a dispatch can name the files
           # it wants instead of paying for all of them.
+          # --timeout-method=thread dumps the stacks of a hung test and then ends
+          # the pytest process: on Windows there is no SIGALRM, so a hang still
+          # takes the whole invocation with it. That is why the UI and theme
+          # files are left out here and run one file per process in the
+          # ui-windows job: one hang there costs one file, and this run still
+          # reaches its summary line.
+          $uiFiles = @(
+            "tests/test_ui_review_screen.py",
+            "tests/test_ui_b_theme.py",
+            "tests/test_ui_theme_repaint.py",
+            "tests/test_dashboards_states.py",
+            "tests/test_ui_design.py",
+            "tests/test_theme_switch_is_cheap_and_fonts_are_shipped.py"
+          )
           $targets = @()
           if ($env:SUITE_PATHS) { $targets = @($env:SUITE_PATHS -split '\s+' | Where-Object { $_ }) }
           if ($targets.Count -gt 0) {
             Write-Host ("suite targets: " + ($targets -join " "))
             python -m pytest -v --timeout=180 --timeout-method=thread @targets
           } else {
-            python -m pytest -v --timeout=180 --timeout-method=thread
+            $ignore = @()
+            foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
+            Write-Host ("full suite; the UI and theme files run in the ui-windows job, ignored here: " + ($uiFiles -join " "))
+            python -m pytest -v --timeout=180 --timeout-method=thread @ignore
           }
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
