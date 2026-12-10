@@ -8,6 +8,7 @@ as the rightmost one. Numbers stay left-to-right inside their cell.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
@@ -50,6 +51,8 @@ HEADING_SIZE = Pt(design.points("md"))
 TITLE_SIZE = Pt(design.points("title"))
 #: The sources line under the appendix: the design's smallest type, on paper.
 NOTE_SIZE = Pt(design.points("xs"))
+#: عنوان ملحق المصادر. الفهرس بيدوّر عليه زي أي عنوان قسم، فمكتوب في مكان واحد.
+APPENDIX_HEADING = {"ar": "ملحق المصادر", "en": "Sources"}
 
 
 def _set_bidi(paragraph: Paragraph) -> None:
@@ -203,30 +206,41 @@ def _header_and_footer(document: DocxDocument, report: Report, lang: str) -> Non
     run.font.name = ARABIC_FONT
     run.font.size = NOTE_SIZE
     _set_rtl(run)
-    foot = section.footer.paragraphs[0]
-    foot.text = ""
-    # The footer belongs to the page, so it starts where the page starts: on the
-    # right. The date and the page number stay left-to-right runs inside the
-    # right-to-left line, so their hyphens and digits keep their order.
-    _set_bidi(foot)
-    foot.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    # التاريخ على ناحية ورقم الصفحة على الناحية التانية، في فقرتين: فقرة RTL
+    # بمحاذاة شمال بتقع على يمين الصفحة في LibreOffice، وفقرة LTR بمحاذاة شمال
+    # بتقع على شمالها. سطر واحد بجدول أو بمسافة جدولة كان بيلزق الاتنين.
+    foot = section.footer
+    for leftover in list(foot.paragraphs)[1:]:
+        foot._element.remove(leftover._p)
+    date_line = foot.paragraphs[0]
+    date_line.text = ""
+    _set_bidi(date_line)
+    date_line.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    date_line.paragraph_format.space_after = Pt(0)
     if report.stamp:
-        stamp = foot.add_run(f"\u2066{report.stamp}\u2069 · ")
+        stamp = date_line.add_run(f"\u2066{report.stamp}\u2069")
         stamp.font.name = "Consolas"
         stamp.font.size = NOTE_SIZE
         _set_rtl(stamp, arabic=False)
-    label = foot.add_run("صفحة " if lang == "ar" else "Page ")
+    number_line = foot.add_paragraph()
+    # فقرة RTL: من غيرها الكلمتين بيتطبعوا مقلوبين («من ٢ صفحة ٥») لأن الخليط
+    # بتاع عربي ورقم بيتظبط باتجاه الفقرة مش باتجاه الران.
+    _set_bidi(number_line)
+    # وفي فقرة RTL، «left» معناها بداية السطر يعني يمين الصفحة، و«right» هي
+    # الناحية الشمال اللي رقم الصفحة بيتكتب فيها.
+    number_line.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    number_line.paragraph_format.space_before = Pt(0)
+    number_line.paragraph_format.space_after = Pt(0)
+    label = number_line.add_run("صفحة " if lang == "ar" else "Page ")
     label.font.name = ARABIC_FONT
     label.font.size = NOTE_SIZE
     _set_rtl(label, arabic=(lang == "ar"))
-    # Each number sits in a left-to-right isolate: without it the bidi pass
-    # treats the digits as neutral and moves them around the Arabic words.
-    _isolated_field(foot, "PAGE")
-    between = foot.add_run(" من " if lang == "ar" else " of ")
+    _isolated_field(number_line, "PAGE")
+    between = number_line.add_run(" من " if lang == "ar" else " of ")
     between.font.name = ARABIC_FONT
     between.font.size = NOTE_SIZE
     _set_rtl(between, arabic=(lang == "ar"))
-    _isolated_field(foot, "NUMPAGES")
+    _isolated_field(number_line, "NUMPAGES")
 
 
 def _paragraph(
@@ -270,6 +284,8 @@ MAX_SOURCE_WIDTH = 120.0
 KEY_AND_ONE = 2
 #: المسافة اللي فوق العنوان، واللي بتفرّقه عن فقرة عادية.
 HEADING_GAP = 10.0
+#: اللي الترويسة والتذييل بياخدوه من الطول، زيادة على الهوامش.
+HEADER_ALLOWANCE = 24.0
 
 
 def _ref_title(ref: object) -> str:
@@ -292,6 +308,90 @@ def _text_points(text: str, size: Pt) -> float:
         else:
             total += 0.63
     return total * size.pt
+
+
+#: سطر النص العربي أطول من حجم الخط: ١.٤٢× الحجم بيغطي Noto Naskh.
+LINE_FACTOR = 1.42
+#: حشوة الصف فوق وتحت النص.
+CELL_MARGIN = 5.0
+
+
+def _usable_height(document: DocxDocument) -> float:
+    """الطول المتاح على الصفحة الحالية، بالنقط، بعد الهوامش والترويسة."""
+    section = document.sections[-1]
+    return (
+        section.page_height.pt - section.top_margin.pt - section.bottom_margin.pt - HEADER_ALLOWANCE
+    )
+
+
+def _paragraph_height(text: str, size: Pt, usable_width: float) -> float:
+    """ارتفاع فقرة: عدد سطورها في العرض المتاح × ارتفاع السطر."""
+    width = _text_points(text, size)
+    lines = max(1, math.ceil(width / max(usable_width, 1.0)))
+    return lines * size.pt * LINE_FACTOR + 6.0
+
+
+def _table_height(prepared: _Prepared, widths: Sequence[float], size: Pt) -> float:
+    """ارتفاع الجدول: أطول خانة في كل صف بتحدد سطور الصف."""
+    total = 0.0
+    for row in [prepared.headers, *prepared.rows]:
+        lines = 1
+        for column, text in enumerate(row):
+            room = max(widths[column] - CELL_PADDING, 1.0)
+            lines = max(lines, math.ceil(_text_points(text, size) / room))
+        total += lines * size.pt * LINE_FACTOR + CELL_MARGIN
+    return total + 22.0
+
+
+def _picture_height(path: str, width_inches: float) -> float:
+    """ارتفاع الصورة بعد ما تتحجم لعرض الصفحة، من أبعادها الحقيقية."""
+    try:
+        from PIL import Image  # noqa: PLC0415 - PIL ships with the drawing stack
+    except ImportError:  # pragma: no cover - a machine without PIL still exports
+        return width_inches * 72.0 * 0.6
+    try:
+        with Image.open(path) as picture:
+            width, height = picture.size
+    except OSError:
+        return width_inches * 72.0 * 0.6
+    return width_inches * 72.0 * height / max(width, 1)
+
+
+class _Pager:
+    """كام من الصفحة اتاكل، وإمتى البلوك الجاي ينزل صفحة جديدة."""
+
+    def __init__(self, document: DocxDocument) -> None:
+        self.document = document
+        self.usable = _usable_height(document)
+        self.used = 0.0
+        section = document.sections[-1]
+        self.usable_width = section.page_width.pt - section.left_margin.pt - section.right_margin.pt
+        self.landscape_width = (
+            section.page_height.pt - section.left_margin.pt - section.right_margin.pt
+        )
+        self.landscape_height = (
+            section.page_width.pt
+            - section.top_margin.pt
+            - section.bottom_margin.pt
+            - HEADER_ALLOWANCE
+        )
+
+    def reset(self) -> None:
+        """صفحة جديدة ابتدت (تغيير اتجاه، أو فاصل صفحة)."""
+        self.used = 0.0
+
+    def fits(self, height: float) -> bool:
+        """هل البلوك ده بيدخل في الباقي من الصفحة."""
+        return self.used + height <= self.usable
+
+    def advance(self, height: float) -> None:
+        """سجّل ارتفاع بلوك اتكتب."""
+        self.used += height
+
+    def break_page(self) -> None:
+        """انقل اللي جاي لصفحة جديدة."""
+        self.document.add_page_break()
+        self.used = 0.0
 
 
 def _usable_width(document: DocxDocument) -> float:
@@ -511,16 +611,60 @@ def _column_groups(prepared: _Prepared, usable: float) -> list[list[int]]:
     return groups
 
 
-def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
-    """جدول التقرير: العرض من المحتوى، والرقم على سطر واحد، والهيدر بيتكرر."""
+def _needs_wide_page(prepared: _Prepared, pager: _Pager) -> bool:
+    """الجدول مش بيدخل بالطول وبيدخل بالعرض: يعني هياخد صفحة لوحده."""
+    if _fit(prepared, pager.usable_width, (BODY_SIZE, MIN_TABLE_SIZE)) is not None:
+        return False
+    return _fit(prepared, pager.landscape_width, (MIN_TABLE_SIZE,)) is not None
+
+
+def _joins_the_wide_page(next_section: object, blocks: list, lang: str, pager: _Pager) -> bool:
+    """هل القسم ده يتنقل مع القسم اللي بعده على صفحة واحدة بالعرض."""
+    following = list(getattr(next_section, "blocks", ()))
+    table = next((block for block in following if isinstance(block, Table)), None)
+    if table is None or not _needs_wide_page(_prepare(table, lang), pager):
+        return False
+    here = sum(_block_height(block, lang, pager) for block in blocks)
+    heading_height = HEADING_SIZE.pt * LINE_FACTOR + 14.0
+    there = heading_height + _block_height(table, lang, pager)
+    return here + there <= pager.landscape_height
+
+
+def _block_height(block: object, lang: str, pager: _Pager) -> float:
+    """ارتفاع بلوك قبل ما يتكتب: فقرة، أو صورة، أو جدول بعروضه المحسوبة."""
+    if isinstance(block, Table):
+        prepared = _prepare(block, lang)
+        fit = _fit(prepared, pager.usable_width, (BODY_SIZE, MIN_TABLE_SIZE))
+        if fit is None:
+            fit = _fit(prepared, pager.landscape_width, (MIN_TABLE_SIZE,))
+        if fit is None:
+            return pager.usable + 1.0
+        size, widths = fit
+        return _table_height(prepared, _scaled(widths, sum(widths)), size)
+    if isinstance(block, Figure):
+        if block.image_path and Path(block.image_path).exists():
+            return _picture_height(block.image_path, 6.0) + 20.0
+        return 20.0
+    text = block.text_ar if lang == "ar" else block.text_en
+    return _paragraph_height(text, BODY_SIZE, pager.usable_width)
+
+
+def _write_table(
+    document: DocxDocument, table: Table, lang: str, *, on_wide_page: bool = False
+) -> bool:
+    """جدول التقرير: العرض من المحتوى، والرقم على سطر واحد، والهيدر بيتكرر.
+
+    بيرجّع True لو الجدول ابتدى صفحة جديدة (صفحة بالعرض)، عشان اللي بعده
+    يعرف إن الصفحة فاضية من أولها.
+    """
     prepared = _prepare(table, lang)
     caption = table.caption_ar if lang == "ar" else table.caption_en
     usable = _usable_width(document)
     fit = _fit(prepared, usable, (BODY_SIZE, MIN_TABLE_SIZE))
-    on_wide_page = False
-    if fit is None:
+    wide_page_started = on_wide_page
+    if fit is None and not on_wide_page:
         _wide_page(document)
-        on_wide_page = True
+        wide_page_started = True
         usable = _usable_width(document)
         fit = _fit(prepared, usable, (MIN_TABLE_SIZE,))
     if fit is not None:
@@ -534,9 +678,9 @@ def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
             caption,
         )
         _formula_notes(document, prepared, lang)
-        if on_wide_page:
+        if wide_page_started and not on_wide_page:
             _narrow_page(document)
-        return
+        return wide_page_started
     # لسه أوسع من أي صفحة: الأعمدة بتتقسم مجموعات، وأول عمود بيتكرر في كل واحدة.
     groups = _column_groups(prepared, usable)
     total = len(groups)
@@ -549,8 +693,9 @@ def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
         )
         _draw_grid(document, prepared, columns, MIN_TABLE_SIZE, _scaled(widths, usable), part)
     _formula_notes(document, prepared, lang)
-    if on_wide_page:
+    if wide_page_started and not on_wide_page:
         _narrow_page(document)
+    return wide_page_started
 
 
 def _formula_notes(document: DocxDocument, prepared: _Prepared, lang: str) -> None:
@@ -565,7 +710,49 @@ def _formula_notes(document: DocxDocument, prepared: _Prepared, lang: str) -> No
         )
 
 
-def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
+def _table_of_contents(
+    document: DocxDocument, entries: Sequence[tuple[str, int]], lang: str
+) -> None:
+    """صفحة الفهرس: كل قسم ورقم الصفحة اللي بيبدأ فيها."""
+    _paragraph(
+        document,
+        "الفهرس" if lang == "ar" else "Contents",
+        bold=True,
+        size=HEADING_SIZE,
+        space_before=0.0,
+        space_after=8.0,
+    )
+    grid = document.add_table(rows=0, cols=2)
+    grid.autofit = False
+    grid._tbl.tblPr.append(OxmlElement("w:bidiVisual"))
+    for title, page in entries:
+        row = grid.add_row()
+        title_cell = row.cells[0]
+        title_cell.width = PAGE_WIDTH - PAGE_MARGIN * 2 - Cm(2.5)
+        paragraph = title_cell.paragraphs[0]
+        _set_bidi(paragraph)
+        run = paragraph.add_run(title)
+        run.font.name = ARABIC_FONT
+        run.font.size = BODY_SIZE
+        _set_rtl(run)
+        page_cell = row.cells[1]
+        page_cell.width = Cm(2.5)
+        page_paragraph = page_cell.paragraphs[0]
+        page_paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        number = page_paragraph.add_run(str(page))
+        number.font.name = "Consolas"
+        number.font.size = BODY_SIZE
+        _set_rtl(number, arabic=False)
+    document.add_page_break()
+
+
+def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
+    report: Report,
+    path: str | Path,
+    *,
+    lang: str = "ar",
+    toc: Sequence[tuple[str, int]] = (),
+) -> Path:
     """Write the report to a Word document."""
     if lang not in ("ar", "en"):
         raise ReportError(f"lang must be 'ar' or 'en', not {lang!r}")
@@ -577,6 +764,9 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         section.right_margin = PAGE_MARGIN
         section.top_margin = PAGE_MARGIN
         section.bottom_margin = PAGE_MARGIN
+        # التذييل سطرين (تاريخ، ورقم صفحة)، فبياخد مساحة جوّه الهامش السفلي.
+        section.footer_distance = Cm(1.0)
+        section.header_distance = Cm(1.0)
     _header_and_footer(document, report, lang)
     style = document.styles["Normal"]
     style.font.name = ARABIC_FONT
@@ -585,18 +775,61 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     fonts.set(qn("w:cs"), ARABIC_FONT)
     # العنوان مكتوب في الهيدر على كل صفحة، فمش بيتكتب تاني أول سطر في المتن:
     # الورقة كانت بتبدأ بعنوانين ورا بعض.
-    for section in report.sections:
+    if toc:
+        _table_of_contents(document, toc, lang)
+    pager = _Pager(document)
+    portrait_width = pager.usable_width
+    wide_open = False
+    for index, section in enumerate(report.sections):
+        heading = section.heading_ar if lang == "ar" else section.heading_en
+        heading_height = HEADING_SIZE.pt * LINE_FACTOR + 14.0
+        blocks = list(section.blocks)
+        first_table = next((block for block in blocks if isinstance(block, Table)), None)
+        wide_here = first_table is not None and _needs_wide_page(_prepare(first_table, lang), pager)
+        # قسم فيه رسمة بس، وبعده قسم محتاج صفحة بالعرض: الاتنين على الصفحة
+        # الواسعة، وإلا الرسمة بتقعد لوحدها في صفحة نصها فاضي.
+        joins_wide = False
+        if (
+            not wide_here
+            and not wide_open
+            and first_table is None
+            and index + 1 < len(report.sections)
+        ):
+            joins_wide = _joins_the_wide_page(report.sections[index + 1], blocks, lang, pager)
+        if (wide_here or joins_wide) and not wide_open:
+            _wide_page(document)
+            pager.reset()
+            pager.usable_width = pager.landscape_width
+            wide_open = True
+        # العنوان وشرحه وأول بلوك في القسم وحدة واحدة: القارئ اللي بيقلب صفحة
+        # بيلاقي عنوان بلا جدول، أو صفحة فاضية بين الاتنين.
+        group = heading_height
+        first = 0
+        while first < len(blocks) and isinstance(blocks[first], Paragraph):
+            group += _block_height(blocks[first], lang, pager)
+            first += 1
+        if first < len(blocks):
+            group += _block_height(blocks[first], lang, pager)
+        if not pager.fits(group) and pager.used > 0:
+            pager.break_page()
         _paragraph(
             document,
-            section.heading_ar if lang == "ar" else section.heading_en,
+            heading,
             bold=True,
             size=HEADING_SIZE,
             space_before=10.0,
             space_after=4.0,
         )
-        for block in section.blocks:
+        pager.advance(heading_height)
+        for block in blocks:
+            height = _block_height(block, lang, pager)
+            if not isinstance(block, Paragraph) and not pager.fits(height) and pager.used > 0:
+                pager.break_page()
             if isinstance(block, Table):
-                _write_table(document, block, lang)
+                if _write_table(document, block, lang, on_wide_page=wide_open):
+                    pager.reset()
+                else:
+                    pager.advance(height)
             elif isinstance(block, Figure):
                 if block.image_path and Path(block.image_path).exists():
                     document.add_picture(block.image_path, width=Inches(6.0))
@@ -606,11 +839,19 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
                     )
                 else:
                     _paragraph(document, f"[chart {block.chart_id}] {block.spec_path}")
+                pager.advance(height)
             else:
                 _paragraph(document, block.text_ar if lang == "ar" else block.text_en)
-    _paragraph(
-        document, "ملحق المصادر" if lang == "ar" else "Sources", bold=True, size=HEADING_SIZE
-    )
+                pager.advance(height)
+        if wide_open and wide_here:
+            _narrow_page(document)
+            wide_open = False
+            pager.reset()
+            pager.usable_width = portrait_width
+    if wide_open:
+        _narrow_page(document)
+        pager.usable_width = portrait_width
+    _paragraph(document, APPENDIX_HEADING[lang], bold=True, size=HEADING_SIZE)
     for source in report.sources():
         line = document.add_paragraph()
         line.alignment = WD_ALIGN_PARAGRAPH.LEFT

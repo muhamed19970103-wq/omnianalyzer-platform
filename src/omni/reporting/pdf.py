@@ -15,10 +15,11 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 from omni.reporting.model import Report, ReportError
-from omni.reporting.word import to_docx
+from omni.reporting.word import APPENDIX_HEADING, to_docx
 
 __all__ = ["to_pdf"]
 
@@ -26,6 +27,82 @@ PROFILE_PREFIX = "omni-libreoffice-"
 
 #: How long one conversion may take before it is given up on.
 CONVERSION_TIMEOUT_SECONDS = 300
+
+
+def _convert(converter: str, docx: Path, profile: Path) -> Path:
+    """Run LibreOffice over one document and hand back the PDF it wrote."""
+    command = [
+        converter,
+        f"-env:UserInstallation=file://{profile}",
+        "--headless",
+        "--norestore",
+        "--convert-to",
+        "pdf",
+        "--outdir",
+        str(profile),
+        str(docx),
+    ]
+    done = subprocess.run(  # noqa: S603 - fixed argument list, no shell
+        command,
+        capture_output=True,
+        text=True,
+        timeout=CONVERSION_TIMEOUT_SECONDS,
+        check=False,
+    )
+    produced = profile / (docx.stem + ".pdf")
+    if done.returncode != 0 or not produced.exists():
+        raise ReportError(f"PDF conversion failed: {done.stderr.strip()[:400]}")
+    if produced.stat().st_size == 0:
+        raise ReportError("PDF conversion produced an empty file")
+    return produced
+
+
+def _squash(text: str) -> str:
+    """الحروف بس: مستخرج الـPDF بيرتّب الأرقام والعلامات في مكان تاني في السطر."""
+    return "".join(character for character in text if character.isalpha())
+
+
+def _headings(report: Report, lang: str) -> list[str]:
+    """عناوين الفهرس: أقسام التقرير، وبعدهم ملحق المصادر لو التقرير له مصادر.
+
+    الملحق بيتطبع بعد آخر قسم ومش قسم في ``report.sections``، فكان بيتطبع صفحة
+    لوحده وبيغيب عن الفهرس.
+    """
+    headings = [
+        section.heading_ar if lang == "ar" else section.heading_en for section in report.sections
+    ]
+    if report.sources():
+        headings.append(APPENDIX_HEADING[lang])
+    return headings
+
+
+def _heading_pages(pdf: Path, headings: Sequence[str], skip: int) -> dict[str, int]:
+    """الصفحة اللي كل عنوان بيبدأ فيها فعليًا في الـPDF."""
+    import pymupdf  # noqa: PLC0415 - a reading dependency of the PDF pass
+
+    document = pymupdf.open(pdf)
+    texts = [_squash(page.get_text()) for page in document]
+    found: dict[str, int] = {}
+    for heading in headings:
+        needle = _squash(heading)
+        for index in range(min(skip, len(texts)), len(texts)):
+            if needle and needle in texts[index]:
+                found[heading] = index + 1
+                break
+    return found
+
+
+def _table_of_contents(report: Report, pdf: Path, lang: str) -> list[tuple[str, int]]:
+    """أرقام صفحات الفهرس، مقاسة من الـPDF نفسه.
+
+    الفهرس بيتكتب بعد ما التقرير يتطبع مرة، لأن رقم الصفحة مش حاجة تتوقعها:
+    لازم تقراها من الورق.
+    """
+    headings = _headings(report, lang)
+    pages = _heading_pages(pdf, headings, skip=0)
+    if len(pages) < len(headings):
+        return []
+    return [(heading, page + 1) for heading, page in pages.items()]
 
 
 def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
@@ -40,31 +117,36 @@ def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         # The Word document is written inside the private folder, not beside the
         # PDF: a reader who asked for report.pdf should not find report.docx there
         # too, and the copy that was converted is the copy that is removed.
-        docx = to_docx(report, profile / f"{target.stem}.docx", lang=lang)
-        command = [
-            converter,
-            f"-env:UserInstallation=file://{profile}",
-            "--headless",
-            "--norestore",
-            "--convert-to",
-            "pdf",
-            "--outdir",
-            str(profile),
-            str(docx),
-        ]
-        done = subprocess.run(  # noqa: S603 - fixed argument list, no shell
-            command,
-            capture_output=True,
-            text=True,
-            timeout=CONVERSION_TIMEOUT_SECONDS,
-            check=False,
-        )
-        produced = profile / (docx.stem + ".pdf")
-        if done.returncode != 0 or not produced.exists():
-            raise ReportError(f"PDF conversion failed: {done.stderr.strip()[:400]}")
-        if produced.stat().st_size == 0:
-            raise ReportError("PDF conversion produced an empty file")
-        shutil.move(str(produced), str(target))
+        stem = target.stem
+        first = _convert(converter, to_docx(report, profile / f"{stem}.docx", lang=lang), profile)
+        entries = _table_of_contents(report, first, lang)
+        if not entries:
+            shutil.move(str(first), str(target))
+            return target
+        # الفهرس بياخد صفحة، فالصفحات بتتحرك. الرندر بيتكرر لحد ما الأرقام
+        # المكتوبة في الفهرس تطابق الصفحات اللي العنوان اتطبع فيها فعلًا.
+        offset = 1
+        for _ in range(4):
+            docx = to_docx(report, profile / f"{stem}-toc.docx", lang=lang, toc=entries)
+            produced = _convert(converter, docx, profile)
+            measured = _heading_pages(produced, _headings(report, lang), skip=offset)
+            wrong = [heading for heading, page in entries if measured.get(heading) != page]
+            if not wrong:
+                shutil.move(str(produced), str(target))
+                return target
+            shift = next(
+                (
+                    measured[heading] - page
+                    for heading, page in entries
+                    if measured.get(heading) is not None and measured[heading] != page
+                ),
+                0,
+            )
+            if shift == 0:
+                break
+            offset += shift
+            entries = [(heading, page + shift) for heading, page in entries]
+        raise ReportError("the table of contents never matched the pages it lists")
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     return target

@@ -10,6 +10,7 @@ import base64
 import json
 import re
 import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -775,3 +776,259 @@ def test_rp23_the_title_is_written_once_and_the_footer_starts_at_the_right(
     # puts it on the right edge.
     assert foot._p.pPr.find(qn("w:bidi")) is not None
     assert foot.alignment == WD_ALIGN_PARAGRAPH.LEFT
+
+
+# --- RP-28: a heading and its block were separated by a page break -----------
+
+
+def _tall_table(ref: ProvenanceRef, rows: int) -> object:
+    """A table long enough to fill the page it lands on."""
+    headers_ar = ["البند", "المبلغ"]
+    headers_en = ["Item", "Amount"]
+    body = []
+    for index in range(rows):
+        body.append(
+            [
+                f"بند {index}",
+                engine.number(
+                    f"مبلغ {index}",
+                    f"amount {index}",
+                    lambda value=index: Decimal(value),
+                    unit="جنيه",
+                    ref=ref,
+                    places=2,
+                ),
+            ]
+        )
+    return engine.table("جدول طويل", "long table", headers_ar, headers_en, body)
+
+
+def _break_before(document: object, heading: str) -> bool:
+    """هل العنوان ده اتسبق بفاصل صفحة."""
+    children = list(document.element.body)
+    for position, child in enumerate(children):
+        if child.tag.endswith("}p") and heading in "".join(child.itertext()):
+            previous = children[position - 1] if position else None
+            if previous is None:
+                return True
+            return 'w:type="page"' in previous.xml
+    return False
+
+
+def test_rp28_a_heading_moves_with_the_block_it_introduces(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[
+            engine.section("١. القسم الأول", "1. first", [_tall_table(ref, 40)]),
+            engine.section(
+                "٢. القسم الثاني",
+                "2. second",
+                [
+                    engine.paragraph("شرح القسم الثاني.", "the second section."),
+                    _tall_table(ref, 3),
+                ],
+            ),
+        ],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    document = Document(str(word.to_docx(report, tmp_path / "pages.docx")))
+    # القسم الأول مالئ الصفحة، فالتاني لازم ينزل صفحة جديدة بعنوانه وشرحه وجدوله.
+    assert _break_before(document, "٢. القسم الثاني")
+
+
+# --- RP-29: a figure and the wide table after it sat on separate pages -------
+
+
+def test_rp29_a_figure_joins_the_wide_page_of_the_table_after_it(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    drawn = tmp_path / "chart.png"
+    drawn.write_bytes(PNG)
+    (tmp_path / "spec.json").write_text("{}", encoding="utf-8")
+    hook = engine.figure("chart-1", str(tmp_path / "spec.json"), "رسم", "chart")
+    figure = type(hook)(
+        chart_id=hook.chart_id,
+        spec_path=hook.spec_path,
+        caption_ar=hook.caption_ar,
+        caption_en=hook.caption_en,
+        image_path=str(drawn),
+    )
+    wide = _wide_report(ref, 12).sections[0].blocks[0]
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[
+            engine.section("١. الرسمة", "1. chart", [figure]),
+            engine.section("٢. الجدول العريض", "2. wide", [wide]),
+        ],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    document = Document(str(word.to_docx(report, tmp_path / "join.docx")))
+    assert WD_ORIENT.LANDSCAPE in [section.orientation for section in document.sections]
+    # الصورة والجدول العريض في نفس الصفحة الواسعة: الصورة قبل فاصل القسم اللي
+    # بيرجّع الصفحة بالطول.
+    children = list(document.element.body)
+    drawing = next(
+        position
+        for position, child in enumerate(children)
+        if "graphic" in child.xml or "drawing" in child.xml
+    )
+    breaks = [
+        position
+        for position, child in enumerate(children)
+        if child.tag.endswith("}p") and "sectPr" in child.xml
+    ]
+    assert breaks, "the wide page never opened"
+    assert drawing < breaks[-1]
+
+
+# --- RP-30: a forty page report had no index ---------------------------------
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp30_the_pdf_opens_with_a_table_of_contents_that_matches_the_pages(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    import pymupdf  # noqa: PLC0415
+
+    sections = [
+        engine.section(
+            f"{index}. قسم {index}",
+            f"{index}. section {index}",
+            [_tall_table(ref, 12)],
+        )
+        for index in range(1, 4)
+    ]
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=sections,
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    path = pdf.to_pdf(report, tmp_path / "toc.pdf", lang="ar")
+    document = pymupdf.open(path)
+    first = document[0].get_text()
+    assert "الفهرس" in first
+    # كل عنوان: الصفحة اللي هو فيها فعلًا، ولازم تكون مكتوبة في الفهرس.
+    for section in report.sections:
+        needle = "".join(character for character in section.heading_ar if character.isalpha())
+        actual = next(
+            index + 1
+            for index, page in enumerate(document)
+            if index and needle in "".join(c for c in page.get_text() if c.isalpha())
+        )
+        assert str(actual) in first.split("\n"), (section.heading_ar, actual)
+
+
+# --- RP-31: the footer said «من ٢ صفحة ٥» -----------------------------------
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp31_the_footer_reads_page_n_of_m_in_arabic_order(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    import pymupdf  # noqa: PLC0415
+
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("١. الملخص", "1. Summary", [engine.paragraph("نص", "text")])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    path = pdf.to_pdf(report, tmp_path / "footer.pdf", lang="ar")
+    page = pymupdf.open(path)[0]
+    band = [
+        (span["bbox"][0], span["text"])
+        for block in page.get_text("dict")["blocks"]
+        for line in block.get("lines", [])
+        for span in line["spans"]
+        if span["bbox"][1] > page.rect.height - 80
+    ]
+    # ترتيب القراءة في سطر عربي من اليمين للشمال، والكلمات بس: الأرقام بتتطبع في
+    # مكانها الصح حتى وهي مقلوبة، فالعيب كان في الكلمتين.
+    words = "".join(
+        text.replace("\u2066", "").replace("\u2069", "").strip()
+        for _, text in sorted(band, key=lambda item: -item[0])
+    )
+    assert re.search(r"صفحة\s*\d+\s*من\s*\d+", words), words
+    assert not re.search(r"من\s*\d+\s*صفحة", words), words
+
+
+# --- RP-32: the chart axis printed a box instead of its dash -----------------
+
+
+@pytest.mark.skipif(shutil.which("fc-match") is None, reason="no font matching here")
+def test_rp32_every_character_of_the_sample_chart_is_a_glyph_in_its_font(
+    tmp_path: Path,
+) -> None:
+    import importlib.util  # noqa: PLC0415
+
+    from fontTools.ttLib import TTFont  # noqa: PLC0415
+
+    script = Path("examples/report-sample/build_sample.py")
+    spec = importlib.util.spec_from_file_location("build_sample", script)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _, spec_path = module._draw_chart(tmp_path)
+    chart = json.loads(spec_path.read_text(encoding="utf-8"))
+    finder = ["fc-match", "-f", "%{file}", module.ARABIC_FAMILY]
+    font_file = subprocess.run(  # noqa: S603 - fixed argument list, no shell
+        finder,
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    covered = set(TTFont(font_file).getBestCmap())
+    written = [*chart["axes"].values(), chart["title"]]
+    missing = sorted(
+        {character for label in written for character in label if not character.isspace()}
+        - {chr(code) for code in covered}
+    )
+    assert not missing, f"the chart font {font_file} has no glyph for {missing}: a box prints"
+
+
+# --- RP-33: the sources appendix was missing from the index -----------------
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp33_the_sources_appendix_is_listed_in_the_table_of_contents(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    import pymupdf  # noqa: PLC0415
+
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[
+            engine.section("١. الملخص", "1. Summary", [engine.paragraph("نص", "text")]),
+            engine.section("٢. التفاصيل", "2. Details", [_tall_table(ref, 12)]),
+        ],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    path = pdf.to_pdf(report, tmp_path / "appendix.pdf", lang="ar")
+    document = pymupdf.open(path)
+    heading = word.APPENDIX_HEADING["ar"]
+    needle = "".join(character for character in heading if character.isalpha())
+    toc = "".join(character for character in document[0].get_text() if character.isalnum())
+    assert needle in toc, toc
+    actual = next(
+        index + 1
+        for index, page in enumerate(document)
+        if index and needle in "".join(c for c in page.get_text() if c.isalpha())
+    )
+    assert str(actual) in document[0].get_text(), (actual, toc)

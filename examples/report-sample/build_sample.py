@@ -186,10 +186,15 @@ MONTH_ROWS = [
 ]
 
 
+#: الخط اللي الورق بيطبع بيه، فمش بنرسم الرسمة بخط تاني. وأي حرف مش موجود فيه
+#: بيتطبع مربع في الصورة، فاختبار العيّنة بيتأكد إن كل حرف في الرسمة موجود في الـcmap.
+ARABIC_FAMILY = "Noto Naskh Arabic"
+
+
 def _arabic_font() -> FontProperties | None:
     """The font the pages use, so the chart is not a different typeface."""
-    found = subprocess.run(
-        ["fc-match", "-f", "%{file}", "Noto Naskh Arabic"],
+    found = subprocess.run(  # noqa: S603 - fixed argument list, no shell
+        ["fc-match", "-f", "%{file}", ARABIC_FAMILY],
         capture_output=True,
         text=True,
         check=False,
@@ -207,7 +212,7 @@ def _draw_chart(out: Path) -> tuple[Path, Path]:
                 "chart_id": "revenue-2025",
                 "type": "bar",
                 "data": {"months": MONTHS, "revenue_millions": REVENUE},
-                "axes": {"x": "الشهر", "y": "الإيراد بملايين الجنيهات"},
+                "axes": {"x": "الشهر", "y": "الإيراد: مليون جنيه"},
                 "title": "الإيراد الشهري ٢٠٢٥",
                 "source": "ledger-2025",
             },
@@ -222,7 +227,7 @@ def _draw_chart(out: Path) -> tuple[Path, Path]:
     bars = axis.bar(MONTHS[::-1], REVENUE[::-1], color="#1f5f8b")
     axis.set_xticks(range(len(MONTHS)))
     axis.set_xticklabels(MONTHS[::-1], fontproperties=font, fontsize=8)
-    axis.set_ylabel("الإيراد بملايين الجنيهات", fontproperties=font, fontsize=9)
+    axis.set_ylabel("الإيراد: مليون جنيه", fontproperties=font, fontsize=9)
     axis.set_title("الإيراد الشهري ٢٠٢٥", fontproperties=font, fontsize=11)
     for bar, value in zip(bars, REVENUE[::-1], strict=True):
         axis.text(
@@ -424,7 +429,7 @@ def build(out: Path) -> dict[str, Path]:
     hook = engine.figure(
         "revenue-2025",
         str(spec),
-        "الإيراد الشهري ٢٠٢٥ بملايين الجنيهات — المصدر: دفتر الأستاذ",
+        "الإيراد الشهري ٢٠٢٥ — المصدر: دفتر الأستاذ",
         "Monthly revenue 2025 (EGP millions)",
     )
     chart = type(hook)(
