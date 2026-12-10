@@ -610,8 +610,7 @@ def extract_fields(
                     value,
                     confidence=0.0,
                     note=(
-                        f"{value.note}; read from visual order: written {match[1]}, "
-                        f"read {match[2]}"
+                        f"{value.note}; read from visual order: written {match[1]}, read {match[2]}"
                     ).lstrip("; "),
                 )
             )
