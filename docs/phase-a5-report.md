@@ -1,0 +1,76 @@
+# تقرير المرحلة A5 — الولاية القضائية وحزم القواعد (مصر)
+
+- **اللين:** C
+- **الفرع:** `lane-c-a5-a7` (مبني على `main` = `c3b1954`، لأن `phase05-shared` غير مدفوع بعد)
+- **المرجع الحرفي:** `omni-prompt-21-addendum-a-verbatim.txt` (ADDENDUM A)، قسم `A5) JURISDICTION AND RULE PACKS`
+- **التاريخ:** 2026-12-10
+
+## 1. حالة شروط البدء (بوابة القراءة قبل الكود)
+
+| الملف المطلوب قراءته قبل أي سطر كود | موجود على `main`؟ |
+| --- | --- |
+| `SPEC.md` | **لا** |
+| `AGENTS.md` | **لا** |
+| `tests/BASELINE.json` | **لا** |
+| `docs/phase-a3-report.md` | **لا** |
+| `docs/phase-a4-report.md` | **لا** |
+| `docs/phase-a8-report.md` | **لا** |
+| `docs/START-HERE.md` | نعم — قُرئ |
+| `docs/coding-standards.md` | نعم — قُرئ |
+| `docs/adr/0001…0005` | نعم — قُرئت كلها |
+| `tests/test_architecture.py` | نعم — قُرئ |
+| النص الحرفي (ADDENDUM A) | نعم — قُرئ كاملًا |
+
+النتيجة: البوابة **غير مكتملة**. لذلك هذه النسخة **توثيق وهيكل ومصادر فقط، وبلا سطر
+كود جديد**. المسارات المطلوبة من البوابة تُقرأ في أول نسخة بعد نزول `phase05-shared`.
+
+## 2. سجل البنود (ID + اقتباس حرفي + الحالة + الدليل)
+
+| ID | الاقتباس الحرفي من ADDENDUM A | الحالة | الدليل |
+| --- | --- | --- | --- |
+| A5-01 | «Phase 9 (accounting and tax) starts only after I name the jurisdiction.» | **محقَّق** | محمد سمّى مصر (رسالة صوتية 2026-12-10، نقلها المنسّق). الشرط استُوفي بالاسم، لا بالافتراض. مسجَّل في `docs/jurisdiction-eg.md` §1 |
+| A5-02 | «Until then: create the structure rules/jurisdictions/<code>/ and an empty SOURCES.md, and write no rule from memory.» | **منفَّذ** | `rules/jurisdictions/README.md` (عقد الهيكل) + `rules/jurisdictions/EG/SOURCES.md` (سجل المصادر). ولا قاعدة جديدة كُتبت من الذاكرة في هذه النسخة |
+| A5-03 | «Every rule carries an official source reference, effective and expiry dates, a version, and a reviewed_by field (null by default).» | **مغطّى في السكيما، ناقص الربط** | `Rule.source_refs` (`min_length=1`)، `EffectiveWindow` على الحزمة والقاعدة، `version: SemVer`، و`reviewed_by: str \| None = None` في `src/omni/rules/models.py:286`. الناقص: لا فحص يربط `source_id` بسجل `rules/jurisdictions/EG/SOURCES.md` |
+| A5-04 | «The engine marks any result derived from an unreviewed rule as "not approved" visibly in the UI and in reports.» | **لم يُنفَّذ** | `grep -rn reviewed_by src` = سطر واحد (`models.py:286`) ولا مسار يمرّر الحالة إلى نتيجة `evaluate_pack` ولا إلى التقرير ولا إلى الواجهة. هذا أهم بند مفتوح في A5 |
+| A5-05 | «E-invoice schemas come from the official authority only.» | **مصدر رسمي محدد، والمخطط لم يُنزَّل** | موقع مطوّري المصلحة <https://sdk.invoicing.eta.gov.eg/>؛ تعريف البنية يُسترجع من `GET /api/v1.0/documenttypes/{id}/versions/{vid}` (JSON/XML schema بترميز base64) بـ**استدعاء موثّق**، لا كملف ثابت. آخر تحديث معلن: 2022-12-08 |
+| A5-06 | «If they are unavailable, say so and do not build the validator on guesses.» | **منفَّذ كنص صريح** | `rules/jurisdictions/EG/SOURCES.md` §2: البند مكتوب **«لم يُتحقق»** مع ما جُرِّب. لا مدقق جديد بُني على تخمين |
+
+## 3. ما أُنشئ في هذه النسخة
+
+| الملف | الحجم | ماذا يقدّم |
+| --- | --- | --- |
+| `rules/jurisdictions/README.md` | 2,214 بايت | عقد الهيكل: `<ISO alpha-2>/SOURCES.md`، رمز الدولة بقيد ISO 3166-1، ومنع أي قاعدة بلا مستند |
+| `rules/jurisdictions/EG/SOURCES.md` | 7,614 بايت | سجل المصادر الرسمية: **7 مستندات مهشّاة** + **5 بنود «لم يُتحقق»** بأسبابها وما جُرِّب |
+| `docs/jurisdiction-eg.md` | 4,730 بايت | قرار الولاية ومصدره، خريطة الهيكل، جدول «ما يفرضه A5 × القائم»، وحدود النسخة |
+
+## 4. القياسات (أوامر ونواتجها)
+
+| # | الأمر | الناتج |
+| --- | --- | --- |
+| 1 | `sha256sum docs/sources/eg-vat-law-67-2016-en.pdf …` | `67/2016` = `cdc8f45b…97e9` (مطابق لـ`document_sha256` داخل `config/packs/eg-vat-2026.json`)، و`149/2026` = `30730fb8…1f8f`، و`157/2025` = `da36befc…786b`، والاستدراك = `adc98f6a…5f89` |
+| 2 | `curl -r 0-0 -w '%{http_code}'` على روابط eta.gov.eg الأربعة | **206** لكل واحد، بتاريخ 2026-12-10 — الروابط حيّة |
+| 3 | `curl https://eta.gov.eg/ar/content/qwanyn-aldrybt-ly-alqymt-almdaft` | 67,835 بايت؛ الفهرس يعرض 22 ملف PDF منها `law.no_.149.of_.2026.pdf` و`vat-law_no.157.of_.2025.pdf` |
+| 4 | `pytest` على اختبارات القواعد والأمان (10 ملفات) | **159 passed in 1.37s** |
+| 5 | `pytest tests -q --collect-only` على الشجرة كلها | **5017 اختبارًا مجمَّعًا، 24 خطأ تجميع** — كلها اختبارات واجهة تحتاج PySide6 غير المثبّتة |
+| 6 | `python -V` في البيئة | `Python 3.12.16` (مُدارة بـ`uv`)، `ruff 0.17.6`، `mypy 2.4.1` |
+
+## 5. ما لم يُنفَّذ أو لم يُختبر (صريحًا)
+
+| البند | الحالة | السبب | الأمر/البديل |
+| --- | --- | --- | --- |
+| علامة «not approved» في المحرك والواجهة والتقارير (A5-04) | **لم يُنفَّذ** | بوابة القراءة غير مكتملة (لا `SPEC.md` ولا `BASELINE.json` ولا تقارير a3/a4/a8) | يُنفَّذ في أول كوميت بعد نزول `phase05-shared` |
+| فحص يربط `source_id` في الحزم بسجل `SOURCES.md` (A5-03) | **لم يُنفَّذ** | نفس السبب | اختبار جديد في `tests/test_rules_*.py` |
+| مخطط الفاتورة الإلكترونية (A5-05/06) | **لم يُتحقق** | يحتاج اعتمادًا موثّقًا لدى المصلحة | لا بديل؛ البند يبقى معلَّمًا |
+| تدقيق مصدر كل بند في `eg-wht` و`eg-income` | **لم يُنفَّذ** | بند مستقل، خارج هذه النسخة | مراجعة بند بند مقابل `SOURCES.md` |
+| اختبارات الواجهة (24 خطأ تجميع) | **لم تُختبر** | `PySide6` غير مثبّت | `.venv/bin/pip install -e ".[ui]"` |
+| اختبار على ويندوز حقيقي | **لم يُختبر** | لا يوجد جهاز ويندوز هنا | نفس الأوامر على جهاز محمد |
+
+## 6. خطة الإكمال (بالترتيب، كل بند كوميت مستقل)
+
+1. `A5-04`: تمرير حالة الاعتماد من `RulePack.reviewed_by` إلى نتيجة `evaluate_pack`
+   (`approval_state` لكل نتيجة) وإلى التقرير والواجهة، مع نص عربي ظاهر «غير معتمد —
+   لم تُراجع القاعدة». اختبار أحمر قبل، أخضر بعد.
+2. `A5-03`: `test_rules_sources_registry.py` — كل `source_id` في كل حزمة منشورة موجود
+   في `rules/jurisdictions/<code>/SOURCES.md`، وكل هاش مطابق لملف في `docs/sources/`.
+3. `A5-02`: اختبار هيكل يرفض ولاية بلا `SOURCES.md`.
+4. `A5-05/06`: بند «لم يُتحقق» ظاهر في تقرير الفاتورة الإلكترونية عند غياب المخطط.
