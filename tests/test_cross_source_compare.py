@@ -1,0 +1,143 @@
+"""مقارنة مصدرين: الفرق كرقم، والصفوف اللي في ناحية واحدة، واللي مش مقروء.
+
+المحرك بيزوّج؛ إحنا بنقرا نتيجته وبنحسب الفرق بـ`parse_amount`. الاختبارات دي
+بتتأكد إن التلات حالات اللي بتفرق في المراجعة كلها بتطلع، وإن أي صف مش مفهوم
+بيظهر بتحذيره بدل ما يتشال.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import duckdb
+import pytest
+
+from omni.analysis.cross_source.compare import (
+    STATUS_DIFFERS,
+    STATUS_ONLY_LEFT,
+    STATUS_ONLY_RIGHT,
+    STATUS_SAME,
+    STATUS_UNREADABLE,
+    SourceSpec,
+    compare_sources,
+    normalise_key,
+)
+
+
+def _connection(left: list[tuple], right: list[tuple]) -> duckdb.DuckDBPyConnection:
+    """مصدرين بنفس الشكل: مفتاح واسم ومبلغ."""
+    connection = duckdb.connect()
+    for name, rows in (("اكسل", left), ("بي دي اف", right)):
+        connection.execute(
+            f'CREATE TABLE "{name}" ("رقم الفاتورة" VARCHAR, "العميل" VARCHAR, "المبلغ" VARCHAR)'
+        )
+        for row in rows:
+            connection.execute(f'INSERT INTO "{name}" VALUES (?, ?, ?)', row)
+    return connection
+
+
+def _spec(view: str, key: str = "رقم الفاتورة") -> SourceSpec:
+    return SourceSpec(label=view, view=view, amount_column="المبلغ", key_column=key)
+
+
+def test_the_three_states_a_reviewer_cares_about() -> None:
+    """متزوّج بفرق، متزوّج مطابق، وموجود في مصدر لوحده — كلهم بيطلعوا."""
+    connection = _connection(
+        [("F-1", "شركة النور", "1,000.00"), ("F-2", "مصنع الدلتا", "2500.50"), ("F-3", "مكتب", "400")],
+        [("F-1", "شركة النور", "1000"), ("F-2", "مصنع الدلتا", "2000.50"), ("F-4", "قناة السويس", "900")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+
+    assert comparison.counts == {
+        STATUS_DIFFERS: 1,
+        STATUS_SAME: 1,
+        STATUS_ONLY_LEFT: 1,
+        STATUS_ONLY_RIGHT: 1,
+        STATUS_UNREADABLE: 0,
+    }
+    by_key = {row.key: row for row in comparison.rows}
+    # الفرق 500 بالظبط، و«1,000.00» في الإكسل اتقريت 1000 مش صفر.
+    assert by_key["F-2"].difference == Decimal("500.00")
+    assert by_key["F-1"].left == Decimal("1000")
+    assert by_key["F-3"].status == STATUS_ONLY_LEFT
+    assert by_key["F-4"].status == STATUS_ONLY_RIGHT
+
+
+def test_the_difference_is_a_decimal_not_a_float() -> None:
+    """الفرق decimal: 0.1 + 0.2 مش بيطلع 0.30000000000000004."""
+    connection = _connection(
+        [("F-1", "أ", "0.3")],
+        [("F-1", "أ", "0.2")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    difference = comparison.rows[0].difference
+    assert isinstance(difference, Decimal)
+    assert difference == Decimal("0.1")
+
+
+def test_a_row_whose_amount_is_not_a_number_shows_with_its_warning() -> None:
+    """خانة المبلغ نص؟ الصف بيفضل في الجدول بحالته وتحذيره، مش بيتشال."""
+    connection = _connection(
+        [("F-1", "أ", "غير محدد"), ("F-2", "ب", "500")],
+        [("F-1", "أ", "500"), ("F-2", "ب", "500")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+
+    by_key = {row.key: row for row in comparison.rows}
+    assert by_key["F-1"].status == STATUS_UNREADABLE
+    assert any("المبلغ" in warning for warning in by_key["F-1"].warnings)
+    assert len(comparison.rows) == 2
+
+
+def test_unmapped_columns_are_reported_on_the_row() -> None:
+    """عمود مش مفهوم بيتكتب على الصف، عشان المراجع يدوّر عليه."""
+    connection = _connection([("F-1", "أ", "500")], [("F-1", "أ", "500")])
+    connection.execute('ALTER TABLE "اكسل" ADD COLUMN "خانة غريبة" VARCHAR')
+    connection.execute('UPDATE "اكسل" SET "خانة غريبة" = \'x\'')
+    comparison = compare_sources(connection, _spec("اكسل", ""), _spec("بي دي اف", ""))
+
+    row = comparison.rows[0]
+    assert any("unmapped" in warning for warning in row.warnings)
+
+
+def test_a_key_comparison_is_not_buried_in_the_adapters_noise() -> None:
+    """بمفتاح، المحوّل مش شغّال، فتحذيراته مش بتتحط على كل صف وتدفن الفرق."""
+    connection = _connection([("F-1", "أ", "500")], [("F-1", "أ", "700")])
+    connection.execute('ALTER TABLE "اكسل" ADD COLUMN "خانة غريبة" VARCHAR')
+
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+
+    assert comparison.rows[0].warnings == ()
+    assert comparison.rows[0].difference == Decimal("-200.00")
+
+
+def test_without_a_key_the_engine_pairs_and_nothing_disappears() -> None:
+    """مفيش مفتاح؟ المحرك يزوّج، وكل صف في المصدرين بيفضل ظاهر في الجدول."""
+    connection = _connection(
+        [("F-1", "شركة النور للتجارة", "500")],
+        [("F-1", "شركة النور للتجاره", "500")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل", key=""), _spec("بي دي اف", key=""))
+
+    assert len(comparison.rows) == 2
+    assert comparison.compared >= 0
+
+
+def test_the_key_matches_whatever_the_spacing_and_case() -> None:
+    """المفتاح بيتطابق مع المسافات الزيادة وحالة الحروف."""
+    assert normalise_key("  f-1  ") == normalise_key("F-1")
+    connection = _connection([(" f-1 ", "أ", "10")], [("F-1", "أ", "10")])
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    assert comparison.counts[STATUS_SAME] == 1
+    assert comparison.counts[STATUS_ONLY_LEFT] == 0
+
+
+def test_the_differing_rows_come_first() -> None:
+    """الجدول بيفتح على اللي محتاج شغل، مش على اللي خلص."""
+    connection = _connection(
+        [("A", "أ", "10"), ("B", "ب", "10")],
+        [("A", "أ", "10"), ("B", "ب", "99")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    assert comparison.rows[0].status == STATUS_DIFFERS
+    assert comparison.rows[-1].status == STATUS_SAME

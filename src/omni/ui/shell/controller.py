@@ -47,6 +47,7 @@ from omni.ui.shell.analysis import AnalysisScreen
 from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
 from omni.ui.shell.breadcrumbs import Breadcrumbs
+from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
 from omni.ui.shell.failures import explain
 from omni.ui.shell.home import HomeScreen
@@ -172,6 +173,9 @@ class Shell(QObject):
         # «الفحص والضمان» runs the assurance engine over the open table; it was a
         # nav entry with no screen behind it.
         self.assurance = AssuranceScreen(self.theme_name, self.window)
+        # «مقارنة المصادر» كانت محرك جاهز ومش موصول: نفس الرقم من إكسل ومن PDF،
+        # والفرق بينهم صف بسطر.
+        self.cross_source = CrossSourceScreen(self.theme_name, self.window)
         # بطاقات الأرقام فوق بتعدّ نتائج الضمان، فلازم تتحدّث بعد كل فحص.
         self.assurance.scan_finished.connect(lambda _count: self.update_kpis())
         # The dock's list and the screen show one queue: a decision on the screen
@@ -184,6 +188,7 @@ class Shell(QObject):
             tabs.addTab(self.analysis, t("shell.nav.analysis"))
             tabs.addTab(self.review_screen, t("shell.nav.review"))
             tabs.addTab(self.assurance, t("shell.assurance.title"))
+            tabs.addTab(self.cross_source, t("shell.cross_source.title"))
             # «اللوحات» opens the dashboard that reads the open table. The
             # design mock's own screen (views.dashboards.DashboardsScreen) is
             # not in this strip: it carried four figures written into the code,
@@ -303,7 +308,7 @@ class Shell(QObject):
         # panel stops at its content and the queue below it is reachable.
         return self
 
-    def _install_ribbon(self) -> Ribbon:
+    def _install_ribbon(self) -> Ribbon:  # noqa: PLR0915 - one method builds the strip
         """The design's top strip: five tabs, each with its own row of commands.
 
         Every button carries a key, and ``_on_ribbon_command`` answers it with an
@@ -348,6 +353,11 @@ class Shell(QObject):
             "export_report",
             t("shell.ribbon.export_report"),
             t("shell.ribbon.export_report_tip"),
+        )
+        table.add_button(
+            "cross_source",
+            t("shell.ribbon.cross_source"),
+            t("shell.ribbon.cross_source_tip"),
         )
         move = ribbon.add_group("data", t("shell.ribbon.move"))
         move.add_button("top", t("shell.ribbon.first_row"), t("shell.ribbon.first_row_tip"))
@@ -522,6 +532,7 @@ class Shell(QObject):
             "notices": self._show_left_column,
             "export": self.export_table,
             "export_report": self.export_report,
+            "cross_source": self.open_cross_source,
             "home_screen": lambda: self.show_tab(self.home),
             "templates_screen": lambda: self.show_tab(getattr(self, "templates", None)),
             "import_screen": lambda: self.show_tab(getattr(self, "import_screen", None)),
@@ -625,6 +636,17 @@ class Shell(QObject):
         )
         self.notify(t("shell.controller.exported", rows=f"{rows:,}", name=target.name), "success")
         return target
+
+    def open_cross_source(self) -> None:
+        """افتح شاشة مقارنة المصادر."""
+        screen = getattr(self, "cross_source", None)
+        tabs = getattr(self.window, "tabs", None)
+        model = self._grid_model()
+        if screen is not None and model is not None:
+            # الشاشة بتقرأ من نفس العرض اللي على الشاشة دلوقتي، مش من نسخة قديمة.
+            screen.set_connection(model.connection, model.source)
+        if screen is not None and tabs is not None:
+            tabs.setCurrentWidget(screen)
 
     def _report_findings(self) -> list[Any]:
         """نتائج الفحص اللي اتشغّل على الجدول، لو الشاشة شغّلت فحص."""
@@ -1374,6 +1396,10 @@ class Shell(QObject):
         if assurance is not None and model is not None:
             # The engine reads the same view the grid reads.
             assurance.set_source(model.connection, model.source)
+        cross = getattr(self, "cross_source", None)
+        if cross is not None and model is not None:
+            # نفس الاتصال اللي الشبكة بتقرأ منه، فمفيش نسخة تانية من البيانات.
+            cross.set_connection(model.connection, model.source)
         empty = getattr(self.home, "empty", None)
         if empty is not None:
             empty.setVisible(False)

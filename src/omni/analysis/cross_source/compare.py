@@ -1,0 +1,329 @@
+"""نفس الرقم من مصدرين: الصف قصاد الصف، والفرق كرقم.
+
+`cross_source` بيقرر «الاتنين كيان واحد؟» وبيقوله بقاعدة. اللي بيقعد محمد يعمله
+بالإيد حاجة تانية: بعد ما الصفين يتزوّجوا، **الفرق بين الرقمين**، والصفوف اللي
+موجودة في مصدر ومش موجودة في التاني.
+
+الوحدة دي بتعمل التلاتة من غير ما تلمس المحرك: بتقرأ الصفوف، بتسيب التزويج
+للمحرك لما مفيش مفتاح، وبتستخدم `parse_amount` عشان الفرق يطلع decimal مش float.
+
+اللي مش مفهوم بيظهر، مش بيتشال: كل تحذير من `ExtractionReport` بيتعلّق بالصف،
+لأن الصف الغامض هو اللي بيتدور عليه في المراجعة.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Any
+
+from omni.analysis.cross_source.adapters import from_mapping
+from omni.analysis.cross_source.amounts import parse_amount
+from omni.analysis.cross_source.engine import MatchEngine
+from omni.analysis.cross_source.records import SourceKind, SourceStamp
+
+__all__ = [
+    "STATUS_DIFFERS",
+    "STATUS_ONLY_LEFT",
+    "STATUS_ONLY_RIGHT",
+    "STATUS_SAME",
+    "STATUS_UNREADABLE",
+    "RowComparison",
+    "SourceComparison",
+    "SourceSpec",
+    "compare_sources",
+    "normalise_key",
+]
+
+#: الرقمين موجودين والفرق مش صفر — قلب الشاشة.
+STATUS_DIFFERS = "differs"
+#: الرقمين موجودين والفرق صفر.
+STATUS_SAME = "same"
+#: الصف موجود في المصدر الأول بس — أخطر حالة في المراجعة.
+STATUS_ONLY_LEFT = "only_left"
+#: الصف موجود في المصدر التاني بس.
+STATUS_ONLY_RIGHT = "only_right"
+#: الصف متزوّج بس خانة المبلغ مش رقم — بتظهر بتحذير، مش بتتشال.
+STATUS_UNREADABLE = "unreadable"
+
+
+@dataclass(frozen=True)
+class SourceSpec:
+    """مصدر واحد زي ما الشاشة بتعرفه: عرض، وعمود مبلغ، ومفتاح اختياري."""
+
+    label: str
+    view: str
+    amount_column: str
+    key_column: str = ""
+    kind: SourceKind = SourceKind.EXCEL
+
+    def stamp(self, location: str) -> SourceStamp:
+        """مكان القراءة اللي بيتكتب في المحرك عشان القرار يفضل قابل للتتبع."""
+        return SourceStamp(kind=self.kind, uri=self.view, location=location)
+
+
+@dataclass(frozen=True)
+class RowComparison:
+    """صف واحد بعد التزويج: القيمتين والفرق والحالة."""
+
+    key: str
+    status: str
+    left: Decimal | None = None
+    right: Decimal | None = None
+    difference: Decimal | None = None
+    warnings: tuple[str, ...] = ()
+
+    @property
+    def differs(self) -> bool:
+        """الرقمين موجودين والفرق مش صفر."""
+        return self.status == STATUS_DIFFERS
+
+
+@dataclass(frozen=True)
+class SourceComparison:
+    """حصيلة مقارنة مصدرين، وحساب كل حالة."""
+
+    left: SourceSpec
+    right: SourceSpec
+    rows: tuple[RowComparison, ...] = ()
+    #: التحذيرات اللي مالهاش صف بعينه (عمود مش مفهوم في المصدر كله).
+    notes: tuple[str, ...] = field(default=())
+
+    @property
+    def counts(self) -> dict[str, int]:
+        """كم صف في كل حالة."""
+        found = {
+            STATUS_DIFFERS: 0,
+            STATUS_SAME: 0,
+            STATUS_ONLY_LEFT: 0,
+            STATUS_ONLY_RIGHT: 0,
+            STATUS_UNREADABLE: 0,
+        }
+        for row in self.rows:
+            found[row.status] = found.get(row.status, 0) + 1
+        return found
+
+    @property
+    def compared(self) -> int:
+        """عدد الصفوف اللي اتزوجت فعلًا."""
+        return sum(1 for row in self.rows if row.status in (STATUS_DIFFERS, STATUS_SAME))
+
+
+def normalise_key(value: object) -> str:
+    """المفتاح زي ما بيتقارن: من غير مسافات زيادة، وحروف صغيرة للاتيني."""
+    text = "" if value is None else str(value)
+    return " ".join(text.split()).casefold()
+
+
+def _rows(connection: Any, view: str) -> tuple[list[str], list[dict[str, Any]]]:
+    """اقرأ العرض كله بأسماء أعمدته."""
+    # اسم العرض جاي من قايمة الشاشة ومقتبس، مش نص حر من المستخدم.
+    cursor = connection.execute(f'SELECT * FROM "{view}"')  # noqa: S608
+    columns = [item[0] for item in cursor.description]
+    return columns, [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+
+def _amount(value: object) -> tuple[Decimal | None, str, bool]:
+    """اقرأ المبلغ: النص بـ`parse_amount`، والرقم زي ما هو.
+
+    الرقم اللي جاي float بيتحوّل من أقصر صيغة عشرية ليه، والصف بيقول إن ده حصل
+    بدل ما يعدّي في صمت.
+    """
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None, "", False
+    if isinstance(value, bool):
+        return None, str(value), False
+    # float مش فلوس: بيتحوّل من أقصر صيغة عشرية ليه، والصف بيقول إن ده حصل.
+    if isinstance(value, (Decimal, int, float)):
+        exact = Decimal(str(value)) if isinstance(value, float) else Decimal(value)
+        return exact, "", isinstance(value, float)
+    try:
+        return parse_amount(value).amount, "", False
+    except Exception:
+        return None, f"{value}", False
+
+
+def _warnings(row: Mapping[str, Any], spec: SourceSpec) -> tuple[str, ...]:
+    """اللي المحوّل شافه ناقص أو غامض، مكتوب على الصف مش متشال."""
+    try:
+        _record, report = from_mapping(row, source=spec.stamp("row"))
+    except Exception as error:  # محوّل رفض الصف: الصف بيفضل ظاهر بسببه
+        return (f"unreadable:{error}",)
+    found: list[str] = []
+    if report.missing:
+        found.append("missing:" + ",".join(report.missing))
+    if report.unmapped_columns:
+        found.append("unmapped:" + ",".join(report.unmapped_columns))
+    found.extend(report.warnings)
+    return tuple(found)
+
+
+def _pair_by_key(
+    left_rows: Sequence[Mapping[str, Any]],
+    right_rows: Sequence[Mapping[str, Any]],
+    left: SourceSpec,
+    right: SourceSpec,
+) -> tuple[list[tuple[str, Mapping[str, Any] | None, Mapping[str, Any] | None]], list[str]]:
+    """زوّج على المفتاح اللي اختاره محمد، وسيب اللي مالوش قسيم ظاهر."""
+    pairs: list[tuple[str, Mapping[str, Any] | None, Mapping[str, Any] | None]] = []
+    notes: list[str] = []
+    right_index: dict[str, list[Mapping[str, Any]]] = {}
+    for row in right_rows:
+        right_index.setdefault(normalise_key(row.get(right.key_column)), []).append(row)
+    used: set[int] = set()
+    for row in left_rows:
+        raw = "" if row.get(left.key_column) is None else str(row.get(left.key_column)).strip()
+        key = normalise_key(row.get(left.key_column))
+        matches = right_index.get(key, [])
+        if not matches:
+            pairs.append((raw, row, None))
+            continue
+        partner = matches[0]
+        used.add(id(partner))
+        if len(matches) > 1:
+            notes.append(f"duplicate:{key}")
+        pairs.append((raw, row, partner))
+    for row in right_rows:
+        if id(row) not in used:
+            raw = row.get(right.key_column)
+            pairs.append(("" if raw is None else str(raw).strip(), None, row))
+    return pairs, notes
+
+
+def _pair_by_engine(
+    left_rows: Sequence[Mapping[str, Any]],
+    right_rows: Sequence[Mapping[str, Any]],
+    left: SourceSpec,
+    right: SourceSpec,
+) -> tuple[list[tuple[str, Mapping[str, Any] | None, Mapping[str, Any] | None]], list[str]]:
+    """مفيش مفتاح: المحرك هو اللي يزوّج، وإحنا بنقرا نتيجته بس."""
+    left_ids = {f"{left.view}#{index}": row for index, row in enumerate(left_rows)}
+    right_ids = {f"{right.view}#{index}": row for index, row in enumerate(right_rows)}
+    records = []
+    for record_id, row in left_ids.items():
+        record, _report = from_mapping(row, source=left.stamp(record_id), record_id=record_id)
+        records.append(record)
+    for record_id, row in right_ids.items():
+        record, _report = from_mapping(row, source=right.stamp(record_id), record_id=record_id)
+        records.append(record)
+    reconciliation = MatchEngine().reconcile(records)
+    pairs: list[tuple[str, Mapping[str, Any] | None, Mapping[str, Any] | None]] = []
+    notes: list[str] = []
+    paired_left: set[str] = set()
+    paired_right: set[str] = set()
+    for cluster in reconciliation.clusters:
+        lefts = [item for item in cluster if item in left_ids]
+        rights = [item for item in cluster if item in right_ids]
+        if len(lefts) > 1 or len(rights) > 1:
+            # مجموعة فيها أكتر من صف من نفس المصدر: التزويج مش واضح، وبنقولها.
+            notes.append("cluster:" + ",".join(cluster))
+        for position, left_id in enumerate(lefts):
+            if position < len(rights):
+                right_id = rights[position]
+                paired_left.add(left_id)
+                paired_right.add(right_id)
+                pairs.append((left_id, left_ids[left_id], right_ids[right_id]))
+            else:
+                paired_left.add(left_id)
+                pairs.append((left_id, left_ids[left_id], None))
+    for record_id, row in left_ids.items():
+        if record_id not in paired_left:
+            pairs.append((record_id, row, None))
+    for record_id, row in right_ids.items():
+        if record_id not in paired_right:
+            pairs.append((record_id, None, row))
+    return pairs, notes
+
+
+def _status(
+    left_row: Mapping[str, Any] | None,
+    right_row: Mapping[str, Any] | None,
+    left: Decimal | None,
+    right: Decimal | None,
+) -> str:
+    """حالة الصف: في مصدر لوحده، متزوّج بفرق، متزوّج مطابق، أو مش مقروء."""
+    if left_row is None:
+        return STATUS_ONLY_RIGHT
+    if right_row is None:
+        return STATUS_ONLY_LEFT
+    if left is None or right is None:
+        return STATUS_UNREADABLE
+    return STATUS_SAME if left == right else STATUS_DIFFERS
+
+
+def compare_sources(
+    connection: Any,
+    left: SourceSpec,
+    right: SourceSpec,
+) -> SourceComparison:
+    """قارن مصدرين صف قصاد صف، ورجّع الفروق والمطابق والموجود في ناحية واحدة."""
+    if not left.amount_column or not right.amount_column:
+        raise ValueError("كل مصدر محتاج عمود مبلغ")
+    _left_columns, left_rows = _rows(connection, left.view)
+    _right_columns, right_rows = _rows(connection, right.view)
+    if left.key_column and right.key_column:
+        pairs, notes = _pair_by_key(left_rows, right_rows, left, right)
+    else:
+        pairs, notes = _pair_by_engine(left_rows, right_rows, left, right)
+
+    # تحذيرات المحوّل بتخص التزويج، فبتتحسب بس لما المحرك هو اللي بيزوّج. لما
+    # فيه مفتاح، المحوّل مش شغّال، وسحب تحذيراته بيدفن الفرق الحقيقي في ضوضاء.
+    with_adapters = not (left.key_column and right.key_column)
+    rows: list[RowComparison] = []
+    for key, left_row, right_row in pairs:
+        left_value, left_bad, left_float = (
+            _amount(left_row.get(left.amount_column)) if left_row is not None else (None, "", False)
+        )
+        right_value, right_bad, right_float = (
+            _amount(right_row.get(right.amount_column))
+            if right_row is not None
+            else (None, "", False)
+        )
+        warnings: list[str] = []
+        if with_adapters:
+            if left_row is not None:
+                warnings.extend(_warnings(left_row, left))
+            if right_row is not None:
+                warnings.extend(_warnings(right_row, right))
+        if left_bad:
+            warnings.append(f"amount:{left.amount_column}={left_bad}")
+        if right_bad:
+            warnings.append(f"amount:{right.amount_column}={right_bad}")
+        if left_float:
+            warnings.append(f"float:{left.amount_column}")
+        if right_float:
+            warnings.append(f"float:{right.amount_column}")
+        difference = (
+            left_value - right_value
+            if left_value is not None and right_value is not None
+            else None
+        )
+        rows.append(
+            RowComparison(
+                key=key,
+                status=_status(left_row, right_row, left_value, right_value),
+                left=left_value,
+                right=right_value,
+                difference=difference,
+                warnings=tuple(dict.fromkeys(warnings)),
+            )
+        )
+    # الفروق الأول، وبعدها اللي في ناحية واحدة، وبعدها المطابق: الشاشة بتفتح
+    # على اللي محتاج شغل، مش على اللي خلص.
+    order = {
+        STATUS_DIFFERS: 0,
+        STATUS_UNREADABLE: 1,
+        STATUS_ONLY_LEFT: 2,
+        STATUS_ONLY_RIGHT: 3,
+        STATUS_SAME: 4,
+    }
+    rows.sort(key=lambda row: (order.get(row.status, 9), row.key))
+    return SourceComparison(
+        left=left, right=right, rows=tuple(rows), notes=tuple(dict.fromkeys(notes))
+    )
+
+
+def summary_counts(comparison: SourceComparison) -> Iterable[tuple[str, int]]:
+    """الحالات بعددها، للعرض في سطر واحد فوق الجدول."""
+    return comparison.counts.items()

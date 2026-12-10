@@ -102,7 +102,9 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
     # dashboard screen landed; this guard was left at the 22 it had before.
     # 24: export_report joined the table group beside the Excel export in the
     # report-export round, so the guard counts it too.
-    assert len(fired) == 24
+    # 25: cross_source joined the same group beside export_report when the
+    # source-comparison screen was wired.
+    assert len(fired) == 25
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:
