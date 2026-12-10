@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 
 from omni.analysis.anomaly import (
@@ -148,3 +150,25 @@ class TestUnmeasurableIsNotClean:
         median, mad = mad_scale([1.0, 2.0, 3.0, 4.0, 100.0])
         assert median == 3.0
         assert mad == 1.0
+
+
+class TestAMoneyAmountIsNotShownInScientificNotation:
+    """مبلغ في نص عيب بيتقرا كرقم، وبيخرج من التحليل `Decimal` مش `float`.
+
+    العيب المقاس: `:g` كان بيطبع مبلغ 9,000,000.00 كـ«9e+06» وحدود السياج
+    1,234,557.89 كـ«1.23456e+06» — ست خانات معنوية بس، يعني الرقم اللي في نص
+    العيب مش الرقم اللي في العمود.
+    """
+
+    def test_the_flagged_amount_is_quoted_with_its_thousands(self) -> None:
+        """9,000,000.00 يتكتب «9,000,000»، وحدود السياج بمنزليتها الحقيقية."""
+        amounts = [Decimal("1234567.89") + Decimal(index) for index in range(20)]
+        amounts.append(Decimal("9000000.00"))
+
+        flag = iqr_flags(amounts)[0]
+
+        assert isinstance(flag.value, Decimal)
+        assert flag.to_dict()["value"] == "9000000.00"
+        assert "9,000,000" in flag.reason
+        assert "1,234,557.89" in flag.reason
+        assert "e+06" not in flag.reason

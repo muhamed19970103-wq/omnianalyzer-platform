@@ -11,9 +11,11 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Literal
 
 from omni.analysis.stats import mean, quantile, stdev
+from omni.branding.money import number_text
 
 Method = Literal["z_score", "modified_z_score", "iqr_fence"]
 
@@ -60,7 +62,7 @@ class Anomaly:
     """One flagged observation and the number that flagged it."""
 
     index: int
-    value: float
+    value: float | Decimal
     method: Method
     score: float
     reason: str
@@ -69,16 +71,28 @@ class Anomaly:
         """A JSON-ready view."""
         return {
             "index": self.index,
-            "value": self.value,
+            "value": str(self.value) if isinstance(self.value, Decimal) else self.value,
             "method": self.method,
             "score": round(self.score, 6),
             "reason": self.reason,
         }
 
 
+def _figure(value: float) -> str:
+    """A number inside a finding's text, written the way the program writes numbers.
+
+    ``:g`` put an amount of 9,000,000.00 into a finding as ``9e+06`` and a mean of
+    1,604,360.5 as ``1.60436e+06``: a reader cannot check either against the column.
+    The program's own number rule groups the thousands and drops the exponent, and a
+    finding that quotes a figure has to quote it in the shape the reader saw.
+    """
+    return number_text(value)
+
+
 def z_score_flags(values: Sequence[float], *, limit: float = Z_LIMIT) -> tuple[Anomaly, ...]:
     """Flag values whose distance from the mean exceeds the limit in standard deviations."""
-    series = [float(value) for value in values]
+    original = list(values)
+    series = [float(value) for value in original]
     if len(series) < MIN_Z_POINTS:
         raise ValueError("a z-score needs at least three observations")
     average = mean(series)
@@ -92,11 +106,11 @@ def z_score_flags(values: Sequence[float], *, limit: float = Z_LIMIT) -> tuple[A
             out.append(
                 Anomaly(
                     index,
-                    value,
+                    original[index],
                     "z_score",
                     score,
-                    f"value {value:g} is {abs(score):.2f} standard deviations "
-                    f"from the mean {average:g}",
+                    f"value {_figure(value)} is {abs(score):.2f} standard deviations "
+                    f"from the mean {_figure(average)}",
                 )
             )
     return tuple(out)
@@ -120,16 +134,18 @@ def modified_z_detection(values: Sequence[float], *, limit: float = MODIFIED_Z_L
     column is clean", which is a claim nobody made; instead every value that differs
     from the median is listed, and the detection says the scale was degenerate.
     """
-    series = [float(value) for value in values]
+    original = list(values)
+    series = [float(value) for value in original]
     median, mad = mad_scale(series)
     if mad == 0:
         different = [
             Anomaly(
                 index,
-                value,
+                original[index],
                 "modified_z_score",
                 abs(value - median),
-                f"value {value:g} differs from the median {median:g}; the median absolute "
+                f"value {_figure(value)} differs from the median {_figure(median)}; "
+                f"the median absolute "
                 f"deviation is zero because more than half the values are identical, so the "
                 f"modified z-score cannot be computed and every value off the median is listed",
             )
@@ -138,7 +154,7 @@ def modified_z_detection(values: Sequence[float], *, limit: float = MODIFIED_Z_L
         ]
         reason = (
             f"the median absolute deviation is zero: more than half of the {len(series)} values "
-            f"equal the median {median:g}, so a modified z-score cannot be computed"
+            f"equal the median {_figure(median)}, so a modified z-score cannot be computed"
         )
         return Detection("modified_z_score", tuple(different), False, reason)
     out = []
@@ -148,11 +164,11 @@ def modified_z_detection(values: Sequence[float], *, limit: float = MODIFIED_Z_L
             out.append(
                 Anomaly(
                     index,
-                    value,
+                    original[index],
                     "modified_z_score",
                     score,
-                    f"value {value:g} has a modified z-score of {score:.2f} "
-                    f"against median {median:g}",
+                    f"value {_figure(value)} has a modified z-score of {score:.2f} "
+                    f"against median {_figure(median)}",
                 )
             )
     return Detection("modified_z_score", tuple(out), True, "")
@@ -173,7 +189,8 @@ def iqr_flags(
     values: Sequence[float], *, multiplier: float = IQR_MULTIPLIER
 ) -> tuple[Anomaly, ...]:
     """Flag values outside Tukey's fences on the interquartile range."""
-    series = [float(value) for value in values]
+    original = list(values)
+    series = [float(value) for value in original]
     if len(series) < MIN_FENCE_POINTS:
         raise ValueError("fences need at least four observations")
     q1 = quantile(series, 0.25)
@@ -188,10 +205,11 @@ def iqr_flags(
             out.append(
                 Anomaly(
                     index,
-                    value,
+                    original[index],
                     "iqr_fence",
                     distance / spread if spread else math.inf,
-                    f"value {value:g} is {distance:g} outside the fence [{low:g}, {high:g}]",
+                    f"value {_figure(value)} is {_figure(distance)} outside the fence "
+                    f"[{_figure(low)}, {_figure(high)}]",
                 )
             )
     return tuple(out)
