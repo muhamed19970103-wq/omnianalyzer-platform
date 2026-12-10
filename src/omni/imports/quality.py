@@ -37,6 +37,10 @@ def _cell_kind(value: str) -> str:
     كل خلية كانت بتتطبّع كنص، فقارئ الأرقام ما كانش بيوصل لمسار المعاينة أصلًا:
     «12.5%» و«1,234.50» كانوا بيعدّوا كنص، والتحقق ما كانش شايف فيهم رقم.
     """
+    if value.isascii() and value.isdigit():
+        # The reader would answer «number» for this and nothing else, and a wide file
+        # is mostly digits: reading every cell of a 400,000-cell row cost 3.3 s.
+        return "number"
     reading = read_number(value)
     if reading.value is None:
         return "text"
