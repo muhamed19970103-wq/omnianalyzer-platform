@@ -11,6 +11,45 @@ readers only.
 
 ---
 
+## Gate numbers: the number, the command, the tool version, the date
+
+Every number quoted in a comment or a record in this repository appears here with
+the command that produced it. A number without those three is a claim someone has
+to reproduce from memory. The rule came from DF-20, where 117 and 44 were the same
+debt under two versions of the same tool.
+
+One row per step of `.github/workflows/pr-checks.yml`, in the order the runner runs
+them, with the last real number each step produced. "Last green" means the most
+recent run in which that step actually executed; a step skipped because an earlier
+one failed has no number from that run, and saying it does would be the false green
+this table exists to prevent.
+
+| Step | Last real result | Command | Tool | Date and run |
+| --- | --- | --- | --- | --- |
+| 1. Set up job | success | runner | ubuntu-latest | 2026-12-11, 48671687573 |
+| 2. actions/checkout@v4 | success | `checkout` with `fetch-depth: 0` | action v4 | 2026-12-11, 48671687573 |
+| 3. actions/setup-python@v5 | success | Python 3.12 | action v5 | 2026-12-11, 48671687573 |
+| 4. Install | success, 42 s | `pip install -e .[dev]` plus the pinned tool set | pip | 2026-12-11, 48671687573 |
+| 5. System libraries Qt loads when it imports | success, 14 s | `apt-get install` the Qt runtime libraries | apt | 2026-12-11, 48671687573 |
+| 6. Lint (ruff) | All checks passed | `python -m ruff check src tests scripts` | ruff 0.17.6 (pinned in `pyproject.toml`) | 2026-12-11, 48671687573 |
+| 7. Format check (ruff, changed files only) | **failed** on `dcea7fb` and `a272cbb`; fixed in `bcd16fc`, run 48672439011 | `python -m ruff format --check <changed files>` | ruff 0.17.6 | 2026-12-11 |
+| 8. Types (mypy strict, changed source files only) | `Success: no issues found in 63 source files` | `python -m mypy --follow-imports=silent <changed src files>` | mypy 2.4.1 (pinned) | 2026-12-11, 48668131657 |
+| 9. Architecture and design tokens | 415 tests passed (that run's tree) | `python -m pytest -q tests/test_architecture.py tests/test_theme_contract.py` | pytest, PySide6 6.12.1 | 2026-12-11, 48671054795 |
+| 10. Tests (bounded) | `1 failed, 5245 passed, 50 skipped, 9 deselected, 1 xfailed in 1338.19s (0:22:18)`, one worker, before xdist | `python -m pytest -q -n auto tests` | pytest with pytest-xdist on ubuntu-latest | 2026-12-10, 48663022501 (`0809c63`) |
+| 10. Tests, with `-n auto` | not measured yet: the runs that reached this step were cancelled at 153 s or stopped at step 7 before it ran | `python -m pytest -q -n auto tests` | pytest + pytest-xdist | 2026-12-11 |
+| 19. Post actions/setup-python@v5 | skipped | post step | action v5 | 2026-12-11, 48671687573 |
+| 20. Post actions/checkout@v4 | success | post step | action v4 | 2026-12-11, 48671687573 |
+
+Numbers that are not a workflow step, kept here because the same rule applies:
+
+| What | Number | Command | Tool | Date |
+| --- | --- | --- | --- | --- |
+| Type errors, whole tree (DF-20) | 44 errors in 15 files, 414 files checked | `python -m mypy` (project config: `strict = true`, six modules excluded there) | mypy 2.4.1 | 2026-12-11 |
+| Arabic OCR read-back (DF-08) | 2 of 12 numbers (0.167) at 300 dpi | `tesseract ara+eng` on page 4 of `docs/sources/eg-income-tax-law-151-2026-ar.pdf` | tesseract with ara+eng data | 2026-12-10 |
+| Dashboards screen memory (DF-18) | +0.0 MB with the deferred-delete flush, 0 of 200 screens alive | the probe recorded in the DF-18 entry | PySide6 6.12.1, `QT_QPA_PLATFORM=offscreen` | 2026-12-11, this 2 GB box |
+
+---
+
 ## ACC-01 — Part-period depreciation is not defined, so the engine refuses it
 
 **Where:** `config/packs/accounting-eg-2026.json` (`open_questions_ar`) and
@@ -523,3 +562,30 @@ same false green in a smaller box.
 **Decision (2026-12-11):** not now. Recorded with its count, and scheduled last before the sale.
 
 **Recorded:** 2026-12-11.
+
+---
+
+## DF-21 — The rule-evaluation panel is a 117-pixel strip at the bottom of the card
+
+**Where:** the «نتائج تقييم القواعد» panel inside the card in
+`src/omni/ui/shell/dashboard.py` (the panel itself is
+`src/omni/ui/shell/b_shell.py`'s rule list, mounted into the card).
+
+**What it does:** the panel that a user opens to read *why* a figure is marked not
+approved is laid out as a strip about **117 pixels** tall at the bottom of the
+card, under a large empty table. The result the accountant came for is in the
+narrowest place on the screen. Found while looking at the DF-14 approval-banner
+screenshot on 2026-12-11: the banner fixed the label, and the panel underneath it
+is the place the reasoning is read.
+
+**Where the number comes from:** the screenshot, not a code measurement. That is
+enough to name the defect and not enough to size the fix: the fix measures the
+panel's actual height at 100 %, 125 % and 150 % DPI before choosing a layout.
+
+**What "fixed" means:** the panel gets the space its content needs (a real table
+with rows the user scrolls, not a strip), the rule text stays readable at all
+three DPI settings, and a screenshot at each setting is attached to the fix.
+
+**Recorded:** 2026-12-11. Not fixed before the current CI run: it is a layout
+change and the UI lane owns it.
+
