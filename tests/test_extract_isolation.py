@@ -78,7 +78,10 @@ def test_a_platform_without_setpgid_runs_a_worker_anyway(
     الاختبار ده بيشيل الخاصية بالطريقة اللي ويندوز بيشيلها بيها، ويطلب نتيجة
     حقيقية: عامل بيردّ، وعامل بيتقتل بعد مهلته.
     """
-    monkeypatch.delattr(os, "setpgid")
+    # raising=False because on Windows there is nothing to delete: the attribute
+    # this test is about is already absent, and the point is that the product runs
+    # without it, not that the test can remove it.
+    monkeypatch.delattr(os, "setpgid", raising=False)
     assert not hasattr(os, "setpgid")
 
     answered = run_isolated("echo", {"value": 11})

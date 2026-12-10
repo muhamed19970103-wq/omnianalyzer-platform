@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import unicodedata
 from decimal import Decimal
 from pathlib import Path
 
@@ -172,3 +173,35 @@ def test_pdf_refuses_without_a_converter(report, tmp_path: Path, monkeypatch) ->
     monkeypatch.setattr(pdf.shutil, "which", lambda _name: None)
     with pytest.raises(ReportError, match="no converter"):
         pdf.to_pdf(report, tmp_path / "r.pdf")
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_the_exported_pdf_reads_back_with_its_arabic(report, tmp_path: Path) -> None:
+    """The round trip the user actually makes: export, then open what was exported.
+
+    A PDF that draws Arabic correctly but carries no usable text map is a
+    document nobody can search, copy or read back - and the report is the one
+    artefact that leaves the product. So the export is put back through the
+    product's own extractor and the Arabic has to come out of it.
+    """
+    from omni.extract import ExtractOptions, extract_document
+
+    path = pdf.to_pdf(report, tmp_path / "round-trip.pdf")
+    result = extract_document(path, ExtractOptions(ocr=False))
+    cells = [cell for table in result.report.tables for row in table.cells for cell in row]
+    values = [value.value for value in result.report.fields if value.value is not None]
+    text = "\n".join(cells + [str(value) for value in values])
+    assert any("\u0600" <= character <= "\u06ff" for character in text), (
+        f"the exported PDF gave back no Arabic at all: {text[:400]!r}"
+    )
+    # The converter writes shaped Arabic in visual order, so what comes back is
+    # the presentation forms of the word reversed - the letters are all there and
+    # the order is the page's, not the sentence's. Measured here rather than
+    # assumed: the same round trip gives 'يكيرملأ ا نولاجلا' for 'الجالون الأمريكي'.
+    # A copy-paste out of the exported PDF is therefore reversed Arabic, which is
+    # what every converter of this kind does; the text is present and searchable
+    # by its letters, not by its word order.
+    plain = unicodedata.normalize("NFKC", text)
+    assert "الجالون" in plain or "نولاجلا" in plain, (
+        f"the exported PDF lost the Arabic line items: {cells[:20]!r}"
+    )

@@ -191,6 +191,16 @@ def _confidence(cells: list[list[str]], ruled: bool) -> float:
     return max(0.1, min(0.99, base * (0.6 + 0.4 * fill_ratio)))
 
 
+def _overlap_share(box: BBox, other: BBox) -> float:
+    """How much of `box` another box covers, from 0 to 1."""
+    width = min(box.x1, other.x1) - max(box.x0, other.x0)
+    height = min(box.y1, other.y1) - max(box.y0, other.y0)
+    if width <= 0 or height <= 0:
+        return 0.0
+    area = max((box.x1 - box.x0) * (box.y1 - box.y0), 1e-6)
+    return (width * height) / area
+
+
 def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
     """Every table the finder sees on one page."""
     try:
@@ -202,8 +212,18 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
             context={"page": number, "reason": type(exc).__name__},
         ) from exc
 
+    found_tables = list(getattr(finder, "tables", []))
+    # Every box the finder reported, so a rule grid that swallows a neighbour can
+    # be recognised: `grid_from_rules` reads all the rules crossing the box on its
+    # own axis, and on a page with two ruled tables the lower table's horizontals
+    # pass its span test. Measured: two ruled tables on one page came back as two
+    # objects carrying the same 7x4 grid, both holding all fourteen rows.
+    boxes = [
+        BBox.from_seq((item.bbox[0], item.bbox[1], item.bbox[2], item.bbox[3]))
+        for item in found_tables
+    ]
     tables: list[TableGrid] = []
-    for found in getattr(finder, "tables", []):
+    for index, found in enumerate(found_tables):
         raw = found.extract()
         cells = [[_clean_cell(cell) for cell in row] for row in raw if row]
         if not cells or not any(any(cell for cell in row) for row in cells):
@@ -217,8 +237,14 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
             from_rules = grid_from_rules(page, box)
             if from_rules is not None:
                 rule_cells, rule_box = from_rules
-                if len(rule_cells) > len(cells) or len(rule_cells[0]) > max(
-                    (len(row) for row in cells), default=0
+                swallows_neighbour = any(
+                    _overlap_share(rule_box, other) > 0.0
+                    for position, other in enumerate(boxes)
+                    if position != index
+                )
+                if not swallows_neighbour and (
+                    len(rule_cells) > len(cells)
+                    or len(rule_cells[0]) > max((len(row) for row in cells), default=0)
                 ):
                     cells = rule_cells
                     box = box.union(rule_box)

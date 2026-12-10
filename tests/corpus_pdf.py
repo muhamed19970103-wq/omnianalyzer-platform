@@ -33,19 +33,26 @@ from reportlab.platypus import Table, TableStyle
 #: FileNotFoundError before a single document was generated.
 FONT_DIR = Path(__file__).resolve().parents[1] / "src" / "omni" / "ui" / "fonts"
 
-#: The Latin face, best first. DejaVu Sans stays first because the corpus is a
-#: fixture with a measured expectation: the line-item table is recognised by the
-#: extractor with DejaVu's metrics and is NOT recognised with IBM Plex Sans's
-#: (measured: the same invoice loses its items, so `items_sum_to_subtotal` is
-#: never added). That is a real font-metric sensitivity in the extractor, open
-#: and reported, not something this fixture should hide by choosing a face that
-#: happens to pass. Where DejaVu is absent - Windows - the bundled face is used
-#: and the corpus is drawn with the face the product itself ships.
+#: The Latin face, best first. Where DejaVu is absent - Windows - the bundled
+#: IBM Plex Sans is used, so the same fixture draws with a different face there.
+#:
+#: A correction, measured: an earlier note here said the invoice's table was
+#: "recognised with DejaVu's metrics and not with IBM Plex Sans's", and called it
+#: font-metric sensitivity in the extractor. That was wrong. `pdftotext` on the
+#: two files shows the Plex one has no Arabic in the table at all: drawing Arabic
+#: through a Latin-only face drops the text from the document, so the extractor
+#: was reading a table whose labels were never written. On Windows that cost a
+#: real test failure (`test_arabic_invoice_fields`: KeyError
+#: 'items_sum_to_subtotal'). The face is now chosen by content, below, so the
+#: corpus is the same document on every platform.
 LATIN_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     str(FONT_DIR / "IBMPlexSans-Regular.ttf"),
 )
 ARABIC_FONT_PATH = str(FONT_DIR / "IBMPlexSansArabic-Regular.ttf")
+#: The name the Arabic face is registered under. It is the face the product ships,
+#: so a document drawn here looks the same on Windows and on Linux.
+ARABIC_FONT_NAME = "NotoArabic"
 LATIN_FONT_PATH = next(
     (path for path in LATIN_CANDIDATES if Path(path).is_file()), LATIN_CANDIDATES[-1]
 )
@@ -73,8 +80,8 @@ CLOSING = "8029.50"
 
 
 def _register_fonts() -> None:
-    if "NotoArabic" not in pdfmetrics.getRegisteredFontNames():
-        pdfmetrics.registerFont(TTFont("NotoArabic", ARABIC_FONT_PATH))
+    if ARABIC_FONT_NAME not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont(ARABIC_FONT_NAME, ARABIC_FONT_PATH))
     if "DejaVu" not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont("DejaVu", LATIN_FONT_PATH))
 
@@ -89,6 +96,26 @@ def arabic_number(value: str) -> str:
     return "".join(ARABIC_DIGITS[int(char)] if char.isdigit() else char for char in value)
 
 
+def has_arabic(text: str) -> bool:
+    """Whether this text needs a face that can draw Arabic."""
+    return any("\u0600" <= character <= "\u06ff" for character in text)
+
+
+def face_for(rows: list[list[str]], latin: str) -> str:
+    """The face a table is drawn with, chosen by what the table says.
+
+    Arabic through a Latin-only face is not a font substitution: reportlab writes
+    no glyph and no text, and the labels vanish from the PDF. The corpus then
+    measures a document that does not contain the words it claims to, differently
+    on every platform depending on which Latin face was found. Arabic cells are
+    therefore drawn with the bundled Arabic face, and Latin-only tables keep the
+    Latin face.
+    """
+    if any(has_arabic(cell) for row in rows for cell in row):
+        return ARABIC_FONT_NAME
+    return latin
+
+
 def _table(
     rows: list[list[str]],
     *,
@@ -96,6 +123,7 @@ def _table(
     ruled: bool = True,
     font: str = "DejaVu",
 ) -> Table:
+    font = face_for(rows, font)
     table = Table(rows, colWidths=widths, hAlign="RIGHT")
     style = [
         ("FONT", (0, 0), (-1, -1), font, 9),

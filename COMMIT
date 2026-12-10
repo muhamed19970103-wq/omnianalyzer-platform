@@ -1,63 +1,42 @@
-sha: 0d8be1093179585c816bd4cec2cc6136e58f491f
-short: 0d8be10
-tree: 507d3e0077a2c8da5451301878876d4ecc26950b
-oneline: 0d8be10 fix(launcher): announce the entry point before any omni import
-cut_at: 2026-12-10T05:05:39Z
+sha: 1da080444f34e6b23a15b9a0467a85a887e625cb
+short: 1da0804
+tree: a3339d51c6c6cc386b4d1521837fa19062e33294
+oneline: 1da0804 extract: a rule grid that swallows a neighbouring table is refused
+cut_at: 2026-12-10T05:24:48Z
 
-# --- six commits, each with the command that measured it ---
-batch: d4d2783 · 654c458 · f2573c2 · d2752c4 · f400db5 · 0d8be10
-
-measured: d4d2783 (drawn rules decide the grid)
-  before: the ruled-grid test fails assert (3, 3) == (4, 4)
-  after: 4x4, numeric columns read 200.00/120.00/40.00 and 2/1/4
-  test_extract_pipeline.py -> 14 passed (was 12 passed + 1 xfailed, marker removed)
-  112 passed in 23.34s over test_extract_pipeline, test_extract_modules,
-  test_extract_fuzz, test_ui_components_table, test_imports, test_ingest_corpus,
-  test_samples, test_reporting_golden
-  regression: 8 built corpus files and 3 real Arabic law PDFs unchanged
-measured: 654c458 (theme timing profile + scripts/theme_timing.py)
-  Linux, offscreen, 5 windows in one process: total 223/225/229/268/234 ms,
-  setStyleSheet 167/167/171/187/177 ms, loop 54/55/56/80/56 ms, widgets 689 flat,
-  windows 20 flat, styles 23/16/23/15/23, effects 7 flat
-measured: d2752c4 (font family and fallback probes)
-  Linux, one window open, 22889-char sheet: setStyleSheet 30.8 ms as it ships
-  against 30.0 ms with every font-family removed; Cairo, Tajawal and
-  IBM Plex Sans Arabic all resolve to themselves, 1647 families available
-measured: f2573c2 (TaskRunner emit guard)
-  the new test fails on the old code with exactly the Windows message:
-  AssertionError: the worker thread raised: [RuntimeError('Signal source has been
-  deleted')] - and passes with it
-  test_ui_home_wiring + test_ui_load_offthread + the new test -> 16 passed in 45.65s
-measured: f400db5 (startup log never silent)
-  new tests: a primary path whose parent is a file writes to the fallback with
-  OMNI-STARTUP-LOG-FALLBACK in it; log_target_report reports parent_writable
-  without creating the file -> 2 passed in 1.90s
-  test_desktop + the new file -> 10 passed in 4.79s
-measured: 0d8be10 (entry marker before any omni import)
-  importing omni.launcher prints
-  OMNI-STARTUP-ENTER pid=1030 log=(none: the temporary directory will be used) argv=[]
-  pytest -k "launcher or frozen or startup" -> 41 passed, 4365 deselected in 27.61s
-
-delta: no colour, size, spacing or radius changed anywhere in this batch.
-  The .qss and token files are untouched by these six commits.
-  No table that already read correctly changes shape: the rule grid is used only
-  when it has more rows AND more columns than the finder's answer AND its
-  non-empty values are exactly the finder's.
-
-# --- what is not tested on Windows ---
-not_tested_on_windows: the drawn-rules grid (d4d2783) is measured on Linux only.
-  It is the reason the Arabic invoice tests fail on Windows - the corpus is drawn
-  with IBM Plex Sans there, a face with no Arabic glyphs, so the description
-  column and the header row carry no text at all - but that has not been run.
-not_tested_on_windows: the theme switch breakdown. scripts/theme_timing.py
-  --windows 5 has not been run there; the 2.7 s figure is the parent's measurement,
-  and where that time goes inside the switch is still unknown.
-not_tested_on_windows: the startup log fallback to the temporary folder, and
-  whether OMNI-STARTUP-ENTER appears at all in the packaged build.
-known_open: a page carrying two ruled tables still has each table report both
-  tables' cells. The fix is written and measured (it separates them) but it also
-  changed 2 tables in real Arabic law PDFs (rows 23->17 cols 7->9; rows 21->15
-  cols 7->11) and that is not explained yet, so it is not in this batch.
-known_open: the error dialog for a failed load does not appear when the window is
-  closed mid-load. f2573c2 stops the crash and the poisoned thread; it does not
-  restore the dialog.
+measured:
+  suite: not re-run end to end on this commit. The files touched since the last
+    full run (4402 tests, 4373 passed, 0 failed, 28 skipped, 1 xfailed at 3e59b97)
+    were run on their own: 475 table/grid/rules tests passed, 15 in
+    test_extract_two_tables.py + test_extract_pipeline.py, 10 in
+    test_reporting_export.py, 12 in test_ui_home_wiring.py, 156 under
+    -k "load or broken or dialog or startup or launcher or frozen".
+  two ruled tables on one page: 7x4 twice (both tables holding all fourteen rows)
+    -> 3x4 each, each holding only its own rows.
+  regression, three real Arabic documents: eg-vat-law-149-2026-ar 3x4 IDENTICAL,
+    spc-cran-sixsigma-shewhart-constants 25x10 IDENTICAL,
+    spc-mit-2-810-control-chart-constants 23x7 21x7 15x8 IDENTICAL.
+  regression, all seven corpus documents: IDENTICAL.
+  corpus drawn with the face Windows uses (no DejaVu): receipt_arabic 0 tables ->
+    4x2, invoice_arabic and five others identical to the Linux baseline.
+    tests/test_extract_pipeline.py with that face: 1 failed, 13 passed -> 14 passed.
+delta:
+  the corpus now draws Arabic with the bundled Arabic face and Latin text with the
+  Latin face, so the fixture is one document on every platform instead of a
+  different one wherever DejaVu is missing.
+not_tested_on_windows:
+  every number above is from Linux. Nothing here was run on Windows.
+known_open:
+  - a page whose rules form two separate grids is now refused the rule grid, but
+    the paragraph a heading rule swallows is still swallowed (6x4 instead of 5x4).
+    The fix that repaired it also changed a real document from 23x7/21x7 to
+    17x9/15x11 and was reverted.
+  - build_nested_table reads 7x4 on Linux and 7x5 with IBM Plex Sans: the finder
+    adds a fifth column that holds no text. Trimming trailing empty columns moved
+    a real document from 15x8 to 15x7 and still did not fix it; reverted.
+  - text copied out of an exported PDF is shaped Arabic in visual order
+    ('يكيرملأ ا نولاجلا' for 'الجالون الأمريكي'): the page is right, the copy is
+    reversed.
+  - the temporary-folder notice is not in the interface yet.
+  - a table column with no text is not reported to the user as dropped.
+  - theme switch on Windows still costs ~2.7s; only Linux was measured.
