@@ -43,6 +43,7 @@ from omni.storage.budget import manager_for
 from omni.trust import Confidence
 from omni.ui import b_theme
 from omni.ui.designer import DesignerPanel
+from omni.ui.components.cards import Card
 from omni.ui.grid import DuckTableModel, VirtualGrid
 from omni.ui.inspector import highlight_pixmap
 from omni.ui.pipeline import PipelinePanel
@@ -96,9 +97,16 @@ class MainWindow(QMainWindow):
         self._dataset_label = dataset_label
         self._catalog_root: QTreeWidgetItem | None = None
         self.grid = VirtualGrid(model, self)
+        # عرض الأعمدة على قد محتواها أول ما الجدول يتفتح: العميل «مؤسسة أسيوط
+        # للمقاولات» كان بيتقطع عند عرض افتراضي واحد لكل الأعمدة.
+        self.grid.fit_columns()
         self.tabs = QTabWidget(self)
         self.tabs.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        self.tabs.addTab(self.grid, "البيانات")
+        # جدول البيانات جوه قشرة كارت التصميم: رأس 28px بالعنوان وأدواته،
+        # وحد وظل وحواف 10px حوالين الشبكة (كان الجدول ملزوق في التاب).
+        self.data_card = Card(dataset_label, theme_name, header=True, stretch=False)
+        self.data_card.add(self.grid)
+        self.tabs.addTab(self.data_card, "البيانات")
         self.pipeline: PipelinePanel | None = None
         if graph is not None:
             theme = dark_theme() if theme_name == "dark" else light_theme()
@@ -509,11 +517,22 @@ class MainWindow(QMainWindow):
         The pipeline tab only exists when a lineage graph was loaded, so the
         keys name the screen rather than a position.
         """
-        targets = {"data": self.grid, "pipeline": self.pipeline, "design": self.designer_scroll}
+        targets = {
+            # The grid sits inside the design card now, so the card is what the
+            # tab holds; the grid itself is still a valid thing to ask for.
+            "data": getattr(self, "data_card", None) or self.grid,
+            "pipeline": self.pipeline,
+            "design": self.designer_scroll,
+        }
         widget = targets.get(role)
         if widget is None:
             return
         index = self.tabs.indexOf(widget)
+        if index < 0:
+            parent = widget.parentWidget()
+            while index < 0 and parent is not None:
+                index = self.tabs.indexOf(parent)
+                parent = parent.parentWidget()
         if index >= 0:
             self.tabs.setCurrentIndex(index)
 

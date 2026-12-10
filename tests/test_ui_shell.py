@@ -62,7 +62,8 @@ def test_breadcrumbs_trail_project_dataset_screen(window) -> None:
     assert shell.breadcrumbs is not None
     assert shell.breadcrumbs.labels()[0] == "المشروع"
     assert shell.breadcrumbs.labels()[1] == "مجموعة تجريبية"
-    window.tabs.setCurrentWidget(window.grid)
+    # الجدول مش تبويب لوحده؛ بنطلب تبويب البيانات بالكارت اللي جواه الجدول.
+    window.tabs.setCurrentWidget(window.data_card)
     assert shell.breadcrumbs.labels()[-1] == "البيانات"
 
 

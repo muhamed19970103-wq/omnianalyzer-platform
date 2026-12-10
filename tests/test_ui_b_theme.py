@@ -191,7 +191,9 @@ def test_the_side_bar_opens_the_tab_it_names() -> None:
     assert window.shell is not None
     shell = window.shell
     assert shell.navigate_side("data") is True
-    assert window.tabs.currentWidget() is window.grid
+    # تبويب البيانات بقى كارت التصميم اللي جواه الجدول، مش الجدول لوحده.
+    assert window.tabs.currentWidget() is window.data_card
+    assert window.data_card.isAncestorOf(window.grid)
     before = window.tabs.currentIndex()
     # a key with no screen behind it opens nothing and does not move the tab
     assert shell.navigate_side("tax") is False

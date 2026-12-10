@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 
 from omni.ui.components import design
 from omni.ui.components.labels import text as label_text
+from omni.branding.money import is_money, number_text
 from omni.ui.components.numbers import DASH, arabic, format_amount
 from omni.ui.components.status import STATES, TONES, design_state, label_of
 from omni.ui.components.surface import ThemedWidget, sheet_rule
@@ -68,6 +69,9 @@ _WIDEST_RANGE = label_text("components.table.range").format(
 )
 
 #: The footer asks for a step, not a page: it does not hold the page itself.
+#: أكبر ارتفاع تقبله Qt، يعني «مفيش حد».
+_UNBOUNDED: Final[int] = 16777215
+
 _STEP_PREV: Final[int] = -1
 _STEP_NEXT: Final[int] = -2
 
@@ -121,6 +125,17 @@ def _sort_key(value: Any) -> tuple[int, float, str]:
     if number is not None:
         return (0, number, "")
     return (1, 0.0, "" if value is None else str(value))
+
+
+def _number_in(column: Column, number: float) -> str:
+    """رقم في خلية: الفلوس بخانتين، وأي وحدة تانية بقاعدة `omni.branding.money`.
+
+    قبل كده كل عمود رقمي كان بياخد خانتين، فعمود كثافة 0.003785412 كان بيظهر
+    0.00 في الجدول و0.003785 في التقرير.
+    """
+    if is_money(column=column.title):
+        return format_amount(number, 2)
+    return number_text(number, column=column.title)
 
 
 class TableModel(QAbstractTableModel):
@@ -221,7 +236,7 @@ class TableModel(QAbstractTableModel):
             return "" if column.kind == "text" else DASH
         if column.kind == "number":
             number = _as_number(value)
-            return DASH if number is None else format_amount(number, column.decimals)
+            return DASH if number is None else _number_in(column, number)
         return str(value)
 
     @staticmethod
@@ -866,21 +881,50 @@ class DataTable(ThemedWidget):
         self._snap_view_height()
 
     def _snap_view_height(self) -> None:
-        """اجعل ارتفاع الشبكة عددًا صحيحًا من الصفوف.
+        """الشبكة تاخد كل المساحة الباقية في الكارت.
 
-        الصف اللي بيتقطع نصّه عند حدّ الجدول بيبان كعيب في الشاشة، والمساحة
-        الباقية مكانها تحت الفوتر مش نص صف. الارتفاع المثبّت بيتحسب من الارتفاع
-        الحالي نفسه، فالحساب بيتقرّب لتحت مرة واحدة ويثبت.
+        لما الصفوف أقل من المساحة، الشبكة بتتمدد وتاخد الباقي كله — قبل كده
+        كان ارتفاعها بيتثبّت على عدد صحيح من الصفوف، فالمساحة الزيادة كانت
+        بتقعد شريط فاضي فوق الشبكة (75px في كارت المعاينة).
+
+        ولما الصفوف أكتر من المساحة، الارتفاع بيتقرّب لتحت لعدد صحيح من
+        الصفوف، لأن الصف اللي بيتقطع نصّه عند الحدّ بيبان كعيب.
+
+        المساحة بتتحسب من ارتفاع الجدول نفسه مش من ارتفاع الشبكة، وإلا
+        الارتفاع المثبّت كان هيقيس نفسه ومش هيرجع يتمدد تاني.
         """
         rows = self.view.verticalHeader()
         row_h = rows.defaultSectionSize()
         header_h = self.view.horizontalHeader().height()
-        room = self.view.height() - header_h
-        if row_h <= 0 or room < row_h:
+        chrome = self.footer.height()
+        if self.total.isVisible():
+            chrome += self.total.height()
+        room = self.height() - chrome
+        if row_h <= 0 or room <= header_h + row_h:
+            self._free_view_height()
             return
-        target = header_h + (room // row_h) * row_h
+        content = header_h + len(self.model.rows) * row_h
+        if content <= room:
+            # الصفوف بتدخل كلها: مفيش داعي لتثبيت الارتفاع، والشبكة تاخد الباقي.
+            self._free_view_height()
+            return
+        target = header_h + ((room - header_h) // row_h) * row_h
         if self.view.height() != target:
             self.view.setFixedHeight(target)
+        self._refresh_range()
+
+    def _refresh_range(self) -> None:
+        """حدّث أرقام التذييل لما حجم الشبكة يتغيّر."""
+        first, last = self._shown_range()
+        if (first, last) != getattr(self, "_range_shown", None):
+            self._range_shown = (first, last)
+            self.footer.show_state(first, last, len(self._data), self._page, self.page_count)
+
+    def _free_view_height(self) -> None:
+        """اترك الشبكة تتمدد لتملا الكارت."""
+        if self.view.minimumHeight() or self.view.maximumHeight() != _UNBOUNDED:
+            self.view.setMinimumHeight(0)
+            self.view.setMaximumHeight(_UNBOUNDED)
 
     def _row_changed(self, *_: Any) -> None:
         """Say which row the reader picked."""
@@ -921,6 +965,27 @@ class DataTable(ThemedWidget):
         """Redraw the total row after the columns move."""
         self.total.update()
 
+    def visible_rows(self) -> int:
+        """كام صف بيدخل فعلًا في المساحة اللي الشبكة واقفة فيها."""
+        row_h = self.view.verticalHeader().defaultSectionSize()
+        header_h = self.view.horizontalHeader().height()
+        if row_h <= 0:
+            return 0
+        return max(0, (self.view.height() - header_h) // row_h)
+
+    def _shown_range(self) -> tuple[int, int]:
+        """أول وآخر صف ظاهر على الشاشة.
+
+        التذييل بيقول للمستخدم اللي شايفه قدامه مش حجم صفحة البيانات: «عرض
+        1 إلى 50 من 148» وفوقه 20 صف كان بيقول رقم مش موجود على الشاشة.
+        """
+        if not self._data:
+            return 0, 0
+        first = (self._page - 1) * self._page_size + 1
+        on_page = min(self._page_size, len(self._data) - (first - 1))
+        shown = self.visible_rows() or on_page
+        return first, first + min(on_page, shown) - 1
+
     def _page_rows(self) -> list[Mapping[str, Any] | Sequence[Any]]:
         start = (self._page - 1) * self._page_size
         return self._data[start : start + self._page_size]
@@ -932,8 +997,7 @@ class DataTable(ThemedWidget):
         self.model.set_rows(rows)
         self.empty.setVisible(not rows)
         self.view.setVisible(bool(rows))
-        first = (self._page - 1) * self._page_size + 1 if self._data else 0
-        last = min(self._page * self._page_size, len(self._data))
+        first, last = self._shown_range()
         self.footer.show_state(first, last, len(self._data), self._page, self.page_count)
         self._show_total()
         self._sync_widths()
@@ -954,7 +1018,7 @@ class DataTable(ThemedWidget):
                 words.append(DASH)
             elif column.kind == "number":
                 number = _as_number(value)
-                words.append(DASH if number is None else format_amount(number, column.decimals))
+                words.append(DASH if number is None else _number_in(column, number))
             else:
                 named = named or bool(str(value).strip())
                 words.append(str(value))

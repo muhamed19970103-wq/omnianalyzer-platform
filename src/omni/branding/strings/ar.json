@@ -502,5 +502,9 @@
   "shell.trust.score_of": "درجة من {maximum}",
   "shell.trust.source": "المصدر: {name}",
   "shell.trust.source_unrecorded": "اختر خلية أو رقمًا لتعرف من أين جاء.",
-  "viz.cap.notice": "اتجمّعت {hidden} فئة في عمود «الباقي»: الإجمالي {total} عبر {categories} فئة، والحد {limit} فئة في الرسم الواحد. مجموع كل الأعمدة المعروضة = الإجمالي الحقيقي، و«الباقي» عمود مجموع مش فئة واحدة."
+  "viz.cap.notice": "اتجمّعت {hidden} فئة في عمود «الباقي»: الإجمالي {total} عبر {categories} فئة، والحد {limit} فئة في الرسم الواحد. مجموع كل الأعمدة المعروضة = الإجمالي الحقيقي، و«الباقي» عمود مجموع مش فئة واحدة.",
+  "shell.home.hint.open": "افتح ملفًا",
+  "shell.home.hint.import": "استورد بيانات",
+  "shell.home.search_preview": "بحث في الصفوف",
+  "shell.home.columns": "أعمدة"
 }

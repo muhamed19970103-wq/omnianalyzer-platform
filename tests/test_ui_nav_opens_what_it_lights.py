@@ -59,7 +59,9 @@ def test_every_built_destination_opens_its_own_screen(shell) -> None:
 
     assert opened["الرئيسية"] == "HomeScreen"
     assert opened["اللوحات"] == "DashboardScreen"
-    assert opened["الجداول والتحليل"] == "VirtualGrid"
+    # تبويب البيانات بقى كارت التصميم اللي جواه الجدول، فالنوع اللي بيفتح هو الكارت.
+    assert opened["الجداول والتحليل"] == "Card"
+    assert window.data_card.isAncestorOf(window.grid)
     assert opened["الاستيراد"] == "ImportScreen"
     assert opened["الفحص والضمان"] == "AssuranceScreen"
 

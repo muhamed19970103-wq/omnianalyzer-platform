@@ -34,7 +34,17 @@ FUNCTIONS: tuple[str, ...] = (
     "formula_cells",
 )
 
-SEEDS: tuple[tuple[str, str], ...] = (("xlsx", ".xlsx"), ("xlsm", ".xlsm"), ("ods", ".ods"))
+#: (label, the seed in ``tests/fuzz/hostile.py``, the suffix written on disk).
+#: ``hostile.SEEDS`` has no ``xlsm`` seed: an ``.xlsm`` is the same container as an
+#: ``.xlsx`` with a different content type on the workbook part and a macro part
+#: beside it, and the reports under test parse those parts themselves, so the xlsx
+#: seed supplies the xlsm cases. The label stays ``xlsm`` because that is the
+#: suffix the function is handed and the name ``DEFECTS`` is keyed by.
+SEEDS: tuple[tuple[str, str, str], ...] = (
+    ("xlsx", "xlsx", ".xlsx"),
+    ("xlsm", "xlsx", ".xlsm"),
+    ("ods", "ods", ".ods"),
+)
 
 #: The five functions that parse a part with defusedxml.
 PART_PARSERS = frozenset(
@@ -69,7 +79,7 @@ DEFECTS: frozenset[tuple[str, str, str]] = frozenset(
 def _params() -> list[pytest.ParameterSet]:
     params: list[pytest.ParameterSet] = []
     for name in FUNCTIONS:
-        for seed, suffix in SEEDS:
+        for label, seed, suffix in SEEDS:
             for case, payload in hostile.cases(seed, "zip"):
                 marks = (
                     (
@@ -78,7 +88,7 @@ def _params() -> list[pytest.ParameterSet]:
                             reason="DF-05 open: defusedxml's refusal is not caught",
                         ),
                     )
-                    if (name, seed, case) in DEFECTS
+                    if (name, label, case) in DEFECTS
                     else ()
                 )
                 params.append(
@@ -87,7 +97,7 @@ def _params() -> list[pytest.ParameterSet]:
                         case,
                         suffix,
                         payload,
-                        id=f"{name}:{seed}:{case}",
+                        id=f"{name}:{label}:{case}",
                         marks=marks,
                     )
                 )

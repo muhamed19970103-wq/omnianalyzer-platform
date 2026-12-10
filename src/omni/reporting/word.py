@@ -21,6 +21,7 @@ from docx.shared import Inches, Pt
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
+from omni.branding.money import is_money, number_text
 from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
 
 __all__ = ["to_docx"]
@@ -90,11 +91,8 @@ MONEY_WORDS: Final[tuple[str, ...]] = (
 
 
 def _is_money(unit: str, column: str = "") -> bool:
-    """الرقم فلوس؟ إما الوحدة عملة، أو اسم العمود بيقول كده."""
-    if unit.strip() in MONEY_UNITS:
-        return True
-    name = column.strip().lower()
-    return any(word in name for word in MONEY_WORDS)
+    """الرقم فلوس؟ القاعدة في `omni.branding.money`، وده الاسم القديم."""
+    return is_money(unit, column)
 
 
 def _number_text(value: Any, unit: str = "", column: str = "") -> str:
@@ -103,13 +101,7 @@ def _number_text(value: Any, unit: str = "", column: str = "") -> str:
     الفلوس بخانتين، وأي وحدة تانية بدقتها (لحد ست خانات) مع حذف الأصفار
     الزايدة من الآخر: 0.003785412 تظهر 0.003785، مش 0.00.
     """
-    number = Decimal(str(value))
-    if _is_money(unit, column):
-        return f"{number:,.2f}"
-    text = f"{number:,.6f}"
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return text or "0"
+    return number_text(value, unit, column)
 
 
 def _set_rtl(run: Run, *, arabic: bool = True) -> None:

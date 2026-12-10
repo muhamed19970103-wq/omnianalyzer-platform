@@ -167,7 +167,7 @@ QProgressBar#StepProgress::chunk { background-color: #1D6FA5; border-radius: 3px
 QLabel#StepPercent { color: #4E5F73; font-size: 10px; }
 
 /* ---------- بطاقات KPI ---------- */
-QFrame#KpiCard { background-color: #FFFFFF; border: 1px solid #C7D1DC; border-radius: 6px; }
+QFrame#KpiCard { background-color: #FFFFFF; border: 1px solid #C7D1DC; border-radius: 10px; }
 QFrame#KpiDivider { background-color: #DFE6EE; max-width: 1px; min-width: 1px; }
 QLabel#KpiLabel { color: #4E5F73; font-size: 12.5px; }
 QLabel#KpiValue { font-size: 16px; font-weight: bold; }
@@ -176,16 +176,35 @@ QLabel#KpiDeltaDown { color: #AC2B25; font-size: 9.5px; font-weight: bold; }
 QLabel#KpiDeltaNeutral { color: #8A5A0D; font-size: 9.5px; font-weight: bold; }
 
 /* ---------- البطاقات ---------- */
-QFrame#Card { background-color: #FFFFFF; border: 1px solid #C7D1DC; border-radius: 6px; }
+QFrame#Card { background-color: #FFFFFF; border: 1px solid #C7D1DC; border-radius: 10px; }
 QFrame#CardHeader {
     background-color: #F7F9FB;
     border-bottom: 1px solid #C7D1DC;
-    border-top-left-radius: 6px; border-top-right-radius: 6px;
+    border-top-left-radius: 10px; border-top-right-radius: 10px;
 }
-QLabel#CardTitle { font-size: 11.5px; font-weight: bold; }
+QLabel#CardTitle { font-size: 12px; font-weight: 700; }
 QLabel#CardSub { color: #4E5F73; font-size: 10px; }
 QFrame#CardFooter { background-color: #F7F9FB; border-top: 1px solid #C7D1DC; }
 QLabel#FooterText { color: #4E5F73; font-size: 10px; }
+
+QLineEdit#previewSearch {
+    background-color: #FFFFFF; color: #16202C;
+    border: 1px solid #C7D1DC; border-radius: 6px;
+    padding: 0px 6px; font-size: 10.5px;
+}
+
+/* ---------- الحالة الفاضية (A4) ---------- */
+QFrame#emptyIconBox {
+    background-color: #FFFFFF;
+    border: 1px dashed #C7D1DC;
+    border-radius: 10px;
+}
+QLabel#keyHint {
+    color: #4E5F73; font-size: 10px; font-weight: bold;
+    background-color: #F7F9FB;
+    border: 1px solid #C7D1DC; border-radius: 4px;
+    padding: 1px 6px;
+}
 
 /* ---------- شرائح التبديل (Segmented) ---------- */
 QFrame#Segmented { background-color: #FFFFFF; border: 1px solid #C7D1DC; border-radius: 4px; }

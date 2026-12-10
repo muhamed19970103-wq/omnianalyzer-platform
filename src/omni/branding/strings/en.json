@@ -502,5 +502,9 @@
   "shell.trust.score_of": "Score out of {maximum}",
   "shell.trust.source": "Source: {name}",
   "shell.trust.source_unrecorded": "Source: not recorded",
-  "viz.cap.notice": "{hidden} categories are folded into Other: the total is {total} across {categories} categories, and one chart draws {limit}. Every bar drawn adds up to the real total, and Other is a sum, not a category."
+  "viz.cap.notice": "{hidden} categories are folded into Other: the total is {total} across {categories} categories, and one chart draws {limit}. Every bar drawn adds up to the real total, and Other is a sum, not a category.",
+  "shell.home.hint.open": "Open a file",
+  "shell.home.hint.import": "Import data",
+  "shell.home.search_preview": "Search rows",
+  "shell.home.columns": "Columns"
 }

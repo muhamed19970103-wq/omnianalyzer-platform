@@ -90,7 +90,10 @@ def test_card_hides_an_empty_title_and_takes_widgets() -> None:
     titled = Card("المصادر")
     assert titled.heading.text() == "المصادر"
     badge = titled.add(Badge("جاهز", tone="success"))
-    assert badge.parent() is titled
+    # الكارت بقى له رأس 28px زي التصميم، فالجسم جوه ودجت تحته. العقد اللي
+    # الاختبار بيحرسه إن الكارت بيحتوي الودجت اللي بياخدها، مش إنها ابنه
+    # المباشر.
+    assert titled.isAncestorOf(badge)
 
 
 def test_alert_dismiss_hides_it() -> None:

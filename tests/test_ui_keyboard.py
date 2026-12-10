@@ -72,7 +72,9 @@ def test_ctrl_one_returns_to_the_data_tab(window, app) -> None:
     assert action.shortcut().toString() == "Ctrl+1"
     action.trigger()
     app.processEvents()
-    assert window.tabs.currentWidget() is window.grid
+    # تبويب البيانات بقى كارت التصميم اللي جواه الجدول، مش الجدول لوحده.
+    assert window.tabs.currentWidget() is window.data_card
+    assert window.data_card.isAncestorOf(window.grid)
 
 
 def test_ctrl_f_puts_the_cursor_in_the_catalog_search(window, app) -> None:

@@ -78,7 +78,10 @@ def test_clicking_a_sample_project_loads_its_rows(tmp_path: Path, monkeypatch: A
     shell.wait_for_load()
     assert window.grid.model().rowCount() > 0
     assert (tmp_path / "appdata" / "samples" / str(sample["id"])).is_dir()
-    assert window.tabs.currentWidget() is window.grid, "the data must come to the front"
+    # الكارت هو اللي بيتبويب دلوقتي، والجدول جواه؛ الشرط القديم كان بيثبّت
+    # إن التبويب نفسه هو الجدول، وده اتغيّر مع قشرة التصميم.
+    assert window.tabs.currentWidget() is window.data_card, "the data must come to the front"
+    assert window.data_card.isAncestorOf(window.grid)
     assert not shell.home.empty.isVisible(), "the empty state must go once data is loaded"
 
 
@@ -247,3 +250,38 @@ def test_a_text_column_is_not_offered_to_the_renderer() -> None:
     assert cleaned["المبلغ"].tolist() == [1250.5, 300.0]
     assert cleaned["الاسم"].tolist() == ["أ", "ب"]
     assert first_numeric_column(cleaned) == "المبلغ"
+
+
+def test_the_preview_search_narrows_the_rows_and_clears_back() -> None:
+    """بحث المعاينة بيشتغل على الصفوف المحمّلة، والمسح بيرجّعها كلها."""
+    window = _window()
+    home = window.shell.home
+    total = home.preview_table.model.rowCount()
+    assert total >= 2, "the preview loaded no rows to search"
+    first_cell = str(home.preview_table.rows[0][0])
+    home.preview_search.setText(first_cell)
+    create_app([]).processEvents()
+    narrowed = home.preview_table.model.rowCount()
+    assert 0 < narrowed <= total
+    assert all(
+        any(first_cell.lower() in str(cell).lower() for cell in row)
+        for row in home.preview_table.rows
+    ), "the search kept a row that does not hold the word"
+    home.preview_search.setText("")
+    create_app([]).processEvents()
+    assert home.preview_table.model.rowCount() == total
+
+
+def test_the_preview_columns_menu_hides_and_shows_a_column() -> None:
+    """«أعمدة» بتخفي عمود وترجّعه، وعناصرها بعدد أعمدة المعاينة."""
+    window = _window()
+    home = window.shell.home
+    columns = home._preview_columns
+    assert columns, "the preview has no columns"
+    assert [action.text() for action in home._column_actions] == columns
+    home._column_actions[0].setChecked(False)
+    create_app([]).processEvents()
+    assert home.preview_table.view.isColumnHidden(0)
+    home._column_actions[0].setChecked(True)
+    create_app([]).processEvents()
+    assert not home.preview_table.view.isColumnHidden(0)

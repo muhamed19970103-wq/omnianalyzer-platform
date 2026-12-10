@@ -10,6 +10,7 @@ from typing import Any, cast
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
+    QMenu,
     QApplication,
     QDockWidget,
     QFileDialog,
@@ -32,6 +33,8 @@ from omni.samples import materialise
 from omni.samples.projects import app_data_dir
 from omni.trust import Provenance, kind_from_origin
 from omni.ui.components.badges import Badge
+from omni.ui.components.buttons import Button
+from omni.ui.components.labels import text as label_text
 from omni.ui.components.kpi import Kpi, KpiStrip
 from omni.ui.jobs import JobCancelledError, TaskRunner
 from omni.ui.project_file import (
@@ -316,6 +319,7 @@ class Shell(QObject):
         self.window.addAction(provenance_action)
 
         self.ribbon = self._install_ribbon()
+        self._add_data_card_tools()
         if tabs is not None:
             # The ribbon carries the tabs now, and two strips of tabs on one
             # screen printed the same words twice. The tabs themselves stay: the
@@ -526,12 +530,49 @@ class Shell(QObject):
             # does not stand in for it.
             "dashboards": getattr(self, "dashboard", None),
             # «الجداول والتحليل» opens the table itself; the analysis screen is
-            # the next tab along, so both are one click away.
-            "data": getattr(window, "grid", None),
+            # the next tab along, so both are one click away. The grid now sits
+            # inside the design card, so the card is what the tab holds.
+            "data": getattr(window, "data_card", None) or getattr(window, "grid", None),
             "import": getattr(self, "import_screen", None),
             "quality": getattr(self, "assurance", None),
         }
         return {key: screen for key, screen in screens.items() if screen is not None}
+
+    def _add_data_card_tools(self) -> int:
+        """أدوات رأس كارت الجدول، مربوطة بنفس أوامر الشريط.
+
+        الكتالوج بيحط في رأس كارت الجدول بحثًا وأعمدة وفلترًا وتثبيتًا وتصديرًا؛
+        الأزرار دي بتنده نفس الأوامر اللي في الشريط، فمفيش زرار بلا وظيفة.
+        """
+        card = getattr(self.window, "data_card", None)
+        if card is None:
+            return 0
+        grid = getattr(self.window, "grid", None)
+        tools: list[tuple[str, Any]] = [
+            (label_text("components.filter.search"), lambda: self._on_ribbon_command("filter")),
+            (label_text("components.filter.columns"), None),
+            (t("shell.ribbon.pin"), lambda: self._on_ribbon_command("pin")),
+            (t("shell.ribbon.export_excel"), lambda: self._on_ribbon_command("export")),
+        ]
+        added = 0
+        for text, handler in tools:
+            button = Button(text, kind="ghost", size="sm", parent=card)
+            if handler is None:
+                menu = QMenu(button)
+                for index in range(grid._table_model.columnCount() if grid is not None else 0):
+                    name = str(grid._table_model.headerData(index, Qt.Orientation.Horizontal) or "")
+                    action = menu.addAction(name)
+                    action.setCheckable(True)
+                    action.setChecked(True)
+                    action.toggled.connect(
+                        lambda checked, column=index: grid.setColumnHidden(column, not checked)
+                    )
+                button.setMenu(menu)
+            else:
+                button.clicked.connect(lambda _checked=False, run=handler: run())
+            card.add_header_widget(button)
+            added += 1
+        return added
 
     def _on_ribbon_command(self, key: str) -> Any:
         """Answer one ribbon key with the operation it stands for."""
@@ -598,7 +639,7 @@ class Shell(QObject):
         window = cast(Any, self.window)
         screens = {
             "home": self.home,
-            "data": getattr(window, "grid", None),
+            "data": getattr(window, "data_card", None) or getattr(window, "grid", None),
             "analysis": getattr(self, "analysis", None),
             # The reports tab opens the report templates, or the report designer
             # when no template was supplied, until a report pack registers
@@ -1351,6 +1392,14 @@ class Shell(QObject):
         if widget is None or tabs is None:
             return False
         index = tabs.indexOf(widget)
+        if index < 0:
+            # A widget inside a tab answers for the tab that holds it: the data
+            # grid sits inside the card, and asking for the grid must still
+            # bring its tab to the front instead of doing nothing.
+            parent = widget.parentWidget()
+            while index < 0 and parent is not None:
+                index = tabs.indexOf(parent)
+                parent = parent.parentWidget()
         if index < 0:
             return False
         tabs.setCurrentIndex(index)

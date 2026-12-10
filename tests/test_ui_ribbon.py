@@ -199,7 +199,9 @@ def test_the_ribbon_tab_opens_the_data_screen(window) -> None:
     """Choosing البيانات shows the table, so the tab does what a tab does."""
     window.shell.ribbon.set_page("data")
     QApplication.instance().processEvents()
-    assert window.tabs.currentWidget() is window.grid
+    # الكارت هو اللي في التبويب دلوقتي، والجدول جواه.
+    assert window.tabs.currentWidget() is window.data_card
+    assert window.data_card.isAncestorOf(window.grid)
 
 
 def test_the_review_column_comes_back_from_its_button(window) -> None:

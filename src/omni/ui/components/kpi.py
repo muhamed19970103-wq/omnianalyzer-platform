@@ -293,7 +293,7 @@ class KpiCard(ThemedFrame):
                     "background": design.colour("bg_surface", mode),
                     "border": f"{design.metric('grid_line_w')}px solid "
                     f"{design.colour('border_subtle', mode)}",
-                    "border-radius": f"{design.radius('button')}px",
+                    "border-radius": f"{design.radius('card')}px",
                 },
             ),
             sheet_rule(

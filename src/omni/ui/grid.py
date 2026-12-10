@@ -24,10 +24,12 @@ from __future__ import annotations
 import time
 from collections import OrderedDict
 from pathlib import Path
+from decimal import Decimal
 from typing import Any
 
 import duckdb
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt, Signal
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
@@ -39,6 +41,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
+from omni.branding.money import number_text
 from omni.storage.xlsx_stream import export_query
 from omni.ui import b_theme
 from omni.viz.aggregate import identifier
@@ -131,23 +134,31 @@ LRM = "\u200e"
 #: How many columns stay in view while the rest scroll: the row number and the first field.
 PINNED_COLUMNS = 2
 
+#: عرض العمود: بيسع أطول قيمة في أول صفحة، بين حد أدنى وحد أقصى.
+COLUMN_MIN_W: Final[int] = 96
+COLUMN_MAX_W: Final[int] = 260
+COLUMN_PAD_W: Final[int] = 24
+#: عدد الصفوف اللي بيتقاس عليها العرض: الصفحة الأولى بس، مش الجدول كله.
+COLUMN_SAMPLE_ROWS: Final[int] = 40
 
-def display_value(value: Any) -> str:
+
+def display_value(value: Any, column: str = "") -> str:
     """A cell as the reader sees it: numbers grouped, and always left to right.
 
     A number inside a right-to-left cell would otherwise put its minus sign at
     the end, so every number carries a left-to-right mark.
+
+    ``column`` is the column's name, because the one rule in
+    :mod:`omni.branding.money` writes money with two decimals and every other
+    unit with up to six: a money column used to come out as «1,000» in the grid
+    and «1,000.00» in the card above it.
     """
     if value is None:
         return ""
     if isinstance(value, bool):
         return "نعم" if value else "لا"
-    if isinstance(value, float):
-        # نفس صيغة الكروت والتقرير: فاصلة الآلاف وخانتين للكسر، عشان رقم
-        # واحد في البرنامج يتقري بشكل واحد في كل مكان.
-        return LRM + f"{value:,.2f}"
-    if isinstance(value, int):
-        return LRM + f"{value:,}"
+    if isinstance(value, (int, float, Decimal)):
+        return LRM + number_text(value, column=column)
     return str(value)
 
 
@@ -370,7 +381,7 @@ class DuckTableModel(QAbstractTableModel):
         values = self._safe_row(index.row())
         if values is None:
             return t("shell.grid.cell_error")
-        return display_value(values[column])
+        return display_value(values[column], self._columns[column])
 
     def headerData(  # noqa: N802 - Qt API
         self, section: int, orientation: Qt.Orientation, role: int = Qt.ItemDataRole.DisplayRole
@@ -585,7 +596,11 @@ class TotalRow(QWidget):
                 label.setText(self.TITLE)
                 continue
             value = totals.get(self._model.column_label(column))
-            label.setText("" if value is None else f"{LRM}{float(value):,.2f}")
+            label.setText(
+                ""
+                if value is None
+                else LRM + number_text(value, column=self._model.column_label(column))
+            )
         return totals
 
     def place(self, header: Any) -> int:
@@ -701,6 +716,8 @@ class VirtualGrid(_MarginView):
         header.geometriesChanged.connect(self._place_pinned)
         self.horizontalScrollBar().valueChanged.connect(lambda _value: self._place_pinned())
         model.modelReset.connect(self.total_row.refresh)
+        # أول ما الصفوف توصل، الأعمدة بتاخد عرض محتواها.
+        model.modelReset.connect(self.fit_columns)
         self._place_pinned()
 
     def _build_pinned(self, model: DuckTableModel) -> QTableView:
@@ -767,6 +784,34 @@ class VirtualGrid(_MarginView):
         for field in self.filter_row.fields().values():
             field.clear()
         return self._table_model.rowCount()
+
+    def fit_columns(self) -> int:
+        """وسّع كل عمود على قد أطول قيمة فيه، من غير ما يكسر تخطيط الصف.
+
+        العميل «مؤسسة أسيوط للمقاولات» كان بيتقطع «مؤسسة أسيوط للمقا...» لأن
+        كل عمود كان واقف على عرض افتراضي واحد. الالتفاف ممنوع — الصف ارتفاعه
+        26px ثابت — فالحل عرض أوسع، بحد أقصى عشان العمود ما يبلعش الشاشة.
+        """
+        model = self._table_model
+        columns = model.columnCount()
+        if columns <= 0:
+            return 0
+        font = self.font()
+        metrics = QFontMetrics(font)
+        rows = min(COLUMN_SAMPLE_ROWS, model.rowCount())
+        fitted = 0
+        for column in range(columns):
+            title = str(model.headerData(column, Qt.Orientation.Horizontal) or "")
+            widest = metrics.horizontalAdvance(title)
+            for row in range(rows):
+                text = model.data(model.index(row, column), Qt.ItemDataRole.DisplayRole)
+                if text:
+                    widest = max(widest, metrics.horizontalAdvance(str(text)))
+            width = max(COLUMN_MIN_W, min(COLUMN_MAX_W, widest + COLUMN_PAD_W))
+            self.setColumnWidth(column, width)
+            fitted += 1
+        self._place_pinned()
+        return fitted
 
     def _place_pinned(self) -> None:
         """Keep the pinned view on the reading edge, as wide as its columns."""
