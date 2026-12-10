@@ -76,3 +76,37 @@ def test_a_template_draws_with_the_engine_and_bars_stay_the_interactive_path() -
         assert not screen.picture.isVisible()
     finally:
         screen.close()
+
+
+@pytest.mark.usefixtures("app")
+def test_the_engine_picture_is_scaled_to_the_card_and_not_cropped() -> None:
+    """صورة المحرك بتتحجّم على قد الكارت، فمحاورها وأرقامها بتفضل في الصورة.
+
+    العيب اللي الاختبار ده بيحرسه: `setPixmap` بحجمه الأصلي كان بيقصّ أطراف
+    الصورة، وأطراف الرسم هي المحور الرأسي وأرقامه وأسماء البنود على الأفقي.
+    """
+    import duckdb
+    import pandas as pd
+
+    from omni.ui.grid import DuckTableModel
+    from omni.ui.shell.dashboard import DashboardScreen
+
+    connection = duckdb.connect()
+    connection.register(
+        "src",
+        pd.DataFrame({"البند": ["إيجار", "رواتب", "كهرباء"], "المبلغ": [100.0, 250.0, 40.0]}),
+    )
+    screen = DashboardScreen(DuckTableModel(connection, "src"), "light")
+    screen.resize(700, 420)
+    screen.show()
+    try:
+        assert screen.show_mark("line") is True
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.processEvents()
+        shown = screen.picture.pixmap()
+        assert shown is not None and not shown.isNull()
+        assert shown.width() <= screen.picture.width() + 1, "الصورة أعرض من الكارت فبتتقصّ"
+        assert shown.height() <= screen.picture.height() + 1, "الصورة أطول من الكارت فبتتقصّ"
+    finally:
+        screen.close()

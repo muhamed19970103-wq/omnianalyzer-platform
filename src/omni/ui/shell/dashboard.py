@@ -532,6 +532,7 @@ class DashboardScreen(QWidget):
         self.picture.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.chart_card.add(self.picture)
         self._mark: str = "bar"
+        self._pixmap: QPixmap | None = None
         for button in (self.export_png_button, self.export_svg_button):
             self.chart_card.add_header_widget(button)
         # اللوحة بتزحزح الشبكة: الرسم بيفضل مرن والمحتوى بيضيق بمقدار عرض اللوحة،
@@ -975,11 +976,32 @@ class DashboardScreen(QWidget):
             self.picture.setToolTip(str(error))
             return False
         self._mark = mark
-        self.picture.setPixmap(QPixmap(str(target)))
+        # الصورة بتتحفظ وبعدين بتتحجّم على قد الكارت بالنسبة والطول: `setPixmap`
+        # لوحده بيرسمها بحجمها الأصلي ويقصّ الأطراف، وأطراف الرسم هي المحاور
+        # وأرقامها وأسماء البنود — يعني الكارت كان بيعرض خط على ورق.
+        self._pixmap = QPixmap(str(target))
         self.picture.setToolTip("")
         self.chart.setVisible(False)
         self.picture.setVisible(True)
+        self._fit_picture()
         return True
+
+    def _fit_picture(self) -> None:
+        """حجّم صورة المحرك على قد الكارت من غير ما تقصّ محاورها."""
+        pixmap = getattr(self, "_pixmap", None)
+        if pixmap is None or pixmap.isNull():
+            return
+        size = self.picture.size()
+        if size.width() < 2 or size.height() < 2:
+            return
+        self.picture.setPixmap(
+            pixmap.scaled(size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        )
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt's name
+        """الكارت بيتغيّر حجمه كتير (لوحة الخصائص، مقبض التحجيم) فالصورة تتبع."""
+        super().resizeEvent(event)
+        self._fit_picture()
 
     def mark(self) -> str:
         """المارك اللي الكارت بيرسمه دلوقتي."""
