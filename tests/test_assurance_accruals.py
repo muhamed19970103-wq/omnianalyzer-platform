@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from decimal import Decimal
+from pathlib import Path
 
 import pyarrow as pa
 import pytest
@@ -178,3 +179,54 @@ def test_an_accrual_register_without_a_period_column_is_refused_by_code() -> Non
 
     assert raised.value.code == "OMNI-ASS-014"
     assert raised.value.context["missing"] == ["period"]
+
+
+def test_a_covers_cell_is_split_on_whatever_separator_the_file_uses() -> None:
+    from omni.assurance.accruals import parse_covers  # noqa: PLC0415 - the rule under test
+
+    assert parse_covers("E-1,E-2") == ("E-1", "E-2")
+    assert parse_covers("E-1; E-2 |E-3") == ("E-1", "E-2", "E-3")
+    assert parse_covers("E-1، E-2") == ("E-1", "E-2")
+    assert parse_covers("  ") == ()
+    assert parse_covers(None) == ()
+
+
+def test_a_small_accrual_covers_a_larger_expense_when_the_file_says_so(tmp_path: Path) -> None:
+    import openpyxl  # noqa: PLC0415 - only this test writes a workbook
+
+    from omni.assurance.accruals import accruals_from_table  # noqa: PLC0415
+    from omni.ingest import ingest  # noqa: PLC0415
+
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet.title = "accruals"
+    sheet.append(["reference", "account", "period", "amount", "reversed_in", "covers"])
+    sheet.append(["AC-1", "6100", "2026-01", 100, "2026-02", "E-1, E-2"])
+    path = tmp_path / "accruals.xlsx"
+    workbook.save(path)
+
+    [read] = accruals_from_table(ingest(path).tables[0].table)
+
+    assert read.covers == ("E-1", "E-2")
+    report = check_accruals([expense(reference="E-2", amount=Decimal("900"))], [read])
+    assert report.clean
+
+
+def test_one_accrual_naming_two_expenses_covers_both() -> None:
+    """A covers cell that names two expenses covers both of them.
+
+    Measured 2026-12-11 on the first version of this rule: the accrual was taken out of
+    the pool when it covered the first expense, so the second one was reported as
+    ``ACCRUAL_MISSING`` although the file named it. A false finding on a money check is
+    worse than no check: the accountant is sent to look for an accrual that is there.
+    """
+    held = accrual(amount=Decimal("100"), covers=("E-1", "E-2"), reversed_in="2026-02")
+    report = check_accruals(
+        [
+            expense(reference="E-1", amount=Decimal("900")),
+            expense(reference="E-2", amount=Decimal("900")),
+        ],
+        [held],
+    )
+
+    assert report.clean, [(finding.reference, finding.rule_id) for finding in report.findings]

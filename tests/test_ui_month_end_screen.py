@@ -213,3 +213,23 @@ def test_the_screen_shows_reports_it_is_given(screen: MonthEndScreen) -> None:
     assert screen.depreciation is not None
     assert screen.accruals is not None
     assert screen.accruals.clean
+
+
+def test_a_covers_column_from_the_file_reaches_the_check(
+    screen: MonthEndScreen, tmp_path: Path
+) -> None:
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet.title = "accruals"
+    sheet.append(["reference", "account", "period", "amount", "reversed_in", "covers"])
+    sheet.append(["AC-1", "6100", "2026-01", 100, "2026-02", "E-1"])
+    expenses_sheet = workbook.create_sheet("expenses")
+    expenses_sheet.append(["reference", "account", "period", "amount", "invoice_reference"])
+    expenses_sheet.append(["E-1", "6100", "2026-01", 900, None])
+    path = tmp_path / "accruals-covers.xlsx"
+    workbook.save(path)
+
+    report = screen.load_accruals(path)
+
+    assert report is not None
+    assert report.clean

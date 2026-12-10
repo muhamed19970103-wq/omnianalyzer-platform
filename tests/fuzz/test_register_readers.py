@@ -146,3 +146,36 @@ def test_a_register_without_its_required_headers_is_refused(names: list[str]) ->
 
     assert raised.value.code == "OMNI-ASS-006"
     assert raised.value.context["missing"]
+
+
+@given(
+    st.lists(
+        # A lone surrogate cannot be written into a spreadsheet, and pyarrow refuses to
+        # build the column at all, so generating one fails the test's own setup rather
+        # than the reader under test.
+        st.text(
+            alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters=",;|،"),
+            min_size=1,
+            max_size=8,
+        ),
+        max_size=5,
+    )
+)
+def test_a_covers_cell_reads_back_as_the_references_it_holds(references: list[str]) -> None:
+    """Whatever the separator, the accrual covers exactly the documents written in the cell."""
+    separators = [",", ";", "|", "،"]
+    cell = separators[len(references) % len(separators)].join(references)
+    table = _table(
+        {
+            "reference": ["AC-1"],
+            "account": ["6100"],
+            "period": ["2026-01"],
+            "amount": ["100"],
+            "reversed_in": ["2026-02"],
+            "covers": [cell],
+        }
+    )
+
+    [accrual] = accruals_from_table(table)
+
+    assert accrual.covers == tuple(part.strip() for part in references if part.strip())

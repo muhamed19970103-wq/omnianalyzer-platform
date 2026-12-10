@@ -77,7 +77,18 @@ ACCRUAL_ALIASES: Final[dict[str, tuple[str, ...]]] = {
     "amount": ("amount", "value", "المبلغ", "القيمة"),
     "reversed_in": ("reversed_in", "reversal_period", "شهر العكس", "فترة العكس"),
     "reversed_amount": ("reversed_amount", "reversal_amount", "مبلغ العكس"),
+    "covers": (
+        "covers",
+        "covered_documents",
+        "covered",
+        "مراجع مغطاة",
+        "المستندات المغطاة",
+        "بيغطي",
+    ),
 }
+
+#: What separates one covered document from the next inside a single cell.
+COVER_SEPARATORS: Final[tuple[str, ...]] = (",", ";", "|", "،")
 
 #: The fields each file cannot be read without.
 EXPENSE_REQUIRED: Final[tuple[str, ...]] = ("reference", "account", "period", "amount")
@@ -108,6 +119,16 @@ def looks_like_accruals(table: Any) -> bool:
     if not all(resolved[field] is not None for field in ACCRUAL_REQUIRED):
         return False
     return resolved["reversed_in"] is not None or resolved["reversed_amount"] is not None
+
+
+def parse_covers(value: Any) -> tuple[str, ...]:
+    """The document references one accrual cell covers, split on any separator the file uses."""
+    if value is None:
+        return ()
+    text = str(value)
+    for separator in COVER_SEPARATORS[1:]:
+        text = text.replace(separator, COVER_SEPARATORS[0])
+    return tuple(part.strip() for part in text.split(COVER_SEPARATORS[0]) if part.strip())
 
 
 def expenses_from_table(table: Any) -> list[Expense]:
@@ -158,6 +179,7 @@ def accruals_from_table(table: Any) -> list[Accrual]:
         required[field] = values
     reversed_periods = _column(table, resolved["reversed_in"])
     reversed_amounts = _column(table, resolved["reversed_amount"])
+    covered = _column(table, resolved["covers"])
 
     def optional(values: list[Any] | None, index: int) -> Any:
         return None if values is None else values[index]
@@ -166,6 +188,7 @@ def accruals_from_table(table: Any) -> list[Accrual]:
     for index in range(table.num_rows):
         reversed_in = optional(reversed_periods, index)
         reversed_amount = optional(reversed_amounts, index)
+        covers = parse_covers(optional(covered, index))
         rows.append(
             Accrual(
                 reference=str(required["reference"][index]),
@@ -178,6 +201,7 @@ def accruals_from_table(table: Any) -> list[Accrual]:
                     if reversed_amount in (None, "")
                     else _money(reversed_amount, field="reversed_amount")
                 ),
+                covers=covers,
             )
         )
     return rows
@@ -268,16 +292,6 @@ class AccrualReport:
         }
 
 
-def _covers(accrual: Accrual, expense: Expense, *, tolerance: Decimal) -> bool:
-    """Whether this accrual is the one held for this expense."""
-    if accrual.account != expense.account or accrual.period != expense.period:
-        return False
-    if expense.reference in accrual.covers:
-        return True
-    held = _money(accrual.amount, field="accrual.amount")
-    return abs(held - _money(expense.amount, field="expense.amount")) <= tolerance
-
-
 def check_accruals(
     expenses: list[Expense],
     accruals: list[Accrual],
@@ -297,8 +311,31 @@ def check_accruals(
             continue
         # التغطية مش «فيه استحقاق على الحساب الشهر ده»: استحقاق واحد بمبلغ صغير
         # مايغطّيش كل مصاريف الحساب، وإلا العيب الحقيقي بيتخفي ورا استحقاق تاني.
+        # A reference the file writes down is the accrual held for this expense, and covering
+        # it does not spend the accrual: one covers cell may name several expenses, and the
+        # second one must not be reported missing because the first was read. Only an amount
+        # match spends an accrual, because two expenses of the same amount must not both be
+        # covered by the single accrual that was held for one of them.
+        named = next(
+            (
+                accrual
+                for accrual in accruals
+                if accrual.account == expense.account
+                and accrual.period == expense.period
+                and expense.reference in accrual.covers
+            ),
+            None,
+        )
+        if named is not None:
+            continue
         covering = next(
-            (accrual for accrual in unused if _covers(accrual, expense, tolerance=tolerance)),
+            (
+                accrual
+                for accrual in unused
+                if accrual.account == expense.account
+                and accrual.period == expense.period
+                and abs(_money(accrual.amount, field="accrual.amount") - amount) <= tolerance
+            ),
             None,
         )
         if covering is not None:
