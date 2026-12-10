@@ -958,6 +958,8 @@ jobs:
           name: unruled-fixture-pdf
           path: |
             /tmp/omni-*.pdf
+            D:/tmp/omni-*.pdf
+            C:/tmp/omni-*.pdf
             ${{ runner.temp }}/omni-*.pdf
           if-no-files-found: warn
           retention-days: 3
