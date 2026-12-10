@@ -539,17 +539,18 @@ tests/fuzz/fixtures/seed.ods     بذرة سليمة مولّدة بـodfpy 1.4.
 | CD-13 | بورت مش رقم في connection string | `ValueError` خام من `urlsplit` | `OMNI-CON-041` |
 | CD-14 | `select_all(limit=)` بيبعت `FETCH FIRST` لكل المحركات | SQL غير صالح على MySQL وSQL Server | `LIMIT` لمايسكل، `TOP (n)` لسيكوال سيرفر |
 | CD-15 | خطة `pushdown_filter` بتتبني بالـplaceholder من غير قيمته | «plan unavailable: syntax error at or near %» دايمًا | خطة حقيقية بالقيمة (`Filter: (line > '100'::smallint)`) |
+| CD-16 | فاصل الآلاف بيتشال قبل ما القيمة تتقري، فمجموعة مش ٣ أرقام بتلزق الأرقام | netsuite `12,34` → **1234** (خطأ ×١٠٠ في الفلوس، بصمت)، `1,2345` → 12345، `1,23,456` → 123456، وsap `1.2345` → 12345 | الأربعة مرفوضة بـ`OMNI-CON-015` ورسالة بتقول للمستخدم يغيّر بروفايل الـERP لو الملف بيستعمل الفاصلة كعشري؛ `1,234.56` و`1.234,56` زي ما هما |
+| CD-17 | الأرقام الهندية وعلامات الاتجاه والفاصلة العربية (`٫` U+066B و`٬` U+066C) والسالب `−` U+2212 مش بتتفكّ | `١٢٣٤٫٥٦` و`١٢٣٤٬٥٦` و`\u200f1,234.56\u200f` و`−12.50` كلهم **«the amount is not a number»**، وتاريخ `١٢/١٢/٢٠٢٦` مرفوض بـ`OMNI-CON-016` | كلهم بيتقروا: 1234.56 و1234.56 و1234.56 و−12.50، والتاريخ 2026-12-12 (نفس الـfold اللي المنتج بيعمله في `omni.rules.normalize`) |
 
-**اختبارات:** `tests/test_connectors_measured_defects.py` — ٢٤ اختبار باسم كل عيب؛ ٢١ منهم
-بيفشلوا على الشجرة الأصلية و٢٤/٢٤ بيعدّوا بعد الصلح. المجموعة الكاملة للموصّلات: **621 passed**
-(كانت 597)، و`ruff check` نضيف.
+**اختبارات:** `tests/test_connectors_measured_defects.py` — **٣٠ اختبار** باسم كل عيب (١٧ عيب ×
+اختبار أو اتنين)؛ **٢٦ منهم بيفشلوا** على `022c128` الأصلية و**٣٠/٣٠ بيعدّوا** بعد الصلح.
+مجموعة الموصّلات + ERP (٢٠ ملف): **777 passed، ٢٨ skipped** (الـskips: مفيش DSN لـMySQL و
+SQL Server وOracle)، و`ruff check` و`ruff format --check` نضيفين.
 
-**عيوب بره مجلدي (متصلحتش):**
-- `reporting/` — NF-01 لسه مفتوح (بايتات النسخة بتهش لهاش مختلف).
-- `readers/structured.py` — DF-01…DF-03 (فك ترميز JSON وتعشيش عميق ورقم طويل).
-- `readers/tabular.py` — DF-04 (`ArrowInvalid` خام من parquet).
-- `ingest/reports.py` — DF-05 (`DefusedXmlException` خام في ٢٢ تركيبة).
-- `imports/service.py` — DF-06 (مقبض ملف بيفضل مفتوح).
+**عيوب بره مجلدي:** مفيش عيب مفتوح. NF-01 اتقفل بواسطة وكيل تاني، وDF-01…DF-07 كلهم
+مقفولين على `022c128` بدليل تشغيل — التفصيل في جدول «حالة عيوب DF-01..DF-07» فوق.
+الحاجة اللي ممكن تكون لسه قديمة هي `docs/dev/fuzz-report.md` لو بيسردهم كعيوب مفتوحة
+(ملف مش بتاعي، ومحدش لمسه).
 
 **لم يُختبر:** MySQL وSQL Server وOracle على سيرفر حقيقي (CD-14 اتقاس على نص الـSQL بس)؛
 قفل ملفات ويندوز؛ أداء جدول ٤٠ مليون صف (اتقاس ٢ مليون صف في دفعة ٣٢).
@@ -563,7 +564,6 @@ tests/fuzz/fixtures/seed.ods     بذرة سليمة مولّدة بـodfpy 1.4.
 → `OMNI-RDR-042`، تعشيش ١٠٠ ألف → `OMNI-RDR-045`، رقم ٥٠٠٠ خانة → `OMNI-RDR-046`،
 وملف مش parquet → `OMNI-RDR-061` من `read_parquet` و`iter_parquet` و`parquet_row_count`
 (وملف فاضي كذلك). مفيش شغل مطلوب فيهم.
-
 
 ## دفعة ٣٣ — التقارير والتصدير (١٠ ديسمبر ٢٠٢٦)
 
@@ -803,3 +803,25 @@ tests/fuzz/fixtures/seed.ods     بذرة سليمة مولّدة بـodfpy 1.4.
 للمادة 59» بيتصاد فيه الـ300، و«المادة 59» و«العدد 32» بيتخطوا. الحد الباقي مكتوب صريح في
 الـdocstring: رقم بند مقصود بيه مبلغ في نفس الجملة (زي «المادة 300 جنيه») هيتخطى، لأن
 التفريق محتاج تحليل جملة والاختبار مش بيعمله. وفيه ٣ اختبارات على الماسح نفسه بتثبت السلوك ده.
+
+## حالة عيوب DF-01..DF-07 على `022c128` (اتقاست بالتشغيل — ١٠ ديسمبر ٢٠٢٦)
+الجدول اللي كان هنا كان بيطلب شغل على سبعة عيوب، وكلها **مقفولة على الكوميت `022c128`**،
+فالجدول نفسه كان عيب: توثيق بيقول "مطلوب" على حاجة اتعملت. الدليل تشغيل مش قراءة:
+
+- `pytest tests/fuzz/test_fuzz_defects.py -q` → **8 passed، صفر xfail**.
+- `KNOWN_DEFECTS` في `tests/fuzz/test_fuzz_parsers.py` فاضي، و`DEFECTS` في
+  `tests/fuzz/test_fuzz_workbook_reports.py` فاضي.
+
+| # | الملف | الحالة على `022c128` | الدليل المقاس |
+| DF-01 | `src/omni/readers/structured.py` | **مقفول** | JSON مش UTF-8 → `OMNI-RDR-042`؛ نفس الملف بـUTF-16 → بيتقرا |
+| DF-02 | `src/omni/readers/structured.py` | **مقفول** | تعشيش ١٠٠٬٠٠٠ مستوى → `OMNI-RDR-045` |
+| DF-03 | `src/omni/readers/structured.py` | **مقفول** | رقم صحيح ٥٬٠٠٠ خانة → `OMNI-RDR-046` |
+| DF-04 | `src/omni/readers/tabular.py` | **مقفول** | parquet تالف → `OMNI-RDR-061` من `read_parquet` |
+| DF-05 | `src/omni/ingest/reports.py` | **مقفول** | ٤ أجزاء عدائية (sharedStrings / styles / workbook / sheet1) × ٧ دوال = ٢٨ نداء: صفر استثناء خام، ٦ رفض بـ`OMNI-ING-046`، والباقي دوال مش بتقرا الجزء العدائي أصلاً |
+| DF-06 | `src/omni/imports/service.py::_openpyxl_head` | **مقفول** | `with path.open("rb")` سطر ٤٥٧؛ معاينة xlsx تالف → `OMNI-IO-010`، والمقابض المفتوحة على الملف: ٠ قبل و٠ بعد |
+| DF-07 | `src/omni/connectors/sql.py::SqliteConnector.tables` | **مقفول** | ملف `.db` نص عادي → `OMNI-CON-025`، مش `sqlite3.DatabaseError` |
+
+مفيش شغل مطلوب من مالك الملفات دي. الحاجة الوحيدة اللي ممكن تكون لسه قديمة هي
+`docs/dev/fuzz-report.md` لو لسه بيسرد DF-01..DF-07 كعيوب مفتوحة — الملف مش بتاعي،
+والتعديل عليه لمالك `docs/` (اتبلّغ عنه في تقرير الموصلات، ومحدش لمسه).
+- `pytest tests/fuzz -q` → **740 passed، صفر xfailed** في ~45 ثانية (+2 فشل بيئي في `test_image_open_path.py`: بيانات OCR العربية `ara` مش متسطّبة هنا، وبيفشل بنفس الشكل على `022c128`، و+1 خطأ collection لغياب `hypothesis`).

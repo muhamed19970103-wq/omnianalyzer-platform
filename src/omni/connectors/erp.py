@@ -27,6 +27,20 @@ from pathlib import Path
 from typing import Any, Final
 
 from omni.connectors.base import ConnectorError
+from omni.rules.normalize import INVISIBLES, normalize_digits
+
+#: The decimal separator an Arabic keyboard writes: U+066B, "Arabic decimal separator".
+ARABIC_DECIMAL: Final[str] = "\u066b"
+#: The thousands separator that goes with it: U+066C.
+ARABIC_THOUSANDS: Final[str] = "\u066c"
+#: A minus sign that is not a hyphen: U+2212 and the en dash a spreadsheet writes.
+MINUS_SIGNS: Final[tuple[str, ...]] = ("\u2212", "\u2013")
+#: Marks the shared invisible pattern does not cover: U+061C, "Arabic letter mark".
+EXTRA_MARKS: Final[str] = "\u061c"
+#: A thousands group holds exactly three digits; anything else is a broken shape.
+GROUP_SIZE: Final[int] = 3
+#: A grouped number needs at least two groups: one separator, two sides.
+MIN_GROUPS: Final[int] = 2
 
 CANONICAL_FIELDS = (
     "document_no",
@@ -303,9 +317,27 @@ def get_adapter(name: str) -> ErpProfile:
     return profile
 
 
+def _normalise_number_text(text: str, profile: ErpProfile) -> str:
+    """Fold the digit sets and the invisible marks an Arabic export writes.
+
+    Windows in an Arabic locale writes ``١٢٣٤`` for 1234, wraps a number in right
+    to left marks (U+200F), writes U+2212 where a hyphen goes, and uses U+066B and
+    U+066C as its decimal and thousands separators. None of that changes the
+    value, and the product's own number reader folds the same characters
+    (:mod:`omni.normalization.numbers`). Left alone here, every one of them
+    refused a number that is a number, with "the amount is not a number".
+    """
+    folded = normalize_digits(INVISIBLES.sub("", text).replace(EXTRA_MARKS, ""))
+    folded = folded.replace(ARABIC_DECIMAL, profile.decimal_separator or ".")
+    folded = folded.replace(ARABIC_THOUSANDS, profile.thousands_separator or "")
+    for sign in MINUS_SIGNS:
+        folded = folded.replace(sign, "-")
+    return folded
+
+
 def parse_amount(text: str, profile: ErpProfile) -> Decimal:
     """Turn an export amount into an exact Decimal, or refuse it."""
-    raw = text.strip()
+    raw = _normalise_number_text(text, profile).strip()
     if not raw:
         raise ConnectorError("the amount is empty", code="OMNI-CON-015", context={"text": text})
     if raw in {"-", "--"}:
@@ -315,6 +347,7 @@ def parse_amount(text: str, profile: ErpProfile) -> Decimal:
     cleaned = raw.strip("()").rstrip("-").strip()
     cleaned = cleaned.replace("\xa0", "").replace(" ", "")
     _check_separator_order(cleaned, profile, original=raw)
+    _check_grouping(cleaned, profile, original=raw)
     if profile.thousands_separator:
         cleaned = cleaned.replace(profile.thousands_separator, "")
     if profile.decimal_separator != ".":
@@ -363,6 +396,45 @@ def _check_separator_order(text: str, profile: ErpProfile, *, original: str = ""
         )
 
 
+def _check_grouping(text: str, profile: ErpProfile, *, original: str = "") -> None:
+    """Refuse a thousands separator whose groups are not three digits each.
+
+    ``12,34`` read with a profile that says "," groups thousands was not refused:
+    the comma was removed and the row imported as 1234, a hundredfold money error
+    nobody would see. The shape is what a file written with a comma decimal
+    separator looks like when it is read under the wrong profile, so the reader
+    refuses it and names both ways out instead of guessing. The product's own
+    number reader treats the same shape as broken
+    (:data:`omni.normalization.numbers.GROUP_SIZE`).
+    """
+    group = profile.thousands_separator
+    if not group:
+        return
+    integer = (
+        text.split(profile.decimal_separator, maxsplit=1)[0] if profile.decimal_separator else text
+    )
+    groups = integer.split(group)
+    if len(groups) < MIN_GROUPS:
+        return
+    if 1 <= len(groups[0]) <= GROUP_SIZE and all(len(part) == GROUP_SIZE for part in groups[1:]):
+        return
+    raise ConnectorError(
+        f"الرقم «{original or text}» فيه فاصل آلاف مش مقسوم ٣ أرقام بعد الفاصل "
+        f"({', '.join(repr(part) for part in groups)}): يا إما الملف متصدّر من ويندوز "
+        "عربي وبيستعمل الفاصلة كعلامة عشرية (غيّر بروفايل الـERP لواحد بيقرا الفاصلة "
+        "كعشري، زي SAP)، يا إما الخلية نفسها غلط — صحّحها في الملف. "
+        "المستورد مش هيخمّن القيمة.",
+        code="OMNI-CON-015",
+        context={
+            "text": original or text,
+            "thousands_separator": group,
+            "decimal_separator": profile.decimal_separator,
+            "groups": groups,
+            "group_size": GROUP_SIZE,
+        },
+    )
+
+
 def parse_line_no(text: str) -> int | None:
     """Read an export line number, or refuse it by name.
 
@@ -393,7 +465,7 @@ def parse_line_no(text: str) -> int | None:
 
 def parse_date(text: str, profile: ErpProfile) -> str:
     """Turn an export date into an ISO date, or refuse it."""
-    raw = text.strip()
+    raw = _normalise_number_text(text, profile).strip()
     if not raw:
         raise ConnectorError("the date is empty", code="OMNI-CON-016", context={"text": text})
     try:

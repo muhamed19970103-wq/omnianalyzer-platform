@@ -31,7 +31,7 @@ from omni.connectors.dbapi import (
     coerce_value,
 )
 from omni.connectors.engines import DIALECTS
-from omni.connectors.erp import get_adapter, read_export
+from omni.connectors.erp import get_adapter, parse_amount, parse_date, read_export
 from omni.connectors.profiles import ConnectionProfile, profile_from_url
 from omni.connectors.sql import SqliteConnector
 
@@ -576,3 +576,87 @@ def test_cd15_the_plan_of_a_parameterised_pushdown_is_a_plan() -> None:
     assert plans, "the plan was never asked for"
     assert all(params for _sql, params in plans), "the plan was asked for without its parameter"
     assert not any("plan unavailable" in line for line in report.plan)
+
+
+# ---- CD-16 ----------------------------------------------------------------
+
+NETSUITE_HEADER = "Document Number,Line,Date,Account,Account Name,Memo,Debit,Credit,Currency\n"
+
+
+def test_cd16_a_thousands_group_that_is_not_three_digits_is_refused() -> None:
+    """CD-16: "12,34" under a US profile was imported as 1234.
+
+    Measured on the NetSuite profile, whose thousands separator is "," and whose
+    decimal separator is ".": the comma was removed before the value was read, so
+    12.34 became 1234, a hundredfold money error nobody would see. That shape is
+    what a file written with a comma decimal separator looks like when it is read
+    under the wrong profile, so the reader refuses it instead of guessing.
+    """
+    profile = get_adapter("netsuite-csv")
+    for text in ("12,34", "1,2345", "1,23,456"):
+        with pytest.raises(ConnectorError) as caught:
+            parse_amount(text, profile)
+        assert caught.value.code == "OMNI-CON-015"
+        assert "بروفايل" in str(caught.value)
+
+
+def test_cd16_a_correctly_grouped_amount_still_reads() -> None:
+    """CD-16: the check is on the group size, not on the separator being there."""
+    assert parse_amount("1,234.56", get_adapter("netsuite-csv")) == Decimal("1234.56")
+    assert parse_amount("1.234,56", get_adapter("sap-alv")) == Decimal("1234.56")
+    assert parse_amount("1,234,567", get_adapter("netsuite-csv")) == Decimal("1234567")
+    assert parse_amount("12,34", get_adapter("sap-alv")) == Decimal("12.34")
+
+
+def test_cd16_a_broken_group_rejects_the_row_and_the_export_keeps_reading(
+    tmp_path: Path,
+) -> None:
+    """CD-16: the refusal is a rejected row that names the field, not a dead export."""
+    path = _export(
+        tmp_path,
+        "ns.csv",
+        NETSUITE_HEADER
+        + 'N1,1,01/02/2024,1000,Cash,"x","12,34",0,USD\n'
+        + 'N2,1,01/02/2024,1000,Cash,"y","1,234.56",0,USD\n',
+    )
+    result = read_export(path, get_adapter("netsuite-csv"))
+    assert [(row.line, row.field) for row in result.rejected] == [(2, "debit")]
+    assert [row["debit"] for row in result.rows] == [Decimal("1234.56")]
+
+
+# ---- CD-17 ----------------------------------------------------------------
+
+
+def test_cd17_an_amount_in_arabic_indic_digits_reads_as_the_same_decimal() -> None:
+    """CD-17: "١٢٣٤٫٥٦" was refused as "the amount is not a number".
+
+    Measured on an Arabic Windows export: the digits are Arabic-Indic (U+0660 to
+    U+0669), the decimal separator is U+066B and the thousands separator is
+    U+066C. The product's own number reader folds all of them
+    (``omni.rules.normalize.normalize_digits``); this reader refused them.
+    """
+    assert parse_amount(
+        "\u0661\u0662\u0663\u0664\u066b\u0665\u0666", get_adapter("netsuite-csv")
+    ) == Decimal("1234.56")
+    assert parse_amount(
+        "\u0661\u066c\u0662\u0663\u0664\u066b\u0665\u0666", get_adapter("sap-alv")
+    ) == Decimal("1234.56")
+
+
+def test_cd17_bidi_marks_and_a_unicode_minus_do_not_make_a_number_unreadable() -> None:
+    """CD-17: an RTL mark around a number refused it, and U+2212 was not a minus."""
+    profile = get_adapter("netsuite-csv")
+    assert parse_amount("\u200f1,234.56\u200f", profile) == Decimal("1234.56")
+    assert parse_amount("\u061c12.50\u061c", profile) == Decimal("12.50")
+    assert parse_amount("\u221212.50", profile) == Decimal("-12.50")
+    assert parse_amount("\u2212\u0661\u0662\u066b\u0665\u0660", profile) == Decimal("-12.50")
+
+
+def test_cd17_a_date_in_arabic_indic_digits_reads() -> None:
+    """CD-17: the same fold belongs on the date, which refused it the same way."""
+    assert (
+        parse_date(
+            "\u0661\u0662/\u0661\u0662/\u0662\u0660\u0662\u0666", get_adapter("netsuite-csv")
+        )
+        == "2026-12-12"
+    )
