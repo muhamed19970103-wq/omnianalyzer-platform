@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+from decimal import Decimal
 
 import duckdb
 import pandas as pd
@@ -20,8 +21,9 @@ from omni.ui.app import create_app, main_window
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
+from omni.ui.components.numbers import format_amount
 from omni.ui.grid import DuckTableModel
-from omni.ui.shell.cross_source_screen import CrossSourceScreen, _readable
+from omni.ui.shell.cross_source_screen import CrossSourceScreen, _money, _readable, _signed
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -396,11 +398,28 @@ def test_the_declared_amount_shows_the_gap_and_the_rows_behind_it() -> None:
         assert "700.00" in line
         assert screen._declared_line.isVisibleTo(screen)
         gap = screen._gap.text()
-        for fragment in ("F-4", "+900.00", "F-5", "-100.00", "F-1", "+100.00"):
+        # السالب بين قوسين زي عمود الفرق بالظبط، والموجب بياخد `+`.
+        for fragment in ("F-4", "+900.00", "F-5", "(100.00)", "F-1", "+100.00"):
             assert fragment in gap
+        assert "-100.00" not in gap
 
         # رقم مش مفهوم بيقول كده بدل ما يفضي السطر في صمت.
         screen._declared.edit.setText("مش رقم")
         assert screen._declared.error.text() == t("shell.cross_source.declared_unreadable")
     finally:
         win.close()
+
+
+def test_a_minus_is_written_the_same_way_in_the_column_and_in_the_gap_line() -> None:
+    """السالب في العمود وفي سطر «الفرق جاي من» بيطلع من نفس الدالة.
+
+    الشاشة كانت بتكتب `(120.00)` في خلية الفرق و`-120.00` في السطر تحتها —
+    نفس الرقم بشكلين، فالمحاسب بيدوّر على رقمين. الاختبار بيمسك الاتنين على
+    دالة واحدة (`format_amount`)، فمستحيل يتفرّقوا تاني.
+    """
+    assert _money(Decimal("-120.00")) == format_amount(Decimal("-120.00"), 2)
+    assert _money(Decimal("-120.00")) == "(120.00)"
+    assert _signed(Decimal("-120.00")) == "(120.00)"
+    assert _signed(Decimal("900.00")) == "+900.00"
+    # الموجب مش بيتحط في قوسين، والصفر مش بيتحط في قوسين.
+    assert _money(Decimal("0.00")) == "0.00"

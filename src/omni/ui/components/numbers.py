@@ -36,8 +36,13 @@ def format_amount(
     *,
     parentheses: bool = True,
 ) -> str:
-    """An amount in a money column: fixed decimals, negatives in brackets."""
-    number = float(value)
+    """An amount in a money column: fixed decimals, negatives in brackets.
+
+    The value stays a `Decimal` when it comes in as one: going through `float`
+    loses the last piastre on a long amount, and this is the one function every
+    money cell and every money sentence is supposed to share.
+    """
+    number = value if isinstance(value, Decimal) else float(value)
     body = f"{abs(number):,.{decimals}f}"
     if number < 0:
         return f"({body})" if parentheses else f"-{body}"

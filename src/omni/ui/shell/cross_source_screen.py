@@ -63,6 +63,7 @@ from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import Field, SelectField
+from omni.ui.components.numbers import format_amount
 
 logger = logging.getLogger(__name__)
 
@@ -1261,8 +1262,14 @@ class CrossSourceScreen(QWidget):
 
 
 def _signed(value: Decimal) -> str:
-    """مبلغ بإشارته: +500.00 زوّد الفرق، -120.00 نقّصه."""
-    return f"{'+' if value > 0 else '-'}{_money(abs(value))}"
+    """مبلغ بإشارته: +500.00 زوّد الفرق، (120.00) نقّصه.
+
+    السالب بيتكتب بين قوسين زي العمود بالظبط: نفس الرقم بشكلين على نفس الشاشة
+    بيخلّي المحاسب يدوّر على رقمين. الموجب بس هو اللي بياخد `+`، عشان يبان
+    إنه بيزوّد الفرق.
+    """
+    text = _money(value)
+    return f"+{text}" if value > 0 else text
 
 
 def _money(value: Decimal) -> str:
@@ -1270,5 +1277,9 @@ def _money(value: Decimal) -> str:
 
     «2500.5» جنب «400.00» بيخلّي العين تقارن أرقام مش على نفس الشكل، والمحاسب
     بيقارن أرقام. الشاشة بتكتب 2,500.50 · 400.00 · 410.40.
+
+    وبتنادي نفس دالة خلية الجدول (`format_amount`) بدل ما تكتب الصيغة بنفسها:
+    الصيغة في مكان واحد، فالسالب ما يطلعش `(120.00)` في العمود و`-120.00` في
+    السطر تحته.
     """
-    return f"{value:,.2f}"
+    return format_amount(value, 2)
