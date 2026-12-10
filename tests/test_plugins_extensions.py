@@ -297,18 +297,18 @@ def test_a_chart_type_plugin_maps_to_a_mark_this_build_draws(plugins: Path) -> N
     assert plugin_chart_types() == {"donut": (MarkType.BAR, {"inner": 0.5})}
 
 
-def test_a_chart_type_that_maps_to_an_undrawable_mark_is_refused(plugins: Path) -> None:
-    """A mark the renderer does not draw is refused with the renderer's reason."""
-    _write_plugin(
-        plugins,
-        "tree",
-        "chart_type",
-        "def run(payload):\n    return {'name': 'tree', 'mark': 'small_multiples'}\n",
-    )
-    _load(plugins)
-    with pytest.raises(PluginFailure, match="cannot draw"):
-        resolve_chart_type("tree")
-    assert plugin_chart_types() == {}
+def test_every_mark_type_has_a_drawer() -> None:
+    """مفيش مارك في MarkType من غير رسّام.
+
+    الاختبار ده كان بيسأل على مارك «البرنامج مايعرفوش يرسمه» وبيستخدم
+    small_multiples كمثال. من v0.1.6 كل أنواع المارك ليها رسّام، فالحالة دي
+    مابقتش موجودة، والحراسة بقت على الطرف التاني: أي MarkType جديد يوصل من
+    غير رسّام يفشل هنا. الرفض لاسم مارك البرنامج مايعرفهوش متغطّي في
+    test_a_chart_type_with_an_unknown_mark_is_refused.
+    """
+    from omni.viz.render import SUPPORTED_MARKS  # noqa: PLC0415 - the list is the point
+
+    assert SUPPORTED_MARKS == set(MarkType)
 
 
 def test_a_chart_type_with_an_unknown_mark_is_refused(plugins: Path) -> None:

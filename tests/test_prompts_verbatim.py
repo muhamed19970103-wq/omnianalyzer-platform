@@ -32,6 +32,23 @@ def test_the_verbatim_text_is_byte_identical_to_what_arrived() -> None:
     )
 
 
+def test_the_one_redaction_is_named_and_the_digest_before_it_is_kept() -> None:
+    """A redaction is allowed only when the header names it and keeps the old digest."""
+    head, body = _split()
+    redaction = re.search(r"تنازل مقصود:.*?`([0-9a-f]{64})`", head, flags=re.S)
+    assert redaction, "the header must name the redaction and the digest before it"
+    before = redaction.group(1)
+    assert before == "48a11ec267f0630a413f5b22c468d9a4b55d578d5b273b9c7b21bd3cb9a3bbe6", (
+        "the digest recorded for the text as it arrived is not the one measured"
+    )
+    assert hashlib.sha256(body).hexdigest() != before, (
+        "the file claims a redaction but the text is byte-identical to what arrived"
+    )
+    assert "اسم واحد" in head and "wamid" in head, (
+        "the header must say what was removed, not only that something was"
+    )
+
+
 def test_every_prompt_is_present_and_named() -> None:
     _head, body = _split()
     text = body.decode("utf-8")

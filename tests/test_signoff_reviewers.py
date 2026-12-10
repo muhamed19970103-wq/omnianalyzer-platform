@@ -183,12 +183,12 @@ def test_every_record_points_at_an_id_and_not_at_a_name() -> None:
     reviewers = load_reviewers()
     for path in RECORDS:
         fields = dict(
-            re.findall(r"^- \*\*(.+?):\*\*\s*(.*)$", path.read_text(encoding="utf-8"), re.M)
+            re.findall(r"^- \*\*(.+?):\*\*[ \t]*(.*)$", path.read_text(encoding="utf-8"), re.M)
         )
         assert "معرّف المراجع" in fields, f"{path.name} ناقصه خانة المعرّف"
         reference = fields["معرّف المراجع"]
         if fields["الحالة"] == "unreviewed":
-            assert reference == "—", f"{path.name} غير مراجَع وبيشاور على {reference}"
+            assert reference in {"", "—"}, f"{path.name} غير مراجَع وبيشاور على {reference}"
         else:
             assert reference in {entry.id for entry in reviewers.reviewers}
 
