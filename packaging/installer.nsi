@@ -1,11 +1,11 @@
 ; NSIS installer for OmniAnalyzer.
 ; Build after PyInstaller has produced dist\OmniAnalyzer\:
 ;   makensis packaging\installer.nsi
-; Output: dist\OmniAnalyzer-Setup-0.1.0.exe
+; Output: dist\OmniAnalyzer-Setup-0.1.4.exe
 
 Unicode true
 !define APPNAME "OmniAnalyzer"
-!define VERSION "0.1.0"
+!define VERSION "0.1.4"
 !define PUBLISHER "Muhamed Shedeed"
 !define EXENAME "OmniAnalyzer.exe"
 
