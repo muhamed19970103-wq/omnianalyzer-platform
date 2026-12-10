@@ -12,6 +12,7 @@ from __future__ import annotations
 import html as html_module
 import tempfile
 from collections.abc import Mapping
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from omni.viz.dashboard import Dashboard, WidgetKind
 from omni.viz.models import ChartSpec
 from omni.viz.palettes import categorical
 from omni.viz.render import render
+from omni.viz.shaping import format_number
 
 __all__ = [
     "CHART_FORMATS",
@@ -185,7 +187,7 @@ def export_dashboard_html(
                 parts.append(_svg_text(widget.spec, rows))
         elif widget.kind is WidgetKind.KPI:
             value = widget_frames.get(widget.widget_id, "")
-            parts.append(f'<p class="kpi" dir="ltr">{html_module.escape(str(value))}</p>')
+            parts.append(f'<p class="kpi" dir="ltr">{html_module.escape(_kpi_text(value))}</p>')
         elif widget.kind is WidgetKind.TEXT:
             text = widget.text_ar if direction == "rtl" else widget.text_en
             parts.append(f"<p>{html_module.escape(text or '')}</p>")
@@ -206,6 +208,18 @@ def export_dashboard_html(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("\n".join(parts), encoding="utf-8")
     return target
+
+
+def _kpi_text(value: Any) -> str:
+    """A KPI as a number a reader can take in, not the raw float.
+
+    The dashboard total is summed as a float, so 14,000.00 of amounts arrives as
+    13999.999999963004 and the page printed all of it. The value stays exact
+    upstream; the page shows the number the reader is owed.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return str(value)
+    return format_number(value, places=0 if isinstance(value, int) else 2)
 
 
 def _span(dashboard: Dashboard, widget_id: str) -> int:

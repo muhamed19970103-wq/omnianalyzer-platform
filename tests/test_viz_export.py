@@ -197,3 +197,23 @@ def test_figure_embedding_puts_the_chart_in_the_report(tmp_path: Path) -> None:
     assert f'data-chart-id="{figure.chart_id}"' in page
     document = word.to_docx(report, tmp_path / "report.docx")
     assert document.stat().st_size > 20_000
+
+
+def test_a_kpi_shows_a_number_not_the_raw_float(tmp_path: Path) -> None:
+    """الـKPI في الصفحة المصدَّرة رقم مقروء، مش مجموع float خام.
+
+    العيب المقاس: مجموع 14,000.00 من مبالغ بيتجمع float فبيوصل 13999.999999963004،
+    والصفحة كانت بتطبع الرقم كده بالمليمتر — في داشبورد بيتبعت لعميل.
+    """
+    dashboard = build("audit_overview", CONTRACT)
+    frames = frames_for(dashboard)
+    for widget in dashboard.widgets:
+        if widget.kind is WidgetKind.KPI:
+            frames[widget.widget_id] = 13999.999999963004
+    text = export.export_dashboard_html(dashboard, frames, tmp_path / "d.html").read_text(
+        encoding="utf-8"
+    )
+
+    assert "13,999.999999963004" not in text
+    assert "13999.999999963004" not in text
+    assert "14,000.00" in text
