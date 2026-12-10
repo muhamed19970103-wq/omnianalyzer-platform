@@ -8,6 +8,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from omni.core.exceptions import OmniError
+
 MANIFEST_NAME = "plugin.json"
 
 
@@ -21,8 +23,17 @@ class PluginKind(StrEnum):
     REPORT_TEMPLATE = "report_template"
 
 
-class ManifestError(ValueError):
-    """A manifest that cannot be trusted to describe a runnable plugin."""
+class ManifestError(OmniError):
+    """A manifest that cannot be trusted to describe a runnable plugin.
+
+    An ``OmniError`` and not a bare ``ValueError``: a caller that catches ``ValueError`` around a
+    manifest read also catches a bug inside the parser. It carries a code like every other
+    deliberate refusal, so the screen can say what happened instead of showing a traceback.
+    """
+
+    def __init__(self, message: str, *, code: str = "OMNI-PLG-001") -> None:
+        """Keep the default plugin code unless the caller names a narrower one."""
+        super().__init__(message, code=code)
 
 
 @dataclass(frozen=True)
@@ -71,8 +82,20 @@ def parse_manifest(path: Path) -> PluginManifest:
         raw: Any = json.loads(path.read_text(encoding="utf-8"))
     except OSError as error:
         raise ManifestError(f"cannot read {path}: {error}") from error
-    except json.JSONDecodeError as error:
-        raise ManifestError(f"{path} is not valid JSON: {error}") from error
+    except UnicodeDecodeError as error:
+        raise ManifestError(
+            f"{path} is not UTF-8 text, so it cannot be a manifest",
+            code="OMNI-PLG-002",
+        ) from error
+    except (json.JSONDecodeError, ValueError) as error:
+        # ``ValueError`` and not only ``JSONDecodeError``: an integer past the interpreter's
+        # digit limit is refused by ``int()`` with a bare ``ValueError`` from inside the parser.
+        raise ManifestError(f"{path} is not valid JSON: {error}", code="OMNI-PLG-003") from error
+    except RecursionError as error:
+        raise ManifestError(
+            f"{path} nests too deeply to be read as JSON",
+            code="OMNI-PLG-004",
+        ) from error
     if not isinstance(raw, dict):
         raise ManifestError(f"{path} must hold an object, not {type(raw).__name__}")
     missing = [key for key in _REQUIRED if not raw.get(key)]
