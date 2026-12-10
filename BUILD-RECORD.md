@@ -70,6 +70,18 @@ delta:
   Latin face, so the fixture is one document on every platform instead of a
   different one wherever DejaVu is missing. The font URL is now written in CSS
   spelling, so a Windows path no longer loses its separators.
+fixed:
+  - three annotations named things their own module never imported: `Any` in
+    reporting/html.py and reporting/word.py, and `OmniError` in imports/service.py,
+    which imported only `OmniValueError`. ruff reports all three as F821 and they
+    are fixed by importing the names (commit 447007f). What makes this worth
+    recording is that nothing failed: the tree keeps its annotations as strings
+    (`from __future__ import annotations`), and a string annotation is never
+    evaluated, so a wrong name inside one is invisible to every test that only
+    calls the function. The suite was green with a broken annotation for as long as
+    the annotation has existed. `make test` is not a type gate; `ruff check` and
+    `mypy` are, and neither was part of the build. The lint gate now runs green on
+    its own commit, which is the only reason this was ever found.
 not_tested_on_windows:
   nothing in this file is Linux-only any more. What is still unmeasured on Windows
   is what the run does not touch: a real desktop session (the gates build windows
