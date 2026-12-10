@@ -28,6 +28,13 @@ jobs:
       QT_QPA_PLATFORM: "offscreen"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The two changed-files gates below diff against the pull request's base
+          # sha. A shallow checkout does not contain that commit, so `git diff`
+          # fails, the file list comes back empty and the gate exits 0 without
+          # checking anything: a green step that proved nothing. Full history
+          # keeps the base commit available.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -52,7 +59,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
         run: |
-          mapfile -t files < <(git diff --name-only "$BASE" HEAD -- '*.py')
+          # An explicit redirect, not process substitution: a failing `git diff`
+          # must fail this step. A gate that cannot compute its file list has not
+          # passed, it has only stopped looking.
+          git diff --name-only "$BASE" HEAD -- '*.py' > "$RUNNER_TEMP/changed.txt"
+          mapfile -t files < "$RUNNER_TEMP/changed.txt"
           if [ "${#files[@]}" -eq 0 ]; then echo "no Python files changed"; exit 0; fi
           printf '%s\n' "${files[@]}"
           python -m ruff format --check "${files[@]}"
@@ -65,7 +76,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
         run: |
-          mapfile -t files < <(git diff --name-only "$BASE" HEAD -- '*.py')
+          # An explicit redirect, not process substitution: a failing `git diff`
+          # must fail this step. A gate that cannot compute its file list has not
+          # passed, it has only stopped looking.
+          git diff --name-only "$BASE" HEAD -- '*.py' > "$RUNNER_TEMP/changed.txt"
+          mapfile -t files < "$RUNNER_TEMP/changed.txt"
           if [ "${#files[@]}" -eq 0 ]; then echo "no Python files changed"; exit 0; fi
           printf '%s\n' "${files[@]}"
           python -m mypy --follow-imports=silent "${files[@]}"
