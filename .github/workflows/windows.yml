@@ -384,23 +384,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "opening the project again failed" }
           Write-Host "the project survived a close and a second process read it back"
 
-      - name: Theme switch timing on this machine
-        shell: pwsh
-        run: |
-          # The builder measures the theme switch on Linux, where every family is
-          # installed and nothing is substituted. Windows is where a switch took
-          # 2.7 s, so the number that matters is this one. The script is new and
-          # not in every tree, so a tree without it says so instead of failing.
-          if (-not (Test-Path "scripts/theme_timing.py")) {
-            Write-Host "scripts/theme_timing.py is not in this tree; nothing to measure"
-            exit 0
-          }
-          python scripts/theme_timing.py 2>&1 | Tee-Object -FilePath "gate-logs/theme-timing.txt"
-          if ($LASTEXITCODE -ne 0) { throw "theme_timing.py failed with exit code $LASTEXITCODE" }
-          Write-Host "--- the lines this machine printed:"
-          Select-String -Path "gate-logs/theme-timing.txt" -Pattern "fonts:|SUBSTITUTED|setStyleSheet|switch" | ForEach-Object { Write-Host $_.Line }
-          exit 0
-
       - name: Workers answer on their real protocols
         # Runs after a successful build even when a file gate failed, so one red
         # gate does not hide the worker evidence as well.
@@ -634,6 +617,27 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Theme switch timing on this machine
+        shell: pwsh
+        run: |
+          # The builder measures the theme switch on Linux, where every family is
+          # installed and nothing is substituted. Windows is where a switch took
+          # 2.7 s, so the number that matters is this one. The script is new and
+          # not in every tree, so a tree without it says so instead of failing.
+          if (-not (Test-Path "scripts/theme_timing.py")) {
+            Write-Host "scripts/theme_timing.py is not in this tree; nothing to measure"
+            exit 0
+          }
+          # The script borrows a helper from the tests, so the test runner has
+          # to be here; without it the import fails and says nothing about the
+          # theme.
+          python -m pip install --disable-pip-version-check --quiet pytest
+          python scripts/theme_timing.py 2>&1 | Tee-Object -FilePath "gate-logs/theme-timing.txt"
+          if ($LASTEXITCODE -ne 0) { throw "theme_timing.py failed with exit code $LASTEXITCODE" }
+          Write-Host "--- the lines this machine printed:"
+          Select-String -Path "gate-logs/theme-timing.txt" -Pattern "fonts:|SUBSTITUTED|setStyleSheet|switch" | ForEach-Object { Write-Host $_.Line }
+          exit 0
+
       - name: Summary
         if: always()
         shell: pwsh
@@ -760,11 +764,8 @@ jobs:
 
   suite-windows:
     name: Suite on Windows
-    # A packaging run is there to produce the installer. The suite reports its
-    # own result in a plain run, and on Windows it can hang for the whole 60
-    # minute cap, which would hold the packaging run open long after its
-    # artifact is ready.
-    if: ${{ !inputs.package_installer }}
+    # The suite runs in the packaging run too: the delivery decision needs the
+    # suite result and the installer from one tree, not from two runs.
     runs-on: windows-latest
     # The suite really does take about an hour on Windows: a complete run
     # measured 3447 s (57:27). A 60 minute cap cut the previous one off with
