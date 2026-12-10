@@ -373,29 +373,35 @@ grow less than 10 MB past the 50-cycle mark. Both pass.
 **Recorded:** 2026-12-10. **Corrected:** 2026-12-11.
 
 
-## DF-19 — Every screen made its own scratch folder in /tmp, and nothing removed it
+## DF-19 — Opening a screen left a folder and its pictures behind in /tmp, every time
+
+**What the reader got:** every time the program opened a screen, it made a new folder in `/tmp` and
+drew that screen's charts into it. Nothing ever removed the folder or the pictures, so a session left
+one behind per screen, and the folders stayed after the window closed. On this box the leftovers
+reached **2,304 folders**: 1,105 from card paints, 863 from screens, 188 from sample projects, 109
+from previews, 12 from highlights. The designer had already hit the end of that road once: its
+comment records 65,211 entries in `/tmp` and a call failing with "Too many links". A user who works
+in this program for a year would have thousands of folders there with nothing saying which are stale.
 
 **Where:** `src/omni/ui/views/dashboards.py`, `src/omni/ui/designer.py` (three places),
-`src/omni/ui/shell/dashboard.py`.
+`src/omni/ui/shell/dashboard.py`. Each called `tempfile.mkdtemp` at the moment it needed a file, and
+none of them removed what it made.
 
-**What it did:** a fresh `tempfile.mkdtemp` for every screen, every preview redraw, every highlight
-and every card paint, and nothing deleted any of them. 200 create-and-close cycles left 200 empty
-folders, and the pictures the screen drew stayed inside them. `designer._preview_folder` already
-records where that road ends for one of the four: 65,211 entries in `/tmp`, then a call failing with
-"Too many links".
+**Fixed:** `src/omni/ui/scratch.py` makes one folder per kind for the whole process and reuses it;
+every file name carries a number from `scratch_number`, so two screens open at the same time write
+two files and neither overwrites the other's picture; and the folder is removed when the process
+exits. The export folder is the exception the reader needs: it keeps a fixed name (`omni-export`), so
+there is one of it and not one per run, and the program deletes exported files older than a week at
+startup (`prune_exports`, `EXPORT_KEEP_DAYS = 7`). Nothing newer is touched, and no other folder is
+read.
 
-**Fixed:** `src/omni/ui/scratch.py` makes one folder per kind for the whole process, hands out a
-number per file name so two screens open at the same time never write over each other's picture, and
-removes the folder when the process exits. The export folder is kept: the reader is given its path in
-the status bar, and a path that stops working when the window closes is worse than a file left in
-`/tmp`.
-
-**Measured:** 200 cycles of `DashboardsScreen` made **1** folder (`omni-dash-…`). The four kinds
-together made 4 folders in the whole run, and all 4 were gone after the process exited. The 2,304
-folders the old code and the measurements left in `/tmp` were deleted.
+**Measured:** 200 create-and-close cycles of `DashboardsScreen` made **1** folder (`omni-dash-…`).
+The four kinds together made 4 folders in a whole run, and all 4 were gone after the process exited.
+The 2,304 folders left by the old code and by the measurements were deleted.
 
 **Test:** `tests/test_ui_screens_do_not_leak.py` — one folder shared by every screen, two screens'
-export paths differ, and two screens drawing a chart with the same name write two files that both
-exist on disk.
+export paths differ, two screens drawing a chart with the same name write two files that both exist
+on disk, the export folder has the same name in every run, and a week-old export is deleted while
+today's export and a rendered picture are left alone.
 
 **Recorded and fixed:** 2026-12-11.

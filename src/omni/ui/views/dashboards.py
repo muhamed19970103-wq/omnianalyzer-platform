@@ -10,6 +10,7 @@ aggregation the old editor had.
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -537,7 +538,8 @@ class DashboardsScreen(QWidget):
         """Write what the screen shows to a CSV file and hand back its path."""
         if not self._built:
             self._build()
-        target = scratch_folder("export", keep=True) / f"dashboards-export-{self._scratch}.csv"
+        name = f"dashboards-export-{os.getpid()}-{self._scratch}.csv"
+        target = scratch_folder("export", keep=True) / name
         rows = [("النوع", "الحالة", "الوصف", "التاريخ")]
         rows.extend(ALERTS)
         lines = [";".join(cell.replace(";", ",") for cell in row) for row in rows]

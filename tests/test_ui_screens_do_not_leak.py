@@ -10,6 +10,9 @@ DF-18 كان مسجّل بتسريبة 2.7 ميجا لكل شاشة. القيا�
 from __future__ import annotations
 
 import gc
+import os
+import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -17,7 +20,7 @@ import shiboken6
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
 
-from omni.ui.scratch import scratch_folder
+from omni.ui.scratch import EXPORT_KEEP_DAYS, prune_exports, scratch_folder
 from omni.ui.views.dashboards import DashboardsScreen
 from omni.viz.models import MarkType
 
@@ -112,3 +115,31 @@ def test_two_screens_open_at_once_never_share_a_picture() -> None:
         paths.append(screen._folder / f"bars-{screen._scratch}.png")
     assert paths[0] != paths[1], f"the two screens drew into the same file: {paths[0]}"
     assert all(path.exists() for path in paths), f"missing pictures: {[str(p) for p in paths]}"
+
+
+def test_the_export_folder_is_the_same_one_in_every_run() -> None:
+    """فولدر التصدير اسمه ثابت: فولدر عشوائي لكل تشغيل كان هيسيب فولدر كل تشغيل."""
+    export = scratch_folder("export", keep=True)
+    assert export == Path(tempfile.gettempdir()) / "omni-export"
+    assert export.is_dir()
+
+
+def test_exports_older_than_a_week_go_and_nothing_else_is_touched() -> None:
+    """التصدير الأقدم من أسبوع بيتمسح، والجديد سايبه، وفولدر الرسم ما بيتلمسش."""
+    export = scratch_folder("export", keep=True)
+    old = export / "dashboards-export-old.csv"
+    fresh = export / "dashboards-export-fresh.csv"
+    old.write_text("قديم", encoding="utf-8")
+    fresh.write_text("جديد", encoding="utf-8")
+    week_and_a_bit = time.time() - (EXPORT_KEEP_DAYS + 1) * 86_400
+    os.utime(old, (week_and_a_bit, week_and_a_bit))
+    rendered = scratch_folder("dash") / "bars-keep.png"
+    rendered.write_bytes(b"x")
+    os.utime(rendered, (week_and_a_bit, week_and_a_bit))
+
+    removed = prune_exports()
+
+    assert removed >= 1
+    assert not old.exists(), "an export older than a week was kept"
+    assert fresh.exists(), "an export from today was deleted"
+    assert rendered.exists(), "pruning exports touched a rendered picture"

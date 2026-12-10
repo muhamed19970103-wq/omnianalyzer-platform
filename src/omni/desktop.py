@@ -37,6 +37,7 @@ from omni.samples import payloads as sample_payloads
 from omni.templates import as_payload as template_payloads
 from omni.ui.app import apply_theme, create_app, main_window
 from omni.ui.grid import DuckTableModel
+from omni.ui.scratch import EXPORT_KEEP_DAYS, prune_exports
 
 DEFAULT_TABLE = "src"
 #: The designer draws a label column and a value column; fewer cannot be drawn.
@@ -95,11 +96,12 @@ def prepare_bundled_ocr(root: Path | None = None) -> Path | None:
         os.environ["OMNI_TESSDATA"] = str(data)
     # The reader reads PATH once, when it is imported. If something already
     # imported it, point it at the engine now instead of leaving it empty.
-    reader = sys.modules.get("omni.extract.ocr")
-    if reader is not None:
+    if "omni.extract.ocr" in sys.modules:
         import shutil  # noqa: PLC0415 - only needed on this path
 
-        reader.TESSERACT = shutil.which("tesseract") or ""
+        from omni.extract import ocr  # noqa: PLC0415 - it is already imported, this is a lookup
+
+        ocr.TESSERACT = shutil.which("tesseract") or ""
     return engine
 
 
@@ -468,9 +470,28 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_FAILURE
 
 
+def _prune_old_exports() -> None:
+    """Drop exported files older than a week, so the folder cannot grow for ever.
+
+    An export is a file the reader is handed the path of, so it stays after the
+    window closes. It is the one folder that survives the process, so it is the
+    one that would grow without a limit: a year of sessions would leave thousands
+    of files with nothing saying which are stale. Nothing newer than a week is
+    touched, and a failure here never stops the window from opening.
+    """
+    try:
+        removed = prune_exports()
+    except OSError as error:  # a startup that cannot tidy is still a startup
+        log_startup(f"export pruning skipped: {error}")
+        return
+    if removed:
+        log_startup(f"pruned {removed} exported file(s) older than {EXPORT_KEEP_DAYS} days")
+
+
 def _run(argv: list[str] | None = None) -> int:
     """Build the window and hand control to it."""
     _load_packs_at_startup()
+    _prune_old_exports()
     _apply_pending_update()
     app, window, facts = build_window(argv)
     log_startup(f"{WINDOW_TITLE_MARKER}{window.windowTitle()}")

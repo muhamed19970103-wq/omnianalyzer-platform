@@ -77,6 +77,12 @@ notebook = ["ipykernel>=6.29,<8", "nbformat>=5.10,<6", "nbclient>=0.10,<1"]
 dev = [
   "pytest>=8.2,<9",
   "pytest-cov>=5.0,<6",
+  # The suite ran 22:18 serially on the runner, against a 30-minute job: one more
+  # test file and every pull request would time out. It runs on four workers now,
+  # and the handful of tests that share a file on disk are held in one worker with
+  # `@pytest.mark.xdist_group` (see tests/test_viz_dashboard.py and
+  # tests/test_reporting_export_defects.py) instead of being left to race.
+  "pytest-xdist>=3.6,<4",
   "hypothesis>=6.100,<7",
   # The notebook example is executed by its test in a real kernel, so the dev
   # extra carries the whole toolchain, not just the reader: without these the

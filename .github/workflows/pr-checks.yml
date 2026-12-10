@@ -106,4 +106,7 @@ jobs:
       - name: Architecture and design tokens
         run: python -m pytest -q tests/test_architecture.py tests/test_theme_contract.py
       - name: Tests (bounded; fuzz, soak and benchmarks stay manual)
-        run: python -m pytest -q -m "not slow and not benchmark" --ignore=tests/fuzz
+        # Four workers, not one: the serial suite took 22:18 against this job's
+        # 30-minute limit, so one more test file would have timed out every pull
+        # request. `-n auto` follows the runner's cores, whatever they are.
+        run: python -m pytest -q -n auto -m "not slow and not benchmark" --ignore=tests/fuzz
