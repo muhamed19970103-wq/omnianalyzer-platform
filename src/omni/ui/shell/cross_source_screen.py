@@ -545,9 +545,7 @@ class CrossSourceScreen(QWidget):
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(12)
-        view = SelectField(
-            t("shell.cross_source.source", number=str(number)), [_PICK], self._theme_name, box
-        )
+        view = SelectField(t("shell.cross_source.new_source"), [_PICK], self._theme_name, box)
         amount = SelectField(t("shell.cross_source.amount"), [_PICK], self._theme_name, box)
         key = SelectField(t("shell.cross_source.key"), [_PICK, _NO_KEY], self._theme_name, box)
         for field in (view, amount, key):
@@ -557,15 +555,14 @@ class CrossSourceScreen(QWidget):
             if isinstance(stacked, QBoxLayout):
                 stacked.setDirection(QBoxLayout.Direction.RightToLeft)
             row.addWidget(field)
-        for field in (view, amount, key):
-            field.combo.setAccessibleName(
-                t(
-                    "shell.cross_source.field_name",
-                    side=t("shell.cross_source.source", number=str(number)),
-                    label=field.label.text(),
-                )
-            )
+        # عنوان الصندوق اسم المصدر اللي جواه، مش رقم ترتيبه: القارئ بيدوّر على
+        # «أنهي ملف»، والرقم مش بيقوله. الأوبجكت نيم بيفرّق العنوان عن باقي
+        # عناوين الحقول في فحص الأرقام، وشكله زي أي عنوان حقل.
+        view.label.setObjectName("SourceCaption")
         view.combo.currentTextChanged.connect(lambda *_args, target=box: self._fill_linked(target))
+        view.combo.currentTextChanged.connect(
+            lambda *_args, target=box: self._name_linked_source(target)
+        )
         self._linked_layout.addWidget(box)
         # المصدر الجديد بياخد قايمة العروض على طول: كومبو فيه «— اختر —» بس
         # بيخلي محمد يفتح صف مصدر ما يقدرش يختار فيه حاجة.
@@ -577,6 +574,26 @@ class CrossSourceScreen(QWidget):
             view.combo.setCurrentText(fresh)
         self._linked_rows.append((box, view, amount, key))
         self._fill_linked(box)
+        self._name_linked_source(box)
+
+    def _name_linked_source(self, box: QWidget) -> None:
+        """عنوان الصندوق واسم كل كومبو جواه: اسم المصدر المختار."""
+        for position, (target, view, amount, key) in enumerate(self._linked_rows, start=1):
+            if target is not box:
+                continue
+            chosen = view.combo.currentText().strip()
+            caption = (
+                _readable(chosen, position)
+                if chosen and chosen != _PICK
+                else t("shell.cross_source.new_source")
+            )
+            view.label.setText(caption)
+            view.combo.setAccessibleName(caption)
+            for field in (amount, key):
+                field.combo.setAccessibleName(
+                    t("shell.cross_source.field_name", side=caption, label=field.label.text())
+                )
+            return
 
     def _fill_linked(self, box: QWidget) -> None:
         """قوايم المبلغ والمفتاح لمصدر واحد من قايمة المصادر."""

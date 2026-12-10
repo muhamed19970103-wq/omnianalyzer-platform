@@ -449,6 +449,9 @@ class ProjectBar(QFrame):
     def add_chip(self, text: str, tone: str) -> Chip:
         """Put one chip beside the title and hand it back."""
         chip = Chip(text, tone, self)
+        # الأوبجكت نيم بيفرّق شرائح الشريط عن أي Badge تاني: اللي جواها عدد
+        # صفوف وأعمدة الجدول المفتوح، وفحص الأرقام بيسجّلها بالاسم ده.
+        chip.setObjectName("ProjectChip")
         self.chip_row.addWidget(chip, 0, Qt.AlignmentFlag.AlignVCenter)
         self.chips.append(chip)
         return chip

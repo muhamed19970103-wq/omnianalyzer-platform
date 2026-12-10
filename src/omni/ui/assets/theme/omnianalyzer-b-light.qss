@@ -258,11 +258,11 @@ QTableView#DataGrid QLineEdit#CellFilter { background-color: #FFFFFF; }
 QLabel#PinnedCell { background-color: #EDF1F6; color: #16202C; }
 
 /* ---------- شارات الحالة ---------- */
-QLabel#Badge[tone="ok"] { background-color: #E4F1E9; color: #1B7A4B; border: 1px solid #93C4A8; border-radius: 8px; padding: 1px 8px; }
-QLabel#Badge[tone="warn"] { background-color: #FAEEDA; color: #9C660F; border: 1px solid #E3C48B; border-radius: 8px; padding: 1px 8px; }
-QLabel#Badge[tone="bad"] { background-color: #FBE6E4; color: #AC2B25; border: 1px solid #E7B3AF; border-radius: 8px; padding: 1px 8px; }
-QLabel#Badge[tone="info"] { background-color: #E7F0F9; color: #1B5C88; border: 1px solid #A9C8DE; border-radius: 8px; padding: 1px 8px; }
-QLabel#Badge[tone="plain"] { background-color: #FFFFFF; color: #5A6A7D; border: 1px solid #C7D1DC; border-radius: 8px; padding: 1px 8px; }
+QLabel#Badge[tone="ok"], QLabel#ProjectChip[tone="ok"] { background-color: #E4F1E9; color: #1B7A4B; border: 1px solid #93C4A8; border-radius: 8px; padding: 1px 8px; }
+QLabel#Badge[tone="warn"], QLabel#ProjectChip[tone="warn"] { background-color: #FAEEDA; color: #9C660F; border: 1px solid #E3C48B; border-radius: 8px; padding: 1px 8px; }
+QLabel#Badge[tone="bad"], QLabel#ProjectChip[tone="bad"] { background-color: #FBE6E4; color: #AC2B25; border: 1px solid #E7B3AF; border-radius: 8px; padding: 1px 8px; }
+QLabel#Badge[tone="info"], QLabel#ProjectChip[tone="info"] { background-color: #E7F0F9; color: #1B5C88; border: 1px solid #A9C8DE; border-radius: 8px; padding: 1px 8px; }
+QLabel#Badge[tone="plain"], QLabel#ProjectChip[tone="plain"] { background-color: #FFFFFF; color: #5A6A7D; border: 1px solid #C7D1DC; border-radius: 8px; padding: 1px 8px; }
 QLabel#BadgeOk {
     background-color: #E4F1E9; color: #1B7A4B;
     border-radius: 3px; padding: 0 5px; font-size: 9px; font-weight: bold;

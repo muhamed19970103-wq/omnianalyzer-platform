@@ -71,7 +71,7 @@ QFrame#card {{
     border-radius: {radius}px;
 }}
 QLabel#cardTitle {{ color: {c["foreground"]}; font-weight: 600; }}
-QLabel#fieldLabel {{ color: {c["muted"]}; font-size: {caption}px; }}
+QLabel#fieldLabel, QLabel#SourceCaption {{ color: {c["muted"]}; font-size: {caption}px; }}
 QLabel#fieldError {{ color: {c["danger"]}; font-size: {caption}px; }}
 QLineEdit[invalid="true"] {{ border: 1px solid {c["danger"]}; }}
 

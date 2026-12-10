@@ -229,6 +229,7 @@
   "shell.cross_source.mode": "الوضع",
   "shell.cross_source.mode.compare": "مقارنة مصدرين",
   "shell.cross_source.mode.linked": "سجل واحد مترابط",
+  "shell.cross_source.new_source": "مصدر جديد",
   "shell.cross_source.no_key": "بدون مفتاح",
   "shell.cross_source.note": "الفرق = المصدر الأول − المصدر التاني",
   "shell.cross_source.page_columns": "الصفحة,صفحة,page,page number",

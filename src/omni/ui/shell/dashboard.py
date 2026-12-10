@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QPaintEvent, QPalette, QPen
 from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
     QComboBox,
@@ -92,9 +92,11 @@ class ResizeHandle(QWidget):
         its own, and the one control that says "this element can be resized" has to
         be visible whatever sheet the window is wearing.
         """
-        colours = b_theme.tokens().get("colors", {}).get("light", {})
-        ink = QColor(colours.get("accent_primary", "#1D6FA5"))
-        surface = QColor(colours.get("bg_surface", "#FFFFFF"))
+        # اللون من لوحة الثيم الحالية، مش رقم مكتوب في الكود: الجريب بيتلوّن زي
+        # أي عنصر تاني في النافذة، في الفاتح والداكن، ومفيش لون احتياطي بيسكّت.
+        palette = b_theme.palette(b_theme.current_mode())
+        ink = palette.color(QPalette.ColorRole.Highlight)
+        surface = palette.color(QPalette.ColorRole.Window)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(QPen(ink, 1))
