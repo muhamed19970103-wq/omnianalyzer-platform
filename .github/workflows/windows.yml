@@ -14,6 +14,11 @@ on:
         description: "Optional pytest targets for the suite job (empty runs the whole suite)"
         type: string
         default: ""
+      tests:
+        description: "Optional pytest targets for a quick Windows iteration (empty runs the whole suite). Takes precedence over suite_paths, and no installer is built."
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   # Queue a second run of the same kind instead of cancelling the one in flight:
@@ -487,7 +492,7 @@ jobs:
           retention-days: 7
 
       - name: Package a one-file installer (Inno Setup)
-        if: ${{ inputs.package_installer }}
+        if: ${{ inputs.package_installer && inputs.tests == '' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -564,7 +569,7 @@ jobs:
           if (-not $setup) { throw "Inno Setup wrote no installer into $out" }
 
       - name: Archive dist as a 7z LZMA file
-        if: ${{ inputs.package_installer }}
+        if: ${{ inputs.package_installer && inputs.tests == '' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -606,7 +611,7 @@ jobs:
           Write-Host ("installer ratio: " + [math]::Round(100 * $setup.Length / $distBytes, 1) + "% of dist")
 
       - name: Install the built setup and open the installed copy
-        if: ${{ inputs.package_installer }}
+        if: ${{ inputs.package_installer && inputs.tests == '' }}
         shell: pwsh
         run: |
           # The complaint this answers is "I press it and nothing opens", which is
@@ -658,7 +663,7 @@ jobs:
           Write-Host "the installed copy answered and the uninstaller removed it"
 
       - name: Upload the one-file installer and the archive
-        if: ${{ success() && inputs.package_installer }}
+        if: ${{ success() && inputs.package_installer && inputs.tests == '' }}
         uses: actions/upload-artifact@v4
         with:
           name: omnianalyzer-windows-installer
@@ -898,7 +903,7 @@ jobs:
         shell: pwsh
         env:
           # Passed through the environment, never spliced into the script.
-          SUITE_PATHS: ${{ inputs.suite_paths }}
+          SUITE_PATHS: ${{ inputs.tests != '' && inputs.tests || inputs.suite_paths }}
         run: |
           # -v prints every test as it starts, so the last one to begin is visible
           # even if the job is killed. --timeout kills a hung test after three
