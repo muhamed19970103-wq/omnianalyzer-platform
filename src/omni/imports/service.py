@@ -35,7 +35,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from omni.connectors.sql import SqliteConnector
-from omni.core.exceptions import OmniValueError
+from omni.core.exceptions import OmniError, OmniValueError
 from omni.extract.pdf import has_text_layer, open_document, page_words
 from omni.imports.quality import check_rows
 from omni.ingest import IngestOptions, ingest

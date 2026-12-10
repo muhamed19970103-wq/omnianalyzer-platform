@@ -20,7 +20,7 @@ from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 
 from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
 

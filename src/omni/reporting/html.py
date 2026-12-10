@@ -12,7 +12,7 @@ from html import escape
 from pathlib import Path
 
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 
 from omni.reporting.model import Figure, NumberCell, Paragraph, Report, ReportError, Table
 
