@@ -490,11 +490,25 @@ than over the changed files. The CI gate runs mypy on the files a push touches
 (`mypy --follow-imports=silent` over the changed modules), so it is green while these 117 sit
 untouched in modules no recent patch has opened.
 
-**Count:** **117** errors tree-wide, measured 2026-12-11 on `68291be` with the same flags the gate
-uses plus the whole `src/omni` tree as input. The changed-file gate at the same commit:
-`Success: no issues found in 63 source files` (run 48668131657), and the nine files of the batch
-before it: `Success: no issues found in 9 source files`. So the two numbers are not in conflict:
-one measures a push, the other measures the product.
+**Count:** **44 errors in 15 files** (414 source files checked), measured 2026-12-11 on `a272cbb`
+with the tool the project pins and the project's own config: `python -m mypy` with `mypy==2.4.1`
+and `strict = true` from `pyproject.toml`, the six modules excluded there left excluded. Per file:
+`ui/components/data_table.py` 13, `reporting/pdf.py` 7, `extract/tables.py` 6,
+`assurance/engine.py` 3, `analysis/cross_source/compare.py` 3, `core/licence.py` 2, `bank/model.py` 2,
+`assurance/threeway.py` 2, and one each in `viz/axis.py`, `viz/aggregate.py`,
+`validation/confidence.py`, `ui/shell/analysis.py`, `storage/columnar.py`, `reporting/table_report.py`,
+`bank/read.py`.
+
+**The earlier number was 117 in 30 files**, and it is the same debt measured with the mypy that was
+current when the CI comment was written. `pyproject.toml` now pins the version for exactly this
+reason: the comment there records a range letting CI resolve a mypy that reported nine errors on code
+this environment calls clean. So 117 and 44 are one defect seen by two tools, not two defects, and
+`compare.py`'s three errors are already inside the 44 rather than added to it.
+
+The changed-file gate at the same commit is green over a narrower scope:
+`Success: no issues found in 63 source files` (run 48668131657) and
+`Success: no issues found in 9 source files` for the batch before it. One measures a push, the other
+measures the product.
 
 **Why it is a defect and not a preference:** each of the 117 is a place where a value's type is not
 what the code around it assumes. Some are annotation gaps, but the class also hides real ones: an

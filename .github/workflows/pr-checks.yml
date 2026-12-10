@@ -69,8 +69,10 @@ jobs:
           printf '%s\n' "${files[@]}"
           python -m ruff format --check "${files[@]}"
       - name: Types (mypy strict, changed source files only)
-        # The tree reports 117 strict errors in 30 files today (measured on this
-        # branch with mypy 2.4.1). Failing every pull request for a pre-existing
+        # The tree reports 44 strict errors in 15 files today (measured 2026-12-11
+        # with the pinned mypy 2.4.1 and this project's config; the earlier 117 in
+        # 30 files was the same debt under an older mypy, see DF-20). Failing every
+        # pull request for a pre-existing
         # defect would block all work, so this step type-checks the files a pull
         # request touches, and the whole-tree gate stays in the manual
         # verification workflow where the 117 are visible.
