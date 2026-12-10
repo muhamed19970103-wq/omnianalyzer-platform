@@ -44,6 +44,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from pathlib import PureWindowsPath
 from typing import Any, Final
 
 from omni.core.errors import Severity
@@ -567,7 +568,11 @@ def check_preview(
     date_columns: Sequence[str] = (),
 ) -> ImportVerdict:
     """Check one import preview the import path already produced."""
-    subject = str(getattr(request, "path", "ملف")).split("/")[-1]
+    # The ledger names the file, never the folder it came from. `PureWindowsPath`
+    # because a Windows path has to give up its file name on any machine that runs
+    # this test: splitting on "/" left the whole path on Windows, and `Path` keeps
+    # the backslashes on Linux.
+    subject = PureWindowsPath(getattr(request, "path", "ملف")).name
     columns = tuple(getattr(preview, "columns", ()) or ())
     rows = tuple(getattr(preview, "rows", ()) or ())
     kind = str(getattr(preview, "kind", ""))

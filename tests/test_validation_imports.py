@@ -231,6 +231,23 @@ class TestTheDecisionIsRecorded:
         assert all(entry.reason_ar for entry in ledger.entries)
         assert ledger.entries[-1].subject == "data.csv"
 
+    def test_a_windows_path_is_named_by_its_file_not_its_folder(self) -> None:
+        r"""A path from Windows names the file, on any machine running this test.
+
+        The gate split the path on "/" alone, so on Windows - where the separator
+        is "\" - the subject kept the whole path and the ledger recorded
+        `C:\Users\x\data.csv` instead of `data.csv`. The suite that ran on Linux
+        never saw it, because there the same expression happens to be right.
+        """
+        request = SimpleNamespace(path=r"C:\Users\x\data.csv", delimiter=None)
+        fake = SimpleNamespace(
+            kind="csv", columns=("a",), rows=(("1",),), row_count=1, delimiter=None
+        )
+        ledger = DecisionLedger(actor="import-gate")
+        verdict = check_preview(request, fake, ledger=ledger)
+        assert verdict.subject == "data.csv", verdict.subject
+        assert ledger.entries[-1].subject == "data.csv", ledger.entries[-1].subject
+
     def test_an_admitted_file_is_recorded_as_an_accept(self, tmp_path: Path) -> None:
         """A file that passed leaves a record too, not only the failures."""
         path = _csv(tmp_path, "a,b\n1,2\n")
