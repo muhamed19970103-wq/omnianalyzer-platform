@@ -85,7 +85,8 @@ def main() -> int:
     if gates or args.benchmark_result:
         result = (
             json.loads(args.benchmark_result.read_text(encoding="utf-8-sig"))
-            if args.benchmark_result else {}
+            if args.benchmark_result
+            else {}
         )
         errors.extend(benchmark_errors(gates, result))
     else:
