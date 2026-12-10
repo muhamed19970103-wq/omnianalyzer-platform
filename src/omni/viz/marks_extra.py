@@ -302,6 +302,11 @@ def draw_sunburst(
     root_total = float(values.sum()) or 1.0
     depth_count = max(len(path) for path in paths)
 
+    # الفرع كله بلون واحد: الابن بيورث لون أبوه، والفرعين المختلفين بلونين.
+    # قبل كده اللون كان بيتبع العمق، فالقرص كله كان بيطلع حلقتين بلونين مسطحين
+    # والقارئ مش شايف غير قرص واحد من غير تقسيم.
+    roots = sorted({path[0] for path in paths})
+    branch_colour = {name: colours[index % len(colours)] for index, name in enumerate(roots)}
     axes.set_xlim(-1.15, 1.15)
     axes.set_ylim(-1.15, 1.15)
     axes.set_aspect("equal")
@@ -321,7 +326,7 @@ def draw_sunburst(
                     theta1=start_angle - span,
                     theta2=start_angle,
                     width=1.0 / depth_count,
-                    facecolor=colours[(depth - 1) % len(colours)],
+                    facecolor=branch_colour[path[0]],
                     edgecolor=_ink_for(axes),
                     linewidth=0.5,
                 )
