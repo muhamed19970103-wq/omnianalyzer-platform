@@ -1,7 +1,7 @@
-sha: 1ed33cc5e211c2e1cec45dda3c3c9e86a5ae9d7a
-short: 1ed33cc
-tree: 58104dafaca93231f51a9efa476b035f8d09ff83
-oneline: 1ed33cc fix(extract): a worker runs on a platform with no os.setpgid, and never signals the caller's group
-cut_at: 2026-12-10T01:08:42Z
-measured: full suite on this tree — collected 4380 · passed 4352 · failed 0 · error 0 · skipped 28 · complete True (269/269 chunks, scripts/run_suite.py --chunks 400 --resume, Linux, QT_QPA_PLATFORM=offscreen); tests/test_extract_isolation.py + tests/test_worker_dispatch_guard.py 9 passed in 5.86s
-delta: +1 test؛ إصلاح os.setpgid على ويندوز + مسار القتل بقى pid واحد لما المجموعة مش بتاعتنا + تعليق عقد stdin في plugins/worker
+sha: 51ebe81f1b5d3bd54144776e302ce63dd3508437
+short: 51ebe81
+tree: e1e2796a604de0d6cb8306ad08b8717cb801a1ec
+oneline: 51ebe81 fix(reporting): a path in a report is written with forward slashes on every platform
+cut_at: 2026-12-10T01:34:13Z
+measured: full suite on this tree — collected 4394 · passed 4366 · failed 0 · error 0 · skipped 28 · complete True (273/273 chunks, scripts/run_suite.py --chunks 400 --resume, Linux, QT_QPA_PLATFORM=offscreen); targeted: 47 passed (storage/project), 37 passed (imports), 4 passed (encoding), 10 passed (reporting paths+golden)
+delta: +14 tests؛ (أ٢) إنشاء المشروع على ويندوز · (أ٦) قفل قارئ Arrow + رسالة ملف مقفول OMNI-IO-016 · (ب) مسار التقرير بـ/ · (أ٣) حماية الترميز (مفيش عيب في src)

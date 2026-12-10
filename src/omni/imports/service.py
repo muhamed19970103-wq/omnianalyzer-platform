@@ -785,6 +785,17 @@ def explain_failure(kind: str, error: Exception) -> OmniValueError:
     base = FAILURE_HINTS.get(kind, "تعذّر قراءة الملف")
     detail = str(error).strip()
     context = {"kind": kind, "reason": type(error).__name__}
+    # A file another program holds is not an encoding problem, and telling the
+    # reader it is sends them to look at the wrong thing. Windows reports this as
+    # `[WinError 32] The process cannot access the file because it is being used
+    # by another process`, and that used to arrive as «الترميز غير قابل للفك».
+    if isinstance(error, PermissionError) or getattr(error, "winerror", None) in (5, 32):
+        return OmniValueError(
+            "تعذّر قراءة الملف: الملف مفتوح في برنامج تاني أو مقفول. اقفل البرنامج "
+            "اللي فاتحه (إكسل مثلًا) وجرّب تاني.",
+            code="OMNI-IO-016",
+            context={**context, "reason": "busy"},
+        )
     if not detail:
         return OmniValueError(base, code="OMNI-IO-010", context=context)
     return OmniValueError(
@@ -1035,7 +1046,15 @@ def _stream_text_into(request: ImportRequest, connection: duckdb.DuckDBPyConnect
     """Stream a delimited file into the connection one batch at a time."""
     total = 0
     encoding = resolved_encoding(request).encoding
-    with tempfile.TemporaryDirectory(prefix="omni-import-") as folder:
+    # `ignore_cleanup_errors` matters on Windows: a TemporaryDirectory that still
+    # has an open handle cannot be deleted, and the failure used to surface as
+    # "تعذّر قراءة الملف النصي: الترميز غير قابل للفك" - an encoding sentence for
+    # a file-lock error, which sends the reader to the wrong place entirely. The
+    # reader below is closed before the folder goes, so this is the second line
+    # of defence, not the first.
+    with tempfile.TemporaryDirectory(
+        prefix="omni-import-", ignore_cleanup_errors=True
+    ) as folder:
         target = Path(folder) / "stream.arrow"
         stream_text_to_arrow(
             request.path,
@@ -1045,21 +1064,26 @@ def _stream_text_into(request: ImportRequest, connection: duckdb.DuckDBPyConnect
             delimiter=request.delimiter or sniff_delimiter(request.path, encoding),
         )
         reader = pa.ipc.open_stream(target)
-        for index, batch in enumerate(reader):
-            table = pa.Table.from_batches([batch])
-            if table.num_rows == 0:
-                continue
-            connection.register("_omni_batch", table)
-            if index == 0:
-                connection.execute(
-                    f"CREATE TABLE {_ident(request.table_name)} AS SELECT * FROM _omni_batch"  # noqa: S608
-                )
-            else:
-                connection.execute(
-                    f"INSERT INTO {_ident(request.table_name)} SELECT * FROM _omni_batch"  # noqa: S608
-                )
-            total += int(table.num_rows)
-        connection.unregister("_omni_batch")
+        try:
+            for index, batch in enumerate(reader):
+                table = pa.Table.from_batches([batch])
+                if table.num_rows == 0:
+                    continue
+                connection.register("_omni_batch", table)
+                if index == 0:
+                    connection.execute(
+                        f"CREATE TABLE {_ident(request.table_name)} AS SELECT * FROM _omni_batch"  # noqa: S608
+                    )
+                else:
+                    connection.execute(
+                        f"INSERT INTO {_ident(request.table_name)} SELECT * FROM _omni_batch"  # noqa: S608
+                    )
+                total += int(table.num_rows)
+        finally:
+            # Close the Arrow file before the folder is removed: Windows refuses
+            # to delete a directory that still holds an open file.
+            reader.close()
+            connection.unregister("_omni_batch")
     return total
 
 

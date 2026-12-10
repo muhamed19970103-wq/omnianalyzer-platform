@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -84,6 +85,48 @@ def _write_atomic(path: Path, payload: str) -> None:
         os.fsync(handle.fileno())
     temp.replace(path)
     _fsync_dir(path.parent)
+
+
+#: How many times the finished staging directory is moved into place before the
+#: caller is told the folder is busy. Windows refuses the rename while any handle
+#: is open inside the directory - the catalog's SQLite connection and its WAL
+#: files, an antivirus scan, or the search indexer - and all of those but a real
+#: lock clear within a moment. Measured cause of `PermissionError: [WinError 5]
+#: Access is denied: ...\.proj.creating-xxxx -> ...\proj` on Windows.
+MOVE_ATTEMPTS: Final[int] = 8
+MOVE_DELAY_SECONDS: Final[float] = 0.15
+
+
+def _is_busy(error: OSError) -> bool:
+    """Whether the rename failed because something still holds the directory."""
+    if isinstance(error, PermissionError):
+        return True
+    return getattr(error, "winerror", None) in (5, 32)
+
+
+def _move_into_place(staging: Path, target: Path) -> None:
+    """Rename the finished project directory, retrying while Windows holds it."""
+    delay = MOVE_DELAY_SECONDS
+    last: OSError | None = None
+    for _attempt in range(MOVE_ATTEMPTS):
+        try:
+            staging.replace(target)
+            return
+        except OSError as error:
+            last = error
+            if not _is_busy(error):
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 1.0)
+    # The half-built directory is not a project and would only confuse the next
+    # attempt; a failed create leaves nothing behind.
+    shutil.rmtree(staging, ignore_errors=True)
+    raise ProjectError(
+        "تعذّر تثبيت مجلد المشروع: فيه ملف أو مجلد مفتوح في مكانه. اقفل أي برنامج "
+        "فاتح المجلد وأعد المحاولة.",
+        code="OMNI-STORE-072",
+        context={"root": str(target), "reason": str(last)},
+    ) from last
 
 
 @dataclass(slots=True)
@@ -183,11 +226,18 @@ class Project:
             os.fsync(handle.fileno())
         if root.exists():
             root.rmdir()
-        staging.replace(root)
+        # Close the catalog before the directory moves. On Windows a directory
+        # that still has an open file inside it cannot be renamed, and the
+        # catalog is exactly that: a SQLite connection plus its WAL and SHM
+        # files. The catalog is reopened at the final path below, so every later
+        # write follows the project and not the staging directory.
+        catalog.close()
+        _move_into_place(staging, root)
         _fsync_dir(root.parent)
-        # The store was created against the staging path; reopen it at the final
-        # location so later writes do not follow the renamed directory.
+        # The store and the catalog were created against the staging path;
+        # reopen both at the final location.
         store = ContentAddressedStore(root, key=used_key)
+        catalog = Catalog(root / CATALOG_NAME)
         report = RecoveryReport(
             recovered=False,
             incomplete_commits=0,

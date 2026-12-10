@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Any
 
 __all__ = [
@@ -25,6 +25,21 @@ SHA256_HEX_LENGTH = 64
 
 class ProvenanceError(ValueError):
     """A number carries no usable evidence."""
+
+
+def posix_path(value: str | PurePath) -> str:
+    """A path the way it is written into a report: forward slashes, always.
+
+    ``str(Path(...))`` gives backslashes on Windows, so a report built there
+    carried `docs\\sources\\nist-sp811-2008.pdf` while the stored reference and
+    every link said `docs/sources/...`. A path inside a report is a reference,
+    not a file name the local shell will use, so it is serialised the same way
+    on every platform.
+    """
+    text = str(value)
+    if "\\" in text:
+        return PureWindowsPath(text).as_posix()
+    return PurePosixPath(text).as_posix()
 
 
 def file_sha256(path: str | Path) -> str:
@@ -53,6 +68,10 @@ class ProvenanceRef:
             raise ProvenanceError("a provenance reference needs a source_id")
         if not self.path.strip():
             raise ProvenanceError(f"{self.source_id}: no path")
+        # One form for every report, on every platform: the link and the stored
+        # reference have to agree, and Windows writes `\\` where the rest of the
+        # world writes `/`.
+        object.__setattr__(self, "path", posix_path(self.path))
         digest = self.sha256.lower()
         if len(digest) != SHA256_HEX_LENGTH or any(
             character not in "0123456789abcdef" for character in digest
