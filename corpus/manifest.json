@@ -137,6 +137,60 @@
         "empty-columns"
       ],
       "split": "train"
+    },
+    {
+      "name": "seeded_20260101_0",
+      "path": "corpus/files/seeded_20260101_0.xlsx",
+      "bytes": 5181,
+      "sha256": "63d12f08328c1ce0e586f54761246c10a81e54794857110ae9483379394d77f7",
+      "type": "synthetic",
+      "source": "corpus/generate.py --seed 20260101 (مولّد بالـseed، بيتبني من جديد بنفس البايتات)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "seeded",
+        "synthetic-label-inside-file",
+        "formulas",
+        "mixed-arabic-latin"
+      ],
+      "seed": 20260101,
+      "index": 0,
+      "split": "train"
+    },
+    {
+      "name": "seeded_20260101_1",
+      "path": "corpus/files/seeded_20260101_1.xlsx",
+      "bytes": 5152,
+      "sha256": "902f3a993ee065c0c1f2706d34420907a498935e1f6302b84382ac0a9a84ae18",
+      "type": "synthetic",
+      "source": "corpus/generate.py --seed 20260101 (مولّد بالـseed، بيتبني من جديد بنفس البايتات)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "seeded",
+        "synthetic-label-inside-file",
+        "formulas",
+        "mixed-arabic-latin"
+      ],
+      "seed": 20260101,
+      "index": 1,
+      "split": "test"
+    },
+    {
+      "name": "seeded_20260101_2",
+      "path": "corpus/files/seeded_20260101_2.xlsx",
+      "bytes": 5134,
+      "sha256": "f5b0bcaea5957037a52ac73b83d7d333b27006c89ceb80d9051b7602803a5d98",
+      "type": "synthetic",
+      "source": "corpus/generate.py --seed 20260101 (مولّد بالـseed، بيتبني من جديد بنفس البايتات)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "seeded",
+        "synthetic-label-inside-file",
+        "formulas",
+        "mixed-arabic-latin"
+      ],
+      "seed": 20260101,
+      "index": 2,
+      "split": "train"
     }
   ],
   "split_rule": "int(sha256[:8], 16) % 100 → 0-69 train، 70-84 dev، 85-99 test"

@@ -10,9 +10,14 @@ recorded SHA-256 would never match again. Every archive is therefore rewritten w
 fixed timestamp, which makes ``sha256`` in ``corpus/manifest.json`` a claim you can
 re-check by running this module.
 
+The seeded family (``seeded_<seed>_<i>.xlsx``) is the part the addendum asks for: a
+**seeded** generator, deterministic per seed, and every file carries a visible synthetic
+label in its first row so a file can never be mistaken for a real one.
+
 Usage:
-    python corpus/generate.py           # rebuild corpus/files/ and print the hashes
-    python corpus/generate.py --check   # rebuild in a temp dir, compare with the manifest
+    python corpus/generate.py                       # rebuild corpus/files/ and print hashes
+    python corpus/generate.py --check               # rebuild in a temp dir, compare with manifest
+    python corpus/generate.py --seed 20260101       # (re)generate the seeded family
 """
 
 from __future__ import annotations
@@ -96,12 +101,54 @@ def build(destination: Path = FILES) -> dict[str, Path]:
     return written
 
 
+SEEDED_COUNT = 3
+LABEL = "SYNTHETIC"
+
+
+def build_seeded(seed: int, destination: Path = FILES, count: int = SEEDED_COUNT) -> dict[str, Path]:
+    """Generate the seeded family: same seed, same bytes; the label is inside the file."""
+    import random  # noqa: PLC0415 - only the seeded family needs it
+
+    import openpyxl  # noqa: PLC0415
+
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    written: dict[str, Path] = {}
+    for index in range(count):
+        rng = random.Random(f"{seed}:{index}")
+        workbook = openpyxl.Workbook()
+        sheet = workbook.active
+        sheet.title = "data"
+        sheet.append(["__label__", f"{LABEL} — corpus/generate.py seed={seed} index={index}"])
+        sheet.append(["region", "qty", "price", "total"])
+        for _ in range(rng.randint(4, 9)):
+            row = sheet.max_row + 1
+            sheet.append(
+                [
+                    rng.choice(["cairo", "giza", "alex", "القاهرة", "الجيزة"]),
+                    rng.randint(1, 40),
+                    round(rng.uniform(1, 500), 2),
+                    f"=B{row}*C{row}",
+                ]
+            )
+        path = destination / f"seeded_{seed}_{index}.xlsx"
+        workbook.save(path)
+        _normalise_archive(path)
+        written[path.stem] = path
+    return written
+
+
 def hashes(paths: dict[str, Path]) -> dict[str, str]:
     """Hash every file, keyed by file stem - the same key ``manifest.json`` uses."""
     return {path.stem: hashlib.sha256(path.read_bytes()).hexdigest() for path in paths.values()}
 
 
 def main(argv: list[str]) -> int:
+    if "--seed" in argv:
+        seed = int(argv[argv.index("--seed") + 1])
+        for name, digest in sorted(hashes(build_seeded(seed)).items()):
+            sys.stdout.write(f"{name} {digest}\n")
+        return 0
     if "--check" in argv:
         import json
 
@@ -109,6 +156,9 @@ def main(argv: list[str]) -> int:
         recorded = {entry["name"]: entry["sha256"] for entry in manifest["files"]}
         with tempfile.TemporaryDirectory() as scratch:
             fresh = hashes(build(Path(scratch)))
+            # العائلة المولّدة بالـseed بتتفحص بنفس الطريقة، من الـseeds المسجّلة في المانيفست.
+            for seed in sorted({entry["seed"] for entry in manifest["files"] if "seed" in entry}):
+                fresh |= hashes(build_seeded(seed, Path(scratch)))
         drift = {n: (recorded.get(n), h) for n, h in fresh.items() if recorded.get(n) != h}
         for name, (was, now) in drift.items():
             sys.stdout.write(f"drift {name}: {was} -> {now}\n")

@@ -47,6 +47,9 @@ def test_p21_29_committed_bytes_are_reproducible() -> None:
     recorded = {entry["name"]: entry["sha256"] for entry in data["files"]}
     with __import__("tempfile").TemporaryDirectory() as scratch:
         fresh = generate.hashes(generate.build(Path(scratch)))
+        seeds = sorted({entry["seed"] for entry in data["files"] if "seed" in entry})
+        for seed in seeds:
+            fresh |= generate.hashes(generate.build_seeded(seed, Path(scratch)))
     assert fresh == recorded
 
 
