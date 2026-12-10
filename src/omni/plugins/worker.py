@@ -30,6 +30,11 @@ def _load(entry: Path) -> Any:
 
 def main() -> int:
     """Answer the one request on stdin."""
+    # The protocol is one request, read to the end of stdin. Whoever starts this
+    # process owns closing stdin: a parent that keeps the pipe open leaves this
+    # line waiting for an end that never comes, and on Windows a spawned child
+    # inherits a console stdin that nobody closes. Every caller in the program
+    # sends its request and closes the pipe (see omni.readers.isolate).
     request: dict[str, Any] = json.loads(sys.stdin.read())
     entry = Path(str(request["entry"]))
     payload = request.get("payload", {})

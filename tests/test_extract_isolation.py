@@ -12,6 +12,8 @@ import os
 import time
 from pathlib import Path
 
+import pytest
+
 from omni.extract.workers import run_isolated
 
 CHILD_SCRIPT = """
@@ -64,3 +66,25 @@ def test_a_killed_worker_takes_its_child_with_it(tmp_path: Path) -> None:
     first = beat.stat().st_mtime_ns
     time.sleep(2.0)
     assert beat.stat().st_mtime_ns == first, "the worker's child still writes: tree not killed"
+
+
+def test_a_platform_without_setpgid_runs_a_worker_anyway(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ويندوز ما عندوش `os.setpgid`، والعامل لازم يشتغل عنده زي ما بيشتغل هنا.
+
+    الحماية القديمة كانت `contextlib.suppress(OSError)`، و`AttributeError` مش
+    `OSError`، فكل نداء لـ`run_isolated` على ويندوز كان بيموت على السطر ده.
+    الاختبار ده بيشيل الخاصية بالطريقة اللي ويندوز بيشيلها بيها، ويطلب نتيجة
+    حقيقية: عامل بيردّ، وعامل بيتقتل بعد مهلته.
+    """
+    monkeypatch.delattr(os, "setpgid")
+    assert not hasattr(os, "setpgid")
+
+    answered = run_isolated("echo", {"value": 11})
+    assert answered.ok is True
+    assert answered.payload["echo"] == 11
+
+    killed = run_isolated("sleep_forever", {}, timeout=1.0)
+    assert killed.killed is True
+    assert killed.code == "OMNI-EXT-043"

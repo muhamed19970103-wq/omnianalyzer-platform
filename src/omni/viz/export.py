@@ -96,7 +96,7 @@ def _page_css(dashboard: Dashboard) -> str:
     return f"""
     :root {{ color-scheme: {"dark" if theme.dark_mode else "light"}; }}
     body {{ margin: 0; padding: 1.2rem; background: {background}; color: {foreground};
-            font-family: "Noto Naskh Arabic", "Segoe UI", sans-serif; }}
+            font-family: "Segoe UI", "Noto Naskh Arabic", sans-serif; }}
     h1 {{ font-size: 1.3rem; margin: 0 0 1rem; }}
     .grid {{ display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.8rem; }}
     .widget {{ border: 1px solid {foreground}33; border-radius: 8px; padding: 0.6rem;

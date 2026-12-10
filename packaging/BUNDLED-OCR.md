@@ -6,8 +6,14 @@ only for people who know what a PATH is.
 
 So the build carries its own copy:
 
-- `packaging/omnianalyzer.spec` copies `vendor/tesseract/` into the bundle as
-  `_internal/tesseract/` when that folder exists.
+- The folder lives at the **repository root**, next to `src/` and `packaging/`
+  (`<repo>/vendor/tesseract/`), not inside `packaging/`. The spec resolves it as
+  `ROOT / VENDOR_FOLDER`, and `ROOT = Path(SPECPATH).parent` (spec line 18) is the
+  folder the spec itself sits in, so `vendor/tesseract` means
+  `packaging/../vendor/tesseract`. Putting the folder in `packaging/vendor/`
+  makes the build stop with `vendor/tesseract is missing`.
+- `packaging/omnianalyzer.spec` copies that root-level folder into the bundle as
+  `_internal/tesseract/` when it exists.
 - `src/omni/desktop.py` (`prepare_bundled_ocr`) puts that folder at the front of
   `PATH` and points `OMNI_TESSDATA` at its `tessdata/`, which is where
   `omni.extract.ocr` looks. Nothing else in the reader changes.

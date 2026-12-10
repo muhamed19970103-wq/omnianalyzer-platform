@@ -120,7 +120,7 @@ def _worker_main(task: str, payload: dict[str, Any], connection: Any) -> None:
         connection.close()
 
 
-def _kill_group(pid: int) -> None:
+def _kill_group(pid: int, *, grouped: bool = True) -> None:
     """Kill a worker and everything it started.
 
     POSIX puts the worker in its own process group and signals the whole group.
@@ -134,6 +134,10 @@ def _kill_group(pid: int) -> None:
     it also catches a grandchild that has already lost its parent - and is the
     next step if this ever proves leaky. The test that guards this behaviour
     spawns a real child, hangs, and checks the child's heartbeat stops.
+
+    ``grouped`` says whether this worker really leads its own process group. A
+    platform with no ``os.setpgid`` leaves the worker in the caller's group, and
+    signalling that group would kill the program that asked for the kill.
     """
     if _WINDOWS:
         with contextlib.suppress(OSError, subprocess.SubprocessError):
@@ -144,12 +148,15 @@ def _kill_group(pid: int) -> None:
                 timeout=30,
             )
         return
-    with contextlib.suppress(OSError):
-        os.killpg(  # type: ignore[attr-defined, unused-ignore]
-            os.getpgid(pid),  # type: ignore[attr-defined, unused-ignore]
-            signal.SIGKILL,  # type: ignore[attr-defined, unused-ignore]
-        )
-        return
+    if grouped:
+        # AttributeError as well as OSError: a platform without the call raises
+        # the first, and a guard that names only the second hides it.
+        with contextlib.suppress(OSError, AttributeError):
+            os.killpg(  # type: ignore[attr-defined, unused-ignore]
+                os.getpgid(pid),  # type: ignore[attr-defined, unused-ignore]
+                signal.SIGKILL,  # type: ignore[attr-defined, unused-ignore]
+            )
+            return
     with contextlib.suppress(OSError):
         os.kill(pid, signal.SIGKILL)  # type: ignore[attr-defined, unused-ignore]
 
@@ -170,8 +177,17 @@ def run_isolated(
     # processes it started as well. Without this, a killed worker leaves its
     # tesseract child running: two orphans were measured eating 400 MB and a
     # full core minutes after the parent had already given up on the page.
-    with contextlib.suppress(OSError):
-        os.setpgid(process.pid, process.pid)  # type: ignore[attr-defined, unused-ignore]
+    # A process group is a POSIX idea: Windows has no os.setpgid at all, and
+    # `contextlib.suppress(OSError)` does not catch the AttributeError a missing
+    # attribute raises, so every run_isolated call on Windows died on this line.
+    # The lookup is guarded, the call is guarded, and Windows kills the tree by
+    # pid in _kill_group instead.
+    setpgid = getattr(os, "setpgid", None)
+    grouped = False
+    if setpgid is not None:
+        with contextlib.suppress(OSError):
+            setpgid(process.pid, process.pid)
+            grouped = True
     message: dict[str, Any] | None = None
     deadline = started + timeout
     while True:
@@ -189,7 +205,7 @@ def run_isolated(
                     message = None
             break
         if time.perf_counter() > deadline:
-            _kill_group(process.pid)
+            _kill_group(process.pid, grouped=grouped)
             process.join(5)
             parent.close()
             return WorkerOutcome(

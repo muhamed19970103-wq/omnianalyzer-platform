@@ -88,7 +88,20 @@ UNSUPPORTED_REASON: dict[MarkType, str] = {
     MarkType.SMALL_MULTIPLES: ("needs a panel grid; draw one chart per panel and compose them"),
 }
 
+#: The Arabic face that travels inside the program, so a chart drawn on a machine
+#: with no Arabic font installed still draws Arabic. It ships in the package and
+#: the spec copies that folder into the bundle; every other path below is a
+#: system font that may or may not be there.
+BUNDLED_ARABIC_FONT = (
+    Path(__file__).resolve().parent.parent / "ui" / "fonts" / "IBMPlexSansArabic-Regular.ttf"
+)
+
+#: The Latin face matplotlib ships itself, used as the second family in a label
+#: that mixes Arabic with a number or a unit.
+LATIN_FALLBACK = "DejaVu Sans"
+
 ARABIC_FONT_PATHS = (
+    str(BUNDLED_ARABIC_FONT),
     "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
     "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf",
     # Windows ships Arabic-capable faces in its own font folder; a chart drawn on
@@ -230,18 +243,28 @@ class RenderResult:
 def _arabic_font() -> FontProperties:
     """Register the Arabic face and hand back a font with a Latin fallback.
 
-    Noto Naskh Arabic carries no Latin letters, so a label mixing Arabic and a
+    The Arabic face carries no Latin letters, so a label mixing Arabic and a
     unit or a number needs a fallback family: without it matplotlib drops the
     Latin glyphs and warns instead of drawing them.
+
+    The family name comes from the file that was actually added, never from a
+    constant. A constant is how the built Windows program ended up asking
+    matplotlib for a face it had never loaded: the loop added Segoe UI and then
+    requested "Noto Naskh Arabic" by name, so every text object logged
+    ``findfont: Font family 'Noto Naskh Arabic' not found`` and drew the
+    fallback instead of the Arabic face.
     """
     families: list[str] = []
     for candidate in ARABIC_FONT_PATHS:
         path = Path(candidate)
-        if path.exists():
-            fontManager.addfont(str(path))
-            families.append("Noto Naskh Arabic")
-            break
-    families.append("DejaVu Sans")
+        if not path.is_file():
+            continue
+        fontManager.addfont(str(path))
+        name = FontProperties(fname=str(path)).get_name()
+        if name not in families:
+            families.append(name)
+        break
+    families.append(LATIN_FALLBACK)
     matplotlib.rcParams["font.family"] = families
     return FontProperties(family=families)
 
