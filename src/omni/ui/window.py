@@ -102,8 +102,8 @@ class MainWindow(QMainWindow):
         self.grid.fit_columns()
         self.tabs = QTabWidget(self)
         self.tabs.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        # جدول البيانات جوه قشرة كارت التصميم: رأس 28px بالعنوان وأدواته،
-        # وحد وظل وحواف 10px حوالين الشبكة (كان الجدول ملزوق في التاب).
+        # جدول البيانات جوه قشرة كارت التصميم: رأس ٢٨ بكسل بالعنوان وأدواته،
+        # وحد وظل وحواف ١٠ بكسل حوالين الشبكة (كان الجدول ملزوق في التاب).
         self.data_card = Card(dataset_label, theme_name, header=True, stretch=False)
         self.data_card.add(self.grid)
         self.tabs.addTab(self.data_card, "البيانات")

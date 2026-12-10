@@ -28,6 +28,15 @@ from typing import Any
 #: catches an order-of-magnitude regression, not a ten-percent one.
 PERF_FACTOR = 10.0
 
+#: A full sort over millions of rows is CPU-bound where the column read it is
+#: compared against is not, so the two sides do not scale together: the same code
+#: measured 8.1x on the Linux development container (144 ms against 17.7 ms) and
+#: 22.0x on the Windows runner (406 ms against 18.4 ms). Ten would fail on Windows
+#: for a sort that is no slower than it was, so the sort carries its own factor:
+#: above the worst ratio measured and still low enough that doubling the sort cost
+#: trips it.
+SORT_FACTOR = 35.0
+
 #: Where the recorded numbers live, next to the suite that measured them.
 MEASUREMENTS = Path(__file__).with_name("perf") / "measurements.json"
 
