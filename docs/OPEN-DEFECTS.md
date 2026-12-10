@@ -105,3 +105,57 @@ The shared ladder is already in place; the report side still calls matplotlib's
 own locator.
 
 **Recorded:** 2026-12-10. Target: v0.1.6.
+
+---
+
+## DF-10 — PDF export has no coverage on Windows, because the runner has no LibreOffice
+
+**Where:** `.github/workflows/windows.yml` no longer installs LibreOffice (commit
+`737307e` removed the step), and `omni.reporting.pdf` converts the Word file
+through `soffice`.
+
+**What it does:** on the Windows runner `soffice` is absent, so every test that
+prints a real PDF skips: `test_rp09_the_pdf_leaves_nothing_but_the_pdf`,
+`test_rp31_the_footer_reads_page_n_of_m_in_arabic_order`,
+`test_rp39_the_specimen_builds_with_the_accounting_reports_and_edge_charts` and
+`test_rp49_the_index_lands_on_the_page_the_heading_starts_on`. Measured
+2026-12-10 in run `48581024989`: before `rp39` and `rp49` carried the guard they
+failed with `omni.reporting.model.ReportError: soffice is not installed; PDF
+export has no converter`; after the guard they skip, and the run reports 59
+skipped instead of 53.
+
+**What "fixed" means:** the runner installs LibreOffice (or a converter is
+bundled with the build), the four `skipif` markers come off, and the PDF path is
+measured on the platform the product ships on. Until then a green Windows run
+says nothing about PDF output.
+
+**Recorded:** 2026-12-10. Target: v0.1.6.
+
+---
+
+## DF-13 — A comparison that fails shows an empty table, and an empty table reads as «no differences»
+
+**Where:** `src/omni/ui/shell/cross_source_screen.py`, `compare()`.
+
+**What it does:** `compare()` caught every exception from `compare_sources`,
+wrote the message into the summary label, cleared the table and returned `None`.
+The exception never reached the log, so a reader of the screen saw a table with
+no rows — which is exactly what a comparison with no differences looks like. In
+a tool that prints figures, that is a false result, not a display glitch.
+
+Measured 2026-12-10: `tests/test_ui_cross_source_screen.py::test_the_table_shows_the_states_and_the_difference`
+failed on Windows (run `48574553700`) with `assert 'فيه فرق' in []` and nothing
+in the log named the cause. The same test passed alone on Linux on both trees.
+
+Three more paths reach the same empty screen silently: `_ensure_connection`
+leaves the connection unset when the window has no grid model; the source combos
+are not editable, so setting a name that is not in the list leaves the pick
+empty; and the test asserted on the rows rather than on the comparison.
+
+**What "fixed" means:** a failed comparison says «المقارنة فشلت» with the reason,
+keeps the exception (`last_error()`) and logs it; the test asserts
+`comparison() is not None` and that no error was kept, so the next failure names
+its cause; a combo asked for a name it does not hold refuses instead of going
+empty.
+
+**Recorded:** 2026-12-10. Target: v0.1.6.

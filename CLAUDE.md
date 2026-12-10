@@ -41,3 +41,11 @@ env -u PYTHONPATH HOME=/tmp/home /tmp/venv-win/bin/pip install -r packaging/requ
 The pinned versions in that file are the ones the product is built against
 (`pymupdf==1.28.2`, `duckdb==1.5.6`). A test that fails on a newer library is
 an environment finding, not a defect in the code.
+
+## An empty screen has to say why it is empty
+
+Any `except` that turns an error into an empty view is a false result, and a
+false result is worse than an error message. A check that returns nothing
+silently is worse than a wrong number: the reader cannot tell it from a real
+zero. If a screen cannot fill a table, it says so in words, keeps the exception
+where a person can read it, and logs it.
