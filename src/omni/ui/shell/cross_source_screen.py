@@ -1187,11 +1187,49 @@ class CrossSourceScreen(QWidget):
         return columns
 
     def _warning_words(self, warnings: tuple[str, ...]) -> str:
-        """التحذيرات بجملة عربية، مش أكواد: القارئ مش هيقرا `missing:name`."""
+        """التحذيرات بجملة عربية، مش أكواد: القارئ مش هيقرا `missing:name`.
+
+        المحوّل بيبعت الكود ومعه جملة إنجليزي بعد ` | ` كـfallback. الشاشة
+        عربية: الجملة دي بتتشال قبل أي حاجة، والكود الغريب بيطلع بجملة عربية
+        بتسمّي الكود — نص إنجليزي جوه شاشة عربية بيسيب المحاسب مش فاهم تحذير
+        على رقم هو معتمد عليه.
+        """
         words: list[str] = []
         for warning in warnings:
-            kind, _, detail = warning.partition(":")
-            if kind == "missing":
+            code, _, _fallback = warning.partition(" | ")
+            kind, _, detail = code.partition(":")
+            if kind == "inferred_column":
+                column, _, field = detail.partition("=")
+                words.append(
+                    t(
+                        "shell.cross_source.warn.inferred_column",
+                        column=column,
+                        field=self._field_words(field),
+                    )
+                )
+            elif kind == "inferred_shape":
+                field, _, rest = detail.partition("=")
+                value, _, line = rest.partition("@")
+                words.append(
+                    t(
+                        "shell.cross_source.warn.inferred_shape",
+                        field=self._field_words(field),
+                        value=value,
+                        line=line,
+                    )
+                )
+            elif kind == "duplicate_field":
+                field, _, pair = detail.partition("=")
+                first, _, second = pair.partition(",")
+                words.append(
+                    t(
+                        "shell.cross_source.warn.duplicate_field",
+                        field=self._field_words(field),
+                        first=first,
+                        second=second,
+                    )
+                )
+            elif kind == "missing":
                 words.append(
                     t(
                         "shell.cross_source.warn.missing",
@@ -1210,7 +1248,10 @@ class CrossSourceScreen(QWidget):
             elif kind in ("duplicate", "cluster"):
                 words.append(t("shell.cross_source.warn.pairing", pair=detail))
             else:
-                words.append(detail or warning)
+                # كود مش معروف للشاشة: بنعرض النص الخام اللي المحوّل بعته بدل
+                # ما نخفيه، ونسجّله عشان يبان إن فيه كود لسه من غير ترجمة.
+                logger.warning("cross-source warning has no Arabic wording: %s", warning)
+                words.append(_fallback or code)
         return " · ".join(dict.fromkeys(words))
 
     def _field_words(self, fields: str) -> str:

@@ -423,3 +423,38 @@ def test_a_minus_is_written_the_same_way_in_the_column_and_in_the_gap_line() -> 
     assert _signed(Decimal("900.00")) == "+900.00"
     # الموجب مش بيتحط في قوسين، والصفر مش بيتحط في قوسين.
     assert _money(Decimal("0.00")) == "0.00"
+
+
+def test_a_converter_warning_is_arabic_and_the_english_fallback_never_shows(window) -> None:
+    """أكواد المحوّل بتتترجم، والجملة الإنجليزي اللي بعد ` | ` مش بتوصل للشاشة."""
+    screen = _open(window)
+
+    words = screen._warning_words(
+        (
+            "inferred_column:الرقم الضريبي=tax_id | column 'الرقم الضريبي' was guessed",
+            "inferred_shape:amount=500@12 | value 500 on line 12 was guessed to be amount",
+            "duplicate_field:amount=100,100 | field amount appears twice",
+        )
+    )
+
+    # اسم العمود زي ما هو في الملف، واسم الحقل بالعربي.
+    assert "عمود الرقم الضريبي" in words
+    assert t("shell.cross_source.field.amount") in words
+    assert "500" in words
+    assert "12" in words
+    # ولا كلمة من الـfallback الإنجليزي.
+    assert "was guessed" not in words
+    assert "appears twice" not in words
+
+
+def test_an_unknown_warning_code_is_shown_and_logged_not_swallowed(
+    window, caplog: pytest.LogCaptureFixture
+) -> None:
+    """كود مش مترجم بيتعرض خام وبيتسجل — التحذير ما يختفيش أبدًا."""
+    screen = _open(window)
+
+    with caplog.at_level("WARNING"):
+        words = screen._warning_words(("mystery:7 | something the screen has never seen",))
+
+    assert words == "something the screen has never seen"
+    assert "mystery:7" in caplog.text
