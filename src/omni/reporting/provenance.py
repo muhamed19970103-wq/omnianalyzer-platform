@@ -61,6 +61,8 @@ class ProvenanceRef:
     page: int | None = None
     quote: str = ""
     anchor: str = ""
+    #: الاسم اللي القارئ يشوفه في التقرير. الـid للّينك والهاش، والعنوان للورق.
+    title: str = ""
 
     def __post_init__(self) -> None:
         """Refuse a reference that cannot be checked."""
@@ -105,7 +107,7 @@ class ProvenanceRef:
 
     def to_dict(self) -> dict[str, Any]:
         """Canonical, JSON-safe form."""
-        return {
+        payload: dict[str, Any] = {
             "source_id": self.source_id,
             "path": self.path,
             "sha256": self.sha256,
@@ -116,6 +118,9 @@ class ProvenanceRef:
             "anchor": self.anchor,
             "href": self.href(),
         }
+        if self.title:
+            payload["title"] = self.title
+        return payload
 
 
 class ProvenanceIndex:
@@ -178,6 +183,7 @@ class ProvenanceIndex:
                     page=int(fields["page"]) if fields.get("page") is not None else None,
                     quote=str(fields.get("quote", "")),
                     anchor=str(fields.get("anchor", "")),
+                    title=str(fields.get("title", "")),
                 )
             )
         return index

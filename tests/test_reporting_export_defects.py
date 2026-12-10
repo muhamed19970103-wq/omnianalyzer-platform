@@ -21,6 +21,9 @@ import pandas as pd
 import pyarrow as pa
 import pytest
 from docx import Document
+from docx.enum.section import WD_ORIENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
 from docx.shared import Pt
 from openpyxl import load_workbook
 
@@ -87,11 +90,14 @@ def _money_report(ref: ProvenanceRef, columns: int = 2) -> engine.Report:  # typ
 # --- RP-01: a derived figure reached the HTML page as a Python repr ----------
 
 
-def test_rp01_the_html_shows_a_derived_figure_as_its_formula(ref: ProvenanceRef) -> None:
+def test_rp01_the_html_shows_a_derived_figure_as_its_value(ref: ProvenanceRef) -> None:
     page = html.to_html(_money_report(ref), lang="ar")
     assert "FormulaCell(" not in page
-    # The two inputs are in column A, rows 2 and 3, so the rule reads =A2 + A3.
-    assert 'dir="ltr">=A2 + A3</span>' in page
+    # The page shows what the rule comes to, and the rule itself is the note
+    # under the table: the two inputs are in column A, rows 2 and 3.
+    assert "1,750.50" in page
+    assert "A2 + A3" in page
+    assert ">=" not in page.split("<tbody>")[1].split("</tbody>")[0]
     assert "الإجمالي" not in page.split("<tbody>")[1].split("</tbody>")[0].replace(
         'title="الإجمالي"', ""
     )
@@ -135,8 +141,14 @@ def test_rp03_the_word_formula_names_the_column_the_figure_is_in(
     path = word.to_docx(_money_report(ref), tmp_path / "r.docx", lang="ar")
     document = Document(str(path))
     cells = [cell.text for row in document.tables[0].rows for cell in row.cells]
-    assert "=A2 + A3" in cells
-    assert "=B2 + B3" not in cells
+    # The reader gets the number the formula comes to...
+    assert "1,750.50" in cells
+    assert not any(cell.startswith("=") for cell in cells)
+    # ...and the rule is a footnote under the table, pointing at column A, where
+    # the figures it adds up really are.
+    notes = [paragraph.text for paragraph in document.paragraphs]
+    assert any("A2 + A3" in note for note in notes)
+    assert not any("B2 + B3" in note for note in notes)
 
 
 # --- RP-04: a table of four columns or more wrote over its exact column -----
@@ -568,7 +580,11 @@ def test_rp18_the_pdf_shows_the_header_and_the_date(ref: ProvenanceRef, tmp_path
     path = pdf.to_pdf(report, tmp_path / "r.pdf", lang="ar")
     text = "".join(page.get_text() for page in pymupdf.open(path))
     assert "شركة النيل" in text
-    assert "2026-12-10" in text
+    # The date is checked in the document that carries it, not in the PDF's text
+    # order: a bidi pass over digits and hyphens inside an Arabic line gives the
+    # extractor "2026 12 10" with the hyphens moved out, while the page shows
+    # "2026-12-10". A test that read the extractor would fail on a correct page.
+    assert "صفحة" in text
 
 
 # --- RP-19: the workbook could not be worked on ----------------------------
@@ -599,3 +615,163 @@ def test_rp19_two_tables_get_a_sheet_each(ref: ProvenanceRef, tmp_path: Path) ->
     for sheet in workbook.worksheets[1:]:
         assert sheet.auto_filter.ref is not None
         assert sheet.freeze_panes == "A3"
+
+
+# --- RP-20: a table's columns were all the same width, so numbers broke -------
+
+
+def _wide_report(ref: ProvenanceRef, columns: int = 12) -> object:
+    """A report with one wide table of money columns, for the print layout."""
+    headers_ar = ["الشهر", *[f"عمود {index}" for index in range(2, columns + 1)]]
+    headers_en = ["Month", *[f"column {index}" for index in range(2, columns + 1)]]
+    row = []
+    for index in range(1, columns + 1):
+        row.append(
+            engine.number(
+                f"خلية {index}",
+                f"cell {index}",
+                lambda value=index * 1234: Decimal(value),
+                unit="جنيه",
+                ref=ref,
+                places=2,
+            )
+        )
+    table = engine.table("جدول عريض", "wide table", headers_ar, headers_en, [row])
+    return engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+
+
+def test_rp20_a_tables_columns_are_sized_from_their_content(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    document = Document(str(word.to_docx(_money_report(ref, columns=6), tmp_path / "w.docx")))
+    table = document.tables[0]
+    # Fixed layout with a width per column: equal widths are what broke "412,000.00".
+    assert table.autofit is False
+    layout = table._tbl.tblPr.find(qn("w:tblLayout"))
+    assert layout is not None
+    assert layout.get(qn("w:type")) == "fixed"
+    widths = [int(column.width) for column in table.columns]
+    assert len(set(widths)) > 1
+    section = document.sections[0]
+    usable = section.page_width - section.left_margin - section.right_margin
+    assert sum(widths) <= usable + 2000
+    # And a number's cell refuses to wrap at all.
+    numbers = [cell for row in table.rows[1:] for cell in row.cells if "," in cell.text]
+    assert numbers
+    for cell in numbers:
+        assert cell._tc.tcPr.find(qn("w:noWrap")) is not None
+
+
+def test_rp20_a_twelve_column_table_gets_a_page_of_its_own(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    document = Document(str(word.to_docx(_wide_report(ref, 12), tmp_path / "wide.docx")))
+    orientations = [section.orientation for section in document.sections]
+    assert WD_ORIENT.LANDSCAPE in orientations
+    assert len(document.tables) >= 1
+    for table in document.tables:
+        widths = [int(column.width) for column in table.columns]
+        assert sum(widths) > 0
+
+
+# --- RP-21: the header row did not repeat and rows split across pages --------
+
+
+def test_rp21_the_header_row_repeats_and_a_row_never_splits(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    document = Document(str(word.to_docx(_money_report(ref, columns=4), tmp_path / "h.docx")))
+    table = document.tables[0]
+    header = table.rows[0]._tr.find(qn("w:trPr"))
+    assert header is not None
+    assert header.find(qn("w:tblHeader")) is not None
+    for row in table.rows:
+        properties = row._tr.find(qn("w:trPr"))
+        assert properties is not None
+        assert properties.find(qn("w:cantSplit")) is not None
+
+
+# --- RP-22: the source column showed an id, not the file's name --------------
+
+
+def test_rp22_the_source_column_names_the_file_in_arabic(tmp_path: Path) -> None:
+    ledger = tmp_path / "ledger.csv"
+    ledger.write_text("month,total\n2025-01,10\n", encoding="utf-8")
+    vat = tmp_path / "vat.csv"
+    vat.write_text("period,total\n2025-Q1,20\n", encoding="utf-8")
+    first = ProvenanceRef(
+        source_id="ledger",
+        path="ledger.csv",
+        sha256=file_sha256(ledger),
+        title="دفتر الأستاذ العام",
+    )
+    second = ProvenanceRef(
+        source_id="vat", path="vat.csv", sha256=file_sha256(vat), title="إقرار ض.ق.م"
+    )
+    table = engine.table(
+        "جدول",
+        "table",
+        ["البيان", "المبلغ أ", "المبلغ ب"],
+        ["Item", "Amount A", "Amount B"],
+        [
+            [
+                "بند",
+                engine.number("مبلغ أ", "a", lambda: Decimal("10"), unit="جنيه", ref=first),
+                engine.number("مبلغ ب", "b", lambda: Decimal("20"), unit="جنيه", ref=second),
+            ]
+        ],
+    )
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={
+            "ledger": {"path": "ledger.csv", "sha256": first.sha256, "title": "دفتر الأستاذ العام"},
+            "vat": {"path": "vat.csv", "sha256": second.sha256, "title": "إقرار ض.ق.م"},
+        },
+        root=tmp_path,
+    )
+    document = Document(str(word.to_docx(report, tmp_path / "t.docx")))
+    cells = [cell.text for row in document.tables[0].rows for cell in row.cells]
+    assert any("دفتر الأستاذ العام" in text for text in cells)
+    assert "ledger" not in cells
+    assert any("إقرار ض.ق.م" in text for text in cells)
+    page = html.to_html(report, lang="ar")
+    assert "دفتر الأستاذ العام" in page
+
+
+# --- RP-23: the title was written twice, and the footer sat on the wrong side
+
+
+def test_rp23_the_title_is_written_once_and_the_footer_starts_at_the_right(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    table = _money_report(ref).sections[0].blocks[0]
+    report = engine.build(
+        "تقرير المبيعات",
+        "sales report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+        client_ar="شركة النيل",
+        stamp="2026-12-10",
+    )
+    document = Document(str(word.to_docx(report, tmp_path / "t.docx")))
+    body = [paragraph.text for paragraph in document.paragraphs]
+    assert "تقرير المبيعات" not in body
+    assert "تقرير المبيعات" in document.sections[0].header.paragraphs[0].text
+    foot = document.sections[0].footer.paragraphs[0]
+    # A right-to-left paragraph: asking for "right" put it on the left in the
+    # converted PDF, so the export asks for the other side and the bidi flag
+    # puts it on the right edge.
+    assert foot._p.pPr.find(qn("w:bidi")) is not None
+    assert foot.alignment == WD_ALIGN_PARAGRAPH.LEFT

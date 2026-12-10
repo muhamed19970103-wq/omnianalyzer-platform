@@ -58,7 +58,9 @@ def test_every_template_exports_a_word_file_with_the_right_numbers(
     assert written.stat().st_size > 0
     document = docx.Document(str(written))
     headings = [p.text for p in document.paragraphs]
-    assert template.title_ar in headings
+    # العنوان بيتكتب مرة واحدة، في هيدر الصفحة، مش تاني أول سطر في المتن.
+    assert template.title_ar in document.sections[0].header.paragraphs[0].text
+    assert template.title_ar not in headings
     cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
     assert "المبلغ · المجموع" in cells
     # المجموع 100+200+300+400+500 = 1500، والأقل 100، والأكبر 500.

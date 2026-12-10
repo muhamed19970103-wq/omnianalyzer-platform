@@ -150,13 +150,16 @@ def test_docx_carries_the_numbers_and_their_sources(report, tmp_path: Path) -> N
     cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
     # الرقم في العرض بيتقصّر لست خانات عشرية مع حذف الأصفار الزايدة (قرار محمد).
     assert "0.003785" in cells
-    formulas = [cell for cell in cells if cell.startswith("=")]
-    assert formulas == ["=B2 + B3"]
+    # المعادلة مش بتتطبع كصيغة في ورقة العميل: القيمة مكانها، والقاعدة حاشية
+    # تحت الجدول بنفس الأعمدة والصفوف.
+    assert not [cell for cell in cells if cell.startswith("=")]
+    assert any("B2 + B3" in paragraph for paragraph in text.splitlines())
     # القسم كله بيشاور على مصدر واحد، فعمود المصدر اتشال من الجدول (قرار
     # محمد): المصدر بيتكتب في ملحق المصادر وسطر القسم، مش متكرر في كل صف.
     assert not any("nist-sp811" in cell for cell in cells)
     assert "nist-sp811" in text
-    assert "تقرير اختبار" in text
+    # العنوان في الهيدر، مرة واحدة.
+    assert "تقرير اختبار" in document.sections[0].header.paragraphs[0].text
     links = [r.target_ref for r in document.part.rels.values() if "hyperlink" in r.reltype]
     assert links
     assert all(link.endswith("#page=62") for link in links)

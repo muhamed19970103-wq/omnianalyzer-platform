@@ -125,6 +125,11 @@ def _number_text(value: Any, unit: str = "", column: str = "") -> str:
     return number_text(value, unit, column)
 
 
+def _source_name(ref: object) -> str:
+    """اسم المصدر اللي القارئ يشوفه: العنوان، والـid لو مفيش عنوان."""
+    return getattr(ref, "title", "") or getattr(ref, "source_id", "")
+
+
 def _number_cell(cell: NumberCell, lang: str) -> str:
     """One figure: the value in an LTR island, the unit, and the source link."""
     label = cell.label_ar if lang == "ar" else cell.label_en
@@ -133,17 +138,20 @@ def _number_cell(cell: NumberCell, lang: str) -> str:
         f'<td class="num" title="{escape(label)}">'
         f'<span class="num" dir="ltr">'
         f"{escape(_number_text(cell.value, cell.unit, cell.note_ar))}</span>{unit}"
-        f'<a class="src" href="{escape(cell.ref.href())}">[{escape(cell.ref.source_id)}]</a>'
+        f'<a class="src" href="{escape(cell.ref.href())}">[{escape(_source_name(cell.ref))}]</a>'
         "</td>"
     )
 
 
-def _formula_cell(cell: FormulaCell, lang: str, addresses: dict[str, str]) -> str:
-    """One derived figure: the rule over the cells its inputs landed in.
+def _formula_cell(
+    cell: FormulaCell, lang: str, addresses: dict[str, str], values: dict[str, object]
+) -> tuple[str, str]:
+    """One derived figure: what it comes to, and the rule as a note under the table.
 
-    The report does not compute the formula; it prints it, the way the Word
-    export does, with each input named by the cell it sits in. A reader who
-    wants the number gets it from the workbook, which recomputes it.
+    The page shows the number a reader can check against the workbook; the rule
+    over the cells it names goes in the note, the same way the Word export does
+    it. ``=A2 + A3`` printed where a client expects a figure reads as a machine's
+    leftover.
     """
     label = cell.label_ar if lang == "ar" else cell.label_en
     expression = cell.expression
@@ -151,12 +159,16 @@ def _formula_cell(cell: FormulaCell, lang: str, addresses: dict[str, str]) -> st
         if name not in addresses:
             raise ReportError(f"{cell.label_ar}: dependency {name!r} is not in the rows above it")
         expression = expression.replace("{" + name + "}", addresses[name])
-    return (
+    value = cell.value_from(values)
+    note = f"{label} = {expression}"
+    html = (
         f'<td class="num" title="{escape(label)}">'
-        f'<span class="formula" dir="ltr">={escape(expression)}</span>'
-        f'<a class="src" href="{escape(cell.ref.href())}">[{escape(cell.ref.source_id)}]</a>'
+        f'<span class="num" dir="ltr">'
+        f"{escape(_number_text(value, cell.unit, cell.note_ar))}</span>"
+        f'<a class="src" href="{escape(cell.ref.href())}">[{escape(_source_name(cell.ref))}]</a>'
         "</td>"
     )
+    return html, note
 
 
 def _table(block: Table, lang: str) -> str:
@@ -168,24 +180,33 @@ def _table(block: Table, lang: str) -> str:
     # row one, so the first data row is row two - the same numbering the Word
     # export writes into the same table.
     addresses: dict[str, str] = {}
+    values: dict[str, object] = {}
     for row_index, row in enumerate(block.rows, start=2):
         for column_index, cell in enumerate(row, start=1):
             if isinstance(cell, NumberCell):
                 addresses[cell.label_ar] = f"{column_letter(column_index)}{row_index}"
+                values[cell.label_ar] = cell.value
     body = []
+    notes = []
     for row in block.rows:
         cells = []
         for cell in row:
             if isinstance(cell, NumberCell):
                 cells.append(_number_cell(cell, lang))
             elif isinstance(cell, FormulaCell):
-                cells.append(_formula_cell(cell, lang, addresses))
+                markup, note = _formula_cell(cell, lang, addresses, values)
+                cells.append(markup)
+                notes.append(note)
             else:
                 cells.append(f"<td>{escape(str(cell))}</td>")
         body.append("<tr>" + "".join(cells) + "</tr>")
+    prefix = "المعادلة: " if lang == "ar" else "Formula: "
+    footnote = "".join(
+        f'<p class="formula-note" dir="ltr">{escape(prefix + note)}</p>' for note in notes
+    )
     return (
         f"<table><caption>{escape(caption)}</caption><thead><tr>{head}</tr></thead>"
-        f"<tbody>{''.join(body)}</tbody></table>"
+        f"<tbody>{''.join(body)}</tbody></table>{footnote}"
     )
 
 
@@ -253,7 +274,7 @@ def _appendix(report: Report, lang: str, base: str) -> str:
         page = "" if ref.page is None else str(ref.page)
         rows.append(
             "<tr>"
-            f"<td>{escape(ref.source_id)}</td>"
+            f"<td>{escape(_source_name(ref))}</td>"
             f'<td><a href="{escape(ref.href(base=base))}">{escape(ref.path)}</a></td>'
             f"<td>{escape(page)}</td>"
             f'<td><code dir="ltr">{escape(ref.sha256)}</code></td>'

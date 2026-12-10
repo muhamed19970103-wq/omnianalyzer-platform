@@ -7,7 +7,8 @@ cannot contain a figure nobody can trace.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+import ast
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -110,6 +111,28 @@ class FormulaCell:
             if "{" + name + "}" not in self.expression:
                 raise ReportError(f"{self.label_ar}: {name!r} is not used in the expression")
 
+    def value_from(self, values: Mapping[str, Decimal]) -> Decimal:
+        """The number this rule produces, worked out from the cells above it.
+
+        A printed report shows what the formula comes to, not the formula: the
+        reader who signs it is checking a figure, and ``=A2 + A3`` on the page is
+        a machine's note. The workbook keeps the live formula; paper keeps the
+        value, and the rule goes under the table as a footnote.
+        """
+        for name in self.dependencies:
+            if name not in values:
+                raise ReportError(
+                    f"{self.label_ar}: dependency {name!r} is not in the rows above it"
+                )
+        expression = self.expression
+        for name in self.dependencies:
+            expression = expression.replace("{" + name + "}", f"({values[name]})")
+        try:
+            tree = ast.parse(expression, mode="eval")
+        except SyntaxError as exc:
+            raise ReportError(f"{self.label_ar}: {self.expression!r} is not arithmetic") from exc
+        return _evaluate(tree.body, self.label_ar)
+
     def to_dict(self) -> dict[str, Any]:
         """Canonical, JSON-safe form."""
         return {
@@ -134,6 +157,29 @@ class Paragraph:
     def to_dict(self) -> dict[str, Any]:
         """Canonical, JSON-safe form."""
         return {"kind": "paragraph", "ar": self.text_ar, "en": self.text_en}
+
+
+def _evaluate(node: ast.AST, label: str) -> Decimal:
+    """Work out one arithmetic expression over Decimals, and nothing else."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, Decimal)):
+        return Decimal(str(node.value))
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        inner = _evaluate(node.operand, label)
+        return -inner if isinstance(node.op, ast.USub) else inner
+    if isinstance(node, ast.BinOp):
+        left = _evaluate(node.left, label)
+        right = _evaluate(node.right, label)
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        if isinstance(node.op, ast.Div):
+            if right == 0:
+                raise ReportError(f"{label}: division by zero")
+            return left / right
+    raise ReportError(f"{label}: only arithmetic over figures is allowed")
 
 
 @dataclass(frozen=True)
