@@ -97,6 +97,9 @@ hiddenimports = [
     # so a package only a screen loads was left out of the build in silence.
     "omni.analysis",
     "omni.analysis.cross_source",
+    # The optional assistant is switched on by settings, so nothing imports
+    # it at start-up and PyInstaller would leave it out of the build.
+    "omni.assistant",
     "omni.api",
     "omni.assurance",
     "omni.audit",
