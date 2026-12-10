@@ -474,7 +474,7 @@ class Shell(QObject):
         """
         cached = getattr(self, "_focus_cache", None)
         if cached is not None:
-            return cached
+            return cast("list[Any]", cached)
         widgets: list[Any] = [self.ribbon, self.toolbar]
         if self.command_bar is not None:
             widgets.append(self.command_bar)
@@ -527,7 +527,9 @@ class Shell(QObject):
             # restore that, not open every dock in the window. A dock the design
             # keeps closed (the source viewer) was being reopened here and took a
             # third of the height from every screen.
-            self._chrome_before_focus = {widget: widget.isVisible() for widget in chrome}
+            self._chrome_before_focus: dict[Any, Any] | None = {
+                widget: widget.isVisible() for widget in chrome
+            }
             for widget in chrome:
                 widget.setVisible(False)
             return
@@ -583,14 +585,18 @@ class Shell(QObject):
             button = Button(text, kind="ghost", size="sm", parent=card)
             if handler is None:
                 menu = QMenu(button)
-                for index in range(grid._table_model.columnCount() if grid is not None else 0):
-                    name = str(grid._table_model.headerData(index, Qt.Orientation.Horizontal) or "")
-                    action = menu.addAction(name)
-                    action.setCheckable(True)
-                    action.setChecked(True)
-                    action.toggled.connect(
-                        lambda checked, column=index: grid.setColumnHidden(column, not checked)
-                    )
+                if grid is not None:
+                    table_model = grid._table_model
+                    for index in range(table_model.columnCount()):
+                        name = str(table_model.headerData(index, Qt.Orientation.Horizontal) or "")
+                        action = menu.addAction(name)
+                        action.setCheckable(True)
+                        action.setChecked(True)
+                        action.toggled.connect(
+                            lambda checked, column=index, target=grid: target.setColumnHidden(
+                                column, not checked
+                            )
+                        )
                 button.setMenu(menu)
             else:
                 button.clicked.connect(lambda _checked=False, run=handler: run())
@@ -642,7 +648,7 @@ class Shell(QObject):
             return -1
         index = (tabs.currentIndex() + step) % tabs.count()
         tabs.setCurrentIndex(index)
-        return index
+        return int(index)
 
     def register_screen(self, key: str, widget: Any) -> None:
         """Name a screen the ribbon's tab of that key opens.
@@ -758,7 +764,8 @@ class Shell(QObject):
         sources = getattr(screen, "_vat_sources", None)
         if result is None or sources is None or len(sources) != len(_VAT_SOURCES):
             return None
-        return VatEvidence(result=result, views=tuple(str(item.view) for item in sources))
+        views = cast("tuple[str, str, str]", tuple(str(item.view) for item in sources))
+        return VatEvidence(result=result, views=views)
 
     def export_report(self) -> Path | None:
         """صدّر تقرير من الجدول المفتوح: القالب اللي يتختار، وورد أو HTML.
@@ -1143,7 +1150,7 @@ class Shell(QObject):
         """
         model = self._grid_model()
         drawn = 0
-        if self.dashboard is not None and model is not None:
+        if model is not None:
             drawn = self.dashboard.set_model(model)
         self.update_kpis()
         return drawn
@@ -1277,7 +1284,7 @@ class Shell(QObject):
         # العروض بتتحمّل قبل الحالة: القايمة اللي القارئ بيختار منها بتتحدد من
         # الملف، والحالة اللي فوقها هي اللي كانت مفتوحة آخر مرة.
         dashboard.set_bookmarks(list(project.bookmarks))
-        return dashboard.restore_state(filters=project.filters, chart=project.chart)
+        return int(dashboard.restore_state(filters=project.filters, chart=project.chart))
 
     def _show_saved_decisions(self, project: ProjectFile) -> None:
         """Put the saved decisions on screen as text, with no row behind them."""
@@ -1484,7 +1491,7 @@ class Shell(QObject):
             report(80)
             if should_cancel():
                 raise JobCancelledError
-            return prepared
+            return cast("dict[str, Any]", prepared)
 
         if self.jobs is not None:
             self.jobs.track(t("shell.controller.loading", name=target.name), runner)
@@ -1613,7 +1620,6 @@ class Shell(QObject):
             self._source_wired = True
         self.refresh_breadcrumbs()
         self.update_kpis()
-        return facts
 
     def load_sample(self, sample_id: str) -> dict[str, Any] | None:
         """Write a sample project to the app's own folder and open its first table."""

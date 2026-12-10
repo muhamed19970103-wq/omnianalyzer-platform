@@ -12,7 +12,7 @@ import math
 from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple, cast
 
 from docx import Document
 from docx.document import Document as DocxDocument
@@ -20,7 +20,7 @@ from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Cm, Emu, Inches, Pt
+from docx.shared import Cm, Emu, Inches, Length, Pt
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
@@ -40,6 +40,12 @@ from omni.reporting.numbers import report_number
 from omni.reporting.provenance import ProvenanceRef
 
 __all__ = ["to_docx"]
+
+
+def _points(length: Length | None) -> float:
+    """طول القسم بالنقط. القسم اللي لسه ما اتقراش بيجيب None، وده صفر نقطة."""
+    return 0.0 if length is None else float(length.pt)
+
 
 ARABIC_FONT = "Noto Naskh Arabic"
 #: الورق اللي التقرير بيتطبع عليه: A4، وهامش ٢ سم من كل ناحية.
@@ -332,7 +338,7 @@ def _text_points(text: str, size: Pt) -> float:
             total += 0.62
         else:
             total += 0.63
-    return total * size.pt
+    return total * float(size.pt)
 
 
 #: سطر النص العربي أطول من حجم الخط: ١.٤٢× الحجم بيغطي Noto Naskh.
@@ -353,7 +359,10 @@ def _usable_height(document: DocxDocument) -> float:
     """الطول المتاح على الصفحة الحالية، بالنقط، بعد الهوامش والترويسة."""
     section = document.sections[-1]
     return (
-        section.page_height.pt - section.top_margin.pt - section.bottom_margin.pt - HEADER_ALLOWANCE
+        _points(section.page_height)
+        - _points(section.top_margin)
+        - _points(section.bottom_margin)
+        - HEADER_ALLOWANCE
     )
 
 
@@ -361,7 +370,7 @@ def _paragraph_height(text: str, size: Pt, usable_width: float) -> float:
     """ارتفاع فقرة: عدد سطورها في العرض المتاح × ارتفاع السطر."""
     width = _text_points(text, size)
     lines = max(1, math.ceil(width / max(usable_width, 1.0)))
-    return lines * size.pt * LINE_FACTOR + 6.0
+    return lines * float(size.pt) * LINE_FACTOR + 6.0
 
 
 def _table_height(prepared: _Prepared, widths: Sequence[float], size: Pt) -> float:
@@ -387,7 +396,7 @@ def _picture_height(path: str, width_inches: float) -> float:
             width, height = picture.size
     except OSError:
         return width_inches * 72.0 * 0.6
-    return width_inches * 72.0 * height / max(width, 1)
+    return float(width_inches * 72.0 * height / max(width, 1))
 
 
 class _Pager:
@@ -398,14 +407,20 @@ class _Pager:
         self.usable = _usable_height(document)
         self.used = 0.0
         section = document.sections[-1]
-        self.usable_width = section.page_width.pt - section.left_margin.pt - section.right_margin.pt
+        self.usable_width = (
+            _points(section.page_width)
+            - _points(section.left_margin)
+            - _points(section.right_margin)
+        )
         self.landscape_width = (
-            section.page_height.pt - section.left_margin.pt - section.right_margin.pt
+            _points(section.page_height)
+            - _points(section.left_margin)
+            - _points(section.right_margin)
         )
         self.landscape_height = (
-            section.page_width.pt
-            - section.top_margin.pt
-            - section.bottom_margin.pt
+            _points(section.page_width)
+            - _points(section.top_margin)
+            - _points(section.bottom_margin)
             - HEADER_ALLOWANCE
         )
 
@@ -423,14 +438,16 @@ class _Pager:
 
     def break_page(self) -> None:
         """انقل اللي جاي لصفحة جديدة."""
-        self.document.add_page_break()
+        self.document.add_page_break()  # type: ignore[no-untyped-call]  # python-docx ships no stubs
         self.used = 0.0
 
 
 def _usable_width(document: DocxDocument) -> float:
     """العرض المتاح لجدول في الصفحة الحالية، بالنقط."""
     section = document.sections[-1]
-    return section.page_width.pt - section.left_margin.pt - section.right_margin.pt
+    return (
+        _points(section.page_width) - _points(section.left_margin) - _points(section.right_margin)
+    )
 
 
 def _wide_page(document: DocxDocument) -> None:
@@ -653,7 +670,7 @@ def _needs_wide_page(prepared: _Prepared, pager: _Pager) -> bool:
     return _fit(prepared, pager.landscape_width, (MIN_TABLE_SIZE,)) is not None
 
 
-def _joins_the_wide_page(next_section: object, blocks: list, lang: str, pager: _Pager) -> bool:
+def _joins_the_wide_page(next_section: object, blocks: list[Any], lang: str, pager: _Pager) -> bool:
     """هل القسم ده يتنقل مع القسم اللي بعده على صفحة واحدة بالعرض."""
     following = list(getattr(next_section, "blocks", ()))
     table = next((block for block in following if isinstance(block, Table)), None)
@@ -662,7 +679,7 @@ def _joins_the_wide_page(next_section: object, blocks: list, lang: str, pager: _
     here = sum(_block_height(block, lang, pager) for block in blocks)
     heading_height = HEADING_SIZE.pt * LINE_FACTOR + 14.0
     there = heading_height + _block_height(table, lang, pager)
-    return here + there <= pager.landscape_height
+    return bool(here + there <= pager.landscape_height)
 
 
 def _block_height(block: object, lang: str, pager: _Pager) -> float:
@@ -681,7 +698,8 @@ def _block_height(block: object, lang: str, pager: _Pager) -> float:
             # نفس عرض العمود اللي الجدول بياخده، وإلا الرسم بيطلع نص عرض النص.
             return _picture_height(block.image_path, pager.usable_width / 72.0) + 20.0
         return 20.0
-    text = block.text_ar if lang == "ar" else block.text_en
+    paragraph = cast("TextBlock", block)
+    text = paragraph.text_ar if lang == "ar" else paragraph.text_en
     return _paragraph_height(text, BODY_SIZE, pager.usable_width)
 
 
@@ -779,7 +797,7 @@ def _table_of_contents(
         number.font.name = "Consolas"
         number.font.size = BODY_SIZE
         _set_rtl(number, arabic=False)
-    document.add_page_break()
+    document.add_page_break()  # type: ignore[no-untyped-call]  # python-docx ships no stubs
 
 
 def _title_block(document: DocxDocument, report: Report, lang: str, usable_width: float) -> float:
@@ -842,10 +860,10 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
         pager.reset()
     portrait_width = pager.usable_width
     wide_open = False
-    for index, section in enumerate(report.sections):
-        heading = section.heading_ar if lang == "ar" else section.heading_en
+    for index, report_section in enumerate(report.sections):
+        heading = report_section.heading_ar if lang == "ar" else report_section.heading_en
         heading_height = HEADING_SIZE.pt * LINE_FACTOR + 14.0
-        blocks = list(section.blocks)
+        blocks = list(report_section.blocks)
         first_table = next((block for block in blocks if isinstance(block, Table)), None)
         wide_here = first_table is not None and _needs_wide_page(_prepare(first_table, lang), pager)
         # قسم فيه رسمة بس، وبعده قسم محتاج صفحة بالعرض: الاتنين على الصفحة
@@ -859,7 +877,7 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
         ):
             joins_wide = _joins_the_wide_page(report.sections[index + 1], blocks, lang, pager)
         # قسم بيبدأ صفحة جديدة: كشف حساب كل عميل في صفحته.
-        if section.break_before and index and not wide_open:
+        if report_section.break_before and index and not wide_open:
             pager.break_page()
         if (wide_here or joins_wide) and not wide_open:
             _wide_page(document)
