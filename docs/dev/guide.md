@@ -1,185 +1,199 @@
-# دليل المطوّر — OmniAnalyzer
+# دليل المطوّر: من صفر إلى نسخة شغالة
 
-> **لمين الدليل ده:** أي حد هيكتب كود في المشروع. بيوصف البيئة، وبوابات الجودة،
-> وقواعد التنقل في الشجرة، وإزاي تضيف قارئ صيغة أو موصل أو تعبّئ البناء.
+الملف ده مكتوب لشخص **مش مبرمج**. كل خطوة فيها: تعمل إيه، فين تدوس، والملف
+اسمه إيه، وإزاي تعرف إنها نجحت. الأرقام كلها مقاسة على الشجرة الحالية، وأي حاجة
+مش مقاسة مكتوب جنبها **«لم يُختبر»**.
 
-**فهرس:** [البيئة](#١-البيئة) · [التشغيل](#٢-التشغيل) · [بوابات الجودة](#٣-بوابات-الجودة) ·
-[خريطة الشجرة](#٤-خريطة-الشجرة) · [قواعد الكود](#٥-قواعد-الكود) ·
-[إضافة قارئ](#٦-إضافة-قارئ-صيغة-جديدة) · [إضافة موصل](#٧-إضافة-موصل) ·
-[الأخطاء](#٨-الأخطاء-وأكوادها) · [التغليف](#٩-التغليف-والبناء) · [الاختبارات](#١٠-الاختبارات)
+> **قاعدة الأرقام:** مفيش رقم في الملف ده من غير قياس أو مصدر مذكور جنبه.
+> لو رقم اتغيّر بعد تعديل في الكود، الرقم القديم بيبقى غلط — أعِد القياس.
 
 ---
 
-## ١. البيئة
+## ١. قبل ما تبدأ: الجهاز
 
-- Python **3.12** (المشروع مش بيشتغل على 3.10: بيستخدم `StrEnum` و`match`).
-- ويندوز هو الهدف الأول، ولينكس هو بيئة CI.
+| الحاجة | المطلوب | ليه |
+| --- | --- | --- |
+| نظام التشغيل | ويندوز 10 أو 11 (64-بت) | هو الهدف الأول للمنتج |
+| بايثون | **3.12** بالظبط أو أحدث | `pyproject.toml` فيه `requires-python = ">=3.12"` |
+| مساحة فاضية | 5 جيجا تقريبًا | المكتبات + مجلد البناء |
+| صلاحية إنترنت | أول مرة بس | لتنزيل المكتبات |
 
-```bash
-git clone <repo> omnianalyzer && cd omnianalyzer
-python -m venv .venv
-.venv/Scripts/activate           # Windows
-# source .venv/bin/activate      # Linux / macOS
-pip install -e ".[dev]"
-```
+**مهم:** بايثون 3.10 مش هينفع. لو الجهاز فيه 3.10 بس، نصّب 3.12 من
+`python.org` وخليه جنب القديم.
 
-الاعتماديات الأساسية: `polars`, `pyarrow`, `duckdb`, `pandas`, `openpyxl`,
-`python-calamine`, `pymupdf`, `python-docx`, `python-pptx`, `olefile`,
-`defusedxml`, `fastavro`, `pydantic`, `typer`. الواجهة: `PySide6` (اختياري في
-`[ui]`). المحرّك كله بيستورد من غير Qt — أي `import PySide6` برّه `src/omni/ui`
-عيب معماري.
+---
 
-## ٢. التشغيل
+## ٢. تنزيل الكود
 
-```bash
-omni --version
-omni-desktop                       # الواجهة
-omni ingest path/to/file.xlsx      # قراءة مصنف وتقرير محتواه
-omni analyze profile data.csv      # بروفايل أعمدة كـ JSON
-omni chart render data.csv --x a --y b --out chart.png
-omni project init demo             # مشروع: manifest + catalog + مخزن
-omni project commit-csv demo data.csv --table sales
-omni report build --version <id> --out report.pdf
-omni store put file.bin            # مخزن معنون بالمحتوى
-omni licence check                 # تحقق من الترخيص بدون إنترنت
-```
+**الطريقة أ (الأسهل، من غير git):** خُد ملف الـzip من صاحب المشروع، ودوس عليه
+بالزر اليمين → **Extract All** → فك الضغط في مسار **من غير مسافات ومن غير حروف
+عربية**، مثلًا `C:\omni`.
 
-## ٣. بوابات الجودة
-
-```bash
-make lint      # ruff check + ruff format --check  (src tests scripts)
-make types     # mypy --strict
-make schemas   # omni schema check  (كشف انحراف الـ JSON Schemas)
-make test      # pytest
-make verify    # الأربعة مع بعض — ده اللي CI بيشغّله
-```
-
-القاعدة: **مفيش دمج قبل `make verify` أخضر**. الاختبارات الحالية أكثر من 3000
-اختبار موزّعة على 186 ملف.
-
-## ٤. خريطة الشجرة
-
-```
-src/omni/
-  core/          معرّفات، JSON قانوني، OmniError، تصنيف الأخطاء (ErrorSpec)
-  values/        أنواع القيم: money (Decimal)، quantity، temporal، text
-  provenance/    سجل المصدر لكل قيمة
-  lineage/       الرسم البياني للتتبّع
-  oplog/         سجل العمليات وإعادة التشغيل
-  audit/         سلسلة تدقيق مربوطة بـ HMAC
-  storage/       مخزن معنون بالمحتوى، عمودي، ميزانية الذاكرة، الإلغاء
-  ingest/        محرّك القراءة: calamine، الترميز، التدفق، تقارير السلامة
-  readers/       قراء الصيغ: ooxml، structured (JSON/XML/XBRL/UBL)، mail، msg، tabular
-  imports/       خدمة الاستيراد اللي الشاشة بتنادي عليها (preview / execute)
-  connectors/    SQLite + سيرفرات SQL (بسائقين اختياريين)
-  dataset/       الإطار (frame) والتحميل
-  analysis/      بروفايل، تكرار، شذوذ، علاقات، سلاسل زمنية، مطابقة مصادر
-  assurance/     بنفورد، عينات، ثلاثي الأطراف، أوراق عمل
-  fiscal/        ض.ق.م، الدخل، التسويات
-  rules/         قواعد قابلة للنسخ والتأريخ
-  reporting/     بناء التقارير وتصديرها
-  viz/           الرسوم والتجميع
-  api/           السطح العام للاستخدام من خارج الواجهة
-  cli/           أوامر typer
-  ui/            shell/ (شاشات)، views/، widgets/، tokens/ (التصميم)
-  commercial/    الترخيص، التحديث الموقّع، التفعيل
-  security/      RBAC و PII
-  plugins/       صيغ إضافية
-tests/           اختبارات + مجاميع (corpus) + fuzz/
-packaging/       PyInstaller spec + WiX + سكربتات البناء
-docs/            مستندات هندسية + دليل المستخدم + دليل المطوّر
-```
-
-## ٥. قواعد الكود
-
-1. **الطبقات اتجاه واحد:** `ui → api/service → (analysis, ingest, reporting) →
-   core`. ممنوع طبقة تحتانية تستورد من فوق.
-2. **الفلوس `Decimal` دايمًا** (ADR-0005). ممنوع `float` في أي حساب مالي؛
-   التحويل لـ float للعرض بس.
-3. **مفيش رقم من غير مصدر:** أي قيمة محسوبة لازم تسجّل provenance (مدخلات،
-   عملية، إصدار الكود).
-4. **البارسرات على مدخلات غير موثوقة:** كل قارئ لازم يرمي `OmniError` برمز،
-   ممنوع استثناء بايثون خام يطلع للمستخدم.
-5. **حدود الذاكرة:** التحميل بيتدفق (streaming)؛ أي مسار بيقرأ ملف كامل في الذاكرة
-   لازم يعلن السبب.
-6. **عزل العمليات** للبارسرات الخطرة (ADR-0003).
-7. **مفيش شبكة** في التشغيل العادي إلا في مسار التحديث الموقّع.
-
-## ٦. إضافة قارئ صيغة جديدة
-
-1. **القارئ** في `src/omni/readers/<name>.py`:
-   - دالة `read_<name>(path: Path) -> <Document>`؛
-   - أي فشل = `raise ReaderError("...", code="OMNI-RDR-0NN", context={...})`؛
-   - **كل** ما بيتقرأ جوه `try/except`، بما فيه فك الترميز وفتح الأرشيف — لا
-     تفتح ملف برّه الحماية.
-2. **التسجيل** في `src/omni/imports/service.py`:
-   - أضف الامتداد في `SUPPORTED_KINDS`،
-   - أضف دالة `_preview_<kind>` وربطها في قاموس `preview`،
-   - أضف جملة عربية في `FAILURE_HINTS` (المستخدم بيشوفها).
-3. **الاختبارات:**
-   - اختبار وحدة بحالة سليمة وحالة تالفة؛
-   - أضف الصيغة في `tests/fuzz/hostile.py` (بذرة + عائلة تلف) — تظهر تلقائيًا في
-     مصفوفة `tests/fuzz/test_fuzz_parsers.py`؛
-   - لو الصيغة حاوية (zip/OLE) ضيفها في `test_fuzz_isolation.py`.
-4. **التغليف:** لو أضفت باكدج جديد تحت `src/omni/`، **لازم** يتسمى في
-   `packaging/omnianalyzer.spec`، وإلا يغيب من الـ exe من غير أي خطأ.
-   `tests/test_packaging_covers_every_package.py` بيفشل ويقول الاسم.
-5. **الدوكيومنتيشن:** أضف الصيغة في جدول الصيغ في `docs/user/guide-ar.md`.
-
-## ٧. إضافة موصل
-
-- الواجهة في `src/omni/connectors/`؛ السائق الاختياري بيتستورد جوّه الدالة.
-- الموصل لازم يعلن قدراته (قراءة فقط/كتابة) وحدوده (صفوف، مهلة).
-- سيرفر SQL محتاج ترخيص (بوابة `connectors/licensing.py`).
-- الاختبارات بتستخدم `tests/fake_drivers.py`، مش سيرفر حقيقي.
-
-## ٨. الأخطاء وأكوادها
-
-كل خطأ للمستخدم هو `OmniIssue` بـ:
-
-```python
-OmniError("رسالة قصيرة", code="OMNI-RDR-061", context={"path": ..., "reason": ...})
-```
-
-- الشكل: `OMNI-<AREA>-<NNN>`، والمناطق: `CORE, VAL, IO, PARSE, DATA, RULE, JOB,
-  SEC, REP, AI`.
-- الأكواد مسجّلة في `src/omni/core/exceptions.py` مع `message_ar`، `message_en`،
-  و`remediation_ar/en`.
-- **ممنوع** كود جديد من غير تسجيل؛ اختبارات التصنيف بتفشل.
-- رسالة المستخدم عربية دايمًا؛ التفصيل التقني بيتحط في `context` مش في نص الرسالة
-  العربي.
-
-## ٩. التغليف والبناء
+**الطريقة ب (لو معاك صلاحية على المستودع):**
 
 ```powershell
-pyinstaller packaging/omnianalyzer.spec        # exe
-powershell packaging/wix/build-msi.ps1         # MSI (WiX v3)
+git clone https://github.com/muhamed19970103-wq/omnianalyzer-platform
 ```
 
-- الـ spec بيجمع الأصول: 18 ملف QSS في `ui/assets/theme/screens`، 2 في `theme`،
-  و`tokens.final.json` + `tokens.json`. لو ضفت أصل جديد، ضيفه للـ spec.
-- MSI فيه نسختين: per-machine (`OmniAnalyzer.wxs`) و per-user
-  (`OmniAnalyzer-peruser.wxs`)؛ نسخة per-user **ممنوع** تمسح
-  `%LOCALAPPDATA%\OmniAnalyzer` عند إلغاء التثبيت.
-- البناء في CI: GitHub Actions على `windows-latest`.
+المستودع خاص (private)؛ الأمر ده بيفشل لو حسابك مش مضاف عليه.
 
-## ١٠. الاختبارات
+**التحقق:** افتح المجلد، لازم تلاقي ملف اسمه `pyproject.toml` وملف `Makefile`
+ومجلد اسمه `src`.
 
-| النوع | المكان | بيثبت إيه |
+---
+
+## ٣. تجهيز البيئة (مرة واحدة)
+
+1. افتح المجلد في الـFile Explorer.
+2. دوس في الشريط العلوي على مسار المجلد، اكتب `powershell`، وادوس Enter.
+   (أو Shift + كليك يمين → **Open PowerShell window here**.)
+3. نفّذ الأوامر دي بالترتيب:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -U pip
+python -m pip install -e ".[dev]"
+```
+
+- لو ظهر خطأ أحمر عن `running scripts is disabled`، نفّذ مرة واحدة:
+  `Set-ExecutionPolicy -Scope Process Bypass` وبعدها أعِد سطر التنشيط.
+- العلامة إن البيئة شغالة: بداية السطر في الـPowerShell بتبقى `(.venv)`.
+
+**ليه `.[dev]` مش بس `pip install -e .`؟** لأن مجموعة الاختبارات بتقارن أرقام
+المحرك بأرقام `scipy` و`statsmodels` و`scikit-learn`، وبترسم عيّنات PDF بنفسها
+بـ`reportlab` و`pillow`. كلهم في الـextra اللي اسمه `dev`. من غيرهم الاختبارات
+بتفشل وهي بتتجمع أصلًا (11 ملف في البيئة اللي اتقاس عليها) مش لأن الكود غلط.
+
+**التحقق:**
+
+```powershell
+python -c "import omni, sys; print(sys.version.split()[0]); print(omni.__file__)"
+```
+
+لازم يطبع `3.12.x` ومسار فيه `\src\omni\`.
+
+---
+
+## ٤. تشغيل البرنامج
+
+```powershell
+omni version          # المتوقع: omni 0.1.0 (engine 0.1.0)
+omni demo             # مشروع تجريبي كامل بأمر واحد
+omni schema check     # المتوقع: schemas up to date (5 files)
+```
+
+`omni demo` بيبني مشروع فيه بيانات وبيطبع ملخّص: سجل العمليات وسلامة السلسلة
+وسجل التدقيق. **النجاح:** السطر بيقول `السلسلة سليمة: True` و`سليم: True`.
+
+الواجهة الرسومية:
+
+```powershell
+omni-desktop
+```
+
+**النجاح:** نافذة عربية من اليمين للشمال، شريط علوي بخمس تبويبات، وشريط جانبي
+بسبع وجهات. على ويندوز: **لم يُختبر** في البيئة اللي اتكتب عليها الملف ده
+(اتجرّب على لينكس بوضع `QT_QPA_PLATFORM=offscreen`).
+
+**شرح النقر جوّه البرنامج** (استيراد ملف، الجداول، التحليل، التقارير) موجود في
+`docs/user/guide-ar.md` — ده الدليل الموجّه للمستخدم النهائي، وكل خطوة فيه
+بتقول على أي زر تدوس.
+
+---
+
+## ٥. الاختبارات
+
+```powershell
+pytest tests/fuzz -q      # مجموعة العيوب والملفات العدائية — الأسرع
+pytest -q                 # المجموعة الكاملة — أطول بكتير
+```
+
+**المقاس على الشجرة الحالية** (`pytest tests/fuzz`):
+
+| القياس | الرقم |
+| --- | --- |
+| اختبارات اتجمعت | 656 |
+| نجحت | 654 |
+| فشلت | 2 |
+| سبب الفشل | بيانات لغة عربية لمحرك OCR (`ara`) مش مسطّبة على الجهاز، مش عيب في الكود |
+
+المجموعة الكاملة على نفس الجهاز: **4820 اختبار اتجمعوا و11 خطأ تجميع**، كلهم
+بسبب مكتبات ناقصة (`scipy`/`statsmodels`/`sklearn`) — مش عيب في الكود.
+
+رقم ويندوز موثّق في `BUILD-RECORD.md` (بناء من كوميت أقدم، `f09fe50`):
+`4311 passed, 1 failed, 46 skipped, 0 errors` في 717 ثانية، و4408 اختبار
+اتجمعوا. الرقم ده **مش** رقم الشجرة الحالية.
+
+---
+
+## ٦. بوابات الجودة — وبوابة الأنواع اللي الاختبارات مش بتشوفها
+
+```powershell
+make lint      # ruff check + ruff format --check على src tests scripts
+make types     # mypy بإعدادات strict في pyproject.toml
+make schemas   # تصدير JSON Schemas
+make test      # pytest
+make verify    # الأربعة مع بعض
+```
+
+**اقرأ ده قبل ما تعتمد على الاختبارات لوحدها:** النجاح الأخضر في `pytest` **مش
+دليل كفاية**. اتسربت 3 حالات `F821` (اسم مستخدم في تعليق نوع ومش معرّف) عدّت
+المجموعة وهي خضراء، لأن الكود اللي فيه تعليق النوع ما بيتنفّذش وقت التشغيل.
+بوابة الأنواع هي `ruff check` + `mypy`، مش `pytest`.
+
+**المقاس على الشجرة الحالية:**
+
+| الأمر | النتيجة |
+| --- | --- |
+| `ruff check src tests scripts` | `All checks passed!` (ruff 0.17.6) |
+| `ruff format --check src tests scripts` | `739 files already formatted` |
+| `make schemas` / `omni schema check` | `schemas up to date (5 files)` |
+| `make types` (`mypy`) | **لم يُختبر** — `mypy` مش مسطّب في البيئة اللي اتقاس عليها |
+
+لو `ruff format --check` طلع ملفات محتاجة تنسيق، نفّذ
+`python -m ruff format src tests scripts` وبعدها أعِد الفحص. متعدّلش تنسيق
+ملفات حد تاني في نفس الدفعة من غير ما تقول.
+
+---
+
+## ٧. بناء نسخة ويندوز
+
+الملفات المسؤولة، كلها في `packaging/`:
+
+| الملف | بيعمل إيه |
+| --- | --- |
+| `WINDOWS-BUILD-STEPS.md` | الخطوات المكتوبة بخط اليد من صاحب المشروع — ابدأ منها |
+| `build-win.ps1` | يبني مجلد التشغيل بـPyInstaller |
+| `omnianalyzer.spec` | وصف البناء (إيه اللي بيدخل، وإيه اللي بيتشال) |
+| `requirements-win-build.txt` | مكتبات البناء على ويندوز |
+| `build-msi.ps1` + `wix/` | مثبّت MSI بـWiX |
+| `installer.nsi` | مثبّت Inno Setup |
+| `ocr_bundle.py` + `BUNDLED-OCR.md` | تجهيز بيانات OCR العربية مع النسخة |
+
+```powershell
+.\packaging\build-win.ps1
+```
+
+**النجاح:** مجلد `dist\OmniAnalyzer\` فيه `OmniAnalyzer.exe` بيفتح.
+آخر بناء ويندوز موثّق في `BUILD-RECORD.md` (تشغيل `48486316272`) أنتج
+`OmniAnalyzer-Setup-0.1.0.exe`. **بناء الشجرة الحالية على ويندوز: لم يُختبر.**
+
+خطوات الـCI: `.github/workflows/windows.yml` و`ci.yml` و`build-windows.yml`
+و`connectors-db.yml` و`connectors-db-extra.yml`.
+
+---
+
+## ٨. لو حصلت مشكلة
+
+| الأعراض | السبب الغالب | الحل |
 | --- | --- | --- |
-| وحدة | `tests/test_*.py` | كل دالة بسلوكها |
-| ذهبية | `tests/golden/` | مخرجات مطابقة لمرجع |
-| مجاميع | `tests/corpus_*.py` | ملفات حقيقية معقدة |
-| fuzz | `tests/fuzz/` | أي بايتات: قراءة أو رفض برمز، مفيش تعليق ولا انفجار ذاكرة |
-| أداء | `tests/test_perf_10m.py` | 10 مليون صف بذاكرة محدودة |
+| `No module named omni` | البيئة مش منشّطة | `.\.venv\Scripts\Activate.ps1` |
+| `ModuleNotFoundError: scipy` وقت التجميع | اتعمل `pip install -e .` من غير `[dev]` | `python -m pip install -e ".[dev]"` |
+| اختبارين OCR فاشلين | بيانات لغة `ara` مش موجودة | نصّب حزمة OCR العربية أو اقبل الفشل ده كبيئي |
+| النافذة مش بتفتح على سيرفر لينكس | مفيش شاشة | `QT_QPA_PLATFORM=offscreen` |
+| `running scripts is disabled` | سياسة PowerShell | `Set-ExecutionPolicy -Scope Process Bypass` |
+| `make` مش موجود على ويندوز | Makefile محتاج `make` | نفّذ أوامره يدوي: `python -m ruff check ...`, `python -m pytest -q` |
 
-```bash
-pytest tests/fuzz -q                      # مصفوفة fuzz كاملة (~25 ثانية)
-pytest tests/fuzz -q -m slow              # حالات العزل التقيلة
-OMNI_FUZZ_CASES=2000 pytest tests/test_fuzz_budget.py -q
-```
-
-**قاعدة العيوب:** أي عيب مكتشف بيتسجّل كـ `xfail(strict=True)` مع رقم
-(`DF-01`..`DF-06` في `tests/fuzz/test_fuzz_defects.py`) وبيتكتب في
-`docs/dev/fuzz-report.md`. `xfail` مش أخضر: يوم الإصلاح الاختبار بيعدّي، والماركر
-الصارم بيحوّل ده لفشل يجبرك تشيله.
+عيوب الكود المعروفة والبنود الناقصة: `docs/dev/fuzz-report.md` وقسم ٧ في
+`docs/START-HERE.md`.

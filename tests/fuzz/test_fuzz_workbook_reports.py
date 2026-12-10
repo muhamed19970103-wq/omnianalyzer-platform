@@ -6,12 +6,12 @@ reports decide what the user is told and what is refused, and they parse the
 container's XML parts themselves, which makes them the second place, after the
 readers, where a hostile file can turn into a bare exception.
 
-The contract is the same one the readers owe: a value, or ``OmniError``. Five of
-these functions read a part with ``defusedxml`` and only catch ``ParseError``, so
-an XML entity bomb escapes as ``EntitiesForbidden`` (DF-05). The exact
-function/seed/case combinations that do it today are listed in ``DEFECTS`` and
-marked ``xfail(strict=True)``: a fix turns them green, and the strict marker then
-forces the list to be trimmed instead of left behind.
+The contract is the same one the readers owe: a value, or ``OmniError``. The five
+functions that parse a part with ``defusedxml`` used to let ``EntitiesForbidden``
+escape on an XML entity bomb (DF-05); that is closed, so every combination below
+is expected to answer or refuse with a code. ``DEFECTS`` stays as the one place a
+regression is recorded, and the strict marker is what makes the entry impossible
+to leave behind once it is fixed.
 """
 
 from __future__ import annotations
@@ -57,23 +57,12 @@ PART_PARSERS = frozenset(
     }
 )
 
-#: DF-05, measured: the xlsx and xlsm parts that carry the bomb are
-#: ``xl/workbook.xml`` and the sheet XML, so all five parsers escape; an ODS keeps
-#: its content in ``content.xml``, which only ``sheet_visibility`` reads.
-DEFECTS: frozenset[tuple[str, str, str]] = frozenset(
-    {
-        *(
-            (name, seed, case)
-            for name in PART_PARSERS
-            for seed in ("xlsx", "xlsm")
-            for case in ("entity_bomb_part", "external_entity_part")
-        ),
-        *(
-            ("sheet_visibility", "ods", case)
-            for case in ("entity_bomb_part", "external_entity_part")
-        ),
-    }
-)
+#: Empty on purpose. DF-05 was open when this file arrived and is closed in
+#: commit 020b68a: a part that carries an entity bomb is refused with
+#: ``OMNI-ING-046`` instead of escaping as ``EntitiesForbidden``. A regression
+#: belongs back here with its measured combinations, and the strict marker is
+#: what forces the list to be trimmed again once it is fixed.
+DEFECTS: frozenset[tuple[str, str, str]] = frozenset()
 
 
 def _params() -> list[pytest.ParameterSet]:
