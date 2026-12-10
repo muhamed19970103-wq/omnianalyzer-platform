@@ -34,15 +34,13 @@ FUNCTIONS: tuple[str, ...] = (
     "formula_cells",
 )
 
-#: (label, the seed in ``tests/fuzz/hostile.py``, the suffix written on disk).
-#: ``hostile.SEEDS`` has no ``xlsm`` seed: an ``.xlsm`` is the same container as an
-#: ``.xlsx`` with a different content type on the workbook part and a macro part
-#: beside it, and the reports under test parse those parts themselves, so the xlsx
-#: seed supplies the xlsm cases. The label stays ``xlsm`` because that is the
-#: suffix the function is handed and the name ``DEFECTS`` is keyed by.
+#: (label, the seed in ``tests/fuzz/hostile.py``, the suffix written on disk). The
+#: label is the suffix the function is handed and the name ``DEFECTS`` is keyed by;
+#: the seed is the one that carries that container's parts, and ``hostile.SEEDS``
+#: now has a real ``xlsm`` one (an xlsx with a macro part), so it is used as is.
 SEEDS: tuple[tuple[str, str, str], ...] = (
     ("xlsx", "xlsx", ".xlsx"),
-    ("xlsm", "xlsx", ".xlsm"),
+    ("xlsm", "xlsm", ".xlsm"),
     ("ods", "ods", ".ods"),
 )
 

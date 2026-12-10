@@ -24,10 +24,13 @@ from __future__ import annotations
 import base64
 import io
 import json
+import sqlite3
+import struct
 import tempfile
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import cache, lru_cache
 from pathlib import Path
 
@@ -111,6 +114,79 @@ def seed_xml(path: Path) -> None:
     )
 
 
+def seed_csv(path: Path) -> None:
+    """A small Arabic delimited file: a header and three rows."""
+    path.write_text("الاسم,الكمية,السعر\nصنف أ,10,25.5\nصنف ب,3,7\nصنف ج,120,0.75\n", "utf-8")
+
+
+def seed_tsv(path: Path) -> None:
+    """The same shape with tabs instead of commas."""
+    path.write_text("name\tqty\tprice\nitem a\t10\t25.5\nitem b\t3\t7\n", "utf-8")
+
+
+def seed_xlsm(path: Path) -> None:
+    """A workbook that carries a macro part, which must be hashed and never run."""
+    seed_xlsx(path)
+    payload = path.read_bytes()
+    with zipfile.ZipFile(io.BytesIO(payload)) as source:
+        entries = [(name, source.read(name)) for name in source.namelist()]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as target:
+        for name, data in entries:
+            target.writestr(name, data)
+        target.writestr("xl/vbaProject.bin", b'Attribute VB_Name = "Exploit"\r\n')
+    path.write_bytes(buffer.getvalue())
+
+
+def seed_sqlite(path: Path) -> None:
+    """A real SQLite database with one table and two rows."""
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute("CREATE TABLE sales (name TEXT, qty INTEGER, price REAL)")
+        connection.executemany(
+            "INSERT INTO sales VALUES (?, ?, ?)",
+            [("صنف أ", 10, 25.5), ("صنف ب", 3, 7.0)],
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def seed_ubl(path: Path) -> None:
+    """A UBL invoice: the reader must find the invoice and its payable total."""
+    path.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">\n'
+        "  <ID>INV-2026-001</ID><IssueDate>2026-12-09</IssueDate>\n"
+        "  <AccountingSupplierParty><Party><PartyLegalEntity>\n"
+        "    <RegistrationName>شركة أ</RegistrationName>\n"
+        "  </PartyLegalEntity></Party></AccountingSupplierParty>\n"
+        '  <LegalMonetaryTotal><PayableAmount currencyID="EGP">1135.00</PayableAmount>\n'
+        "  </LegalMonetaryTotal>\n"
+        '  <InvoiceLine><ID>1</ID><InvoicedQuantity unitCode="EA">10</InvoicedQuantity>\n'
+        '    <LineExtensionAmount currencyID="EGP">1000.00</LineExtensionAmount></InvoiceLine>\n'
+        "</Invoice>\n",
+        "utf-8",
+    )
+
+
+def seed_saft(path: Path) -> None:
+    """A SAF-T audit file: the reader must find the sales invoice."""
+    path.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<AuditFile xmlns="urn:OECD:StandardAuditFile-Taxation:1.04">\n'
+        "  <Header><AuditFileVersion>1.04</AuditFileVersion><CompanyID>EG1</CompanyID></Header>\n"
+        "  <SourceDocuments><SalesInvoices>\n"
+        "    <NumberOfEntries>1</NumberOfEntries>\n"
+        "    <Invoice><InvoiceNo>FT 2026/1</InvoiceNo><InvoiceDate>2026-12-09</InvoiceDate>\n"
+        "      <DocumentTotals><TaxPayable>170.00</TaxPayable><NetTotal>1000.00</NetTotal>\n"
+        "        <GrossTotal>1170.00</GrossTotal></DocumentTotals></Invoice>\n"
+        "  </SalesInvoices></SourceDocuments>\n"
+        "</AuditFile>\n",
+        "utf-8",
+    )
+
+
 def seed_fixture(name: str) -> Callable[[Path], None]:
     """Copy a shipped fixture; nothing in the dependency list can write these."""
 
@@ -120,14 +196,107 @@ def seed_fixture(name: str) -> Callable[[Path], None]:
     return build
 
 
-def seed_msg(path: Path) -> None:
-    """A compound-file header only.
+_SECTOR = 512
+_CUTOFF = 4096
+_ENDOFCHAIN = 0xFFFFFFFE
+_FATSECT = 0xFFFFFFFD
+_FREESECT = 0xFFFFFFFF
+_NOSTREAM = 0xFFFFFFFF
 
-    A real ``.msg`` is written by Outlook, which no machine in this project has:
-    the fixture set carries the header so the container parser is reached instead
-    of the magic-number check, and the report says so.
+
+def seed_msg(path: Path) -> None:
+    """A structurally valid Outlook message in a real compound file.
+
+    Nothing on a Linux build writes ``.msg`` (it is an Outlook container), so the
+    bytes are assembled here: one FAT sector, two directory sectors, and one
+    property stream per field the reader looks up. Every stream is declared at the
+    mini-stream cutoff so the file needs no mini FAT, and the text decoder strips
+    the NUL padding. The reader parses it end to end: subject, body, sender,
+    recipients, message class and submit time.
     """
-    path.write_bytes(bytes.fromhex("d0cf11e0a1b11ae1") + b"\x00" * 1016)
+    path.write_bytes(_compound_message())
+
+
+def _dir_entry(
+    name: str,
+    kind: int,
+    *,
+    left: int = _NOSTREAM,
+    right: int = _NOSTREAM,
+    child: int = _NOSTREAM,
+    start: int = _ENDOFCHAIN,
+    size: int = 0,
+) -> bytes:
+    """One 128-byte directory entry of a compound file."""
+    encoded = name.encode("utf-16-le") + b"\x00\x00"
+    raw = bytearray(128)
+    raw[0 : len(encoded)] = encoded
+    struct.pack_into("<H", raw, 64, len(encoded))
+    raw[66] = kind  # 5 = root storage, 2 = stream
+    raw[67] = 1  # black node
+    struct.pack_into("<III", raw, 68, left, right, child)
+    struct.pack_into("<I", raw, 116, start)
+    struct.pack_into("<Q", raw, 120, size)
+    return bytes(raw)
+
+
+def _compound_message() -> bytes:
+    """The bytes of a small but valid ``.msg``: 7 property streams, 30 KB."""
+    epoch = datetime(1601, 1, 1, tzinfo=UTC)
+    sent = datetime(2026, 12, 9, 9, 0, tzinfo=UTC)
+    filetime = int((sent - epoch).total_seconds() * 10_000_000)
+    streams = [
+        ("__substg1.0_0037001F", "تقرير الربع الرابع".encode("utf-16-le")),
+        ("__substg1.0_1000001F", "مرفق فاتورة ديسمبر، برجاء المراجعة.".encode("utf-16-le")),
+        ("__substg1.0_0C1A001F", "سارة علي".encode("utf-16-le")),
+        ("__substg1.0_0C1F001F", "sara@example.com".encode("utf-16-le")),
+        ("__substg1.0_0E04001F", "muhamed@example.com".encode("utf-16-le")),
+        ("__substg1.0_001A001F", "IPM.Note".encode("utf-16-le")),
+        ("__substg1.0_00390040", filetime.to_bytes(8, "little")),
+    ]
+    fat = [_FATSECT, 2, _ENDOFCHAIN]  # sector 0 = FAT, sectors 1-2 = directory
+    start = 3
+    chains: list[int] = []
+    for _name, _payload in streams:
+        chains.append(start)
+        for index in range(_CUTOFF // _SECTOR):
+            last = index == _CUTOFF // _SECTOR - 1
+            fat.append(_ENDOFCHAIN if last else start + index + 1)
+        start += _CUTOFF // _SECTOR
+    fat.extend([_FREESECT] * (128 - len(fat)))
+
+    entries = [_dir_entry("Root Entry", 5, child=1)]
+    for index, (name, _payload) in enumerate(streams):
+        entries.append(
+            _dir_entry(
+                name,
+                2,
+                right=index + 2 if index + 1 < len(streams) else _NOSTREAM,
+                start=chains[index],
+                size=_CUTOFF,
+            )
+        )
+    while len(entries) < 8:
+        entries.append(_dir_entry("", 0))
+
+    header = bytearray(512)
+    header[0:8] = bytes.fromhex("d0cf11e0a1b11ae1")
+    struct.pack_into("<H", header, 24, 0x003E)  # minor version
+    struct.pack_into("<H", header, 26, 0x0003)  # major version 3
+    struct.pack_into("<H", header, 28, 0xFFFE)  # little endian
+    struct.pack_into("<H", header, 30, 9)  # 512-byte sectors
+    struct.pack_into("<H", header, 32, 6)  # 64-byte mini sectors
+    struct.pack_into("<I", header, 44, 1)  # one FAT sector
+    struct.pack_into("<I", header, 48, 1)  # first directory sector
+    struct.pack_into("<I", header, 56, _CUTOFF)  # mini stream cutoff
+    struct.pack_into("<I", header, 60, _ENDOFCHAIN)  # no mini FAT
+    struct.pack_into("<I", header, 68, _ENDOFCHAIN)  # no DIFAT sector
+    struct.pack_into("<I", header, 76, 0)  # DIFAT[0] = the FAT sector
+    for offset in range(80, 512, 4):
+        struct.pack_into("<I", header, offset, _FREESECT)
+
+    body = b"".join(payload[:_CUTOFF].ljust(_CUTOFF, b"\x00") for _name, payload in streams)
+    return bytes(header) + struct.pack("<128I", *fat) + b"".join(entries[:8]) + body
 
 
 # ---------------------------------------------------------------------- mutations
@@ -388,6 +557,12 @@ SEEDS: dict[str, Callable[[Path], None]] = {
     "json": seed_json,
     "xml": seed_xml,
     "msg": seed_msg,
+    "csv": seed_csv,
+    "tsv": seed_tsv,
+    "xlsm": seed_xlsm,
+    "sqlite": seed_sqlite,
+    "ubl": seed_ubl,
+    "saft": seed_saft,
 }
 
 TARGETS: tuple[Target, ...] = (
@@ -406,6 +581,12 @@ TARGETS: tuple[Target, ...] = (
     Target("read_json", ".json", "json", "json"),
     Target("read_generic_xml", ".xml", "xml", "xml"),
     Target("read_xbrl", ".xml", "xml", "xml"),
+    Target("read_workbook", ".xlsm", "xlsm", "zip"),
+    Target("read_ubl", ".xml", "ubl", "xml"),
+    Target("read_saft", ".xml", "saft", "xml"),
+    Target("load_table", ".csv", "csv", "text"),
+    Target("load_table", ".tsv", "tsv", "text"),
+    Target("sqlite_tables", ".sqlite", "sqlite", "binary"),
 )
 
 
