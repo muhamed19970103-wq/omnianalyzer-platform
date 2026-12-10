@@ -527,7 +527,10 @@ jobs:
     # artifact is ready.
     if: ${{ !inputs.package_installer }}
     runs-on: windows-latest
-    timeout-minutes: 60
+    # The suite really does take about an hour on Windows: a complete run
+    # measured 3447 s (57:27). A 60 minute cap cut the previous one off with
+    # pytest still going, so the cap sits above the measured time.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
