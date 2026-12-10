@@ -14,10 +14,24 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Final
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QBoxLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from omni.analysis.cross_source.compare import (
     STATUS_DIFFERS,
@@ -28,6 +42,16 @@ from omni.analysis.cross_source.compare import (
     SourceComparison,
     SourceSpec,
     compare_sources,
+)
+from omni.analysis.cross_source.linked import (
+    FIELD_ORDER,
+    LINK_DIFFERS,
+    LINK_NEEDS_REVIEW,
+    LINK_ONLY_ONE,
+    LINK_SAME,
+    LinkedReconciliation,
+    LinkedSource,
+    link_sources,
 )
 from omni.analysis.cross_source.records import SourceKind
 from omni.branding.catalog import t
@@ -57,6 +81,25 @@ _NO_KEY: Final[str] = t("shell.cross_source.no_key")
 #: عنصر «— اختر —»: بيدي الكومبو اسم يتقري من أول لحظة، ومش عمود حقيقي.
 _PICK: Final[str] = t("shell.cross_source.pick_one")
 
+#: وضع الشاشة: سجل واحد لكل كيان، أو مقارنة مصدرين زي الأول.
+_MODE_LINKED: Final[str] = "linked"
+_MODE_COMPARE: Final[str] = "compare"
+
+#: أسماء أعمدة بتقول مكان الصف في المصدر الأصلي: صفحة PDF أو رقم صف الشيت.
+_PAGE_COLUMNS: Final[tuple[str, ...]] = ("الصفحة", "صفحة", "page", "page number")
+
+#: أقل ارتفاع يفضل للجدول الأساسي لما اللوحة بتتظبط على صفوف كاملة.
+_MIN_TABLE_HEIGHT: Final[int] = 100
+
+#: أقل عدد صفوف كاملة بتعرضها لوحة التفاصيل قبل السكرول.
+_DETAIL_ROWS: Final[int] = 2
+
+#: أقصى نصيب لوحة التفاصيل من المساحة: الجدول الأساسي بيفضل هو الأكبر.
+_DETAIL_SHARE: Final[float] = 0.45
+
+#: أقصى عدد مصادر على الشاشة الواحدة، عشان القايمة ما تبقاش سكريول بلا آخر.
+_MAX_LINKED_SOURCES: Final[int] = 4
+
 
 def _readable(name: str, number: int) -> str:
     """اسم مصدر يقراه المستخدم: اسم الملف لو المصدر ملف، وإلا «الجدول N».
@@ -70,10 +113,73 @@ def _readable(name: str, number: int) -> str:
     return t("shell.cross_source.columns.table", number=str(number))
 
 
+class _LinkedDetail(QTableWidget):
+    """لوحة تفاصيل الصف المختار: كل قيمة في سطر، ومصدرها ومكانها جنبها.
+
+    جدول من غير ترقيم صفحات ولا صف مجاميع: اللوحة دي بتعرض صف واحد بس، وفوتر
+    الترقيم بياخد مساحة الجدول الأساسي من غير فايدة.
+    """
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        """أربع خلايا ثابتة: الحقل، القيمة، المصدر، مكان القراءة."""
+        super().__init__(0, 4, parent)
+        self.setObjectName("DataGrid")
+        self.setHorizontalHeaderLabels(
+            [
+                t("shell.cross_source.linked.columns.field"),
+                t("shell.cross_source.linked.columns.value"),
+                t("shell.cross_source.linked.columns.source"),
+                t("shell.cross_source.linked.columns.place"),
+            ]
+        )
+        self.verticalHeader().setVisible(False)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setWordWrap(False)
+        self.setShowGrid(False)
+        self.setAlternatingRowColors(False)
+        # السكرول ظاهر دايمًا: اللوحة أطول من المساحة اللي واخداها، ومن غير
+        # السكرول آخر صف بيبان مقصوص ومحدش يعرف إن فيه باقي.
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        header = self.horizontalHeader()
+        header.setHighlightSections(False)
+        for index, width in enumerate((120, 300, 150, 130)):
+            header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
+            header.resizeSection(index, width)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt's own name
+        """ارتفاع مطلوب ثابت: الجدول الأساسي هو اللي ياخد المساحة الزيادة."""
+        return QSize(super().sizeHint().width(), 150)
+
+    @property
+    def rows(self) -> list[list[str]]:
+        """الخلايا زي ما هي معروضة، صف في قايمة."""
+        out: list[list[str]] = []
+        for row in range(self.rowCount()):
+            cells: list[str] = []
+            for column in range(4):
+                item = self.item(row, column)
+                cells.append(item.text() if item is not None else "")
+            out.append(cells)
+        return out
+
+    def set_rows(self, rows: Sequence[dict[str, Any]]) -> None:
+        """املا اللوحة بالقيم اللي جاية من الصف المختار."""
+        self.setRowCount(len(rows))
+        for index, row in enumerate(rows):
+            for column, key in enumerate(("field", "value", "source", "place")):
+                item = QTableWidgetItem(str(row.get(key, "")))
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                self.setItem(index, column, item)
+
+
 class CrossSourceScreen(QWidget):
     """شاشتين مصدر جنب بعض، وجدول الفروق بينهم."""
 
-    def __init__(self, theme_name: str = "light", parent: Any = None) -> None:
+    def __init__(  # noqa: PLR0915 - one screen, built once
+        self, theme_name: str = "light", parent: Any = None
+    ) -> None:
         """ابدأ بشاشة فاضية تقول إنها محتاجة جدولًا مفتوحًا."""
         super().__init__(parent)
         self.setObjectName("crossSourceScreen")
@@ -83,7 +189,9 @@ class CrossSourceScreen(QWidget):
         self._comparison: SourceComparison | None = None
         self._last_error: BaseException | None = None
 
-        self._card = Card(t("shell.cross_source.title"), theme_name, self, stretch=False)
+        self._card = Card(
+            t("shell.cross_source.title"), theme_name, self, stretch=False, header=True
+        )
         self._summary = QLabel(t("shell.cross_source.empty"), self._card)
         self._summary.setObjectName("CardSub")
 
@@ -140,13 +248,87 @@ class CrossSourceScreen(QWidget):
         for field in (self._right, self._right_amount, self._right_key):
             controls.addWidget(field)
         controls.addWidget(self._run)
+        # مسار المقارنة القديم بيفضل شغال ورا مفتاح تبديل: اللي اتشال من الشاشة
+        # ما بيتشالش من المنتج، ومحمد يقدر يرجع له في أي وقت.
+        self._compare_controls = QWidget(self._card)
+        self._compare_controls.setLayout(controls)
+
+        self._mode = SelectField(
+            t("shell.cross_source.mode"),
+            [t("shell.cross_source.mode.linked"), t("shell.cross_source.mode.compare")],
+            theme_name,
+            self._card,
+        )
+        self._mode.combo.currentIndexChanged.connect(self._mode_changed)
+
+        self._linked_rows: list[tuple[QWidget, SelectField, SelectField, SelectField]] = []
+        self._linked_controls = QWidget(self._card)
+        self._linked_layout = QVBoxLayout(self._linked_controls)
+        self._linked_layout.setContentsMargins(0, 0, 0, 0)
+        self._linked_layout.setSpacing(6)
+        for _index in range(2):
+            self._add_linked_source()
+        self._add_source = Button(
+            t("shell.cross_source.add_source"), "secondary", parent=self._card
+        )
+        self._add_source.clicked.connect(lambda _checked=False: self._add_linked_source())
+        self._linked_run = Button(t("shell.cross_source.link"), "primary", parent=self._card)
+        self._linked_run.clicked.connect(self.link)
+        self._linked_summary = QLabel("", self._card)
+        self._linked_summary.setObjectName("CardSub")
+        self._linked_table = DataTable(
+            columns=self._linked_columns(()),
+            rows=[],
+            mode=theme_name,
+            page_size=50,
+            parent=self._card,
+        )
+        self._linked_table.setMinimumHeight(100)
+        # التفاصيل في جدول صغير مرتّب (حقل، قيمة، مصدر، مكان) مش نص في لابل:
+        # سطر فيه عربي ولاتيني وأرقام بيتفرقع لما يتكتب في لابل واحد، والقيمة
+        # بتبعد عن اسم الحقل، واللي بيقرا ما بيعرفش قيمة مين دي.
+        # السطر اللي فوق اللوحة بيقول القاعدة قبل ما المستخدم يختار صف، وبعدها
+        # بيقول الكيان اللي اتختار وحالته.
+        self._linked_detail_head = QLabel(t("shell.cross_source.linked.note"), self._card)
+        self._linked_detail_head.setObjectName("CardSub")
+        self._linked_detail_head.setWordWrap(True)
+        self._linked_detail = _LinkedDetail(self._card)
+        self._linked_detail.setMinimumHeight(110)
+        self._linked: LinkedReconciliation | None = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._card)
         body = QVBoxLayout()
         body.setSpacing(8)
-        body.addLayout(controls)
+        body.addWidget(self._mode)
+        body.addWidget(self._linked_controls)
+        linked_buttons = QHBoxLayout()
+        linked_buttons.setSpacing(12)
+        linked_buttons.addWidget(self._add_source)
+        linked_buttons.addWidget(self._linked_run)
+        linked_buttons.addStretch(1)
+        body.addLayout(linked_buttons)
+        body.addWidget(self._linked_summary)
+        # الجدول واللوحة في سبليتر: المساحة بتتقسم بينهم، والمستخدم بيشد الفاصل
+        # لو عايز يشوف تفاصيل أوسع. قبل كده اللوحة كانت بتطلع من تحت النافذة
+        # على 1366، وآخر حقل فيها كان مش ممكن توصله.
+        detail_box = QWidget(self._card)
+        detail_layout = QVBoxLayout(detail_box)
+        detail_layout.setContentsMargins(0, 0, 0, 0)
+        detail_layout.setSpacing(4)
+        detail_layout.addWidget(self._linked_detail_head)
+        detail_layout.addWidget(self._linked_detail, 1)
+        self._linked_split = QSplitter(Qt.Orientation.Vertical, self._card)
+        self._linked_split.setChildrenCollapsible(False)
+        self._linked_split.setHandleWidth(8)
+        self._linked_split.addWidget(self._linked_table)
+        self._linked_split.addWidget(detail_box)
+        self._linked_split.setStretchFactor(0, 3)
+        self._linked_split.setStretchFactor(1, 2)
+        self._linked_split.setSizes([190, 155])
+        body.addWidget(self._linked_split, 1)
+        body.addWidget(self._compare_controls)
         body.addWidget(self._summary)
         # الأعمدة اللي المحوّل مش فاهمها: سطر واحد لكل مصدر، مش تحذير على كل صف.
         self._unmapped = QLabel("", self._card)
@@ -159,8 +341,9 @@ class CrossSourceScreen(QWidget):
         self._note.setObjectName("CardSub")
         self._note.hide()
         body.addWidget(self._note)
-        layout = self._card.layout()
-        layout.addLayout(body, 1)
+        # المحتوى جوه جسم الكارت مش في لايوت الكارت نفسه: جسم الكارت فاضي وله
+        # سترتش، فحط المحتوى جنبه بيخلي نص المساحة الزيادة تروح لصندوق فاضي.
+        self._card.body.addLayout(body, 1)
 
         self._left.combo.currentTextChanged.connect(self._fill_columns)
         self._right.combo.currentTextChanged.connect(self._fill_columns)
@@ -172,6 +355,7 @@ class CrossSourceScreen(QWidget):
         ):
             field.combo.currentTextChanged.connect(self._update_run)
         self._update_run()
+        self.set_mode(_MODE_LINKED)
 
     # ------------------------------------------------------------------ المصادر
 
@@ -206,6 +390,19 @@ class CrossSourceScreen(QWidget):
                 field.combo.setCurrentText(names[0])
         if len(names) > 1:
             self._right.combo.setCurrentText(names[1] if names[0] == self._open_view else names[0])
+        # المصادر بتاعت السجل المترابط بتاخد نفس القايمة: كل صف مصدر بيبدأ بعرض
+        # مختلف، عشان محمد يلاقي الشاشة مليانة مش فاضية.
+        for index, (box, view_field, _amount, _key) in enumerate(self._linked_rows):
+            current = view_field.combo.currentText()
+            view_field.combo.blockSignals(True)
+            view_field.combo.clear()
+            view_field.combo.addItems([_PICK, *names])
+            view_field.combo.blockSignals(False)
+            if current in names:
+                view_field.combo.setCurrentText(current)
+            elif index < len(names):
+                view_field.combo.setCurrentText(names[index])
+            self._fill_linked(box)
         self._fill_columns()
 
     def _views(self, connection: Any) -> list[str]:
@@ -330,6 +527,339 @@ class CrossSourceScreen(QWidget):
     def last_error(self) -> BaseException | None:
         """الاستثناء اللي منع آخر مقارنة، لو فيه — عشان الفشل ما يبقاش صامت."""
         return self._last_error
+
+    # -------------------------------------------------------- السجل المترابط
+
+    def _add_linked_source(self) -> None:
+        """زوّد مصدرًا للتجميع: عرض، وعمود مبلغ، وعمود مفتاح اختياري."""
+        if len(self._linked_rows) >= _MAX_LINKED_SOURCES:
+            return
+        number = len(self._linked_rows) + 1
+        box = QWidget(self._linked_controls)
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(12)
+        view = SelectField(
+            t("shell.cross_source.source", number=str(number)), [_PICK], self._theme_name, box
+        )
+        amount = SelectField(t("shell.cross_source.amount"), [_PICK], self._theme_name, box)
+        key = SelectField(t("shell.cross_source.key"), [_PICK, _NO_KEY], self._theme_name, box)
+        for field in (view, amount, key):
+            # العنوان جنب الكومبو مش فوقه: تلات مصادر × سطرين بياكلوا مساحة
+            # الجدول اللي المستخدم جاي عشانه.
+            stacked = field.layout()
+            if isinstance(stacked, QBoxLayout):
+                stacked.setDirection(QBoxLayout.Direction.RightToLeft)
+            row.addWidget(field)
+        for field in (view, amount, key):
+            field.combo.setAccessibleName(
+                t(
+                    "shell.cross_source.field_name",
+                    side=t("shell.cross_source.source", number=str(number)),
+                    label=field.label.text(),
+                )
+            )
+        view.combo.currentTextChanged.connect(lambda *_args, target=box: self._fill_linked(target))
+        self._linked_layout.addWidget(box)
+        # المصدر الجديد بياخد قايمة العروض على طول: كومبو فيه «— اختر —» بس
+        # بيخلي محمد يفتح صف مصدر ما يقدرش يختار فيه حاجة.
+        names = self._views(self._connection)
+        view.combo.addItems(names)
+        used = {field.combo.currentText() for _b, field, _a, _k in self._linked_rows}
+        fresh = next((name for name in names if name not in used), names[0] if names else "")
+        if fresh:
+            view.combo.setCurrentText(fresh)
+        self._linked_rows.append((box, view, amount, key))
+        self._fill_linked(box)
+
+    def _fill_linked(self, box: QWidget) -> None:
+        """قوايم المبلغ والمفتاح لمصدر واحد من قايمة المصادر."""
+        for target, view, amount, key in self._linked_rows:
+            if target is not box:
+                continue
+            view_name = view.combo.currentText()
+            names = self._columns("" if view_name == _PICK else view_name)
+            for field, options, default in (
+                (amount, [_PICK, *names], names[-1] if names else _PICK),
+                (key, [_PICK, _NO_KEY, *names], _NO_KEY if names else _PICK),
+            ):
+                current = field.combo.currentText()
+                field.combo.blockSignals(True)
+                field.combo.clear()
+                field.combo.addItems(options)
+                field.combo.setCurrentText(current if current in options else default)
+                field.combo.blockSignals(False)
+            return
+
+    def _location_column(self, view: str) -> str:
+        """العمود اللي بيقول مكان الصف الأصلي، لو العرض فيه واحد."""
+        for name in self._columns(view):
+            if str(name).strip().lower() in {item.lower() for item in _PAGE_COLUMNS}:
+                return str(name)
+        return ""
+
+    def _kind_of(self, name: str) -> SourceKind:
+        """نوع المصدر من اسم العرض: ملف PDF ولا شيت ولا جدول قاعدة بيانات."""
+        suffix = Path(str(name)).suffix.lower()
+        if suffix == ".pdf":
+            return SourceKind.PDF
+        if suffix in {".xlsx", ".xlsm", ".xlsb", ".xls", ".ods", ".csv", ".tsv"}:
+            return SourceKind.EXCEL
+        return SourceKind.DATABASE
+
+    def _linked_specs(self) -> list[LinkedSource]:
+        """المصادر اللي على الشاشة كمواصفات للمحرك."""
+        specs: list[LinkedSource] = []
+        for _box, view, amount, key in self._linked_rows:
+            name = view.combo.currentText()
+            if not name or name == _PICK:
+                continue
+            amount_name = amount.combo.currentText()
+            key_name = key.combo.currentText()
+            specs.append(
+                LinkedSource(
+                    label=name,
+                    view=name,
+                    amount_column="" if amount_name == _PICK else amount_name,
+                    key_column="" if key_name in (_PICK, _NO_KEY) else key_name,
+                    kind=self._kind_of(name),
+                    location_column=self._location_column(name),
+                )
+            )
+        return specs
+
+    def set_mode(self, mode: str) -> None:
+        """بدّل بين السجل المترابط والمقارنة القديمة، من غير ما يتشال حاجة."""
+        linked = mode != _MODE_COMPARE
+        self._mode.combo.blockSignals(True)
+        self._mode.combo.setCurrentIndex(0 if linked else 1)
+        self._mode.combo.blockSignals(False)
+        self._linked_controls.setVisible(linked)
+        self._add_source.setVisible(linked)
+        self._linked_run.setVisible(linked)
+        self._linked_summary.setVisible(linked)
+        self._linked_split.setVisible(linked)
+        self._compare_controls.setVisible(not linked)
+        self._summary.setVisible(not linked)
+        self._table.setVisible(not linked)
+        self._unmapped.setVisible(not linked and bool(self._unmapped.text()))
+        self._note.setVisible(not linked and self._comparison is not None)
+
+    def mode(self) -> str:
+        """الوضع الحالي: ``linked`` أو ``compare``."""
+        return _MODE_COMPARE if self._mode.combo.currentIndex() == 1 else _MODE_LINKED
+
+    def _mode_changed(self, *_args: Any) -> None:
+        """المستخدم بدّل الوضع من القايمة."""
+        self.set_mode(self.mode())
+
+    def _linked_fields(self, linked: LinkedReconciliation) -> list[str]:
+        """الحقول اللي ظهرت في النتيجة، بالترتيب المعروف الأول."""
+        present = {item.field for row in linked.rows for item in row.values}
+        ordered = [field for field in FIELD_ORDER if field in present]
+        return ordered + sorted(present - set(ordered))
+
+    def _field_label(self, field: str) -> str:
+        """اسم الحقل بالعربي اللي القارئ فاهمه، وغير المعروف زي ما هو."""
+        key = _FIELD_WORDS.get(field)
+        return t(key) if key else field
+
+    def _linked_columns(self, fields: Sequence[str]) -> list[Column]:
+        """أعمدة السجل: الحالة، الفرق، وبعدها عمود لكل حقل."""
+        # الحالة والفرق أعمدة قصيرة بعرض ثابت، والحقول بتتوزع على الباقي: عرض
+        # ثابت للكل بيسيب سكريول أفقي على شاشة 1366 ويقطع عمود المبلغ.
+        columns = [
+            Column(
+                "state",
+                t("shell.cross_source.columns.state"),
+                kind="text",
+                align="start",
+                width=110,
+            ),
+            Column(
+                "difference",
+                t("shell.cross_source.columns.difference"),
+                kind="number",
+                width=110,
+            ),
+        ]
+        columns.extend(
+            Column(field, self._field_label(field), kind="text", align="start") for field in fields
+        )
+        return columns
+
+    def _linked_cell(self, row: Any, field: str) -> str:
+        """قيمة واحدة ومصدرها في الخلية، والباقي عدد في اللوحة.
+
+        خلية فيها تلات قيم ومصادرهم بتفيض على العمود اللي جنبها، واللي بيقراها
+        بيشوف نص مقطوع. فالخلية بتقول القيمة الأولى ومصدرها و«+N»، والتفاصيل
+        كلها في لوحة تحت الجدول، والتعارض معلّم بـ≠.
+        """
+        values = row.values_of(field)
+        if not values:
+            return "—"
+        first = values[0]
+        if len(values) > 1:
+            # قيمة واحدة وعدد الباقي: المصادر التلاتة كلها في اللوحة تحت الجدول،
+            # وسردهم في الخلية بيفيض على العمود اللي جنبه.
+            text = f"{first.value}{t('shell.cross_source.linked.more', count=str(len(values) - 1))}"
+        else:
+            text = f"{first.value} ({first.source} {first.location})"
+        if field in row.conflicts:
+            return f"{t('shell.cross_source.linked.conflict')} {text}"
+        return text
+
+    def _linked_detail_head_text(self, row: Any) -> str:
+        """سطر واحد فوق لوحة التفاصيل: مين الكيان وإيه حالته."""
+        return t(
+            "shell.cross_source.linked.detail_head",
+            entity=row.entity_id,
+            state=t(f"shell.cross_source.linked.state.{row.state}"),
+        )
+
+    def _linked_detail_rows(self, row: Any, fields: Sequence[str]) -> list[dict[str, Any]]:
+        """كل قيمة في الصف بمصدرها في سطر لوحده، والاختلاف معلّم على الحقل."""
+        rows: list[dict[str, Any]] = []
+        for field in fields:
+            values = row.values_of(field)
+            if not values:
+                continue
+            mark = f"{t('shell.cross_source.linked.conflict')} " if field in row.conflicts else ""
+            label = f"{mark}{self._field_label(field)}"
+            for item in values:
+                rows.append(
+                    {
+                        "field": label,
+                        "value": item.value,
+                        "source": item.source,
+                        "place": item.location,
+                    }
+                )
+        return rows
+
+    def _linked_row_changed(self, current: Any, _previous: Any = None) -> None:
+        """الصف المختار: تفاصيله كلها في اللوحة تحت الجدول."""
+        if self._linked is None or not current.isValid():
+            return
+        index = int(current.row())
+        if not 0 <= index < len(self._linked.rows):
+            return
+        fields = self._linked_fields(self._linked)
+        row = self._linked.rows[index]
+        self._linked_detail_head.setText(self._linked_detail_head_text(row))
+        self._linked_detail.set_rows(self._linked_detail_rows(row, fields))
+
+    def _linked_rows_data(
+        self, linked: LinkedReconciliation, fields: Sequence[str]
+    ) -> list[dict[str, Any]]:
+        """صف لكل كيان، وكل خلية فيها القيمة ومصدرها."""
+        rows: list[dict[str, Any]] = []
+        for row in linked.rows:
+            cells: dict[str, Any] = {
+                "state": t(f"shell.cross_source.linked.state.{row.state}"),
+                "difference": "" if row.difference is None else str(row.difference),
+            }
+            for field in fields:
+                cells[field] = self._linked_cell(row, field)
+            rows.append(cells)
+        return rows
+
+    def _linked_summary_text(self, linked: LinkedReconciliation) -> str:
+        """سطر واحد بيقول كام كيان وكام مصدر وكام واحد محتاج مراجعة."""
+        counts = linked.counts
+        return t(
+            "shell.cross_source.linked.summary",
+            entities=count_of(linked.entities, "shell.cross_source.entities_word"),
+            sources=count_of(len(linked.sources), "shell.cross_source.sources_word"),
+            same=count_of(counts.get(LINK_SAME, 0), "shell.cross_source.rows"),
+            differs=count_of(counts.get(LINK_DIFFERS, 0), "shell.cross_source.rows"),
+            only=count_of(counts.get(LINK_ONLY_ONE, 0), "shell.cross_source.rows"),
+            review=count_of(counts.get(LINK_NEEDS_REVIEW, 0), "shell.cross_source.rows"),
+        )
+
+    def link(self) -> LinkedReconciliation | None:
+        """جمّع المصادر اللي على الشاشة في صف واحد لكل كيان."""
+        self._ensure_connection()
+        if self._connection is None:
+            self._linked_summary.setText(t("shell.cross_source.empty"))
+            return None
+        specs = self._linked_specs()
+        if not specs:
+            self._linked_summary.setText(t("shell.cross_source.pick"))
+            return None
+        try:
+            linked = link_sources(self._connection, specs)
+        except Exception as error:
+            # فشل صامت هنا معناه «مفيش كيانات»، وهي نتيجة كاذبة. الاستثناء بيتسجل
+            # وبيتحتفظ بيه، والشاشة بتقول إن التجميع فشل.
+            self._last_error = error
+            logger.exception("cross-source linking failed: %s", [spec.view for spec in specs])
+            self._linked_summary.setText(t("shell.cross_source.failed", reason=str(error)))
+            self._linked_table.set_rows([])
+            self._linked_detail_head.setText(t("shell.cross_source.linked.note"))
+            self._linked_detail.set_rows([])
+            return None
+        self._last_error = None
+        self._linked = linked
+        fields = self._linked_fields(linked)
+        self._linked_table.set_columns(self._linked_columns(fields))
+        self._linked_table.set_rows(self._linked_rows_data(linked, fields))
+        self._linked_summary.setText(self._linked_summary_text(linked))
+        self._linked_split.setSizes([190, 155])
+        if not getattr(self, "_linked_wired", False):
+            self._linked_table.view.selectionModel().currentRowChanged.connect(
+                self._linked_row_changed
+            )
+            self._linked_wired = True
+        # بعد ما الصفوف تتظبط، خلّي ارتفاع اللوحة على قد صفوف كاملة.
+        QTimer.singleShot(0, self._fit_linked_panes)
+        if linked.rows:
+            self._linked_table.view.selectRow(0)
+            self._linked_detail_head.setText(self._linked_detail_head_text(linked.rows[0]))
+            self._linked_detail.set_rows(self._linked_detail_rows(linked.rows[0], fields))
+        else:
+            self._linked_detail_head.setText(t("shell.cross_source.linked.note"))
+            self._linked_detail.set_rows([])
+        return linked
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt's own name
+        """أي تغيير في مقاس الشاشة بيعيد ضبط نصيب اللوحة."""
+        super().resizeEvent(event)
+        if self._linked_split.isVisibleTo(self):
+            QTimer.singleShot(0, self._fit_linked_panes)
+
+    def _fit_linked_panes(self) -> None:
+        """نصيب الجدول واللوحة: صفوف كاملة في اللوحة، والباقي للجدول.
+
+        لو اللوحة خلصت في نص صف، آخر صف بيبان مقصوص ومحمد مش عارف إن تحته
+        باقي. فبنحسب اللوحة على قد صفوف كاملة (تلاتة على الأقل)، والجدول بياخد
+        اللي فاضل.
+        """
+        table = self._linked_table
+        detail = self._linked_detail
+        if not table.isVisibleTo(self) or not detail.isVisibleTo(self):
+            return
+        row = detail.rowHeight(0)
+        total = self._linked_split.height() - self._linked_split.handleWidth()
+        if row <= 0 or total <= 0:
+            return
+        # ارتفاع الصندوق كله (سطر العنوان + اللوحة) ناقص اللي بيتعرض فعلًا.
+        box = detail.parentWidget() or detail
+        chrome = box.height() - detail.viewport().height()
+        # الحد الأدنى للوحة على قد صفوف كاملة، وإلا السبليتر بيرجّعها لنص صف.
+        detail.setMinimumHeight(row * _DETAIL_ROWS)
+        fit = (total - _MIN_TABLE_HEIGHT - chrome) // row
+        cap = (int(total * _DETAIL_SHARE) - chrome) // row
+        rows = max(_DETAIL_ROWS, min(fit, cap))
+        want = chrome + rows * row
+        table_height = total - want
+        if table_height < _MIN_TABLE_HEIGHT:
+            return
+        self._linked_split.setSizes([table_height, want])
+
+    def linked(self) -> LinkedReconciliation | None:
+        """آخر تجميع اتعمل، للاختبارات وللتصدير بعدين."""
+        return self._linked
 
     def _summary_text(self, comparison: SourceComparison) -> str:
         """سطر واحد بيقول كام صف في كل حالة، من غير ما يخفي حاجة."""
