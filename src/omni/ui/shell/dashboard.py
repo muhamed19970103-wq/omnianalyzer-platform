@@ -15,7 +15,6 @@ it. The chips above the chart say what is narrowing and take it back.
 from __future__ import annotations
 
 import hashlib
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +48,7 @@ from omni.branding.catalog import t
 from omni.ui import b_theme
 from omni.ui.components.cards import Card
 from omni.ui.components.fields import Switch
+from omni.ui.scratch import scratch_folder, scratch_number
 from omni.ui.shell.b_shell import KpiCard
 from omni.viz.axis import axis_ticks
 from omni.viz.dashboard import Bookmark
@@ -966,7 +966,7 @@ class DashboardScreen(QWidget):
                 digest = hashlib.sha256(repr(series).encode("utf-8")).hexdigest()
             spec = _chart(self, series, digest)
             spec = spec.model_copy(update={"mark": MarkType(mark)})
-            target = Path(tempfile.mkdtemp(prefix="omni-dash-")) / "card.png"
+            target = scratch_folder("dash") / f"card-{scratch_number()}.png"
             render(spec, [{"label": label, "value": value} for label, value in series], target)
         except (RenderError, ValueError) as error:
             self._mark = "bar"

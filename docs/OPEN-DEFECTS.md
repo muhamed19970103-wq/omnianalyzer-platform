@@ -321,28 +321,81 @@ existing charts look.
 
 ---
 
-## DF-18 — Every dashboards screen keeps about 2.7 MB after it is closed
+## DF-18 — Every dashboards screen keeps about 2.7 MB after it is closed: not reproduced, the measurement was wrong
 
-**Where:** `src/omni/ui/views/dashboards.py` (`DashboardsScreen`).
+**Where:** the record, not the product. `src/omni/ui/views/dashboards.py` (`DashboardsScreen`).
 
-**What it does:** measured on a 2 GB Linux box with `QT_QPA_PLATFORM=offscreen`, one process,
-`QApplication.processEvents()` plus `gc.collect()` after every close:
+**What was recorded on 2026-12-10:** measured on a 2 GB Linux box with `QT_QPA_PLATFORM=offscreen`,
+one process, `QApplication.processEvents()` plus `gc.collect()` after every close:
 
 | 200 cycles of create → show → close → deleteLater | RSS after 50 | RSS after 200 | delta |
 | --- | --- | --- | --- |
 | `DashboardsScreen(None, "light", None)` | 520.4 MB | 1054.9 MB | **+534.5 MB** |
 | `Card("عنوان تجريبي", "light")` | 1057.8 MB | 1066.1 MB | +8.4 MB |
 
-The screen's cost does not level off: 150 more cycles cost another 534 MB, about 2.7 MB per
-screen. The card does level off (+42 KB each). So the growth is in the screen's own model and
-handles, not in Qt's widget bookkeeping.
+**What that measured:** `QApplication.processEvents()` on its own does not deliver `DeferredDelete`
+events. The cycle called `deleteLater()` and then `processEvents()`, so nothing was ever destroyed:
+every cycle left one whole widget tree alive with a valid C++ object behind it. The growth was 200
+live screens, not one screen leaking.
 
-**Why it matters:** the reader keeps the window open for hours and moves between screens.
-Separately, this is the likeliest cause of DF-16: the four UI tests that fail locally and pass in
-CI ran in a process that had already built many screens, and the full local suite was killed by the
-OOM killer at 98% (`anon-rss:1842064kB` on a 2 GB box, `dmesg`).
+**Re-measured, same script, same 200 cycles, one line different:**
 
-**What "fixed" means:** the same 200-cycle measurement grows by less than 10 MB, and a test holds
-that ceiling (200 screens, RSS delta asserted). The fix and its test land together.
+| 200 cycles | RSS after 50 | RSS after 200 | delta | screens alive | C++ objects valid |
+| --- | --- | --- | --- | --- | --- |
+| `processEvents()` only, as recorded | 511.2 MB | 1045.7 MB | **+534.6 MB** | 200/200 | 200/200 |
+| plus `sendPostedEvents(None, DeferredDelete)` | 338.6 MB | 338.6 MB | **+0.0 MB** | 0/200 | 0/200 |
 
-**Recorded:** 2026-12-10. Target: v0.1.6, decision needed.
+**Every main screen, 200 cycles each, deferred deletes flushed:**
+
+| screen | @50 | @200 | delta | alive | C++ valid |
+| --- | --- | --- | --- | --- | --- |
+| `DashboardsScreen` | 338.9 | 338.9 | +0.1 | 0/200 | 0/200 |
+| `DashboardScreen` (shell) | 342.5 | 342.5 | +0.0 | 0/200 | 0/200 |
+| `ReviewScreen` | 343.5 | 343.5 | +0.0 | 0/200 | 0/200 |
+| `ReviewersScreen` | 343.5 | 343.5 | +0.0 | 0/200 | 0/200 |
+| `CrossSourceScreen` | 343.8 | 343.8 | +0.0 | 0/200 | 0/200 |
+| `AssuranceScreen` | 343.9 | 344.0 | +0.0 | 0/200 | 0/200 |
+| `ImportScreen` | 344.0 | 344.0 | +0.0 | 0/200 | 0/200 |
+| `HomeScreen` | 344.3 | 344.3 | +0.0 | 0/200 | 0/200 |
+| `AnalysisScreen` | 336.6 | 336.6 | +0.1 | 0/200 | 0/200 |
+
+**Charts:** 200 column renders at `dpi=110`, same sampling: 345.6 MB at 50, 346.3 MB at 200,
+**+0.8 MB**, 157 ms per render.
+
+**The DF-16 line is withdrawn.** `tests/conftest.py` already runs `sendPostedEvents(None, DeferredDelete)`
+and clears hidden top-levels between tests, so the suite does not leave screens behind and this was
+not the cause of the local OOM. DF-16 stays open with its cause unknown.
+
+**What "fixed" means (revised):** a test that holds the lifetime, not only a number.
+`tests/test_ui_screens_do_not_leak.py`: 40 closed screens leave no valid C++ object, and 200 cycles
+grow less than 10 MB past the 50-cycle mark. Both pass.
+
+**Recorded:** 2026-12-10. **Corrected:** 2026-12-11.
+
+
+## DF-19 — Every screen made its own scratch folder in /tmp, and nothing removed it
+
+**Where:** `src/omni/ui/views/dashboards.py`, `src/omni/ui/designer.py` (three places),
+`src/omni/ui/shell/dashboard.py`.
+
+**What it did:** a fresh `tempfile.mkdtemp` for every screen, every preview redraw, every highlight
+and every card paint, and nothing deleted any of them. 200 create-and-close cycles left 200 empty
+folders, and the pictures the screen drew stayed inside them. `designer._preview_folder` already
+records where that road ends for one of the four: 65,211 entries in `/tmp`, then a call failing with
+"Too many links".
+
+**Fixed:** `src/omni/ui/scratch.py` makes one folder per kind for the whole process, hands out a
+number per file name so two screens open at the same time never write over each other's picture, and
+removes the folder when the process exits. The export folder is kept: the reader is given its path in
+the status bar, and a path that stops working when the window closes is worse than a file left in
+`/tmp`.
+
+**Measured:** 200 cycles of `DashboardsScreen` made **1** folder (`omni-dash-…`). The four kinds
+together made 4 folders in the whole run, and all 4 were gone after the process exited. The 2,304
+folders the old code and the measurements left in `/tmp` were deleted.
+
+**Test:** `tests/test_ui_screens_do_not_leak.py` — one folder shared by every screen, two screens'
+export paths differ, and two screens drawing a chart with the same name write two files that both
+exist on disk.
+
+**Recorded and fixed:** 2026-12-11.

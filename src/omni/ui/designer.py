@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 from omni.branding.catalog import t
 from omni.ui.inspector import SourceInspector
 from omni.ui.jobs import JobCancelledError, TaskRunner
+from omni.ui.scratch import scratch_folder, scratch_number
 from omni.viz.models import Aggregate, Channel, ChartSpec, FieldRef, MarkType, Theme
 from omni.viz.render import RenderError, render
 from omni.viz.templates import DatasetContract, _spec
@@ -321,22 +322,6 @@ class DesignerCanvas(QWidget):
         return row, column, row_span, column_span
 
 
-_PREVIEW_ROOT: list[Path] = []
-
-
-def _preview_folder() -> Path:
-    """One preview folder for the process, reused.
-
-    A fresh ``mkdtemp`` on every redraw leaks a directory per keystroke: a full
-    suite run reached 65,211 entries in ``/tmp`` and the next call failed with
-    "Too many links". The folder is made once and each editor keeps its own file
-    name inside it.
-    """
-    if not _PREVIEW_ROOT or not _PREVIEW_ROOT[0].is_dir():
-        _PREVIEW_ROOT[:] = [Path(tempfile.mkdtemp(prefix="omni-preview-"))]
-    return _PREVIEW_ROOT[0]
-
-
 class ChartEditor(QWidget):
     """Mark, field and aggregate, with a live preview drawn by the engine."""
 
@@ -525,7 +510,7 @@ class ChartEditor(QWidget):
 
     def refresh(self) -> QPixmap | None:
         """Draw the current spec and show it."""
-        target = _preview_folder() / f"preview-{id(self)}.png"
+        target = scratch_folder("preview") / f"preview-{scratch_number()}.png"
         try:
             result = render(self.spec(), self._frame.to_dict(orient="records"), target)
         except Exception:  # the editor reports in Arabic, never prints an exception
@@ -842,7 +827,7 @@ class DesignerPanel(QWidget):
         card = self.canvas.selected
         if card is None:
             return None
-        target = Path(tempfile.mkdtemp(prefix="omni-highlight-")) / "highlight.png"
+        target = scratch_folder("highlight") / f"highlight-{scratch_number()}.png"
         spec = self.editor.spec().model_copy(update={"mark": card.mark})
         result = render(spec, self._rows(), target)
         for label, box in result.boxes:
@@ -889,7 +874,7 @@ class DesignerPanel(QWidget):
         column is drawn instead, and only when even that fails does the card say
         one Arabic line.
         """
-        target = Path(tempfile.mkdtemp(prefix="omni-card-")) / "card.png"
+        target = scratch_folder("card") / f"card-{scratch_number()}.png"
         base = self._base_spec()
         if base is None:
             card.picture.setText(CARD_FAILED_TEXT)

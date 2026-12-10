@@ -10,7 +10,6 @@ aggregation the old editor had.
 
 from __future__ import annotations
 
-import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -38,6 +37,7 @@ from PySide6.QtWidgets import (
 from omni import __version__
 from omni.branding.catalog import t
 from omni.ui import b_theme
+from omni.ui.scratch import scratch_folder, scratch_number
 from omni.ui.shell.b_shell import KpiCard
 from omni.viz.design_style import ChartStyle, for_mode
 from omni.viz.design_style import register as register_palettes
@@ -213,7 +213,8 @@ class DashboardsScreen(QWidget):
         super().__init__(parent=window)
         self._model = model
         self._theme = theme_name
-        self._folder = Path(tempfile.mkdtemp(prefix="omni-dash-"))
+        self._folder = scratch_folder("dash")
+        self._scratch = scratch_number()
         self.setObjectName("DashboardsScreen")
         self._outer = QVBoxLayout(self)
         self._outer.setContentsMargins(0, 0, 0, 0)
@@ -382,7 +383,7 @@ class DashboardsScreen(QWidget):
         column.setSpacing(8)
         kpis = QHBoxLayout()
         kpis.setSpacing(8)
-        self.kpis: list[KpiCard] = []
+        self.kpis = []
         for title in ("صافي الربح", "فجوة مطابقة", "ملاحظات جودة", "زمن المعالجة"):
             card = KpiCard(title)
             card.setMinimumHeight(KPI_ROW_HEIGHT)
@@ -509,7 +510,8 @@ class DashboardsScreen(QWidget):
         if not self._built:
             self._build()
         self._editing = on
-        self.properties.setVisible(on)
+        if self.properties is not None:
+            self.properties.setVisible(on)
         for mode in getattr(self, "mode_buttons", []):
             mode.setChecked(mode.text() == ("تحرير" if on else "عرض"))
         self._say(t("shell.dashboards.edit_on" if on else "shell.dashboards.edit_off"))
@@ -535,7 +537,7 @@ class DashboardsScreen(QWidget):
         """Write what the screen shows to a CSV file and hand back its path."""
         if not self._built:
             self._build()
-        target = self._folder / "dashboards-export.csv"
+        target = scratch_folder("export", keep=True) / f"dashboards-export-{self._scratch}.csv"
         rows = [("النوع", "الحالة", "الوصف", "التاريخ")]
         rows.extend(ALERTS)
         lines = [";".join(cell.replace(";", ",") for cell in row) for row in rows]
@@ -559,7 +561,7 @@ class DashboardsScreen(QWidget):
         title = QLabel("خصائص العنصر", panel)
         title.setObjectName("CardTitle")
         column.addWidget(title)
-        self.fields: dict[str, QComboBox] = {}
+        self.fields = {}
         for label, items in (
             ("المصدر", self._source_choices()),
             ("المقياس", ("صافي المبلغ", "إجمالي القيمة")),
@@ -725,7 +727,7 @@ class DashboardsScreen(QWidget):
             result = render(
                 spec,
                 rows,
-                self._folder / f"{name}.png",
+                self._folder / f"{name}-{self._scratch}.png",
                 size=(5.2, 2.4),
                 dpi=110,
                 style=_style(self._mode()),
