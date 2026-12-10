@@ -9,6 +9,7 @@ table that continues.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import pymupdf
@@ -201,6 +202,147 @@ def _overlap_share(box: BBox, other: BBox) -> float:
     return (width * height) / area
 
 
+def _gap_between(first: BBox, second: BBox) -> float:
+    """The blank space separating two boxes, zero when they touch or overlap.
+
+    Two finder boxes a blank band apart are two tables. Two that touch are one
+    table the finder split, and the rule grid covering both is the better answer.
+    """
+    return max(
+        second.x0 - first.x1,
+        first.x0 - second.x1,
+        second.y0 - first.y1,
+        first.y0 - second.y1,
+        0.0,
+    )
+
+
+#: A column boundary is a blank band at least this wide that no word crosses. Word
+#: spacing inside a line is 2-3 pt; a column boundary is 6 pt or more.
+CORRIDOR_GAP_MIN = 6.0
+#: Two corridor edges closer than this are the same boundary.
+CORRIDOR_X_TOLERANCE = 1.5
+#: A boundary only counts when it recurs on this many lines...
+CORRIDOR_MIN_LINES = 3
+#: ...and on this share of the page's lines.
+CORRIDOR_MIN_SHARE = 0.6
+#: In a two column table the right column holds a value, not a sentence.
+VALUE_COLUMN_WORDS_MAX = 3
+#: A grid with fewer rows than this is a slice of a table, not a table.
+RETRY_MIN_ROWS = 3
+#: Dotted leaders connect a label to a page number: that is a list or a contents
+#: page, not a table, and the text strategy shreds it into cells of dots.
+LEADER_DOTS_MIN = 4
+LEADER_CELL_SHARE_MAX = 0.05
+#: Four or more consecutive dots is a dotted leader, not text.
+_LEADER = re.compile(r"\.{%d,}" % LEADER_DOTS_MIN)
+
+
+def _page_lines(page: pymupdf.Page) -> dict[float, list]:
+    """The page's words grouped by baseline, each line ordered left to right."""
+    lines: dict[float, list] = {}
+    for word in page.get_text("words"):
+        lines.setdefault(round(word[1], 1), []).append(word)
+    for words in lines.values():
+        words.sort(key=lambda w: w[0])
+    return lines
+
+
+def _line_groups(words: list) -> list[list]:
+    """Split one line where the gap is wide enough to be a column boundary."""
+    groups: list[list] = [[words[0]]]
+    for previous, word in zip(words, words[1:]):
+        if word[0] - previous[2] >= CORRIDOR_GAP_MIN:
+            groups.append([word])
+        else:
+            groups[-1].append(word)
+    return groups
+
+
+def _measure_columns(page: pymupdf.Page) -> dict[str, float]:
+    """Corridor strength and value column length, both from word geometry only."""
+    lines = _page_lines(page)
+    if not lines:
+        return {"lines": 0, "multi_column_lines": 0, "corridor": 0, "corridor_share": 0.0,
+                "columns": 0, "value_words": 0.0}
+    left: dict[float, set] = {}
+    right: dict[float, set] = {}
+    for baseline, words in lines.items():
+        for previous, word in zip(words, words[1:]):
+            if word[0] - previous[2] >= CORRIDOR_GAP_MIN:
+                # A boundary is a column's left edge or the previous column's right
+                # edge: a numeric column is right aligned as often as left aligned.
+                left.setdefault(round(word[0] / CORRIDOR_X_TOLERANCE), set()).add(baseline)
+                right.setdefault(round(previous[2] / CORRIDOR_X_TOLERANCE), set()).add(baseline)
+    edges = [len(seen) for seen in left.values()] + [len(seen) for seen in right.values()]
+    corridor = max(edges, default=0)
+    widths: list[int] = []
+    value: list[int] = []
+    for words in lines.values():
+        groups = _line_groups(words)
+        widths.append(len(groups))
+        if len(groups) >= 2:
+            value.append(len(groups[-1]))
+    value.sort()
+    middle = len(value) // 2
+    median = 0.0 if not value else (
+        float(value[middle]) if len(value) % 2 else (value[middle - 1] + value[middle]) / 2
+    )
+    return {
+        "lines": len(lines),
+        "multi_column_lines": sum(1 for width in widths if width >= 2),
+        "corridor": corridor,
+        "corridor_share": corridor / len(lines),
+        "columns": max(widths, default=0),
+        "value_words": median,
+    }
+
+
+def looks_like_unruled_table(measured: dict[str, float]) -> bool:
+    """Whether the page's words are laid out in columns the line finder cannot see.
+
+    The finder is asked for drawn lines. A table with no vertical rules is invisible
+    to it, so a page that reads as a grid to a person comes back empty. This says
+    whether a second attempt with the text strategy is worth making.
+
+    The gate is biased towards refusing. A table it refuses shows up as "no table on
+    this page", which a reader can see and work around. A table it invents shows up as
+    wrong rows inside a report, which a reader cannot see. So a numbered list, whose
+    value column is a sentence, is refused even though its geometry is a two column
+    grid.
+    """
+    if measured["corridor"] < CORRIDOR_MIN_LINES:
+        return False
+    if measured["corridor_share"] < CORRIDOR_MIN_SHARE:
+        return False
+    if measured["columns"] >= 3:
+        return True
+    return measured["columns"] == 2 and measured["value_words"] <= VALUE_COLUMN_WORDS_MAX
+
+def _retry_is_complete(table: Any, measured: dict[str, float]) -> bool:
+    """Whether the text strategy returned the page's grid rather than a slice of it.
+
+    A grid with two rows reads as a successful detection and is worse than none: the
+    caller cannot tell it is looking at a fragment. The row count is the firm test.
+    The column count is not held to equality: the finder merges two adjacent columns
+    into one on a real table (measured on the Shewhart constants page, ten columns by
+    corridor and nine in the grid), so a grid is refused only when it lost more than
+    half the columns the corridors describe.
+    """
+    rows = [row for row in table.extract() if row]
+    if len(rows) < RETRY_MIN_ROWS:
+        return False
+    cells = [cell.strip() for row in rows for cell in row if cell and cell.strip()]
+    leaders = sum(1 for cell in cells if _LEADER.search(cell))
+    if cells and leaders / len(cells) > LEADER_CELL_SHARE_MAX:
+        return False
+    columns = max((len(row) for row in rows), default=0)
+    if columns < max(2, (measured["columns"] + 1) // 2):
+        return False
+    return len(rows) >= (measured["multi_column_lines"] + 1) // 2
+
+
+
 def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
     """Every table the finder sees on one page."""
     try:
@@ -213,6 +355,23 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
         ) from exc
 
     found_tables = list(getattr(finder, "tables", []))
+    if not found_tables:
+        measured = _measure_columns(page)
+        if looks_like_unruled_table(measured):
+            # The rules drew nothing the finder could use, but the words are in
+            # columns. Ask again on text alignment: this is the only path that finds
+            # a table with no vertical rules at all.
+            try:
+                retry = page.find_tables(strategy="text")
+            except Exception as exc:
+                raise TableDetectionError(
+                    "table detection failed on this page",
+                    code="OMNI-EXT-021",
+                    context={"page": number, "reason": type(exc).__name__},
+                ) from exc
+            found_tables = [
+                table for table in getattr(retry, "tables", []) if _retry_is_complete(table, measured)
+            ]
     # Every box the finder reported, so a rule grid that swallows a neighbour can
     # be recognised: `grid_from_rules` reads all the rules crossing the box on its
     # own axis, and on a page with two ruled tables the lower table's horizontals
@@ -237,8 +396,10 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
             from_rules = grid_from_rules(page, box)
             if from_rules is not None:
                 rule_cells, rule_box = from_rules
+                row_height = (box.y1 - box.y0) / max(len(cells), 1)
                 swallows_neighbour = any(
                     _overlap_share(rule_box, other) > 0.0
+                    and _gap_between(box, other) > row_height
                     for position, other in enumerate(boxes)
                     if position != index
                 )
