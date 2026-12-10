@@ -65,12 +65,57 @@
 | اختبارات الواجهة (24 خطأ تجميع) | **لم تُختبر** | `PySide6` غير مثبّت | `.venv/bin/pip install -e ".[ui]"` |
 | اختبار على ويندوز حقيقي | **لم يُختبر** | لا يوجد جهاز ويندوز هنا | نفس الأوامر على جهاز محمد |
 
-## 6. خطة الإكمال (بالترتيب، كل بند كوميت مستقل)
+## 6. تصميم تنفيذي لـA5-04 وA5-03 (مكتوب، والكود بعد البوابة)
 
-1. `A5-04`: تمرير حالة الاعتماد من `RulePack.reviewed_by` إلى نتيجة `evaluate_pack`
-   (`approval_state` لكل نتيجة) وإلى التقرير والواجهة، مع نص عربي ظاهر «غير معتمد —
-   لم تُراجع القاعدة». اختبار أحمر قبل، أخضر بعد.
-2. `A5-03`: `test_rules_sources_registry.py` — كل `source_id` في كل حزمة منشورة موجود
-   في `rules/jurisdictions/<code>/SOURCES.md`، وكل هاش مطابق لملف في `docs/sources/`.
-3. `A5-02`: اختبار هيكل يرفض ولاية بلا `SOURCES.md`.
-4. `A5-05/06`: بند «لم يُتحقق» ظاهر في تقرير الفاتورة الإلكترونية عند غياب المخطط.
+### 6.1 A5-04 — علامة «غير معتمد» في نتيجة المحرك
+
+**الوضع القائم بالدليل:** `RulePack.reviewed_by` موجود (`src/omni/rules/models.py:286`)
+ولا يقرأه أحد. نتيجة التقييم `RuleOutcome` (`src/omni/rules/engine.py:22`) لا تحمل حالة
+اعتماد، و`PackEvaluation.summary()` (`engine.py:76`) لا تذكرها. في مسار آخر، الحزمة
+المالية (`src/omni/fiscal/packs.py:23`) تُصدر `REVIEW_FLAG = "تحتاج مراجعة مهني"` لأن
+`review_required` مفروض `True` — لكنه علامة على مستوى الحزمة لا على مستوى النتيجة،
+ولا يفرّق بين «مراجَعة» و«غير مراجَعة».
+
+**التغيير (إضافي بالكامل، لا يكسر عقدًا قائمًا):**
+
+| الملف | التغيير |
+| --- | --- |
+| `src/omni/rules/engine.py` | `NOT_APPROVED_FLAG = "غير معتمد — القاعدة لم تُراجع"` و`class ApprovalState(StrEnum)` بالقيمتين `reviewed` و`unreviewed` |
+| `src/omni/rules/engine.py` | `RuleOutcome` يكتسب `approval: ApprovalState = ApprovalState.UNREVIEWED` وخاصية `is_approved`، و`to_dict()` يضيف مفتاحين: `approval` و`approval_flag` (نص عربي أو `""`) |
+| `src/omni/rules/engine.py` | `evaluate_rule(..., reviewed_by: str \| None = None)` يضبط حالة الاعتماد؛ `evaluate_pack` يمرّر `pack.reviewed_by`؛ `PackEvaluation` يكتسب `reviewed_by` و`is_approved`، و`summary()` يضيف `approval` و`approval_flag` و`reviewed_by` |
+| `src/omni/rules/engine.py` | `RecordReport.to_dict()` يضيف `unreviewed_rules` (عدد) ليعرف التقرير كم قاعدة ساهمت في الرقم بلا مراجعة |
+| `tests/test_rules_approval.py` (جديد) | خمس حالات: حزمة بلا مراجع ⇒ كل النتائج `unreviewed` والعلم غير فارغ؛ حزمة بمراجع ⇒ `reviewed` والعلم فارغ؛ `summary()` يحمل الحالة؛ `RecordReport` يعدّ القواعد غير المراجَعة؛ `evaluate_rule` بلا مراجع يفترض `unreviewed` |
+
+**دليل أحمر قبل/أخضر بعد:** يُشغَّل `pytest tests/test_rules_approval.py -q` قبل
+التغيير (متوقع: `ImportError` على `ApprovalState`)، ويُسجَّل الناتج، ثم بعد التغيير
+(متوقع: 5 نجحت). الأرقام تُكتب في هذا التقرير عند التنفيذ.
+
+**ما هو خارج نطاقي ويلزم تنسيقًا (لا يُدّعى):**
+
+| الجزء | المالك | المطلوب |
+| --- | --- | --- |
+| إظهار العلامة في الواجهة | `src/omni/ui/**` (ليس في نطاق A5) | شارة «غير معتمد» على كل رقم مشتق من قاعدة |
+| إظهار العلامة في التقرير | `src/omni/reporting/**` | سطر في ترويسة التقرير: الحزمة، نسختها، ونافذة سريانها، مع العلم |
+| مسار الحزم المالية | `src/omni/fiscal/packs.py` | إضافة `reviewed_by` للحزمة و`approval_flag` بجانب `review_flag` القائم (بلا حذفه، حتى لا تنكسر اختبارات المرحلة 9) |
+
+### 6.2 A5-03 — فحص يربط المصدر بسجله
+
+**الملف:** `tests/test_rules_sources_registry.py` (جديد، يطابق `tests/test_rules_*.py`).
+
+| الاختبار | ما يثبته |
+| --- | --- |
+| `test_every_published_pack_source_is_in_the_registry` | كل `sources[].id` في كل `config/packs/*.json` موجود في `rules/jurisdictions/<code>/SOURCES.md` الخاص بولايته |
+| `test_registry_hash_matches_the_stored_file` | كل هاش في السجل يطابق `sha256` للملف المحلي في `docs/sources/` (فحص بايتات فعلي) |
+| `test_registry_names_the_unverified_items` | قسم «لم يُتحقق» موجود وغير فارغ — البند الغائب لا يمرّ بصمت |
+| `test_jurisdiction_without_sources_file_is_rejected` | ولاية جديدة بلا `SOURCES.md` تُرفض |
+
+**الحالة:** التصميم مكتوب، والاختبارات **لم تُكتب** — تنتظر البوابة. لا شيء منها يمسّ
+ملفات مرحلة سابقة.
+
+### 6.3 ترتيب التنفيذ عند فتح البوابة
+
+1. `A5-04` كوميت مستقل: المحرك + `tests/test_rules_approval.py` (أحمر ثم أخضر، بالأرقام).
+2. `A5-03` كوميت مستقل: الاختبار الأربعة + أي تصحيح في `SOURCES.md` يظهره الفحص.
+3. `A5-02` كوميت مستقل: اختبار هيكل الولايات.
+4. `A5-05/06`: بند «لم يُتحقق» ظاهر في مخرج الفاتورة الإلكترونية عند غياب المخطط.
+5. تحديث هذا التقرير بأرقام «قبل/بعد» من مخرجات `pytest` الفعلية.

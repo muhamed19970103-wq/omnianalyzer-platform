@@ -15,7 +15,7 @@
 | A7-04 | «… retention periods …» | **مقرَّرة كسلوك منتج، والمدة القانونية «لم يُتحقق»** | ADR-0009 §2: جدول 5 أصناف بافتراضياتها. لا رقم قانوني مكتوب بلا مصدر رسمي |
 | A7-05 | «… "delete this project and all its copies" …» | **لم يُنفَّذ** | ADR-0009 §3 يعرّف **7 مواضع نسخ** ويشترط أمر حذف شامل + اختبار علامة. لا أمر ولا اختبار في الشجرة اليوم |
 | A7-06 | «… and a data-protection compliance checklist for a qualified professional to review (not a compliance claim).» | **منفَّذ كقائمة أسئلة** | ADR-0009 §4: 8 أسئلة للمراجع، وكل سؤال بلا إجابة منّا، والبند بلا مصدر رسمي معلَّم «لم يُتحقق» |
-| A7-07 | «Licenses: a license report for every component (PySide6 and its linking terms, Tesseract/PaddleOCR and models, Datashader, fonts) in docs/sources/ and shipped with the installer.» | **جزئي** | `docs/sources/licenses.md` مولَّد آليًا: **98 حزمة** بتعبير ترخيصها من `METADATA`. PySide6 وTesseract وPaddleOCR وDatashader **لم يُتحقق** (غير مثبّتة). **الشحن مع المثبّت لم يُنفَّذ** |
+| A7-07 | «Licenses: a license report for every component (PySide6 and its linking terms, Tesseract/PaddleOCR and models, Datashader, fonts) in docs/sources/ and shipped with the installer.» | **جزئي** | `docs/sources/licenses.md` مولَّد آليًا: **98 حزمة** بتعبير ترخيصها من `METADATA`. PySide6 وTesseract وPaddleOCR وDatashader **لم يُتحقق** (غير مثبّتة). **الشحن مع المثبّت لم يُنفَّذ**. قرار AGPL في ADR-0010 مسجّل **«بانتظار قرار المالك»** |
 | A7-08 | «Optional local assistant (omni.assistant), opt-in, fully offline …» | **لم يُنفَّذ** | لا يوجد `src/omni/assistant/`. **وحاجز حقيقي:** `tests/test_architecture.py::test_every_package_is_assigned_to_a_layer` يفشل لأي حزمة بلا سطر في `LAYERS`، وهذا الملف **ممنوع عليّ** (ملك المنسّق) |
 | A7-09 | «… turns an Arabic or English command into steps in the operation log, shown for my review.» | **لم يُنفَّذ** | نفس الحاجز |
 | A7-10 | «It never executes without confirmation, makes no external calls …» | **لم يُنفَّذ** | نفس الحاجز |
@@ -29,6 +29,7 @@
 | `docs/adr/0009-privacy-and-retention.md` | 6,766 بايت | ADR الخصوصية: PII، مدد الاحتفاظ، 7 مواضع «كل النسخ»، قائمة تحقق للمراجع |
 | `docs/adr/0010-license-report.md` | 5,102 بايت | ADR تقرير التراخيص: التوليد من البيئة، الشحن، بوابة البناء، وقرار AGPL المفتوح |
 | `docs/sources/licenses.md` | مولَّد | تقرير تراخيص لـ98 حزمة + جدول «ما ليس هنا ولماذا» + 3 مكوّنات تحتاج قرارًا |
+| `docs/privacy.md` | 6,092 بايت | صفحة الخصوصية للمستخدم: ما يفعله البرنامج فعلاً، مدد الاحتفاظ، المواضع السبعة للحذف، قائمة المراجع، وجدول «حالة التنفيذ بصراحة» |
 | `docs/sources/gen_licenses.py` | 5,105 بايت | مولّد التقرير نفسه، ليُعاد بنفس الناتج |
 
 ## 3. أهم ثلاث نتائج من القياس
@@ -62,7 +63,7 @@
 | أمر الحذف الشامل واختبار العلامة (A7-05) | **لم يُنفَّذ** | يحتاج كودًا | بعد البوابة؛ المواضع السبعة محددة في ADR-0009 |
 | شحن تقرير التراخيص مع المثبّت (A7-07) | **لم يُنفَّذ** | يحتاج تعديل `packaging/**` وهو ممنوع عليّ | يحتاج من المنسّق/لين التغليف |
 | PySide6/Tesseract/PaddleOCR/Datashader | **لم يُتحقق** | غير مثبّتة في بيئة الاختبار | الأوامر مكتوبة في `docs/sources/licenses.md` §«ما ليس في هذا الجدول» |
-| `docs/privacy.md` و`docs/assistant.md` | **لم يُكتبا** | محتواهما يعتمد على تنفيذ A7-05 وA7-08؛ كتابتهما الآن تعني وصف ما لم يُبنَ | يُكتبان مع الكود |
+| `docs/assistant.md` | **لم يُكتب** | محتواه يعتمد على تنفيذ A7-08…11؛ كتابته الآن تعني وصف ما لم يُبنَ | يُكتب مع الكود |
 | اختبارات `tests/test_rbac_*` و`test_privacy_*` الجديدة | **لم تُكتب** | لا كود جديد بلا بوابة | بعد البوابة |
 
 ## 6. خطة الإكمال
