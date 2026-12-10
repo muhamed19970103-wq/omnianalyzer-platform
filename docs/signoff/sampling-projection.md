@@ -5,6 +5,7 @@
 - **الملف:** `src/omni/assurance/sampling.py`
 - **الحالة:** unreviewed
 - **راجعها:** —
+- **معرّف المراجع:** —
 - **تاريخ المراجعة:** —
 - **بند A9:** «docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>).»
 

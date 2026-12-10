@@ -30,6 +30,10 @@ A9_QUOTE = (
     "procedure used, its reference, and its status (unreviewed / reviewed by "
     "<name> on <date>)"
 )
+#: The reviewer list the records point at, and what an id looks like.
+REVIEWERS = json.loads((SIGNOFF / "reviewers.json").read_text(encoding="utf-8"))["reviewers"]
+REVIEWER_IDS = {str(entry["id"]): entry for entry in REVIEWERS}
+REVIEWER_ID = re.compile(r"^reviewer-[a-z0-9]+(?:-[a-z0-9]+)*$")
 #: The statuses A9 allows.
 STATUSES = frozenset({"unreviewed", "reviewed"})
 #: The fields every record carries, by the label a reader sees.
@@ -39,6 +43,7 @@ FIELDS = (
     "الملف",
     "الحالة",
     "راجعها",
+    "معرّف المراجع",
     "تاريخ المراجعة",
     "بند A9",
 )
@@ -80,10 +85,22 @@ def check_record(path: Path, pack_id: str, kind: str) -> None:
     assert fields["معرّف الحزمة"] == pack_id
     assert fields["النوع"] == kind
     assert fields["الحالة"] in STATUSES, fields["الحالة"]
+    reference = fields["معرّف المراجع"]
     if fields["الحالة"] == "reviewed":
         assert fields["راجعها"] not in {"", "—"}, "a reviewed record names its reviewer"
         reviewed_on = date.fromisoformat(fields["تاريخ المراجعة"])
         assert reviewed_on <= date(2026, 12, 31)
+        assert REVIEWER_ID.match(reference), (
+            f"{path.name} names its reviewer as free text: {reference!r}; "
+            "use an id from reviewers.json"
+        )
+        assert reference in REVIEWER_IDS, f"{path.name} points at an unknown reviewer: {reference}"
+        assert REVIEWER_IDS[reference]["active"] is True, f"{reference} is no longer active"
+        assert fields["راجعها"] == REVIEWER_IDS[reference]["name_ar"], (
+            "the printed name must be the one the id stands for"
+        )
+    else:
+        assert reference == "—", "an unreviewed record points at nobody"
     assert A9_QUOTE in text, f"{path.name} does not quote A9 verbatim"
     assert DISCLAIMER in text, f"{path.name} does not say what a passing test proves"
     for section in SECTIONS:
@@ -144,6 +161,35 @@ def test_a_reviewed_record_without_a_name_is_refused(tmp_path: Path) -> None:
     path.write_text(broken, encoding="utf-8")
     with pytest.raises(AssertionError, match="names its reviewer"):
         check_record(path, "audit-benford", "audit")
+
+
+def test_a_reviewed_record_that_names_its_reviewer_as_text_is_refused(tmp_path: Path) -> None:
+    """A name typed into the id field would not survive a rename, so it is refused."""
+    body = (SIGNOFF / "audit-benford.md").read_text(encoding="utf-8")
+    broken = (
+        body.replace("- **الحالة:** unreviewed", "- **الحالة:** reviewed")
+        .replace("- **راجعها:** —", "- **راجعها:** محمد حسين")
+        .replace("- **معرّف المراجع:** —", "- **معرّف المراجع:** محمد حسين")
+        .replace("- **تاريخ المراجعة:** —", "- **تاريخ المراجعة:** 2026-12-11")
+    )
+    path = tmp_path / "audit-benford.md"
+    path.write_text(broken, encoding="utf-8")
+    with pytest.raises(AssertionError, match="free text"):
+        check_record(path, "audit-benford", "audit")
+
+
+def test_a_reviewed_record_that_uses_a_real_id_is_accepted(tmp_path: Path) -> None:
+    """The same record, signed by an id from the list, passes the gate."""
+    body = (SIGNOFF / "audit-benford.md").read_text(encoding="utf-8")
+    signed = (
+        body.replace("- **الحالة:** unreviewed", "- **الحالة:** reviewed")
+        .replace("- **راجعها:** —", "- **راجعها:** محمد حسين")
+        .replace("- **معرّف المراجع:** —", "- **معرّف المراجع:** reviewer-example-one")
+        .replace("- **تاريخ المراجعة:** —", "- **تاريخ المراجعة:** 2026-12-11")
+    )
+    path = tmp_path / "audit-benford.md"
+    path.write_text(signed, encoding="utf-8")
+    check_record(path, "audit-benford", "audit")
 
 
 def test_a_record_that_drops_the_disclaimer_is_refused(tmp_path: Path) -> None:

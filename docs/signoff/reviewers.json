@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "note_ar": "قائمة الخبراء اللي بيوقّعوا على حزم التدقيق والضريبة والمعاينة. الاسم هنا بيانات، مش نص في كود: كل تسجيل بيشاور على المعرّف (id) مش على الاسم. تعديل القائمة = تعديل الملف ده وحده.",
+  "reviewers": [
+    {
+      "id": "reviewer-example-one",
+      "name_ar": "خبير مثال أ",
+      "name_en": "Example reviewer A",
+      "active": true
+    },
+    {
+      "id": "reviewer-example-two",
+      "name_ar": "خبير مثال ب",
+      "name_en": "Example reviewer B",
+      "active": true
+    },
+    {
+      "id": "reviewer-example-three",
+      "name_ar": "خبير مثال ج",
+      "name_en": "Example reviewer C",
+      "active": true
+    }
+  ]
+}

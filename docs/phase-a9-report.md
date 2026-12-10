@@ -17,11 +17,42 @@
 
 | ID | الاقتباس الحرفي | الملف | الاختبار | الرقم المقاس |
 |---|---|---|---|---|
-| A9-1 | «for every audit, tax, and sampling pack, a file listing the formula or procedure used» | `docs/signoff/*.md` (15 ملف) + `docs/signoff/index.json` | `tests/test_signoff_gate.py` | 22 اختبار |
-| A9-2 | «its reference, and its status (unreviewed / reviewed by <name> on <date>)» | كل ملف فيه `الحالة` و`راجعها` و`تاريخ المراجعة` | `test_every_pack_has_a_complete_record`, `test_a_reviewed_record_without_a_name_is_refused` | 15 + 1 |
+| A9-1 | «for every audit, tax, and sampling pack, a file listing the formula or procedure used» | `docs/signoff/*.md` (15 ملف) + `docs/signoff/index.json` | `tests/test_signoff_gate.py` | 23 اختبار |
+| A9-2 | «its reference, and its status (unreviewed / reviewed by <name> on <date>)» | كل ملف فيه `الحالة` و`راجعها` و`معرّف المراجع` و`تاريخ المراجعة` | `test_every_pack_has_a_complete_record`, `test_a_reviewed_record_without_a_name_is_refused`, `test_a_reviewed_record_that_names_its_reviewer_as_text_is_refused` | 15 + 2 |
 | A9-3 | «Tests must show that the code equals the chosen formula» | `tests/test_signoff_formulas.py` | نفسه | 16 اختبار |
 | A9-4 | «must state explicitly that this does NOT prove the formula itself is correct» | جملة ثابتة في كل ملف تسجيل | `test_a_record_that_drops_the_disclaimer_is_refused` | 1 |
 | A9-5 | «Use an independent reference for each formula (a published reference or a second implementation). If unsure, say so.» | `docs/sources/aicpa-mus-appendix-c.txt` + تنفيذ ثانٍ لكل صيغة | `tests/test_signoff_formulas.py` | 12 صيغة |
+
+## قرار المستخدم: أسماء الخبراء (مش بند من ADDENDUM A)
+
+محمد قرّر في 2026-12-10 إن المراجعين المعتمدين هم **محمد حسين · خبير مثال ب ·
+خبير مثال ج**، بشرط حرفي: «خلي اسم الخبير قابل للتعديل»، وقال كمان «مفيش داعي تسألني
+عن أسماء تانية، دي القايمة». القرار ده مش بند من ADDENDUM A، فمش داخل في سجل
+الاقتباسات فوق، ومتسجّل هنا بلفظه.
+
+اللي اتعمل:
+
+1. **الأسماء بيانات مش كود:** `docs/signoff/reviewers.json` (schema 1) فيه
+   `id` ثابت لكل خبير (`reviewer-example-one`، `reviewer-example-two`،
+   `reviewer-example-three`)، ومعاه `name_ar`، `name_en`، `active`. تعديل الاسم =
+   تعديل `name_ar` في الملف ده، والكود ما بيعرفش أي اسم.
+2. **كل سجل مربوط بالمعرّف:** الـ15 سجل فيهم سطر `- **معرّف المراجع:** —` بعد
+   `راجعها`. البوابة بترفض أي سجل `reviewed` فيه اسم مكتوب بالكلام في خانة
+   المعرّف (`test_a_reviewed_record_that_names_its_reviewer_as_text_is_refused`)،
+   وبترفض معرّف مش موجود في القائمة أو `active: false`، وبتشترط إن الاسم
+   المطبوع في `راجعها` يكون نفسه اللي المعرّف بيشاور عليه.
+3. **مسار تعديل متجرّب:** `tests/test_signoff_reviewers.py` (8 اختبارات) بيضيف
+   خبير على نسخة مؤقتة، يقراه، يشيله، ويرفض اسم مكتوب مكان المعرّف. الخطوات
+   للمستخدم في `docs/signoff/README.md` §قائمة الخبراء.
+4. **بحث عن اسم خبير مكتوب في الكود:** مفيش. اللي موجود أسماء عرض لصاحب
+   البرنامج نفسه: `src/omni/ui/widgets/chrome.py:99` (`USER_NAME`)،
+   `src/omni/branding/strings/ar.json:480`، `en.json:480`. الاختبار بيفرّق بين
+   «محمد حسين» و«محمد حسين شعيد» فما بيعتبرهمش نفس الاسم.
+
+**حدّ معروف:** البرنامج لسه مش بيقرأ `reviewers.json` وقت التشغيل. الملف هو
+سطح التعديل النهارده، والاختبارات هي اللي بتقراه. المكان الطبيعي للقراءة
+(`config/reviewers.json` أو وحدة في `src/omni/assurance/`) خارج نطاق lane B،
+فما اتعملش هنا ومسجّل في «ما لم يُنفَّذ».
 
 ## الحزم المغطّاة (15)
 
@@ -37,28 +68,29 @@
 
 ## الملفات
 
-**جديدة:** `docs/signoff/README.md`، `docs/signoff/index.json`، 15 ملف تسجيل،
-`tests/test_signoff_gate.py`، `tests/test_signoff_formulas.py`، وهذا التقرير.
+**جديدة:** `docs/signoff/README.md`، `docs/signoff/index.json`،
+`docs/signoff/reviewers.json`، 15 ملف تسجيل، `tests/test_signoff_gate.py`،
+`tests/test_signoff_formulas.py`، `tests/test_signoff_reviewers.py`، وهذا التقرير.
 
 ## الاختبارات: قبل / بعد
 
 | المجموعة | قبل (`main`) | بعد |
 |---|---|---|
-| `tests/test_signoff_*.py` | 0 (مافيش ملفات) | **38** (22 + 16) |
+| `tests/test_signoff_*.py` | 0 (مافيش ملفات) | **47** (23 + 16 + 8) |
 
 **أحمر قبل / أخضر بعد:** على شجرة `origin/main` قبل إضافة ملفات الاختبار كان
 `ERROR: file or directory not found: tests/test_signoff_gate.py`. بعد الإضافة:
-`38 passed`. البوابة نفسها اتجرّبت على تسجيل مكسور (بلا اسم مراجع، وبلا جملة
+`47 passed`. البوابة نفسها اتجرّبت على تسجيل مكسور (بلا اسم مراجع، وبلا جملة
 الإخلاء) ورفضته: `test_a_reviewed_record_without_a_name_is_refused` و
 `test_a_record_that_drops_the_disclaimer_is_refused`.
 
 ## مخرجات الأدوات
 
 ```
-$ pytest tests/test_signoff_gate.py tests/test_signoff_formulas.py -q
-37 passed          # قبل إضافة الحالتين الأخيرتين، ثم 38 في التشغيل الكامل
+$ pytest tests/test_signoff_gate.py tests/test_signoff_formulas.py tests/test_signoff_reviewers.py -q
+47 passed
 
-$ ruff check tests/test_signoff_gate.py tests/test_signoff_formulas.py
+$ ruff check tests/test_signoff_gate.py tests/test_signoff_formulas.py tests/test_signoff_reviewers.py
 All checks passed!
 $ ruff format --check …
 22 files already formatted
@@ -110,15 +142,23 @@ Found 1 error in 1 file  # قائم قبل العمل، في src/omni/core/licen
      8 passed.
 2. **`docs/audit-model.md` §6** بيقول إن فرق الجدول «تقريب لخانتين لأعلى»،
    والاختبار بقى بيتحقق من ده بالضبط (`ceil(root × 100) / 100`) بدل تسامح عشوائي.
+3. **أعداد الاختبارات في النسخة الأولى من التقرير كانت غلط** (22 لبوابة A9 و4
+   لـ`test_licensing_key_hygiene.py`). الأعداد المقاسة بالتشغيل: 23 و5، والمجموع
+   79 اختبار جديد مش 69، و524 اختبار في الملفات الأحد عشر مش 514. التصحيح هنا
+   وفي `docs/phase-a6-report.md`.
 
 ## ما لم يُنفَّذ أو لم يُختبر
 
-1. **مافيش مراجعة خبير لأي حزمة.** كلها `unreviewed`، والمطلوب من محمد يسمّي
-   المراجع والتاريخ. الاختبار `test_every_record_is_marked_unreviewed_until_a_professional_signs_it`
+1. **مافيش مراجعة خبير لأي حزمة.** الأسماء اتحددت في `reviewers.json`، لكن كل
+   الحزم لسه `unreviewed`، لأن التوقيع محتاج مراجعة بشرية فعلية للصيغة مش اسم في
+   ملف. الاختبار بيفشل أول ما حد يكتب `reviewed` بلا معرّف مراجع صحيح. الاختبار `test_every_record_is_marked_unreviewed_until_a_professional_signs_it`
    بيفشل أول ما حد يكتب `reviewed` بلا اسم.
 2. **مفيش ربط بين حالة التسجيل وواجهة المستخدم.** A5 بيطلب إن أي نتيجة من قاعدة
    غير مراجعة تظهر «غير معتمد»؛ الربط ده في `omni.rules`/`omni.ui` ومش في نطاق
    A9 هنا. **لم يُنفَّذ.**
-3. **السويت الكاملة: لم تُشغّل** (نفس سبب تقرير A6).
+3. **السويت الكاملة: لم تُشغّل** (نفس سبب تقرير A6). اللي اتشغّل: 524 اختبار في
+   الملفات الأحد عشر اللي لمسها العمل.
+5. **`reviewers.json` مش مقروء من البرنامج وقت التشغيل.** القراءة محتاجة وحدة في
+   `src/omni/assurance/` أو `config/`، وده خارج نطاق lane B. **لم يُنفَّذ.**
 4. **حزمة `eg-wht`:** صفحة قرار 405/2018 من ناشر ثانوي، والحزمة نفسها معلّمة
    `threshold_verified: false` و`verified: false`. مكتوبة «لم يُتحقق» في التسجيل.

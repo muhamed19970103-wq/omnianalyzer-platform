@@ -27,7 +27,7 @@
 | A6-3 | «with a written threat model and explicit limits on network, files, memory, and time» | `docs/plugin-security.md` | `tests/test_plugin_isolation.py::test_the_declared_limits_are_the_ones_the_platform_enforces` | 1 |
 | A6-4 | «Document what the isolation protects against and what it does not» | `docs/plugin-security.md` §2–§3، `omni.plugins.limits.NOT_ENFORCED` | `tests/test_plugin_isolation.py::test_a_report_names_both_the_limits_and_the_gaps` | 1 |
 | A6-5 | «If a plugin runs with the app's own privileges, call it "trusted" and do not claim isolation.» | `docs/plugin-security.md` §3 (الحد المهم) | — (سياسة مكتوبة) | — |
-| A6-6 | «no signing or license keys in the repository… The app embeds only a public key for verification» | `src/omni/licensing/keys.py` (قائم)، `tests/test_licensing_key_hygiene.py` | `tests/test_licensing_key_hygiene.py` | 4 اختبار |
+| A6-6 | «no signing or license keys in the repository… The app embeds only a public key for verification» | `src/omni/licensing/keys.py` (قائم)، `tests/test_licensing_key_hygiene.py` | `tests/test_licensing_key_hygiene.py` | 5 اختبار |
 | A6-7 | «with a rotation and revocation mechanism» | `src/omni/licensing/revocation.py`, `src/omni/licensing/verify.py`, `src/omni/licensing/gate.py` | `tests/test_licensing_revocation.py` | 14 اختبار |
 | A6-8 | «plus tests that reject expired, tampered, and wrongly-signed files» | `tests/test_licensing.py` (قائم: منتهي/متعدّل/مفتاح غريب) + `tests/test_licensing_revocation.py` (قائمة متعدّلة/مفتاح غير موثوق/ملغى) | — | 3 حالات قديمة + 4 جديدة |
 
@@ -48,8 +48,8 @@
 | المجموعة | قبل (`main`) | بعد |
 |---|---|---|
 | `test_plugins_sandbox` + `test_plugins_registry` + `test_plugins_extensions` + `test_licensing` + `test_architecture` | 443 | 445 |
-| الخمس ملفات الجديدة | — | 69 |
-| نفس العشرة ملفات | — | **514** |
+| الملفات الستة الجديدة | — | 79 |
+| نفس الملفات الإحدى عشر | — | **524** |
 
 سبب 443 ← 445: `test_architecture` بيتوسّع لكل وحدة، والوحدتين الجديدتين
 (`limits.py`, `revocation.py`) ضافوا حالتين.
@@ -65,7 +65,7 @@ $ pytest tests/test_licensing_key_hygiene.py tests/test_signoff_gate.py tests/te
 FAILED tests/test_licensing_key_hygiene.py::test_only_the_signing_side_reads_a_private_key
 ```
 
-بعد التغيير: `514 passed`. ملفَّا `test_signoff_*` أخضر على `main` كذلك لأنهما
+بعد التغيير: `524 passed`. ملفَّا `test_signoff_*` أخضر على `main` كذلك لأنهما
 بوابة على وثائق المرحلة A9 والكود القائم، مش على كود جديد.
 
 ## مخرجات الأدوات
