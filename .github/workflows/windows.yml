@@ -978,6 +978,28 @@ jobs:
           $ErrorActionPreference = "Stop"
           python -c "import sys, pymupdf; print('pymupdf-version', pymupdf.__version__); print('pymupdf-version-tuple', getattr(pymupdf, 'version', ('?',))); print('mupdf-version', getattr(pymupdf, 'mupdf_version', '?')); print('pymupdf-file', pymupdf.__file__); print('python', sys.version.split()[0]); print('interpreter', sys.executable); print('sys-path-0', sys.path[0])"
 
+      - name: LibreOffice, so the PDF export has its converter
+        # tests/test_reporting_export*.py call pdf.to_pdf, which shells out to
+        # soffice. Two of them skip when it is missing; the run has to say which
+        # happened, so the path and the version are printed either way.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          if (-not (Get-Command soffice -ErrorAction SilentlyContinue)) {
+            Write-Host "soffice not on PATH; installing LibreOffice"
+            choco install libreoffice-fresh --no-progress -y
+            $candidate = Join-Path $env:ProgramFiles "LibreOffice\program"
+            if (Test-Path $candidate) { $env:PATH = "$candidate;$env:PATH" }
+            $env:PATH | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
+          $soffice = Get-Command soffice -ErrorAction SilentlyContinue
+          if ($soffice) {
+            Write-Host "soffice: $($soffice.Source)"
+            & soffice --version 2>&1 | ForEach-Object { Write-Host "soffice-version: $_" }
+          } else {
+            Write-Host "soffice: MISSING - the PDF export tests will skip"
+          }
+
       - name: Suite (pytest)
         shell: pwsh
         env:
