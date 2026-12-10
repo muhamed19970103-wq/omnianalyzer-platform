@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 
+import duckdb
+import pandas as pd
 import pytest
 
 pytest.importorskip("PySide6")
@@ -16,6 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from omni.branding.catalog import t
 from omni.ui.app import create_app, main_window
 from omni.ui.grid import DuckTableModel
+from omni.ui.shell.cross_source_screen import CrossSourceScreen
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -27,9 +30,6 @@ def app():
 @pytest.fixture
 def window():
     """جدول مفتوح، وجنبه مصدرين بيختلفوا في رقم واحد."""
-    import duckdb
-    import pandas as pd
-
     frame = pd.DataFrame({"رقم الفاتورة": ["F-1"], "المبلغ": [1000.0]})
     connection = duckdb.connect()
     connection.register("اكسل", frame)
@@ -43,10 +43,12 @@ def window():
     win.close()
 
 
-def _open(window, left_key: str = "رقم الفاتورة", right_key: str = "رقم الفاتورة"):
-    """افتح الشاشة من الشريط زي محمد، وبعدها اختار المصدرين والأعمدة."""
-    window.shell.ribbon.button("cross_source").click()
-    screen = window.shell.cross_source
+def _pick(
+    screen: CrossSourceScreen,
+    left_key: str = "رقم الفاتورة",
+    right_key: str = "رقم الفاتورة",
+) -> CrossSourceScreen:
+    """اختار المصدرين والأعمدة زي ما محمد بيعمل بالإيد."""
     screen._left.combo.setCurrentText("اكسل")
     screen._right.combo.setCurrentText("بي دي اف")
     screen._left_amount.combo.setCurrentText("المبلغ")
@@ -54,6 +56,29 @@ def _open(window, left_key: str = "رقم الفاتورة", right_key: str = "�
     screen._left_key.combo.setCurrentText(left_key)
     screen._right_key.combo.setCurrentText(right_key)
     return screen
+
+
+def _open(
+    window: object, left_key: str = "رقم الفاتورة", right_key: str = "رقم الفاتورة"
+) -> CrossSourceScreen:
+    """افتح الشاشة من الشريط زي محمد، وبعدها اختار المصدرين والأعمدة."""
+    window.shell.ribbon.button("cross_source").click()
+    return _pick(window.shell.cross_source, left_key, right_key)
+
+
+def _with_a_strange_column() -> duckdb.DuckDBPyConnection:
+    """اتصال فيه عمود المحوّل مش عارفه في المصدر الأول."""
+    connection = duckdb.connect()
+    for name in ("اكسل", "بي دي اف"):
+        connection.execute(
+            f'CREATE TABLE "{name}" '
+            '("رقم الفاتورة" VARCHAR, "المبلغ" DOUBLE, "خانة غريبة" VARCHAR)'
+        )
+        connection.execute(
+            f'INSERT INTO "{name}" VALUES (?, ?, ?)',  # noqa: S608 - اسم من قايمة
+            ("F-1", 1000.0, "x"),
+        )
+    return connection
 
 
 def test_the_ribbon_has_the_button_and_it_opens_the_screen(window) -> None:
@@ -102,3 +127,19 @@ def test_a_clean_comparison_says_so(window) -> None:
     assert comparison is not None
     text = screen._summary.text()
     assert t("shell.cross_source.rows.one") in text or "1" in text
+
+
+def test_unmapped_columns_show_once_under_the_summary(window) -> None:
+    """العمود اللي المحوّل مش فاهمه بيتقال مرة واحدة، مش تحذير على كل صف."""
+    window.shell.ribbon.button("cross_source").click()
+    screen = window.shell.cross_source
+    screen.set_connection(_with_a_strange_column(), "اكسل")
+    _pick(screen)
+    comparison = screen.compare()
+    assert comparison is not None
+
+    lines = screen._unmapped.text().split("\n")
+    assert len(lines) == 2
+    assert t("shell.cross_source.left") in lines[0]
+    assert lines[0].count("خانة غريبة") == 1
+    assert all("غير مفهوم" not in row[5] for row in screen._table.rows)

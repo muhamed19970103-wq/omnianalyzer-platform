@@ -10,7 +10,6 @@ from __future__ import annotations
 from decimal import Decimal
 
 import duckdb
-import pytest
 
 from omni.analysis.cross_source.compare import (
     STATUS_DIFFERS,
@@ -29,10 +28,14 @@ def _connection(left: list[tuple], right: list[tuple]) -> duckdb.DuckDBPyConnect
     connection = duckdb.connect()
     for name, rows in (("اكسل", left), ("بي دي اف", right)):
         connection.execute(
-            f'CREATE TABLE "{name}" ("رقم الفاتورة" VARCHAR, "العميل" VARCHAR, "المبلغ" VARCHAR)'
+            f'CREATE TABLE "{name}" '
+            '("رقم الفاتورة" VARCHAR, "العميل" VARCHAR, "المبلغ" VARCHAR)'
         )
         for row in rows:
-            connection.execute(f'INSERT INTO "{name}" VALUES (?, ?, ?)', row)
+            connection.execute(
+                f'INSERT INTO "{name}" VALUES (?, ?, ?)',  # noqa: S608 - اسم من القايمة
+                row,
+            )
     return connection
 
 
@@ -43,8 +46,16 @@ def _spec(view: str, key: str = "رقم الفاتورة") -> SourceSpec:
 def test_the_three_states_a_reviewer_cares_about() -> None:
     """متزوّج بفرق، متزوّج مطابق، وموجود في مصدر لوحده — كلهم بيطلعوا."""
     connection = _connection(
-        [("F-1", "شركة النور", "1,000.00"), ("F-2", "مصنع الدلتا", "2500.50"), ("F-3", "مكتب", "400")],
-        [("F-1", "شركة النور", "1000"), ("F-2", "مصنع الدلتا", "2000.50"), ("F-4", "قناة السويس", "900")],
+        [
+            ("F-1", "شركة النور", "1,000.00"),
+            ("F-2", "مصنع الدلتا", "2500.50"),
+            ("F-3", "مكتب", "400"),
+        ],
+        [
+            ("F-1", "شركة النور", "1000"),
+            ("F-2", "مصنع الدلتا", "2000.50"),
+            ("F-4", "قناة السويس", "900"),
+        ],
     )
     comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
 
@@ -98,6 +109,17 @@ def test_unmapped_columns_are_reported_on_the_row() -> None:
 
     row = comparison.rows[0]
     assert any("unmapped" in warning for warning in row.warnings)
+
+
+def test_unmapped_columns_are_still_named_once_per_source() -> None:
+    """بمفتاح، العمود الغريب مش بيختفي: بيتقال مرة واحدة على المصدر كله."""
+    connection = _connection([("F-1", "أ", "500")], [("F-1", "أ", "500")])
+    connection.execute('ALTER TABLE "اكسل" ADD COLUMN "خانة غريبة" VARCHAR')
+
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+
+    assert "خانة غريبة" in comparison.unmapped_left
+    assert comparison.rows[0].warnings == ()
 
 
 def test_a_key_comparison_is_not_buried_in_the_adapters_noise() -> None:

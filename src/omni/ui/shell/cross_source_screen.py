@@ -105,6 +105,11 @@ class CrossSourceScreen(QWidget):
         body.setSpacing(8)
         body.addLayout(controls)
         body.addWidget(self._summary)
+        # الأعمدة اللي المحوّل مش فاهمها: سطر واحد لكل مصدر، مش تحذير على كل صف.
+        self._unmapped = QLabel("", self._card)
+        self._unmapped.setObjectName("CardSub")
+        self._unmapped.hide()
+        body.addWidget(self._unmapped)
         body.addWidget(self._table, 1)
         # اتجاه الفرق لازم يتقال: «الفرق» لوحده مش بيقول مين ناقص مين.
         self._note = QLabel(t("shell.cross_source.note"), self._card)
@@ -227,9 +232,11 @@ class CrossSourceScreen(QWidget):
         except Exception as error:
             self._summary.setText(t("shell.cross_source.failed", reason=str(error)))
             self._table.set_rows([])
+            self._unmapped.hide()
             return None
         self._comparison = comparison
         self._summary.setText(self._summary_text(comparison))
+        self._show_unmapped(comparison)
         # العناوين بأسماء المصادر المختارة: «المصدر الأول» مش بيقول لمحمد هو
         # بيبص على أنهي ملف.
         self._table.set_columns(
@@ -261,6 +268,31 @@ class CrossSourceScreen(QWidget):
             ),
             unreadable=count_of(counts.get(STATUS_UNREADABLE, 0), "shell.cross_source.rows"),
         )
+
+    def _show_unmapped(self, comparison: SourceComparison) -> None:
+        """اكتب سطر الأعمدة المش مفهومة، وخلّيه مختفي لو مفيش حاجة تتقال."""
+        lines = self._unmapped_lines(comparison)
+        self._unmapped.setText("\n".join(lines))
+        self._unmapped.setVisible(bool(lines))
+
+    def _unmapped_lines(self, comparison: SourceComparison) -> list[str]:
+        """الأعمدة الغريبة لكل مصدر في سطر واحد: العدد والاسم، مش كود."""
+        lines: list[str] = []
+        for side, columns in (
+            (t("shell.cross_source.left"), comparison.unmapped_left),
+            (t("shell.cross_source.right"), comparison.unmapped_right),
+        ):
+            if not columns:
+                continue
+            lines.append(
+                t(
+                    "shell.cross_source.unmapped",
+                    count=count_of(len(columns), "shell.cross_source.columns_word"),
+                    side=side,
+                    columns=" · ".join(columns),
+                )
+            )
+        return lines
 
     def _table_columns(self, left: str, right: str, key: str) -> list[Column]:
         """أعمدة الجدول: الصف، حالته، المصدرين، الفرق، والتحذير."""

@@ -89,6 +89,9 @@ class SourceComparison:
     rows: tuple[RowComparison, ...] = ()
     #: التحذيرات اللي مالهاش صف بعينه (عمود مش مفهوم في المصدر كله).
     notes: tuple[str, ...] = field(default=())
+    #: أعمدة المحوّل مش فاهمها في كل مصدر: بتتقال مرة واحدة، مش صف صف.
+    unmapped_left: tuple[str, ...] = ()
+    unmapped_right: tuple[str, ...] = ()
 
     @property
     def counts(self) -> dict[str, int]:
@@ -157,6 +160,20 @@ def _warnings(row: Mapping[str, Any], spec: SourceSpec) -> tuple[str, ...]:
         found.append("unmapped:" + ",".join(report.unmapped_columns))
     found.extend(report.warnings)
     return tuple(found)
+
+
+def _unmapped(rows: Sequence[Mapping[str, Any]], spec: SourceSpec) -> tuple[str, ...]:
+    """أعمدة المصدر اللي المحوّل مش عارفها، من أول صف — الشكل واحد للعرض كله."""
+    if not rows:
+        return ()
+    try:
+        _record, report = from_mapping(rows[0], source=spec.stamp("columns"))
+    except Exception:  # المحوّل رفض الصف: التحذير بيطلع على الصف نفسه
+        return ()
+    # العمودين اللي المقارنة نفسها شغالة عليهم (المبلغ والمفتاح) مفهومين، حتى لو
+    # محوّل الكيانات مش عارفهم؛ ذكرهم هنا بيوهم إن فيه حاجة مش مفهومة.
+    used = {spec.amount_column, spec.key_column}
+    return tuple(column for column in report.unmapped_columns if column not in used)
 
 
 def _pair_by_key(
@@ -320,7 +337,12 @@ def compare_sources(
     }
     rows.sort(key=lambda row: (order.get(row.status, 9), row.key))
     return SourceComparison(
-        left=left, right=right, rows=tuple(rows), notes=tuple(dict.fromkeys(notes))
+        left=left,
+        right=right,
+        rows=tuple(rows),
+        notes=tuple(dict.fromkeys(notes)),
+        unmapped_left=_unmapped(left_rows, left),
+        unmapped_right=_unmapped(right_rows, right),
     )
 
 
