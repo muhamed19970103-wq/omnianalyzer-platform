@@ -1182,7 +1182,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             if spec.show_values and any(drawn_values):
                 _expand_for_labels(axes, drawn_values)
                 written_values = _write_value_labels(
-                    axes, np.arange(len(y)), [float(value) for value in y], spec
+                    axes, [float(position) for position in range(len(y))], drawn_values, spec
                 )
             category_labels = [str(value) for value in x]
         elif spec.mark in (MarkType.PIE, MarkType.DONUT):
@@ -1211,7 +1211,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             axes.invert_yaxis()
             if spec.show_values and any(y):
                 written_values = _write_bar_value_labels(
-                    axes, positions, [float(value) for value in y], spec
+                    axes, [float(position) for position in positions], drawn_values, spec
                 )
             drawn = len(y)
             drawn_values = [float(value) for value in y]

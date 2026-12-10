@@ -107,7 +107,7 @@ RESULT_HEADER_KEYS = (
 
 def view_for(columns: list[str] | tuple[str, ...], name: str = "src") -> View:
     """`View` من أسماء الأعمدة: كل دور بياخد أول عمود اسمه معروف."""
-    found: dict[str, str] = {}
+    found: dict[str, Any] = {}
     for role in COLUMN_ROLES:
         names = {name.strip().lower() for name in role_aliases(role)}
         for column in columns:
@@ -482,7 +482,8 @@ class AssuranceScreen(TokenWidget):
                 f"CREATE OR REPLACE TEMP VIEW {ALIAS_VIEW} AS "  # noqa: S608
                 f'SELECT {select} FROM "{source}"'
             )
-        aliased = View(name=ALIAS_VIEW, **{f"{role}_column": role for role in aliases})
+        aliased_fields: dict[str, Any] = {f"{role}_column": role for role in aliases}
+        aliased = View(name=ALIAS_VIEW, **aliased_fields)
         self._rules_run = len(aliases)
         try:
             findings = run_assurance(connection, aliased)

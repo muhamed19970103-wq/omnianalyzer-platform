@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+from collections.abc import Mapping
+from decimal import Decimal
 from html import escape
 from pathlib import Path
 from typing import Any, Final
@@ -152,7 +154,7 @@ def _number_cell(cell: NumberCell, lang: str) -> str:
 
 
 def _formula_cell(
-    cell: FormulaCell, lang: str, addresses: dict[str, str], values: dict[str, object]
+    cell: FormulaCell, lang: str, addresses: dict[str, str], values: Mapping[str, Decimal]
 ) -> tuple[str, str]:
     """One derived figure: what it comes to, and the rule as a note under the table.
 
@@ -188,7 +190,7 @@ def _table(block: Table, lang: str) -> str:
     # row one, so the first data row is row two - the same numbering the Word
     # export writes into the same table.
     addresses: dict[str, str] = {}
-    values: dict[str, object] = {}
+    values: dict[str, Decimal] = {}
     for row_index, row in enumerate(block.rows, start=2):
         for column_index, cell in enumerate(row, start=1):
             if isinstance(cell, NumberCell):

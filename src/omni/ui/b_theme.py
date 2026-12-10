@@ -207,10 +207,9 @@ def _report(  # noqa: PLR0917 - the caller passes the measurement in order
 ) -> None:
     """One line with everything the freeze could have come from."""
     app = QApplication.instance()
-    widgets = len(app.allWidgets()) if app is not None else 0
-    own_sheet = (
-        sum(1 for widget in app.allWidgets() if widget.styleSheet()) if app is not None else 0
-    )
+    all_widgets = QApplication.allWidgets() if isinstance(app, QApplication) else []
+    widgets = len(all_widgets)
+    own_sheet = sum(1 for widget in all_widgets if widget.styleSheet())
     named = _families_named_in(sheet)
     missing = _missing_families(sheet)
     _LOGGER.warning(

@@ -421,13 +421,14 @@ class DashboardScreen(QWidget):
         self.bookmark_box.currentIndexChanged.connect(self._on_bookmark_chosen)
         self.bookmark_status = QLabel("", self)
         self.bookmark_status.setObjectName("muted")
-        for widget in (
+        bookmark_widgets: tuple[QWidget, ...] = (
             self.bookmark_name,
             self.bookmark_save,
             self.bookmark_box,
             self.bookmark_status,
-        ):
-            header.addWidget(widget)
+        )
+        for bookmark_widget in bookmark_widgets:
+            header.addWidget(bookmark_widget)
         layout.addLayout(header)
 
         self.cards_row = QHBoxLayout()
@@ -656,7 +657,9 @@ class DashboardScreen(QWidget):
         wanted = max(MIN_ELEMENT_WIDTH, int(width))
         slot.setMinimumWidth(wanted)
         slot.setMaximumWidth(wanted)
-        self.layout().activate()
+        layout = self.layout()
+        if layout is not None:
+            layout.activate()
         handle = self._handles.get(frame)
         if handle is not None and handle.isVisible():
             self._move_handle(frame, handle)

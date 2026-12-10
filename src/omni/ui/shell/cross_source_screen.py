@@ -961,7 +961,7 @@ class CrossSourceScreen(QWidget):
             elif kind == "unreadable":
                 words.append(t("shell.cross_source.warn.unreadable", reason=detail))
             elif kind in ("duplicate", "cluster"):
-                words.append(t("shell.cross_source.warn.pairing", key=detail))
+                words.append(t("shell.cross_source.warn.pairing", pair=detail))
             else:
                 words.append(detail or warning)
         return " · ".join(dict.fromkeys(words))

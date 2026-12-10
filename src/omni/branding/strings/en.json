@@ -257,7 +257,7 @@
   "shell.cross_source.warn.amount": "{column} is not a number: {value}",
   "shell.cross_source.warn.float": "{column} is a binary float, read through its shortest decimal",
   "shell.cross_source.warn.missing": "Missing field: {fields}",
-  "shell.cross_source.warn.pairing": "Pairing is unclear: {key}",
+  "shell.cross_source.warn.pairing": "Pairing is unclear: {pair}",
   "shell.cross_source.warn.unmapped": "Column not understood: {columns}",
   "shell.cross_source.warn.unreadable": "The reader refused this row: {reason}",
   "shell.dashboard.avg": "Average",

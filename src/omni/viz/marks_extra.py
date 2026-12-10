@@ -172,7 +172,7 @@ def _text_fits(axes: Axes, text: str, size: float, width_fraction: float) -> boo
     box = axes.get_window_extent()
     available = width_fraction * box.width * 72.0 / axes.figure.dpi
     needed = max(len(text), 1) * size * 0.62
-    return available >= needed
+    return bool(available >= needed)
 
 
 def _squarify(

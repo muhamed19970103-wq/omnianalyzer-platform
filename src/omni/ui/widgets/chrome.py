@@ -318,9 +318,9 @@ class TitleBar(QWidget):
         chip.setObjectName("BrandChip")
         chip.setFixedSize(8, 8)
         row.addWidget(chip, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.screen = QLabel(screen_label, self)
-        self.screen.setObjectName("ScreenTitle")
-        row.addWidget(self.screen)
+        self.screen_label = QLabel(screen_label, self)
+        self.screen_label.setObjectName("ScreenTitle")
+        row.addWidget(self.screen_label)
         divider = QFrame(self)
         divider.setObjectName("Divider")
         divider.setFixedSize(1, 12)
@@ -339,7 +339,7 @@ class TitleBar(QWidget):
 
     def set_screen(self, label: str) -> str:
         """Point the bar at another screen and hand back the label it shows."""
-        self.screen.setText(label)
+        self.screen_label.setText(label)
         return label
 
 
@@ -632,10 +632,10 @@ class ToneBanner(QFrame):
         self.title.setObjectName("ToneText")
         self.title.setWordWrap(False)
         row.addWidget(self.title)
-        self.actions = QHBoxLayout()
-        self.actions.setContentsMargins(0, 0, 0, 0)
-        self.actions.setSpacing(metrics()["tight"])
-        row.addLayout(self.actions)
+        self.action_row = QHBoxLayout()
+        self.action_row.setContentsMargins(0, 0, 0, 0)
+        self.action_row.setSpacing(metrics()["tight"])
+        row.addLayout(self.action_row)
 
     def set_message(self, state: str, title: str, detail: str = "") -> str:
         """Show one state's line and hand the state back."""
@@ -652,15 +652,15 @@ class ToneBanner(QFrame):
 
     def add_action(self, button: QWidget) -> QWidget:
         """Put a button at the banner's left end and hand it back."""
-        self.actions.addWidget(button)
+        self.action_row.addWidget(button)
         return button
 
     def clear_actions(self) -> int:
         """Remove every button from the banner and hand back how many went."""
         removed = 0
-        while self.actions.count():
-            item = self.actions.takeAt(0)
-            widget = item.widget()
+        while self.action_row.count():
+            item = self.action_row.takeAt(0)
+            widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.deleteLater()
                 removed += 1
@@ -834,7 +834,11 @@ class SideNav(QFrame):
         label = QLabel(name, self)
         label.setObjectName("SidebarAccount")
         label.setCursor(Qt.CursorShape.PointingHandCursor)
-        label.mousePressEvent = lambda _event, key=name: self.account_selected.emit(key)  # type: ignore[method-assign]
+
+        def pick_account(_event: object, key: str = name) -> None:
+            self.account_selected.emit(key)
+
+        label.mousePressEvent = pick_account  # type: ignore[method-assign]
         row.addWidget(label, 1)
         number = QLabel(str(count), self)
         number.setObjectName("SidebarAccountCount")

@@ -257,7 +257,7 @@
   "shell.cross_source.warn.amount": "خانة {column} مش رقم: {value}",
   "shell.cross_source.warn.float": "{column} رقم عشري ثنائي — اتقرا بأقرب صيغة عشرية",
   "shell.cross_source.warn.missing": "حقل ناقص: {fields}",
-  "shell.cross_source.warn.pairing": "التزويج مش واضح: {key}",
+  "shell.cross_source.warn.pairing": "التزويج مش واضح: {pair}",
   "shell.cross_source.warn.unmapped": "عمود غير مفهوم: {columns}",
   "shell.cross_source.warn.unreadable": "المحوّل رفض الصف: {reason}",
   "shell.dashboard.avg": "المتوسط",
