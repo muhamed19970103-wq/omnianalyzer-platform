@@ -133,6 +133,20 @@ jobs:
           python scripts/commit_stamp.py --check
           if ($LASTEXITCODE -ne 0) { throw "COMMIT does not name the commit this run built" }
 
+      - name: Archive the source with the stamp inside
+        shell: pwsh
+        run: |
+          python scripts/make_source_zip.py
+          if ($LASTEXITCODE -ne 0) { throw "could not build the source archive" }
+
+      - name: Upload the source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: omnianalyzer-source
+          path: source-*.zip
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Vendor the OCR engine (tesseract + ara/eng/osd)
         shell: pwsh
         run: |
