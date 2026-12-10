@@ -8,6 +8,7 @@ after, and a run whose source moved is refused.
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,6 +16,7 @@ from typing import Any
 
 import pymupdf
 
+from omni.core.errors import issue
 from omni.core.exceptions import OmniError
 from omni.extract import documents
 from omni.extract.forms import form_fields
@@ -66,6 +68,38 @@ class ExtractError(OmniError):
 
 PADDLE_DPI = 200
 PADDLE_DPI_FLOOR = 150
+#: The most pixels one page may be rendered to before a recogniser sees it.
+#: A4 at 600 dpi is 34.8 megapixels, so this leaves room for a large page at a
+#: high dpi while refusing the ones that do not fit: PaddleOCR at 300 dpi on a
+#: 40 x 60 inch page is 216 megapixels and was measured killing a 2 GiB host
+#: with exit 137, which tells the user nothing. The render is grayscale, and the
+#: recogniser copies it again, so the pixels here are the floor of the memory
+#: the page needs, not the ceiling.
+MAX_PAGE_PIXELS = 40_000_000
+
+
+def page_pixels(width_pt: float, height_pt: float, dpi: int) -> int:
+    """How many pixels one page becomes when it is rendered at ``dpi``."""
+    return math.ceil(width_pt / 72 * dpi) * math.ceil(height_pt / 72 * dpi)
+
+
+def refuse_an_oversized_page(number: int, width_pt: float, height_pt: float, dpi: int) -> None:
+    """Raise instead of rendering a page the machine cannot hold.
+
+    The error carries both languages, the numbers and the way out, because the
+    alternative measured on a small box is a killed process and no message.
+    """
+    pixels = page_pixels(width_pt, height_pt, dpi)
+    if pixels <= MAX_PAGE_PIXELS:
+        return
+    item = issue("OMNI-PARSE-002", page=number, dpi=dpi, pixels=pixels, limit=MAX_PAGE_PIXELS)
+    raise ExtractError(
+        f"{item.message_en} / {item.message_ar}: {pixels:,} pixels at {dpi} dpi "
+        f"against a limit of {MAX_PAGE_PIXELS:,}. {item.remediation_en} / {item.remediation_ar}",
+        code=item.code,
+        context=item.context,
+    )
+
 
 
 @dataclass(slots=True)
@@ -255,6 +289,19 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
                         "context": {"page": number},
                     }
                 )
+                pages.append(layout)
+                continue
+            render_dpi = PADDLE_DPI if settings.ocr_engine == "paddle" else settings.dpi
+            try:
+                refuse_an_oversized_page(
+                    number, page.rect.width, page.rect.height, render_dpi
+                )
+            except ExtractError as exc:
+                # A page the machine cannot hold is reported with its own code and
+                # both languages, and the rest of the document still reads. The
+                # alternative measured on a 2 GiB box was exit 137 and no message.
+                item = issue(exc.code, **exc.context)
+                issues.append({**item.to_dict(), "context": dict(item.context)})
                 pages.append(layout)
                 continue
             try:

@@ -111,6 +111,14 @@ TAXONOMY: Final[dict[str, ErrorSpec]] = {
             "open it in its native app and re-export",
         ),
         _spec(
+            "OMNI-PARSE-002",
+            Severity.ERROR,
+            "الصفحة أكبر من أن تُقرأ ضوئيًا بالدقة المطلوبة",
+            "the page is too large to read at the requested dpi",
+            "قلّل الدقة (dpi) لهذه الصفحة أو اقرأها على أجزاء",
+            "lower the dpi for this page, or read it in parts",
+        ),
+        _spec(
             "OMNI-DATA-001",
             Severity.ERROR,
             "عمود غير موجود",
