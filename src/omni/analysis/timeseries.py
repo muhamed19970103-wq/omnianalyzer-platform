@@ -11,12 +11,46 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any, Final
 
 #: Smoothing needs a first value and a second to update from.
 _MIN_SMOOTHING_POINTS = 2
 #: Holt's method needs three values: level, trend, then an update.
 _MIN_HOLT_POINTS = 3
+#: Money is shown to the currency's minor unit, so a money series is rounded there.
+MONEY_DECIMALS: Final[int] = 2
+_MONEY_QUANTUM: Final[Decimal] = Decimal(1).scaleb(-MONEY_DECIMALS)
+
+
+def money_scale(values: Sequence[float | None]) -> tuple[Decimal | None, ...]:
+    """Round a smoothed money series to the currency's minor unit, once, on the way out.
+
+    Smoothing runs in float, and the error it leaves is around 1e-12: 199,996
+    smoothed amounts of 0.07 came to 13,999.720000000001. That error is invisible at
+    two decimals, but the raw float travels on to everything that formats it, and a
+    chart tells an amount from a count by the column's own values, so a column of
+    floats is read as a count and labelled as one. Rounding here is what keeps a
+    smoothed series money: the values come back as ``Decimal`` at the currency
+    scale, and 13,999.72 is what every display downstream makes of them.
+
+    Half-up, not ``round``: ``round(2.675, 2)`` is 2.67 because 2.675 is stored just
+    below itself, and a cent that disappears in a money figure is the whole point.
+    """
+    rounded: list[Decimal | None] = []
+    for value in values:
+        if value is None:
+            rounded.append(None)
+            continue
+        rounded.append(Decimal(str(value)).quantize(_MONEY_QUANTUM, rounding=ROUND_HALF_UP))
+    return tuple(rounded)
+
+
+def _view(values: Sequence[float | None], money: bool) -> list[Any]:
+    """A series as a JSON list: at the currency scale for money, ten places otherwise."""
+    if money:
+        return list(money_scale(values))
+    return [None if value is None else round(value, 10) for value in values]
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,14 +63,14 @@ class Forecast:
     alpha: float
     beta: float | None = None
 
-    def to_dict(self) -> dict[str, Any]:
-        """A JSON-ready view."""
+    def to_dict(self, *, money: bool = False) -> dict[str, Any]:
+        """A JSON-ready view; ``money`` rounds the series to the currency scale."""
         return {
             "method": self.method,
             "alpha": self.alpha,
             "beta": self.beta,
-            "fitted": [round(value, 10) for value in self.fitted],
-            "forecast": [round(value, 10) for value in self.forecast],
+            "fitted": _view(self.fitted, money),
+            "forecast": _view(self.forecast, money),
         }
 
 
@@ -72,12 +106,12 @@ class MovingAverage:
     values: tuple[float | None, ...]
     leading_unspecified: int = 0
 
-    def to_dict(self) -> dict[str, Any]:
-        """A JSON-ready view."""
+    def to_dict(self, *, money: bool = False) -> dict[str, Any]:
+        """A JSON-ready view; ``money`` rounds the series to the currency scale."""
         return {
             "window": self.window,
             "leading_unspecified": self.leading_unspecified,
-            "values": [None if value is None else round(value, 10) for value in self.values],
+            "values": _view(self.values, money),
         }
 
 

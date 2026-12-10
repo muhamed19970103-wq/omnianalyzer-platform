@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+from pathlib import Path
+
 import numpy as np
 import pytest
 from statsmodels.tsa.holtwinters import Holt, SimpleExpSmoothing
@@ -9,6 +12,7 @@ from statsmodels.tsa.holtwinters import Holt, SimpleExpSmoothing
 from omni.analysis.timeseries import (
     forecast_metrics,
     holt_linear,
+    money_scale,
     moving_average,
     simple_exponential_smoothing,
 )
@@ -194,3 +198,150 @@ class TestFittedValuesAreForecasts:
         ) / len(SERIES)
         assert metrics.mae == pytest.approx(expected, rel=1e-12)
         assert metrics.mae > 0.0
+
+
+def _donut_centre(groups: list[str], amounts: list[Decimal]) -> str:
+    """الرقم اللي الدونات بيكتبه في نص الحلقة، زي ما القارئ بيشوفه."""
+    import matplotlib  # noqa: PLC0415 - the backend is picked before pyplot loads
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415 - after the backend choice
+    from tests.factories import FAKE_SHA, chart_spec  # noqa: PLC0415 - chart fixture
+
+    from omni.viz import render  # noqa: PLC0415 - imported after the backend choice
+    from omni.viz.models import Channel, DataRef, FieldRef, MarkType  # noqa: PLC0415
+
+    rows = [
+        {"group": group, "amount": amount} for group, amount in zip(groups, amounts, strict=True)
+    ]
+    spec = chart_spec(
+        mark=MarkType.DONUT,
+        encoding={
+            Channel.COLOR: FieldRef(field="group", dtype="text"),
+            Channel.SIZE: FieldRef(field="amount", dtype="money"),
+        },
+        axes=[],
+        data=DataRef(
+            dataset_id="dataset:x",
+            dataset_hash=FAKE_SHA,
+            row_count=len(rows),
+            columns=["group", "amount"],
+        ),
+    )
+    frame = render._frame(rows)
+    figure, axes = plt.subplots()
+    try:
+        render._draw_pie(
+            axes,
+            frame["group"].tolist(),
+            frame["amount"].astype(float).tolist(),
+            ["#1f77b4"],
+            spec,
+            donut=True,
+            money=render._is_money_column(frame, "amount"),
+        )
+        texts = [item.get_text() for item in axes.texts if item.get_text()]
+        return texts[0]
+    finally:
+        plt.close(figure)
+
+
+class TestMoneyScale:
+    """المبلغ الممهّد بيتقرّب لخانتين عند الحد، والتقريب ده هو اللي بيشيل أثر الـfloat."""
+
+    def test_the_float_error_goes_and_the_currency_scale_stays(self) -> None:
+        """13,999.720000000001 تتقرّب لـ13,999.72، والقيم الغايبة تفضل غايبة."""
+        assert money_scale([13999.720000000001]) == (Decimal("13999.72"),)
+        assert money_scale([None, 0.07000000000000001]) == (None, Decimal("0.07"))
+
+    def test_a_half_cent_rounds_up_like_money_not_like_binary(self) -> None:
+        """`round(2.675, 2)` بيرجّع 2.67 لأن 2.675 متخزّنة تحتها؛ القرش مابيضيعش."""
+        assert money_scale([2.675]) == (Decimal("2.68"),)
+        assert money_scale([-2.675]) == (Decimal("-2.68"),)
+
+    def test_to_dict_can_hand_back_a_money_series(self) -> None:
+        """الخروج من `analysis/` يقدر يرجّع السلسلة بمقياس العمود."""
+        result = moving_average([Decimal("0.07")] * 5, 3)
+
+        assert result.to_dict()["values"][-1] == pytest.approx(0.07)
+        assert result.to_dict(money=True)["values"] == [
+            None,
+            None,
+            Decimal("0.07"),
+            Decimal("0.07"),
+            Decimal("0.07"),
+        ]
+
+
+class TestASmoothedAmountIsStillMoneyWhenItIsDisplayed:
+    """المبلغ الممهّد بيفضل مبلغ لحد الشاشة، ومتقارب لخانتين عند الحد.
+
+    العيب المقاس: `moving_average` بترجّع `float`، و200,000 صف بـ`Decimal('0.07')`
+    (199,996 قيمة ممهّدة) مجموعهم **13,999.720000000001**. الفرق 1e-12، بس الرقم
+    الخام بيمشي لكل اللي بعد الحد، والرسم بيعرف المبلغ من نوع القيم نفسها: عمود
+    `float` بيتقرا عدّاد ويتسمّى عدّاد.
+    """
+
+    def test_a_smoothed_amount_keeps_its_cents_on_the_chart(self) -> None:
+        """من العمود المبلغ للشارت: المعروض 13,999.72 مش 13,999.720000000001."""
+        smoothed = moving_average([Decimal("0.07")] * 200_000, 5)
+        raw = [value for value in smoothed.values if value is not None]
+        assert len(raw) == 199_996
+        assert f"{sum(raw):,}" == "13,999.720000000001"
+
+        exact = money_scale(raw)
+        months = [exact[index::12] for index in range(12)]
+        totals = [sum(month, Decimal("0")) for month in months]
+        assert sum(totals, Decimal("0")) == Decimal("13999.72")
+        assert _donut_centre([f"M{index}" for index in range(12)], totals) == "13,999.72"
+
+    def test_the_rounded_series_reaches_a_report_with_its_cents(self, tmp_path: Path) -> None:
+        """من العمود للـJSON للتقرير: الرقم اللي القارئ بيشوفه 13,999.72 مش 13,999.720000000001."""
+        from docx import Document  # noqa: PLC0415 - only this test reads Word back
+
+        from omni.reporting import engine, html, word  # noqa: PLC0415 - report path only here
+        from omni.reporting.provenance import ProvenanceRef, file_sha256  # noqa: PLC0415
+
+        smoothed = moving_average([Decimal("0.07")] * 200_000, 5)
+        values = smoothed.to_dict(money=True)["values"]
+        total = sum((value for value in values if value is not None), Decimal("0"))
+
+        source = "docs/sources/nist-sp811-2008.pdf"
+        sha = file_sha256(source)
+        ref = ProvenanceRef("nist", source, sha, page=62, quote="gallon (U.S.)")
+        cell = engine.number(
+            "إجمالي المبالغ الممهّدة", "Smoothed total", lambda: total, unit="EGP", ref=ref
+        )
+        table = engine.table(
+            "الأرقام", "Figures", ["البند", "القيمة"], ["Item", "Value"], [["إجمالي", cell]]
+        )
+        report = engine.build(
+            "تقرير",
+            "Report",
+            profession="accountant",
+            sections=[engine.section("الأرقام", "Figures", [table])],
+            sources={"nist": {"path": source, "sha256": sha, "page": 62}},
+        )
+
+        page = html.to_html(report)
+        assert "13,999.72" in page
+        assert "13,999.720000000001" not in page
+
+        document = word.to_docx(report, tmp_path / "report.docx")
+        written = Document(document)
+        text = "\n".join(
+            cell.text for table_ in written.tables for row in table_.rows for cell in row.cells
+        )
+        assert "13,999.72" in text
+        assert "13,999.720000000001" not in text
+
+    def test_the_boundary_output_is_what_the_chart_reads_as_money(self) -> None:
+        """قبل الحد العمود بيتقرا عدّاد، وبعده بيتقرا مبلغ — وده اللي بيغيّر التسمية."""
+        from omni.viz import render  # noqa: PLC0415 - only this test needs the renderer
+
+        raw = [value for value in moving_average([Decimal("0.07")] * 20, 5).values if value]
+        as_float = render._frame([{"amount": value} for value in raw])
+        as_money = render._frame([{"amount": value} for value in money_scale(raw)])
+
+        assert render._is_money_column(as_float, "amount") is False
+        assert render._is_money_column(as_money, "amount") is True
