@@ -16,10 +16,10 @@
 | A7-05 | «… "delete this project and all its copies" …» | **لم يُنفَّذ** | ADR-0009 §3 يعرّف **7 مواضع نسخ** ويشترط أمر حذف شامل + اختبار علامة. لا أمر ولا اختبار في الشجرة اليوم |
 | A7-06 | «… and a data-protection compliance checklist for a qualified professional to review (not a compliance claim).» | **منفَّذ كقائمة أسئلة** | ADR-0009 §4: 8 أسئلة للمراجع، وكل سؤال بلا إجابة منّا، والبند بلا مصدر رسمي معلَّم «لم يُتحقق» |
 | A7-07 | «Licenses: a license report for every component (PySide6 and its linking terms, Tesseract/PaddleOCR and models, Datashader, fonts) in docs/sources/ and shipped with the installer.» | **جزئي** | `docs/sources/licenses.md` مولَّد آليًا: **98 حزمة** بتعبير ترخيصها من `METADATA`. PySide6 وTesseract وPaddleOCR وDatashader **لم يُتحقق** (غير مثبّتة). **الشحن مع المثبّت لم يُنفَّذ**. قرار AGPL في ADR-0010 مسجّل **«بانتظار قرار المالك»** |
-| A7-08 | «Optional local assistant (omni.assistant), opt-in, fully offline …» | **لم يُنفَّذ** | لا يوجد `src/omni/assistant/`. **وحاجز حقيقي:** `tests/test_architecture.py::test_every_package_is_assigned_to_a_layer` يفشل لأي حزمة بلا سطر في `LAYERS`، وهذا الملف **ممنوع عليّ** (ملك المنسّق) |
-| A7-09 | «… turns an Arabic or English command into steps in the operation log, shown for my review.» | **لم يُنفَّذ** | نفس الحاجز |
-| A7-10 | «It never executes without confirmation, makes no external calls …» | **لم يُنفَّذ** | نفس الحاجز |
-| A7-11 | «… and is measured on a separate command test set.» | **لم يُنفَّذ** | نفس الحاجز؛ مجموعة أوامر منفصلة لم تُكتب |
+| A7-08 | «Optional local assistant (omni.assistant), opt-in, fully offline …» | **منفَّذ** | `src/omni/assistant/{__init__,settings,commands}.py`. متوقف افتراضيًا: `AssistantSettings(enabled=False)` و`plan()` بيرمي `AssistantDisabledError` (`OMNI-ASSIST-001`) لو مفيش تفعيل صريح. بلا شبكة: فحص AST لكل ملف + اختبار يخطط و`socket` بيرفض. LAYERS: `assistant: 11` في كوميت وكيل الريبو `859142e` |
+| A7-09 | «… turns an Arabic or English command into steps in the operation log, shown for my review.» | **منفَّذ** | `plan()` يرجّع `CommandPlan`، و`to_operation_log()` بنفس شكل `omni.oplog.engine.Step`، و`render_ar()` نص مراجعة بيقول «لن تُنفَّذ قبل تأكيدك». 5 عمليات مدعومة: filter/select/head/sort_by/group_by، وكلها موجودة في `OPERATIONS` |
+| A7-10 | «It never executes without confirmation, makes no external calls …» | **منفَّذ ومنفَّذ بالاختبار** | مفيش `execute/run/apply/commit/write` على `CommandPlan` ولا `PlannedStep` (اختبار parametrized)، والحزمة مش بتستورد ولا محرك خط الأنابيب ولا شبكة |
+| A7-11 | «… and is measured on a separate command test set.» | **منفَّذ** | مجموعة أوامر منفصلة: `tests/test_assistant_commands_ar.py` (11) + `_en.py` (9) + `test_assistant_contract.py` (13) = **33 اختبارًا**، كلها في ملفات مستقلة عن بقية الشجرة. أحمر قبل: 3 أخطاء `ImportError`؛ أخضر بعد: `33 passed in 0.59s` |
 
 ## 2. ما أُنشئ في هذه النسخة
 
@@ -30,6 +30,11 @@
 | `docs/adr/0010-license-report.md` | 5,102 بايت | ADR تقرير التراخيص: التوليد من البيئة، الشحن، بوابة البناء، وقرار AGPL المفتوح |
 | `docs/sources/licenses.md` | مولَّد | تقرير تراخيص لـ98 حزمة + جدول «ما ليس هنا ولماذا» + 3 مكوّنات تحتاج قرارًا |
 | `docs/privacy.md` | 6,092 بايت | صفحة الخصوصية للمستخدم: ما يفعله البرنامج فعلاً، مدد الاحتفاظ، المواضع السبعة للحذف، قائمة المراجع، وجدول «حالة التنفيذ بصراحة» |
+| `src/omni/assistant/{__init__,settings,commands}.py` | 19,182 بايت | المساعد المحلي: متوقف افتراضيًا، بلا شبكة، مخطِّط فقط (filter/select/head/sort_by/group_by)، ويرفض الجملة غير المعروفة |
+| `tests/test_assistant_commands_ar.py` | 3,398 بايت | 11 اختبارًا على 8 جمل عربية |
+| `tests/test_assistant_commands_en.py` | 2,618 بايت | 9 اختبارات على 8 جمل إنجليزية |
+| `tests/test_assistant_contract.py` | 5,148 بايت | 13 اختبار عقد: الإيقاف الافتراضي، غياب الشبكة والتنفيذ، الحتمية، رفض المجهول |
+| `docs/assistant.md` | 5,143 بايت | ما يفعله المساعد، الصيغ المدعومة، ما لا يفعله، وقياسه |
 | `docs/sources/gen_licenses.py` | 5,105 بايت | مولّد التقرير نفسه، ليُعاد بنفس الناتج |
 
 ## 3. أهم ثلاث نتائج من القياس
@@ -53,17 +58,25 @@
 | 3 | `pytest` على `test_security_pii.py` و`test_security_rbac.py` ضمن 10 ملفات | **159 passed in 1.37s** (مع اختبارات القواعد) |
 | 4 | `pytest tests -q --collect-only` | **5017** اختبارًا، **24** خطأ تجميع (واجهة/PySide6) |
 | 5 | `grep -rn reviewed_by src` | سطر واحد: `src/omni/rules/models.py:286` |
+| 6 | `pytest` على ملفات المساعد الثلاثة **قبل** وجود الحزمة (بعد `git stash push -u -- src/omni/assistant`) | **3 أخطاء تجميع**، `ImportError: cannot import name 'AssistantSettings'`، 0 نجاح |
+| 7 | نفس الأمر بعد التنفيذ | **33 passed in 0.59s** |
+| 8 | `pytest` على اختبارات القواعد والأمان والمساعد معًا (13 ملفًا) | **192 passed in 2.40s** (159 قبل هذه النسخة + 33 جديدة) |
+| 9 | `ruff check` + `ruff format --check` + `mypy --strict` على `src/omni/assistant` والاختبارات الثلاثة | **كلها نضيفة** (`All checks passed!` · `6 files already formatted` · `Success: no issues found in 3 source files`) |
+| 10 | `pytest tests/test_architecture.py` مع سطر `assistant: 11` مؤقتًا في `LAYERS` | **389 passed** — ثم أُزيل السطر ولم يُدرج في أي كوميت (الملف ملك وكيل الريبو) |
+| 11 | نفس الأمر بدون السطر | **4 فشل، 385 نجاح**: `test_every_package_is_assigned_to_a_layer` + 3 حالات `test_imports_point_downwards_only[assistant/*.py]` — يعني الحزمة سليمة طبقيًا بمجرد وجود السطر |
 
 ## 5. ما لم يُنفَّذ أو لم يُختبر (صريحًا)
 
 | البند | الحالة | السبب | الأمر/البديل |
 | --- | --- | --- | --- |
-| `omni.assistant` (A7-08…11) | **لم يُنفَّذ** | (أ) بوابة القراءة غير مكتملة، (ب) يحتاج سطر `assistant` في `LAYERS` داخل `tests/test_architecture.py` وهو ممنوع عليّ | يحتاج قرار المنسّق: يضيف السطر بنفسه أو يأذن لي بتعديله |
+| `omni.assistant` (A7-08…11) | **منفَّذ ومختبَر** | — | — |
+| تكامل المساعد مع الواجهة | **لم يُنفَّذ** | `src/omni/ui/**` خارج نطاق اللين | يحتاج ربطًا من مالك الواجهة لعرض الخطة |
+| أمر مركّب في المساعد («صفّي ثم رتّب») | **لم يُنفَّذ** | جملة واحدة = خطوة واحدة اليوم | مُعلَن في `docs/assistant.md` §5 |
 | لفظ «تنظيم عمل» في الواجهة (A7-02) | **لم يُنفَّذ** | يحتاج كود واجهة + اختبار لفظ | بعد البوابة |
 | أمر الحذف الشامل واختبار العلامة (A7-05) | **لم يُنفَّذ** | يحتاج كودًا | بعد البوابة؛ المواضع السبعة محددة في ADR-0009 |
 | شحن تقرير التراخيص مع المثبّت (A7-07) | **لم يُنفَّذ** | يحتاج تعديل `packaging/**` وهو ممنوع عليّ | يحتاج من المنسّق/لين التغليف |
 | PySide6/Tesseract/PaddleOCR/Datashader | **لم يُتحقق** | غير مثبّتة في بيئة الاختبار | الأوامر مكتوبة في `docs/sources/licenses.md` §«ما ليس في هذا الجدول» |
-| `docs/assistant.md` | **لم يُكتب** | محتواه يعتمد على تنفيذ A7-08…11؛ كتابته الآن تعني وصف ما لم يُبنَ | يُكتب مع الكود |
+| `docs/assistant.md` | **مكتوب** | يوثّق ما بُني فعلاً فقط | — |
 | اختبارات `tests/test_rbac_*` و`test_privacy_*` الجديدة | **لم تُكتب** | لا كود جديد بلا بوابة | بعد البوابة |
 
 ## 6. خطة الإكمال
@@ -73,5 +86,4 @@
 2. `A7-05`: `omni project delete --purge` + اختبار علامة على المواضع السبعة.
 3. `A7-07`: بوابة في البناء تفشل عند مكوّن بلا ترخيص أو بترخيص محظور، وشحن
    `licenses.txt` مع المثبّت (يحتاج تنسيقًا مع مالك `packaging/**`).
-4. `A7-08…11`: `omni.assistant` بعد قرار سطر `LAYERS`، بمجموعة أوامر اختبار منفصلة
-   (عربي/إنجليزي) وبلا أي اتصال شبكي (اختبار يثبت غياب الشبكة).
+4. `A7-08…11`: **اكتمل** (33 اختبارًا). المتبقي: ربط الخطة بالواجهة (خارج نطاقي) والأوامر المركّبة.
