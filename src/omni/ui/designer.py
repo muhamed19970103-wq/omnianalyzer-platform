@@ -94,9 +94,11 @@ MARKS: tuple[tuple[MarkType, str], ...] = (
     (MarkType.FUNNEL, "قمع"),
     (MarkType.CANDLESTICK, "شموع"),
     (MarkType.GANTT, "جانت"),
+    (MarkType.SMALL_MULTIPLES, "لوحات متعددة"),
 )
 
 CHART_COLUMNS = 12
+FACET_SIDES = 2
 DESIGN_VERSION = 1
 PARAMETER_MIN = "الحد الأدنى"
 PARAMETER_MAX = "الحد الأقصى"
@@ -358,6 +360,30 @@ class ChartEditor(QWidget):
         self.last_path: Path | None = None
         self.refresh()
 
+    def facet_fields(self) -> tuple[str, str] | None:
+        """The two text columns small multiples split by, or None if there are not two.
+
+        They are the first two text columns that are neither the horizontal axis
+        nor the measure, in the file's own order.
+        """
+        taken = {self.x_field.currentText(), self.y_field.currentText()}
+        names = [
+            str(name)
+            for name in self._frame.columns
+            if str(name) not in taken and self._frame[name].dtype.kind not in "ifu"
+        ]
+        return (names[0], names[1]) if len(names) >= FACET_SIDES else None
+
+    def facet_encoding(self) -> dict[Channel, FieldRef]:
+        """The row and column channels for small multiples, empty if they cannot be had."""
+        fields = self.facet_fields()
+        if fields is None:
+            return {}
+        return {
+            Channel.ROW: FieldRef(field=fields[0], dtype="text"),
+            Channel.COLUMN: FieldRef(field=fields[1], dtype="text"),
+        }
+
     def spec(self) -> Any:
         """The chart spec the editor currently describes."""
         aggregate = self.aggregate.currentData()
@@ -383,6 +409,7 @@ class ChartEditor(QWidget):
                     dtype="money",
                     aggregate=Aggregate(aggregate) if aggregate else None,
                 ),
+                **(self.facet_encoding() if mark is MarkType.SMALL_MULTIPLES else {}),
             },
             x_title=(x_name, x_name),
             y_title=(y_name, y_name),
@@ -740,6 +767,9 @@ class DesignerPanel(QWidget):
             self.status_message = CARD_FAILED_TEXT
             return
         spec = base.model_copy(update={"mark": card.mark})
+        if card.mark is MarkType.SMALL_MULTIPLES:
+            facets = self.editor.facet_encoding()
+            spec = spec.model_copy(update={"encoding": {**spec.encoding, **facets}})
         reason = CARD_FAILED_TEXT
         fallback = self._fallback_spec(base)
         for candidate, is_fallback in ((spec, False), (fallback, True)):
