@@ -207,7 +207,14 @@ def ocr_image_paddle(
     cv2 = _cv2()
 
     # PaddleOCR expects an HWC image; a 2-D grayscale array fails inside predict.
-    array = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+    try:
+        array = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+    except Exception as error:
+        raise OcrError(
+            "the rendered page is not a readable image",
+            code="OMNI-EXT-031",
+            context={"reason": f"{type(error).__name__}: {error}"[:200]},
+        ) from error
     if array is None:
         raise OcrError("the rendered page is not a readable image", code="OMNI-EXT-031")
     engine = _paddle_engine(lang)
@@ -275,9 +282,24 @@ def ocr_pdf_page_paddle(
 
 
 def _decode(image_bytes: bytes) -> np.ndarray:
+    """Decode image bytes, or refuse them with a code.
+
+    ``cv2.imdecode`` returns None for bytes it cannot parse but *raises*
+    ``cv2.error`` for an empty buffer ("!buf.empty() in function 'imdecode_'"),
+    and that raw exception reached the caller instead of a refusal: a fuzz case
+    with zero bytes crashed the reader path instead of being refused. Both
+    outcomes are the same answer to the user, so both take OMNI-EXT-031.
+    """
     cv2 = _cv2()
     buffer = np.frombuffer(image_bytes, dtype=np.uint8)
-    image = cv2.imdecode(buffer, cv2.IMREAD_GRAYSCALE)
+    try:
+        image = cv2.imdecode(buffer, cv2.IMREAD_GRAYSCALE)
+    except Exception as error:
+        raise OcrError(
+            "the rendered page is not a readable image",
+            code="OMNI-EXT-031",
+            context={"reason": f"{type(error).__name__}: {error}"[:200]},
+        ) from error
     if image is None:
         raise OcrError("the rendered page is not a readable image", code="OMNI-EXT-031")
     return image
