@@ -1275,6 +1275,7 @@ def test_rp38_a_one_page_report_has_no_index_page(ref: ProvenanceRef, tmp_path: 
 # --- RP-39: العيّنة كلها بتتبني ----------------------------------------------
 
 
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
 def test_rp39_the_specimen_builds_with_the_accounting_reports_and_edge_charts(
     tmp_path: Path,
 ) -> None:
@@ -1546,6 +1547,7 @@ def test_rp47_a_wide_page_is_as_tall_as_the_wide_page_so_a_table_never_splits(
     assert first == last, f"the table split: first row on page {first + 1}, last on {last + 1}"
 
 
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
 def test_rp49_the_index_lands_on_the_page_the_heading_starts_on(
     ref: ProvenanceRef, tmp_path: Path
 ) -> None:
