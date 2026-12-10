@@ -23,6 +23,11 @@ The order of the decision is the part that matters:
 4. **A tie is not a match.** When two candidates score within the tie margin of
    each other, both are marked ambiguous and a confirmed pair is pulled back to
    ``probable``. Two possible answers are not one answer.
+5. **A set of confirmed pairs can still contradict itself.** A and B agree, B and C
+   agree, and A and C carry two different tax numbers. Merging all three would put
+   one entity in the ledger holding two tax numbers while the same run's log says A
+   and C are two entities, so that merge is refused and written down with both
+   values: :mod:`omni.analysis.cross_source.entities` owns that level.
 
 Blocking comes first, because comparing every record against every record is
 quadratic: records are bucketed on their identifiers, their name tokens and the
@@ -41,6 +46,7 @@ from enum import StrEnum
 from itertools import combinations
 from typing import Final
 
+from omni.analysis.cross_source.entities import RefusedMerge, build_entities
 from omni.analysis.cross_source.keys import name_tokens
 from omni.analysis.cross_source.records import EntityRecord
 from omni.analysis.cross_source.rules import RULE_LABELS_AR, Evidence, compare_records
@@ -253,6 +259,7 @@ class Reconciliation:
     unblocked_records: int
     results: tuple[MatchResult, ...] = ()
     clusters: tuple[tuple[str, ...], ...] = ()
+    refusals: tuple[RefusedMerge, ...] = ()
 
     @property
     def counts(self) -> dict[str, int]:
@@ -295,6 +302,8 @@ class Reconciliation:
             "entities": self.entities,
             "counts": self.counts,
             "clusters": [list(cluster) for cluster in self.clusters],
+            "refused_merges": [refusal.to_dict() for refusal in self.refusals],
+            "refused_merge_count": len(self.refusals),
             "decisions": [result.to_dict() for result in self.results],
         }
 
@@ -306,9 +315,14 @@ class Reconciliation:
             f"{self.blocks} block(s): {counts[Decision.CONFIRMED.value]} confirmed, "
             f"{counts[Decision.PROBABLE.value]} probable, "
             f"{counts[Decision.CONFLICT.value]} conflicting, "
-            f"{counts[Decision.NONE.value]} no match; {self.entities} entit(ies)"
+            f"{counts[Decision.NONE.value]} no match; {self.entities} entit(ies), "
+            f"{len(self.refusals)} merge(s) refused"
         )
-        return (header, *(result.explain() for result in self.results))
+        return (
+            header,
+            *(result.explain() for result in self.results),
+            *(refusal.reason for refusal in self.refusals),
+        )
 
 
 class MatchEngine:
@@ -359,6 +373,20 @@ class MatchEngine:
     ) -> tuple[Decision, float, str, tuple[str, ...]] | None:
         """Settle a pair the hard identifiers alone can settle, or return None."""
         conflicts = [item for item in evidence if item.hard and item.score == 0.0]
+        matches = [item for item in evidence if item.hard and item.score == 1.0]
+        if conflicts and matches:
+            first, other = conflicts[0], matches[0]
+            return (
+                Decision.CONFLICT,
+                1.0,
+                "identifier.contradiction",
+                (
+                    f"{first.field} is {first.left_key!r} in one source and "
+                    f"{first.right_key!r} in the other, while {other.field} matches "
+                    f"({other.left_key!r}); the data contradicts itself, so a person has "
+                    f"to say which number is right before anything merges",
+                ),
+            )
         if conflicts:
             first = conflicts[0]
             resemblance = max((item.score for item in evidence if item.weight > 0), default=0.0)
@@ -382,7 +410,6 @@ class MatchEngine:
                     f"the number is issued once per legal entity, so these are two entities",
                 ),
             )
-        matches = [item for item in evidence if item.hard and item.score == 1.0]
         if not matches:
             return None
         first = matches[0]
@@ -462,7 +489,9 @@ class MatchEngine:
             if self._policy.cross_source_only and left.source.kind is right.source.kind:
                 continue
             results.append(self.compare(left, right))
-        decided = self._mark_ambiguity(results, self._clusters(items, results))
+        clusters, _ = build_entities(items, results, self._policy)
+        decided = self._mark_ambiguity(results, clusters)
+        clusters, refusals = build_entities(items, decided, self._policy)
         return Reconciliation(
             policy=self._policy,
             records=len(items),
@@ -471,7 +500,8 @@ class MatchEngine:
             oversized_blocks=oversized,
             unblocked_records=unblocked,
             results=decided,
-            clusters=self._clusters(items, decided),
+            clusters=clusters,
+            refusals=refusals,
         )
 
     def _block_keys(self, record: EntityRecord) -> set[str]:
@@ -587,33 +617,3 @@ class MatchEngine:
         """The entity the other side of ``result`` already belongs to."""
         other = result.right_id if result.left_id == record_id else result.left_id
         return cluster_of.get(other, -1)
-
-    def _clusters(
-        self, records: Sequence[EntityRecord], results: Sequence[MatchResult]
-    ) -> tuple[tuple[str, ...], ...]:
-        """Group the records that a confirmed decision joined.
-
-        Only ``confirmed`` pairs merge. A ``probable`` pair is a question, and
-        merging a question would put a guess into the ledger under the user's name.
-        """
-        parent = {record.record_id: record.record_id for record in records}
-
-        def find(item: str) -> str:
-            while parent[item] != item:
-                parent[item] = parent[parent[item]]
-                item = parent[item]
-            return item
-
-        merges = {Decision.CONFIRMED}
-        if self._policy.merge_probable:
-            merges.add(Decision.PROBABLE)
-        for result in results:
-            if result.decision not in merges or result.ambiguous:
-                continue
-            left_root, right_root = find(result.left_id), find(result.right_id)
-            if left_root != right_root:
-                parent[right_root] = left_root
-        groups: dict[str, list[str]] = defaultdict(list)
-        for record in records:
-            groups[find(record.record_id)].append(record.record_id)
-        return tuple(sorted(tuple(sorted(group)) for group in groups.values()))

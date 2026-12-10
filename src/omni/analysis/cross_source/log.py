@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 from omni.analysis.cross_source.engine import Decision, MatchResult, Reconciliation
+from omni.analysis.cross_source.entities import RefusedMerge
 
 #: The log's own format version, bumped when a field changes meaning.
 LOG_VERSION: Final[str] = "1.0"
@@ -38,6 +39,7 @@ class DecisionLog:
     unblocked_records: int
     counts: tuple[tuple[str, int], ...] = ()
     decisions: tuple[MatchResult, ...] = ()
+    refused_merges: tuple[RefusedMerge, ...] = ()
 
     @classmethod
     def from_reconciliation(
@@ -55,6 +57,7 @@ class DecisionLog:
             unblocked_records=reconciliation.unblocked_records,
             counts=tuple(sorted(reconciliation.counts.items())),
             decisions=reconciliation.results,
+            refused_merges=reconciliation.refusals,
         )
 
     @property
@@ -77,6 +80,8 @@ class DecisionLog:
             "unblocked_records": self.unblocked_records,
             "counts": dict(self.counts),
             "review_required": self.review_count,
+            "refused_merge_count": len(self.refused_merges),
+            "refused_merges": [refusal.to_dict() for refusal in self.refused_merges],
             "decisions": [item.to_dict() for item in self.decisions],
         }
 
@@ -90,6 +95,11 @@ class DecisionLog:
             f"decision log v{LOG_VERSION} at {self.created_at} under policy "
             f"{self.policy_fingerprint[:12]}: {self.records} record(s), "
             f"{self.candidate_pairs} pair(s) compared, "
-            f"{self.review_count} waiting for review"
+            f"{self.review_count} waiting for review, "
+            f"{len(self.refused_merges)} merge(s) refused"
         )
-        return (header, *(item.explain() for item in self.decisions))
+        return (
+            header,
+            *(item.explain() for item in self.decisions),
+            *(refusal.reason for refusal in self.refused_merges),
+        )

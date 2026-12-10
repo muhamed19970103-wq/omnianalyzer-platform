@@ -31,6 +31,7 @@ from omni.analysis.cross_source.keys import (
 from omni.analysis.cross_source.records import (
     HARD_IDENTIFIER_KINDS,
     EntityRecord,
+    Identifier,
     IdentifierKind,
 )
 
@@ -52,6 +53,7 @@ RULE_LABELS_AR: Final[dict[str, str]] = {
     "identifier.account_no.conflict": "رقم الحساب مختلف",
     "identifier.customer_no.equal": "كود العميل متطابق",
     "identifier.customer_no.conflict": "كود العميل مختلف",
+    "identifier.contradiction": "رقم متطابق ورقم آخر مختلف — البيانات متناقضة",
     "name.token_set": "كلمات الاسم متقاربة",
     "name.sequence": "حروف الاسم متقاربة",
     "name.absent": "الاسم لا يحمل كلمات تميّز",
@@ -117,29 +119,48 @@ class Evidence:
         }
 
 
+def _identifier_values(record: EntityRecord, kind: IdentifierKind) -> tuple[Identifier, ...]:
+    """Every identifier of ``kind`` the record carries, in the order it was written."""
+    return tuple(item for item in record.identifiers if item.kind is kind)
+
+
 def _identifier_evidence(
     left: EntityRecord, right: EntityRecord, kind: IdentifierKind, weight: float
 ) -> Evidence | None:
-    """Compare one identifier kind, when both records carry it."""
-    first = left.identifier(kind)
-    second = right.identifier(kind)
-    if first is None or second is None:
+    """Compare one identifier kind, on the whole set of values each side carries.
+
+    A record may print more than one value of a kind: a group re-registers, a branch
+    keeps its own commercial registration, and one export prints the old tax number
+    beside the new one. Reading only the first value turns a shared number into a
+    disagreement, so the comparison reads the set: any shared value makes the two
+    sides agree, and only a kind whose values do not overlap at all disagrees.
+    """
+    first = _identifier_values(left, kind)
+    second = _identifier_values(right, kind)
+    if not first or not second:
         return None
-    equal = first.key == second.key
+    left_keys = tuple(dict.fromkeys(item.key for item in first))
+    right_keys = tuple(dict.fromkeys(item.key for item in second))
+    shared = tuple(key for key in left_keys if key in set(right_keys))
+    equal = bool(shared)
     suffix = "equal" if equal else "conflict"
     hard = kind in HARD_IDENTIFIER_KINDS
-    note = (
-        f"{kind.value} is issued once per legal entity"
-        if hard
-        else f"{kind.value} is minted by the system that printed it, so it corroborates"
-    )
+    if hard and equal:
+        note = (
+            f"{kind.value} is issued once per legal entity, and the two sides share "
+            f"{len(shared)} of their values"
+        )
+    elif hard:
+        note = f"{kind.value} is issued once per legal entity"
+    else:
+        note = f"{kind.value} is minted by the system that printed it, so it corroborates"
     return Evidence(
         rule=f"identifier.{kind.value}.{suffix}",
         field=kind.value,
-        left=first.raw,
-        right=second.raw,
-        left_key=first.key,
-        right_key=second.key,
+        left=", ".join(item.raw for item in first),
+        right=", ".join(item.raw for item in second),
+        left_key=", ".join(left_keys),
+        right_key=", ".join(right_keys),
         score=1.0 if equal else 0.0,
         weight=0.0 if hard else weight,
         hard=hard,

@@ -13,17 +13,30 @@ instead of two similar ones.
 The second is the Arabic affix: «للتجارة», «والتجارة» and «تجارة» are the same
 word to a reader and three words to a tokenizer, so the article and the prefixed
 conjunctions are stripped before a token becomes a key.
+
+Three more rules keep one entity on one key when the two systems typed it
+differently. A Latin accent is dropped, so ``Café`` and ``Cafe`` are one word. A
+dotted abbreviation is joined before the text is split, so ``S.A.E.``, ``S.A.E``
+and ``SAE`` are one legal form and punctuation cannot change a key. And an Arabic
+name particle keeps the word after it, so «عبد الله» and «عبدالله» are one token,
+while «عبد الله» and «عبد الرحمن» stay two different names.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Final
 
 from omni.analysis.dedup import jaro_winkler
 from omni.values.text import arabic_match_key, fold_digits
 
 #: Words that describe what a business is, not which business it is.
+#: The Arabic entries are written the way the fold leaves them (ta-marbuta becomes
+#: ha), and an abbreviated form is written the way the dot-join leaves it, so
+#: «ش.م.م» arrives here as «شمم». «al» and «el» are the Arabic article as a
+#: transliteration prints it: dropping it is what lets «Al Noor Trading» meet
+#: «النور للتجارة» on the part that names the business.
 _LEGAL_FORMS: Final[frozenset[str]] = frozenset(
     {
         "شركه",
@@ -35,6 +48,15 @@ _LEGAL_FORMS: Final[frozenset[str]] = frozenset(
         "مكتب",
         "محل",
         "متجر",
+        "شركاه",
+        "وشركاه",
+        "توصيه",
+        "تضامن",
+        "مساهمه",
+        "شمم",
+        "شذمم",
+        "ذمم",
+        "مم",
         "company",
         "companies",
         "co",
@@ -48,12 +70,21 @@ _LEGAL_FORMS: Final[frozenset[str]] = frozenset(
         "corporation",
         "plc",
         "gmbh",
+        "ag",
+        "bv",
+        "nv",
+        "sarl",
+        "sas",
+        "sae",
+        "kft",
         "est",
         "establishment",
         "the",
         "and",
         "for",
         "of",
+        "al",
+        "el",
     }
 )
 
@@ -63,10 +94,36 @@ _ARABIC_PREFIXES: Final[tuple[str, ...]] = ("وال", "بال", "كال", "فا�
 
 #: Words that name a kind of street rather than a place.
 _ADDRESS_FILLER: Final[frozenset[str]] = frozenset(
-    {"شارع", "street", "st", "road", "rd", "طريق", "ميدان", "square", "sq"}
+    {
+        "شارع",
+        "street",
+        "st",
+        "road",
+        "rd",
+        "طريق",
+        "ميدان",
+        "square",
+        "sq",
+        "building",
+        "عماره",
+        "برج",
+        "tower",
+    }
 )
 
 _NON_WORD: Final[re.Pattern[str]] = re.compile(r"[^\w\s]|_", re.UNICODE)
+_EDGE_PUNCT: Final[re.Pattern[str]] = re.compile(r"^[\W_]+|[\W_]+$", re.UNICODE)
+
+#: Arabic name particles: they belong to the word after them, not to the one before.
+_NAME_PARTICLES: Final[frozenset[str]] = frozenset({"عبد", "ابو", "ام", "ابن", "بن", "بنت"})
+
+#: How a particle is written before it is joined: «بن» and «ابن» are one word.
+_PARTICLE_ALIASES: Final[dict[str, str]] = {"بن": "ابن"}
+
+#: A dotted abbreviation needs at least this many parts to be one.
+_MIN_DOTTED_PARTS: Final[int] = 2
+#: The longest part of a dotted abbreviation that is still one abbreviation.
+_MAX_ABBREVIATION_PART: Final[int] = 2
 _DIGITS_ONLY_KINDS: Final[frozenset[str]] = frozenset(
     {"tax_id", "national_id", "commercial_registry", "account_no", "customer_no"}
 )
@@ -82,9 +139,41 @@ _COUNTRY_CODE: Final[str] = "20"
 _MIN_INTERNATIONAL_LEN: Final[int] = 11
 
 
+def _join_dotted(token: str) -> str:
+    """Join a dotted abbreviation, so ``S.A.E.`` and «ش.م.م» are single words.
+
+    Only dots between short alphabetic parts are joined: a decimal point and a
+    sentence's full stop keep their meaning, because neither sits between two one-
+    or two-letter parts.
+    """
+    core = _EDGE_PUNCT.sub("", token)
+    if "." not in core:
+        return core
+    parts = core.split(".")
+    if len(parts) < _MIN_DOTTED_PARTS or not all(
+        part.isalpha() and len(part) <= _MAX_ABBREVIATION_PART for part in parts
+    ):
+        return core
+    return "".join(parts)
+
+
 def _fold_words(value: str) -> list[str]:
-    """Fold a value and split it into lowercase words with no punctuation."""
-    return _NON_WORD.sub(" ", arabic_match_key(value)).split()
+    """Fold a value and split it into lowercase words with no punctuation.
+
+    An ampersand is read as the word it stands for, so «&» and «and» fold the same
+    way; a Latin accent is dropped, so ``Café`` and ``Cafe`` are one word; and a
+    dotted abbreviation is joined before the split, so the way a suffix was
+    punctuated cannot change the key it produces.
+    """
+    prepared = value.replace("&", " and ")
+    decomposed = unicodedata.normalize("NFKD", prepared)
+    without_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    words: list[str] = []
+    for raw in arabic_match_key(without_accents).split():
+        word = _NON_WORD.sub("", _join_dotted(raw))
+        if word:
+            words.append(word)
+    return words
 
 
 def _strip_affixes(token: str) -> str:
@@ -100,21 +189,47 @@ def _strip_affixes(token: str) -> str:
     return token
 
 
+def _add_token(tokens: list[str], token: str, drop: frozenset[str]) -> None:
+    """Keep a token once, unless it names no identity or is too short to."""
+    if token in drop or len(token) < _MIN_TOKEN_LEN:
+        return
+    if token not in tokens:
+        tokens.append(token)
+
+
+def _identity_tokens(value: str, drop: frozenset[str]) -> list[str]:
+    """The identity-bearing tokens of a value, with an Arabic particle kept whole.
+
+    A particle is joined to the word after it before the article is stripped, so
+    «عبد الله» and «عبدالله» reach the same token: joining first is what makes the
+    two spellings one name, and stripping first would leave «له» on one side and
+    «عبدالله» on the other.
+    """
+    tokens: list[str] = []
+    particle = ""
+    for word in _fold_words(value):
+        if word in _NAME_PARTICLES:
+            if particle:
+                _add_token(tokens, particle, drop)
+            particle = _PARTICLE_ALIASES.get(word, word)
+            continue
+        joined = f"{particle}{word}" if particle else word
+        particle = ""
+        _add_token(tokens, _strip_affixes(joined), drop)
+    if particle:
+        _add_token(tokens, particle, drop)
+    return tokens
+
+
 def name_tokens(value: str) -> tuple[str, ...]:
     """The identity-bearing tokens of a name, in the order they were written.
 
-    «شركة النور للتجارة» becomes ``("نور", "تجاره")``: the legal form is gone, the
-    article is gone, and what is left is what distinguishes this business from the
-    other business in the same street.
+    «شركة النور للتجارة ش.م.م» becomes ``("نور", "تجاره")``: the legal form is gone
+    with its abbreviation, the article is gone, and what is left is what
+    distinguishes this business from the other business in the same street. A
+    particle keeps the word after it, so «عبد الله» and «عبدالله» are one token.
     """
-    tokens: list[str] = []
-    for word in _fold_words(value):
-        token = _strip_affixes(word)
-        if token in _LEGAL_FORMS or len(token) < _MIN_TOKEN_LEN:
-            continue
-        if token not in tokens:
-            tokens.append(token)
-    return tuple(tokens)
+    return tuple(_identity_tokens(value, _LEGAL_FORMS))
 
 
 def name_key(value: str) -> str:
@@ -124,14 +239,7 @@ def name_key(value: str) -> str:
 
 def address_tokens(value: str) -> tuple[str, ...]:
     """The tokens of an address: numbers kept, street words dropped."""
-    tokens: list[str] = []
-    for word in _fold_words(value):
-        token = _strip_affixes(word)
-        if token in _ADDRESS_FILLER or len(token) < _MIN_TOKEN_LEN:
-            continue
-        if token not in tokens:
-            tokens.append(token)
-    return tuple(tokens)
+    return tuple(_identity_tokens(value, _ADDRESS_FILLER))
 
 
 def _jaccard(left: tuple[str, ...], right: tuple[str, ...]) -> float:

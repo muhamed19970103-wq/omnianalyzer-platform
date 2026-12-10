@@ -5,8 +5,10 @@ spreadsheet, as a block of text lifted from a scanned invoice, and as a row an E
 cursor returned. The three never agree on spelling, and reconciling them by eye is
 where audit work goes wrong. This package turns each sighting into one typed
 record (:mod:`omni.analysis.cross_source.records`), compares two records field by
-field (:mod:`omni.analysis.cross_source.rules`), and writes down why it decided
-what it decided (:mod:`omni.analysis.cross_source.log`).
+field (:mod:`omni.analysis.cross_source.rules`), writes down why it decided what it
+decided (:mod:`omni.analysis.cross_source.log`), and refuses to build an entity that
+would hold two values of one hard identifier
+(:mod:`omni.analysis.cross_source.entities`).
 
 What it adds over :mod:`omni.analysis.linkage`, which scores arbitrary record
 pairs: typed entity records, a guard rule that refuses to merge two records whose
@@ -55,6 +57,7 @@ from omni.analysis.cross_source.engine import (
     MatchResult,
     Reconciliation,
 )
+from omni.analysis.cross_source.entities import RefusedMerge, build_entities
 from omni.analysis.cross_source.keys import (
     address_tokens,
     identifier_key,
@@ -96,11 +99,13 @@ __all__ = [
     "MatchPolicy",
     "MatchResult",
     "Reconciliation",
+    "RefusedMerge",
     "SourceKind",
     "SourceStamp",
     "address_tokens",
     "amount_key",
     "amounts_agree",
+    "build_entities",
     "decision_provenance",
     "format_amount",
     "from_database_row",
