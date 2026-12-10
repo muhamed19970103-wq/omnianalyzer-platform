@@ -139,3 +139,11 @@ def test_the_export_is_not_gated_in_the_office_build() -> None:
     """
     assert guards.commercial_build() is False
     assert guards.refusal("chart") is None
+
+
+def test_no_english_aggregation_word_in_the_page(window, tmp_path: Path) -> None:
+    """صفحة عربية بالكامل: مفيش `sum(value)` ولا «مجمّع: sum» في الشارت."""
+    page = _export(window, tmp_path).read_text(encoding="utf-8")
+
+    assert "sum(" not in page
+    assert "مجمّع: sum" not in page

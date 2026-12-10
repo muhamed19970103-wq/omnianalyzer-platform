@@ -22,7 +22,6 @@ from omni.core.ids import canonical_json, sha256_hex
 from omni.viz.dashboard import Dashboard, LayoutItem, Widget, WidgetKind
 from omni.viz.export import export_dashboard_html
 from omni.viz.models import (
-    Aggregate,
     Axis,
     Channel,
     ChartSpec,
@@ -79,17 +78,17 @@ def _chart(screen: Any, series: list[tuple[str, float]], dataset_hash: str) -> C
         ),
         encoding={
             Channel.X: FieldRef(field=_LABEL, dtype="text"),
-            # الأعمدة نفسها متجمّعة قبل كده (series بترجع مجموعة لكل قيمة)، فالوصف
-            # بيقول إن ده مجموع — مش تجميع تاني.
-            Channel.Y: FieldRef(field=_VALUE, dtype="money", aggregate=Aggregate.SUM),
+            # بدون `aggregate`: الشاشة بترسم سلسلة متجمّعة جاهزة (صف لكل فئة)،
+            # والرسم بيعرضها زي ما هي. الحطّ هنا كان بيطبع «sum(value)» إنجليزي
+            # في صفحة عربية بالكامل، وكمان بيدّعي تجميع تاني مش بيحصل.
+            Channel.Y: FieldRef(field=_VALUE, dtype="money"),
         },
         axes=[
             Axis(channel=Channel.X, title_ar=dimension, title_en=dimension),
             Axis(channel=Channel.Y, title_ar=measure, title_en=measure),
         ],
         integrity=Integrity(
-            aggregated=True,
-            aggregation_labels=[str(getattr(screen, "_aggregation", "") or "sum")],
+            aggregated=False,
             plotted_row_count=len(series),
             source_row_count=int(screen.totals().get("rows", 0)),
         ),
