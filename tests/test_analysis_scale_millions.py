@@ -1,7 +1,10 @@
 """Millions of points: the measured cost, gated against the same work done by hand.
 
-The numbers are written to ``tests/perf/measurements.json`` with the row count, so a
-report quotes a measurement instead of an estimate. Each gate compares against a
+``tests/perf/measurements.json`` is the reference a report quotes, with the row count
+beside each number, so a report quotes a measurement instead of an estimate. That file
+is tracked and a run must not rewrite it: a test that writes it leaves a change in the
+tree nobody made by hand. A run records its own numbers in a temporary file, and the
+tracked one stays the approved reference. Each gate compares against a
 reference measured in the same run on the same machine, and the reference is the
 cheapest honest form of the same work: a column read for the sort, a hand-written
 binning group-by for the binning. An absolute millisecond budget is not used, because
@@ -29,6 +32,12 @@ from omni.viz.aggregate import bin2d
 
 ROWS = int(os.environ.get("OMNI_SCALE_ROWS", "2000000"))
 MACHINE = "development container (Linux), not Windows"
+
+
+@pytest.fixture(autouse=True)
+def _measurements_go_to_a_temporary_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Record this run's numbers in a temporary file, never in the tracked reference."""
+    monkeypatch.setattr("tests.perf_support.MEASUREMENTS", tmp_path / "measurements.json")
 
 
 @pytest.fixture(scope="module")
