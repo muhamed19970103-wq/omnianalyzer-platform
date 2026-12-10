@@ -14,7 +14,8 @@
         "csv",
         "encoding-cp1256",
         "arabic"
-      ]
+      ],
+      "split": "test"
     },
     {
       "name": "arabic_utf8_bom",
@@ -28,7 +29,8 @@
         "csv",
         "encoding-utf8-bom",
         "arabic"
-      ]
+      ],
+      "split": "test"
     },
     {
       "name": "clean",
@@ -41,7 +43,8 @@
       "labels": [
         "clean-header",
         "formulas"
-      ]
+      ],
+      "split": "train"
     },
     {
       "name": "corrupt",
@@ -54,7 +57,8 @@
       "labels": [
         "truncated-archive",
         "corrupt-input"
-      ]
+      ],
+      "split": "train"
     },
     {
       "name": "euro",
@@ -68,7 +72,8 @@
         "csv",
         "decimal-comma",
         "semicolon-separator"
-      ]
+      ],
+      "split": "train"
     },
     {
       "name": "macro",
@@ -81,7 +86,8 @@
       "labels": [
         "macro-payload",
         "xlsm-container"
-      ]
+      ],
+      "split": "train"
     },
     {
       "name": "messy",
@@ -101,7 +107,8 @@
         "external-link",
         "formula-cached-value",
         "hardcoded-number-in-formula-column"
-      ]
+      ],
+      "split": "dev"
     },
     {
       "name": "noheader",
@@ -114,7 +121,8 @@
       "labels": [
         "csv",
         "no-header-row"
-      ]
+      ],
+      "split": "train"
     },
     {
       "name": "side_by_side",
@@ -127,7 +135,9 @@
       "labels": [
         "two-tables-side-by-side",
         "empty-columns"
-      ]
+      ],
+      "split": "train"
     }
-  ]
+  ],
+  "split_rule": "int(sha256[:8], 16) % 100 → 0-69 train، 70-84 dev، 85-99 test"
 }

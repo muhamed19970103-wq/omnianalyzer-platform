@@ -18,8 +18,24 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 MANIFEST = HERE / "manifest.json"
 
-REQUIRED = ("name", "path", "bytes", "sha256", "type", "source", "license", "labels")
+REQUIRED = ("name", "path", "bytes", "sha256", "type", "source", "license", "labels", "split")
 TYPES = {"synthetic", "real"}
+SPLITS = ("train", "dev", "test")
+
+# القاعدة الوحيدة للتقسيم: بايتات أول ٨ حروف من البصمة % 100.
+# 0-69 → train، 70-84 → dev، 85-99 → test. مفيش قائمة تُحفظ ولا عشوائية،
+# فإعادة التقسيم على أي جهاز بتطلع نفس النتيجة، وملف جديد بيتحط في مكانه لوحده.
+SPLIT_RULE = "int(sha256[:8], 16) % 100 → 0-69 train، 70-84 dev، 85-99 test"
+_SPLIT_EDGES = ((70, "train"), (85, "dev"), (100, "test"))
+
+
+def split_of(sha256: str) -> str:
+    """The split of a file, decided only by its hash."""
+    bucket = int(str(sha256)[:8], 16) % 100
+    for edge, name in _SPLIT_EDGES:
+        if bucket < edge:
+            return name
+    raise ValueError("bucket خارج المدى")
 
 
 def load(path: Path = MANIFEST) -> dict:
@@ -49,6 +65,11 @@ def check(manifest_path: Path = MANIFEST, root: Path = ROOT) -> list[str]:
         labels = entry.get("labels")
         if not isinstance(labels, list) or not labels:
             problems.append(f"{where}: لازم labels غير فاضية")
+        expected = split_of(str(entry.get("sha256", "")))
+        if entry.get("split") != expected:
+            problems.append(
+                f"{where}: التقسيم المسجّل {entry.get('split')!r} مش مطابق للقاعدة ({expected}) — التقسيم مقفول بالهاش"
+            )
         if entry.get("type") == "real" and entry.get("anonymised") is not True:
             problems.append(f"{where}: ملف حقيقي لازم يكون معاه anonymised: true (docs/anonymization.md)")
         if not str(entry.get("source", "")).strip():
@@ -74,6 +95,19 @@ def check(manifest_path: Path = MANIFEST, root: Path = ROOT) -> list[str]:
     for stray in sorted(on_disk - listed):
         problems.append(f"ملف في corpus/files/ مش في المانيفست: {stray}")
     return problems
+
+
+def assert_not_test(name: str, manifest_path: Path = MANIFEST) -> None:
+    """Refuse to touch a file from the test split while tuning anything.
+
+    البند بيمنع الضبط على الـtest split. أي كود بيظبّط منطق لازم يعدّي من هنا الأول.
+    """
+    for entry in load(manifest_path).get("files", []):
+        if entry.get("name") == name:
+            if entry.get("split") == "test":
+                raise AssertionError(f"{name} في الـtest split: ممنوع الضبط عليه")
+            return
+    raise KeyError(f"{name} مش في المانيفست")
 
 
 def main() -> int:
