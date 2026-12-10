@@ -18,7 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 @pytest.fixture(scope="module")
 def app():
     """One application for the module."""
-    from omni.ui.app import create_app
+    from omni.ui.app import create_app  # noqa: PLC0415
 
     return create_app([])
 
@@ -26,8 +26,8 @@ def app():
 @pytest.mark.usefixtures("app")
 def test_the_catalogue_can_name_a_mark_for_each_template() -> None:
     """كل قالب في الكتالوج بيعرف المارك اللي بيرسمه، والمحرك بيعرف يرسمه."""
-    from omni.ui.shell.dashboard import template_marks
-    from omni.viz.render import SUPPORTED_MARKS
+    from omni.ui.shell.dashboard import template_marks  # noqa: PLC0415
+    from omni.viz.render import SUPPORTED_MARKS  # noqa: PLC0415
 
     marks = template_marks()
     assert marks, "الكتالوج مالوش ماركات خالص"
@@ -38,7 +38,7 @@ def test_the_catalogue_can_name_a_mark_for_each_template() -> None:
 @pytest.mark.usefixtures("app")
 def test_a_template_can_draw_something_other_than_bars() -> None:
     """الكتالوج مش أعمدة بس: فيه قالب واحد على الأقل ماركه مش عمود."""
-    from omni.ui.shell.dashboard import template_marks
+    from omni.ui.shell.dashboard import template_marks  # noqa: PLC0415
 
     assert any(str(mark) != "bar" for mark in template_marks().values()), (
         "كل قوالب الكتالوج لسه أعمدة"
@@ -48,11 +48,11 @@ def test_a_template_can_draw_something_other_than_bars() -> None:
 @pytest.mark.usefixtures("app")
 def test_a_template_draws_with_the_engine_and_bars_stay_the_interactive_path() -> None:
     """القالب اللي ماركه مش عمود بيرسم بالمحرك، والرجوع لأعمدة بيرجّع التفاعل."""
-    import duckdb
-    import pandas as pd
+    import duckdb  # noqa: PLC0415
+    import pandas as pd  # noqa: PLC0415
 
-    from omni.ui.grid import DuckTableModel
-    from omni.ui.shell.dashboard import DashboardScreen
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415
+    from omni.ui.shell.dashboard import DashboardScreen  # noqa: PLC0415
 
     connection = duckdb.connect()
     connection.register(
@@ -66,7 +66,9 @@ def test_a_template_draws_with_the_engine_and_bars_stay_the_interactive_path() -
         assert screen.show_mark("line") is True, "المحرك مرسمش الخط"
         assert screen.mark() == "line"
         assert not screen.chart.isVisible(), "الأعمدة لسه ظاهرة فوق رسم المحرك"
-        assert screen.picture.pixmap() is not None and not screen.picture.pixmap().isNull()
+        pixmap = screen.picture.pixmap()
+        assert pixmap is not None
+        assert not pixmap.isNull(), "الصورة اللي المحرك رسمها فاضية"
         # الرجوع لأعمدة بيرجّع المسار التفاعلي زي ما كان.
         screen.show_mark("bar")
         assert screen.mark() == "bar"

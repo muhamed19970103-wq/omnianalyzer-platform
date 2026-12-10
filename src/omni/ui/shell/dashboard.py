@@ -97,6 +97,11 @@ HANDLE_SIZE = 12
 MIN_ELEMENT_WIDTH = 160
 
 
+#: طول بصمة sha256 بالحروف، والمسموح منها: العقد بيطلب 64 خانة سداسية عشرية.
+_SHA256_HEX_LENGTH = 64
+_HEX_DIGITS = "0123456789abcdef"
+
+
 class ResizeHandle(QWidget):
     """The grip on a selected element: dragging it asks for a new width."""
 
@@ -942,10 +947,9 @@ class DashboardScreen(QWidget):
         مارك تاني بيرسم صورة من `viz.render` في نفس الكارت. لو المحرك رفض
         المارك، الكارت بيرجع لأعمدة ومش بيسكت: الرسالة بتتحط في التلميح.
         """
+        from omni.ui.shell.dashboard_export import _chart  # noqa: PLC0415
         from omni.viz.models import MarkType  # noqa: PLC0415 - ثقيل، بيتحمّل عند الطلب
         from omni.viz.render import RenderError, render  # noqa: PLC0415
-
-        from omni.ui.shell.dashboard_export import _chart  # noqa: PLC0415
 
         series = self.chart.series()
         if mark == "bar" or not series:
@@ -958,7 +962,7 @@ class DashboardScreen(QWidget):
             # البصمة لازم تكون ٦٤ خانة سداسية عشرية زي ما العقد بيقول؛ بصمة
             # الشاشة الحقيقية بتتحسب من بياناتها، وهنا بنستخدم اللي عندها.
             digest = getattr(getattr(self, "_model", None), "dataset_hash", "") or ""
-            if not (len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)):
+            if not (len(digest) == _SHA256_HEX_LENGTH and all(c in _HEX_DIGITS for c in digest)):
                 digest = hashlib.sha256(repr(series).encode("utf-8")).hexdigest()
             spec = _chart(self, series, digest)
             spec = spec.model_copy(update={"mark": MarkType(mark)})
