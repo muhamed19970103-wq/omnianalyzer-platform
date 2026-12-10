@@ -558,11 +558,7 @@ class CrossSourceScreen(QWidget):
         """حوّل اختيارات الشاشة لمصدر واحد، بمفتاح واحد أو مفتاحين."""
         view = view_field.combo.currentText()
         amount = amount_field.combo.currentText()
-        keys = [
-            field.combo.currentText()
-            for field in (key_field, second_key)
-            if field is not None
-        ]
+        keys = [field.combo.currentText() for field in (key_field, second_key) if field is not None]
         keys = [key for key in keys if key not in (_PICK, _NO_KEY, "")]
         return SourceSpec(
             label="" if view == _PICK else view,
@@ -1030,8 +1026,11 @@ class CrossSourceScreen(QWidget):
             if not count:
                 continue
             dual = count == _DUAL
-            word = t(f"shell.cross_source.summary.{key}_two" if dual
-                     else f"shell.cross_source.summary.{key}")
+            word = t(
+                f"shell.cross_source.summary.{key}_two"
+                if dual
+                else f"shell.cross_source.summary.{key}"
+            )
             parts.append(f"{arabic_digits(count)} {word}")
         # الجملة بتبدأ بكلمة عربية، مش برقم: الجملة اللي بتبدأ بـ«٥» بتترسم من
         # الشمال فيقلب ترتيبها (علامة RLM وحدها مش كفاية في Qt)، فالمحاسب بيقرا

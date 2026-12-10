@@ -147,16 +147,17 @@ def test_the_summary_sentence_reads_like_an_accountant_wrote_it() -> None:
         screen = win.shell.cross_source
         screen.set_mode("compare")
         for field, value in (
-            (screen._left, "sales"), (screen._right, "invoice"),
-            (screen._left_amount, "amount"), (screen._right_amount, "amount"),
-            (screen._left_key, "inv"), (screen._right_key, "inv"),
+            (screen._left, "sales"),
+            (screen._right, "invoice"),
+            (screen._left_amount, "amount"),
+            (screen._right_amount, "amount"),
+            (screen._left_key, "inv"),
+            (screen._right_key, "inv"),
         ):
             field.combo.setCurrentText(value)
         comparison = screen.compare()
         assert comparison is not None, screen.last_error()
-        assert screen._summary.text() == (
-            "النتيجة: ٥ صفوف، ١ فيه فرق، ٢ متطابقين، ٢ في مصدر واحد."
-        )
+        assert screen._summary.text() == ("النتيجة: ٥ صفوف، ١ فيه فرق، ٢ متطابقين، ٢ في مصدر واحد.")
     finally:
         win.close()
 
@@ -335,10 +336,14 @@ def test_the_second_key_reaches_the_engine_from_the_screen() -> None:
         screen = win.shell.cross_source
         screen.set_mode("compare")
         for field, value in (
-            (screen._left, "sales"), (screen._right, "invoice"),
-            (screen._left_amount, "amount"), (screen._right_amount, "amount"),
-            (screen._left_key, "inv"), (screen._right_key, "inv"),
-            (screen._left_key2, "customer"), (screen._right_key2, "customer"),
+            (screen._left, "sales"),
+            (screen._right, "invoice"),
+            (screen._left_amount, "amount"),
+            (screen._right_amount, "amount"),
+            (screen._left_key, "inv"),
+            (screen._right_key, "inv"),
+            (screen._left_key2, "customer"),
+            (screen._right_key2, "customer"),
         ):
             field.combo.setCurrentText(value)
 
@@ -372,9 +377,12 @@ def test_the_declared_amount_shows_the_gap_and_the_rows_behind_it() -> None:
         screen = win.shell.cross_source
         screen.set_mode("compare")
         for field, value in (
-            (screen._left, "sales"), (screen._right, "invoice"),
-            (screen._left_amount, "amount"), (screen._right_amount, "amount"),
-            (screen._left_key, "inv"), (screen._right_key, "inv"),
+            (screen._left, "sales"),
+            (screen._right, "invoice"),
+            (screen._left_amount, "amount"),
+            (screen._right_amount, "amount"),
+            (screen._left_key, "inv"),
+            (screen._right_key, "inv"),
         ):
             field.combo.setCurrentText(value)
         screen.compare()

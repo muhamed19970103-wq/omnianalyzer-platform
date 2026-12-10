@@ -203,14 +203,15 @@ def test_a_location_column_wins_over_the_view_row() -> None:
     connection.execute(
         'CREATE TABLE "بي دي اف" ("رقم الفاتورة" VARCHAR, "المبلغ" VARCHAR, "الصفحة" VARCHAR)'
     )
-    connection.execute('INSERT INTO "بي دي اف" VALUES (\'F-1\', \'500.00\', \'صفحة 7\')')
-    connection.execute(
-        'CREATE TABLE "اكسل" ("رقم الفاتورة" VARCHAR, "المبلغ" VARCHAR)'
-    )
-    connection.execute('INSERT INTO "اكسل" VALUES (\'F-1\', \'1000.00\')')
+    connection.execute("INSERT INTO \"بي دي اف\" VALUES ('F-1', '500.00', 'صفحة 7')")
+    connection.execute('CREATE TABLE "اكسل" ("رقم الفاتورة" VARCHAR, "المبلغ" VARCHAR)')
+    connection.execute("INSERT INTO \"اكسل\" VALUES ('F-1', '1000.00')")
     left = _spec("اكسل")
     right = SourceSpec(
-        label="بي دي اف", view="بي دي اف", amount_column="المبلغ", key_column="رقم الفاتورة",
+        label="بي دي اف",
+        view="بي دي اف",
+        amount_column="المبلغ",
+        key_column="رقم الفاتورة",
         location_column="الصفحة",
     )
     comparison = compare_sources(connection, left, right)
@@ -230,10 +231,10 @@ def test_two_columns_pair_what_one_column_collides() -> None:
         connection.execute(
             f'CREATE TABLE "{name}" ("رقم الفاتورة" VARCHAR, "العميل" VARCHAR, "المبلغ" VARCHAR)'
         )
-    connection.execute('INSERT INTO "اكسل" VALUES (\'F-1\', \'النور\', \'1000.00\')')
-    connection.execute('INSERT INTO "اكسل" VALUES (\'F-1\', \'الدلتا\', \'500.00\')')
-    connection.execute('INSERT INTO "بي دي اف" VALUES (\'F-1\', \'النور\', \'1000.00\')')
-    connection.execute('INSERT INTO "بي دي اف" VALUES (\'F-1\', \'الدلتا\', \'450.00\')')
+    connection.execute("INSERT INTO \"اكسل\" VALUES ('F-1', 'النور', '1000.00')")
+    connection.execute("INSERT INTO \"اكسل\" VALUES ('F-1', 'الدلتا', '500.00')")
+    connection.execute("INSERT INTO \"بي دي اف\" VALUES ('F-1', 'النور', '1000.00')")
+    connection.execute("INSERT INTO \"بي دي اف\" VALUES ('F-1', 'الدلتا', '450.00')")
 
     single = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
     assert any(note.startswith("duplicate:") for note in single.notes)
@@ -242,7 +243,9 @@ def test_two_columns_pair_what_one_column_collides() -> None:
         label="اكسل", view="اكسل", amount_column="المبلغ", key_columns=("رقم الفاتورة", "العميل")
     )
     right = SourceSpec(
-        label="بي دي اف", view="بي دي اف", amount_column="المبلغ",
+        label="بي دي اف",
+        view="بي دي اف",
+        amount_column="المبلغ",
         key_columns=("رقم الفاتورة", "العميل"),
     )
     paired = compare_sources(connection, left, right)

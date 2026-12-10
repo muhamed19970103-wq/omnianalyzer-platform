@@ -237,6 +237,9 @@ def _amount(value: object) -> tuple[Decimal | None, str, bool]:
     if isinstance(value, (Decimal, int, float)):
         exact = Decimal(str(value)) if isinstance(value, float) else Decimal(value)
         return exact, "", isinstance(value, float)
+    if not isinstance(value, str):
+        # القيمة مش نص: نفس نتيجة النص اللي مااتقراش، من غير ما نرمي استثناء.
+        return None, f"{value}", False
     try:
         return parse_amount(value).amount, "", False
     except Exception:

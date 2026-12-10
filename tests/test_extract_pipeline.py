@@ -342,7 +342,10 @@ def test_a_ruled_grid_keeps_the_columns_the_rules_draw(tmp_path: Path) -> None:
 
 
 ARABIC_SOURCE = (
-    Path(__file__).resolve().parent.parent / "docs" / "sources" / "eg-income-tax-law-151-2026-ar.pdf"
+    Path(__file__).resolve().parent.parent
+    / "docs"
+    / "sources"
+    / "eg-income-tax-law-151-2026-ar.pdf"
 )
 EASTERN_TO_ASCII = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 

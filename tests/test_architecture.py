@@ -172,6 +172,8 @@ def test_no_class_defines_the_same_method_twice() -> None:
                 if count > 1
             )
     assert not duplicates, duplicates
+
+
 #: أول حرف في أي نص واجهة عربي لازم يبان في مكانه الصح على الشاشة.
 _ARABIC_RANGE = ("\u0600", "\u06ff")
 _DIGITS = set("0123456789٠١٢٣٤٥٦٧٨٩")

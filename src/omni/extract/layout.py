@@ -104,11 +104,7 @@ def has_real_columns(lines: list[TextLine], page_width: float) -> bool:
     if len(bands) < 2:
         return False
     for left, right in bands:
-        inside = [
-            line
-            for line in lines
-            if left - 1 <= line.bbox.center[0] <= right + 1
-        ]
+        inside = [line for line in lines if left - 1 <= line.bbox.center[0] <= right + 1]
         if len(inside) < 3:
             return False
         mean_width = sum(line.bbox.x1 - line.bbox.x0 for line in inside) / len(inside)
@@ -129,9 +125,7 @@ def reads_right_to_left(lines: list[TextLine]) -> bool:
     return arabic > latin
 
 
-def reading_order(
-    lines: list[TextLine], page_width: float, *, rtl: bool = False
-) -> list[TextLine]:
+def reading_order(lines: list[TextLine], page_width: float, *, rtl: bool = False) -> list[TextLine]:
     """Order lines column by column, top to bottom inside each column."""
     bands = column_bands(lines, page_width)
     if len(bands) <= 1:

@@ -1608,9 +1608,7 @@ def test_rp49_the_index_lands_on_the_page_the_heading_starts_on(
         )
 
 
-def test_rp50_the_word_file_opens_with_the_report_title(
-    ref: ProvenanceRef, tmp_path: Path
-) -> None:
+def test_rp50_the_word_file_opens_with_the_report_title(ref: ProvenanceRef, tmp_path: Path) -> None:
     """أول سطر في المتن عنوان التقرير، مش أول قسم.
 
     العنوان كان مكتوب في الهيدر بس، والمتن بيبدأ بـ«قسم»: الملف اللي بيتبعت لمحمد
