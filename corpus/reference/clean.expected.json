@@ -1,0 +1,40 @@
+{
+  "source": "corpus/files/clean.xlsx",
+  "source_sha256": "e82b661fb1ebcd9090f4f951898cb4d7a557717628fc111a0b111a9d0f89b3ed",
+  "method": "Decimal من خلايا الـworkbook مباشرة (openpyxl, data_only=False)؛ الصيغة الأصلية مسجّلة في formula_in_source",
+  "independent_of": "محرك الاستيراد في omni — الأرقام دي محسوبة هنا من الصفر",
+  "tool_versions": {
+    "python": "3.12.16",
+    "openpyxl": "3.1.5",
+    "platform": "Linux-7.3.4-x86_64-with-glibc2.35",
+    "libreoffice": {
+      "status": "لم يُختبر",
+      "reason": "LibreOffice مش مثبّت على الجهاز اللي اتبنى فيه الملف ده",
+      "command": "soffice --headless --convert-to xlsx --outdir corpus/reference corpus/files/clean.xlsx"
+    }
+  },
+  "rows": [
+    {
+      "region": "cairo",
+      "qty": "3",
+      "price": "12.5",
+      "total": "37.50",
+      "formula_in_source": "=B2*C2"
+    },
+    {
+      "region": "giza",
+      "qty": "2",
+      "price": "7.25",
+      "total": "14.50",
+      "formula_in_source": "=B3*C3"
+    },
+    {
+      "region": "alex",
+      "qty": "4",
+      "price": "3.5",
+      "total": "14.00",
+      "formula_in_source": "=B4*C4"
+    }
+  ],
+  "grand_total": "66.00"
+}
