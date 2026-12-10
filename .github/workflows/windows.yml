@@ -76,6 +76,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: The pinned PyMuPDF is the same in both files
+        # Two pins for one library drift apart the moment one file is edited,
+        # and then the suite measures a different library from the one the
+        # installer ships. This fails instead.
+        shell: bash
+        run: |
+          a=$(grep -oE 'pymupdf==[0-9.]+' pyproject.toml | head -1 | cut -d= -f3)
+          b=$(grep -oE 'pymupdf==[0-9.]+' packaging/requirements-win-build.txt | head -1 | cut -d= -f3)
+          echo "pyproject.toml=${a:-none} packaging/requirements-win-build.txt=${b:-none}"
+          if [ -z "$a" ] || [ "$a" != "$b" ]; then
+            echo "::error::pymupdf is pinned differently: pyproject.toml='${a}' packaging/requirements-win-build.txt='${b}'"
+            exit 1
+          fi
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
