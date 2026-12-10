@@ -64,6 +64,7 @@ def test_every_built_destination_opens_its_own_screen(shell) -> None:
     assert window.data_card.isAncestorOf(window.grid)
     assert opened["الاستيراد"] == "ImportScreen"
     assert opened["الفحص والضمان"] == "AssuranceScreen"
+    assert opened["الخبراء المعتمدون"] == "ReviewersScreen"
 
 
 def test_the_nav_and_the_tab_agree(shell) -> None:
@@ -89,4 +90,9 @@ def test_a_destination_with_no_screen_is_not_in_the_bar_at_all(shell) -> None:
         "الجداول والتحليل",
         "الاستيراد",
         "الفحص والضمان",
+        # The approved-reviewers screen has a screen behind it, so it is a destination
+        # the bar may carry. Measured 2026-12-11: this set stayed at five when the
+        # destination was added and the bar became six, so the guard failed on the
+        # count rather than on a destination with no screen.
+        "الخبراء المعتمدون",
     }
