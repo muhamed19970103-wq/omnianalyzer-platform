@@ -549,9 +549,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the pinned Windows build set failed to install" }
           python -m pip install -e ".[dev]"
           if ($LASTEXITCODE -ne 0) { throw "pip install -e .[dev] failed" }
+          # pytest-timeout is a test tool of this workflow, not part of the tree.
+          # A Windows test that hangs must name itself instead of holding the job
+          # for its whole 60 minute cap.
+          python -m pip install pytest-timeout
+          if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
 
       - name: Suite (pytest)
         shell: pwsh
         run: |
-          python -m pytest -q
+          # -v prints every test as it starts, so the last one to begin is visible
+          # even if the job is killed. --timeout kills a hung test after three
+          # minutes and reports its name, so one stuck test cannot cost an hour.
+          python -m pytest -v --timeout=180 --timeout-method=thread
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
