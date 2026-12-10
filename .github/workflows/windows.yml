@@ -835,8 +835,7 @@ jobs:
         run: |
           # One file per pytest process. A file that hangs is killed by its own
           # 180 s timeout and the loop carries on with the next file, so this
-          # job always ends with a per-file verdict. A file that is not in this
-          # tree is named as absent instead of failing the job.
+          # job always logs per-file verdicts. Missing baseline files fail the job.
           $files = @(
             "tests/test_ui_access.py",
             "tests/test_ui_review_screen.py",
@@ -869,7 +868,11 @@ jobs:
           Write-Host "===== ui summary ====="
           $rows | ForEach-Object { Write-Host $_ }
           Write-Host "ui files failing: $failed of $($files.Count)"
-          exit 0
+          if ($failed -ne 0) { exit 1 }
+          $logs = @(Get-ChildItem -File -Filter 'ui-*.log' | ForEach-Object { $_.FullName })
+          if ($logs.Count -ne $files.Count) { throw "missing UI test logs" }
+          python scripts/check_baseline.py --job ui-windows --test-log @logs
+          exit $LASTEXITCODE
 
       - name: Upload the UI logs
         if: always()
@@ -1018,7 +1021,9 @@ jobs:
             $ignore = @()
             foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
             Write-Host ("full suite; the UI and theme files run in the ui-windows job, ignored here: " + ($uiFiles -join " "))
-            & $python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @ignore
+            & $python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @ignore 2>&1 | Tee-Object -FilePath suite-pytest.log
+            if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
+            & $python scripts/check_baseline.py --job suite-windows --test-log suite-pytest.log
           }
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
 

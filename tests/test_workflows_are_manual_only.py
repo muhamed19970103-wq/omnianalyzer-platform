@@ -1,4 +1,4 @@
-"""الوركفلوهات بتشتغل لما حد يطلبها، مش مع كل دفع.
+"""الوركفلوهات الثقيلة يدوية؛ الاستثناء الوحيد هو فحص PR محدود ومقفول افتراضيًا.
 
 دقايق GitHub Actions على ريبو خاص بتتحاسب، ودفعة كود عادية كانت بتشغّل بناء
 ويندوز كامل وسويت كاملة من غير ما حد يطلب. الاختبار ده بيمنع رجوع الزناد التلقائي
@@ -29,11 +29,20 @@ def _triggers(path: Path) -> set[str]:
 
 
 def test_every_workflow_is_started_by_a_person() -> None:
-    """مفيش `push` ولا `pull_request`: الوركفلوهات كلها يدوية."""
+    """No push trigger; only the budget-gated Ubuntu PR check can run on PRs."""
     automatic: dict[str, set[str]] = {}
     for path in sorted(WORKFLOWS.glob("*.yml")):
         triggers = _triggers(path)
-        unwanted = triggers - {"workflow_dispatch"}
+        allowed = {"workflow_dispatch"}
+        if path.name == "pr-checks.yml":
+            allowed.add("pull_request")
+            jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+            assert set(jobs) == {"ubuntu"}
+            job = jobs["ubuntu"]
+            assert job["if"] == "vars.OMNI_ENABLE_FREE_PR_CHECKS == 'true'"
+            assert job["runs-on"] == "ubuntu-latest"
+            assert job["timeout-minutes"] <= 25
+        unwanted = triggers - allowed
         if unwanted:
             automatic[path.name] = unwanted
 

@@ -1,0 +1,3 @@
+# Golden content is hashed across both supported checkouts.
+tests/golden/report_golden.json text eol=lf
+tests/golden/viz/*.png binary
