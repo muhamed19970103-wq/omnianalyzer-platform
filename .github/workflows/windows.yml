@@ -799,6 +799,7 @@ jobs:
           # job always ends with a per-file verdict. A file that is not in this
           # tree is named as absent instead of failing the job.
           $files = @(
+            "tests/test_ui_access.py",
             "tests/test_ui_review_screen.py",
             "tests/test_ui_b_theme.py",
             "tests/test_ui_theme_repaint.py",
@@ -947,6 +948,7 @@ jobs:
           # ui-windows job: one hang there costs one file, and this run still
           # reaches its summary line.
           $uiFiles = @(
+            "tests/test_ui_access.py",
             "tests/test_ui_review_screen.py",
             "tests/test_ui_b_theme.py",
             "tests/test_ui_theme_repaint.py",
