@@ -54,8 +54,22 @@
 والاسم المطبوع في `راجعها` لازم يكون نفسه `name_ar` بتاع المعرّف. اسم مكتوب كلامًا
 حرًا في خانة المعرّف بيترفض.
 
-**المصدر الواحد:** `config/reviewers.json`. ملف `docs/signoff/reviewers.json` اللي
-كان في الجولة الأولى اتشال، عشان مايبقاش فيه نسختين تتفرّقوا.
+**المصدر الواحد:** `config/reviewers.json` (النسخة المسلَّمة). ملف
+`docs/signoff/reviewers.json` اللي كان في الجولة الأولى اتشال، عشان مايبقاش فيه
+نسختين تتفرّقوا.
+
+**فين بيتحفظ للمستخدم:** `shipped_path()` هي النسخة اللي بتتسلّم مع البرنامج
+(`config/reviewers.json` في الشجرة، أو `omni/config/reviewers.json` جوه wheel)،
+و`user_path()` هي ملف المستخدم في مجلد الحالة اللي بيحفظ الترخيص كمان
+(`%LOCALAPPDATA%\OmniAnalyzer` على ويندوز، و`OMNI_STATE_DIR` بيغيّره). القراءة
+بتفضّل ملف المستخدم لو موجود، وإلا النسخة المسلَّمة — فأول تعديل بيكتب نسخة
+المستخدم، والترقية بعدها ما بتمسحهاش.
+
+**التغليف:** `pyproject.toml` كان `packages = ["src/omni"]` بس، فـ`config/` ما
+كانش بيدخل الـwheel. اتضاف `force-include = { "config" = "omni/config" }` لهدف
+الـwheel، و`"config"` لقائمة الـsdist. اتأكدت ببناء wheel فعلي:
+`omni/config/reviewers.json` موجود جواه (20 ملف إعدادات)، و`shipped_path()` من
+تثبيت مستخرَج بيرجّع الملف المسلَّم والتلات أسماء.
 
 **الملف اللي البرنامج بيقراه اليوم:**
 
@@ -108,15 +122,15 @@
 
 | المجموعة | قبل (`main`) | بعد |
 |---|---|---|
-| `tests/test_signoff_*.py` | 0 (مافيش ملفات) | **61** (23 بوابة + 16 صيغ + 17 خبراء + 5 شاشة) |
-| الملفات الإتناشر اللي لمسها A6 وA9 | 443 | **540** |
+| `tests/test_signoff_*.py` | 0 (مافيش ملفات) | **62** (23 بوابة + 16 صيغ + 18 خبراء + 5 شاشة) |
+| الملفات الإتناشر اللي لمسها A6 وA9 | 443 | **541** |
 
 **أحمر قبل / أخضر بعد:** على شجرة `origin/main` قبل إضافة ملفات الاختبار كان
 `ERROR: file or directory not found: tests/test_signoff_gate.py`. وعلى الـcommit
 اللي قبله (`979a812`) مع نفس الملفات التلاتة:
 `ERROR tests/test_signoff_reviewers.py` و`ERROR tests/test_signoff_screen.py`
 و`ERROR tests/test_signoff_gate.py` عند الجمع — مافيش `omni.assurance.reviewers`
-ومافيش `config/reviewers.json`. بعد الإضافة: `61 passed`. البوابة نفسها اتجرّبت
+ومافيش `config/reviewers.json`. بعد الإضافة: `62 passed`. البوابة نفسها اتجرّبت
 على تسجيل مكسور (بلا اسم مراجع، وبلا جملة الإخلاء، وباسم مكتوب في خانة المعرّف،
 وبمراجع موقوف) ورفضته كلها.
 
@@ -124,14 +138,14 @@
 
 ```
 $ pytest tests/test_signoff_*.py -q
-61 passed
+62 passed
 
 $ pytest tests/test_plugins_sandbox.py tests/test_plugins_registry.py tests/test_plugins_extensions.py \
     tests/test_licensing.py tests/test_architecture.py tests/test_plugin_isolation.py \
     tests/test_licensing_revocation.py tests/test_licensing_key_hygiene.py \
     tests/test_signoff_gate.py tests/test_signoff_formulas.py \
     tests/test_signoff_reviewers.py tests/test_signoff_screen.py -q
-540 passed in 12.03s
+541 passed in 11.64s
 
 $ ruff check src/omni/assurance/reviewers.py src/omni/ui/shell/reviewers_screen.py \
     tests/test_signoff_gate.py tests/test_signoff_reviewers.py tests/test_signoff_screen.py
@@ -213,7 +227,7 @@ Found 1 error in 1 file  # قائم قبل العمل، في src/omni/core/licen
 3. **مفيش ربط بين حالة التسجيل وواجهة المستخدم.** A5 بيطلب إن أي نتيجة من قاعدة
    غير مراجعة تظهر «غير معتمد»؛ الربط ده في `omni.rules`/`omni.ui` ومش في نطاق
    A9 هنا. **لم يُنفَّذ.**
-4. **السويت الكاملة: لم تُشغّل** (نفس سبب تقرير A6). اللي اتشغّل: 540 اختبار في
-   الملفات الإتناشر اللي لمسها العمل، و560 مع `tests/test_i18n.py`.
+4. **السويت الكاملة: لم تُشغّل** (نفس سبب تقرير A6). اللي اتشغّل: 541 اختبار في
+   الملفات الإتناشر اللي لمسها العمل، و561 مع `tests/test_i18n.py`.
 5. **حزمة `eg-wht`:** صفحة قرار 405/2018 من ناشر ثانوي، والحزمة نفسها معلّمة
    `threshold_verified: false` و`verified: false`. مكتوبة «لم يُتحقق» في التسجيل.

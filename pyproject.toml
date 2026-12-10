@@ -126,9 +126,15 @@ Documentation = "https://example.invalid/omnianalyzer/docs"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/omni"]
+# The shipped settings a person edits (the reviewer list, the tax packs, the unit
+# tables) live at the repository root, so a wheel built from `src/omni` alone
+# would install an app with no defaults to read. They travel inside the package,
+# and `omni.assurance.reviewers.shipped_path` looks there when the tree root is
+# not present.
+force-include = { "config" = "omni/config" }
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "schemas", "docs", "examples", "README.md", "pyproject.toml"]
+include = ["src", "tests", "schemas", "docs", "examples", "config", "README.md", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

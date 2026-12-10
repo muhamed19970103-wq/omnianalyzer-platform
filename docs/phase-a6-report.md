@@ -48,8 +48,8 @@
 | المجموعة | قبل (`main`) | بعد |
 |---|---|---|
 | `test_plugins_sandbox` + `test_plugins_registry` + `test_plugins_extensions` + `test_licensing` + `test_architecture` | 443 | 445 |
-| الملفات السبعة الجديدة | — | 93 |
-| نفس الملفات الإتناشر | — | **540** |
+| الملفات السبعة الجديدة | — | 94 |
+| نفس الملفات الإتناشر | — | **541** |
 
 سبب 443 ← 445: `test_architecture` بيتوسّع لكل وحدة، والوحدتين الجديدتين
 (`limits.py`, `revocation.py`) ضافوا حالتين.
@@ -65,7 +65,7 @@ $ pytest tests/test_licensing_key_hygiene.py tests/test_signoff_gate.py tests/te
 FAILED tests/test_licensing_key_hygiene.py::test_only_the_signing_side_reads_a_private_key
 ```
 
-بعد التغيير: `540 passed`. ملفَّا `test_signoff_*` ما بقاوش يشتغلوا على `main`
+بعد التغيير: `541 passed`. ملفَّا `test_signoff_*` ما بقاوش يشتغلوا على `main`
 وحده: بقوا بيقروا `config/reviewers.json` عن طريق `omni.assurance.reviewers`،
 والاتنين مش موجودين هناك — وده أحمر-قبل مقصود في تقرير A9.
 

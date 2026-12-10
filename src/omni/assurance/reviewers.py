@@ -17,6 +17,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from omni.commercial.state import state_root
+
 #: صيغة المعرّف: ``reviewer-`` وبعده حروف صغيرة وأرقام وشرطات.
 REVIEWER_ID = re.compile(r"^reviewer-[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -186,9 +188,36 @@ def parse_reviewers(payload: Any) -> ReviewerList:
     return ReviewerList(reviewers=tuple(entries))
 
 
+#: اسم الملف داخل مجلد الحالة، وداخل حزمة الإعدادات اللي بتتسلّم مع البرنامج.
+FILE_NAME = "reviewers.json"
+
+
+def shipped_path() -> Path:
+    """النسخة اللي بتتسلّم مع البرنامج: الافتراضي اللي بيبدأ بيه أي تثبيت.
+
+    من الشجرة: ``config/reviewers.json`` في الجذر. من wheel: نفس الملف جوه
+    الحزمة في ``omni/config/``، لأن الجذر مش جزء من التثبيت.
+    """
+    root = Path(__file__).resolve().parents[3] / "config" / FILE_NAME
+    if root.is_file():
+        return root
+    return Path(__file__).resolve().parents[1] / "config" / FILE_NAME
+
+
+def user_path() -> Path:
+    """الملف اللي البرنامج بيكتب فيه: مجلد حالة المستخدم، مش مجلد التثبيت.
+
+    الترقية بتبدّل مجلد البرنامج، فلازم تعديلات المستخدم تبقى برّه. المجلد هو
+    نفسه اللي بيحفظ الترخيص والسجل (`omni.commercial.state`)، ويتغيّر بـ
+    ``OMNI_STATE_DIR``.
+    """
+    return state_root() / FILE_NAME
+
+
 def default_path() -> Path:
-    """مكان الملف في الشجرة: ``src/omni/assurance`` تلات مستويات تحت الجذر."""
-    return Path(__file__).resolve().parents[3] / "config" / "reviewers.json"
+    """الملف اللي بيتقرا: نسخة المستخدم لو موجودة، وإلا النسخة المسلّمة."""
+    mine = user_path()
+    return mine if mine.is_file() else shipped_path()
 
 
 def load_reviewers(path: str | Path | None = None) -> ReviewerList:
@@ -210,7 +239,7 @@ def save_reviewers(reviewers: ReviewerList, path: str | Path | None = None) -> P
     والقارئ بعدها بيلاقي ملفًا مش صالح. الملف المؤقت في نفس المجلد بيضمن إن
     الاستبدال عملية واحدة على نفس القرص.
     """
-    target = Path(path) if path is not None else default_path()
+    target = Path(path) if path is not None else user_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     body = json.dumps(reviewers.to_dict(), ensure_ascii=False, indent=2) + "\n"
     handle, temporary = tempfile.mkstemp(
