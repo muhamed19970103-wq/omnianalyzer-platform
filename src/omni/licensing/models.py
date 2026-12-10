@@ -55,6 +55,7 @@ class LicenceState(StrEnum):
     BAD_SIGNATURE = "bad_signature"
     MALFORMED = "malformed"
     MISSING = "missing"
+    REVOKED = "revoked"
 
 
 @dataclass(frozen=True)

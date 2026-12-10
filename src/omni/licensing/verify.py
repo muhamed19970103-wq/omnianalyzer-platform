@@ -17,7 +17,7 @@ import json
 from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -31,6 +31,23 @@ FORMAT = "omni-licence"
 
 #: Bumped when the document's shape changes, so an old file is refused by name.
 FORMAT_VERSION = 1
+
+
+class Revoker(Protocol):
+    """Anything that can say whether a key or a licence is refused.
+
+    The revocation list is read in :mod:`omni.licensing.revocation`, which imports
+    the canonical bytes from here; taking this protocol instead of that class is
+    what keeps the two modules from importing each other.
+    """
+
+    def revokes_key(self, key_id: str) -> bool:
+        """Whether this list refuses a signing key."""
+        ...
+
+    def revokes_licence(self, licence_id: str) -> bool:
+        """Whether this list refuses one licence."""
+        ...
 
 
 def canonical(payload: Mapping[str, Any]) -> bytes:
@@ -83,8 +100,36 @@ def _claims(payload: dict[str, Any]) -> LicenceClaims | LicenceCheck:
     )
 
 
+def _revoked(claims: LicenceClaims, key_id: str, revocation: Revoker | None) -> LicenceCheck | None:
+    """The refusal when a revocation list names this licence or its signing key.
+
+    A revoked licence is refused whatever its dates say: revocation is the one
+    answer that outranks a valid signature and an expiry still in the future.
+    """
+    if revocation is None:
+        return None
+    by_key = revocation.revokes_key(key_id)
+    if not by_key and not revocation.revokes_licence(claims.licence_id):
+        return None
+    what = "المفتاح اللي وقّع الترخيص" if by_key else "الترخيص نفسه"
+    return LicenceCheck(
+        state=LicenceState.REVOKED,
+        message_ar=(
+            f"{what} ملغى ({claims.licence_id} / {key_id or 'بدون رقم مفتاح'})؛ "
+            "مش هيتقبل على الجهاز ده، اطلب ترخيصًا جديدًا."
+        ),
+        claims=claims,
+        key_id=key_id,
+        features=features_for(claims),
+    )
+
+
 def verify_document(
-    document: bytes | str, trusted: TrustedKeys, *, now: date | None = None
+    document: bytes | str,
+    trusted: TrustedKeys,
+    *,
+    now: date | None = None,
+    revocation: Revoker | None = None,
 ) -> LicenceCheck:
     """Verify a licence document and say where the installation stands today."""
     today = now or date.today()
@@ -133,6 +178,9 @@ def verify_document(
     if isinstance(claims, LicenceCheck):
         return LicenceCheck(state=claims.state, message_ar=claims.message_ar, key_id=key_id)
     features = features_for(claims)
+    revoked = _revoked(claims, key_id, revocation)
+    if revoked is not None:
+        return revoked
     if claims.not_before is not None and today < claims.not_before:
         return LicenceCheck(
             state=LicenceState.NOT_YET_VALID,
@@ -167,7 +215,11 @@ def verify_document(
 
 
 def read_licence_file(
-    path: str | Path, trusted: TrustedKeys, *, now: date | None = None
+    path: str | Path,
+    trusted: TrustedKeys,
+    *,
+    now: date | None = None,
+    revocation: Revoker | None = None,
 ) -> LicenceCheck:
     """Verify the licence at ``path``; a file that is not there is a named state."""
     target = Path(path)
@@ -182,4 +234,4 @@ def read_licence_file(
         document = target.read_bytes()
     except OSError as error:
         return _malformed(f"الملف مش مقروء: {error.strerror or error}")
-    return verify_document(document, trusted, now=now)
+    return verify_document(document, trusted, now=now, revocation=revocation)

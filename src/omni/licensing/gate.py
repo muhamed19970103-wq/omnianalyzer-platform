@@ -15,7 +15,7 @@ from pathlib import Path
 from omni.core.exceptions import OmniError
 from omni.licensing.keys import TrustedKeys
 from omni.licensing.models import Feature, LicenceCheck, LicenceState
-from omni.licensing.verify import read_licence_file
+from omni.licensing.verify import Revoker, read_licence_file
 
 
 class FeatureNotLicensedError(OmniError):
@@ -40,10 +40,15 @@ class Enforcer:
 
     @classmethod
     def from_file(
-        cls, path: str | Path, trusted: TrustedKeys, *, now: date | None = None
+        cls,
+        path: str | Path,
+        trusted: TrustedKeys,
+        *,
+        now: date | None = None,
+        revocation: Revoker | None = None,
     ) -> Enforcer:
         """Read and verify a licence file, then hold the answer."""
-        return cls(read_licence_file(path, trusted, now=now))
+        return cls(read_licence_file(path, trusted, now=now, revocation=revocation))
 
     @classmethod
     def open_edition(cls) -> Enforcer:
