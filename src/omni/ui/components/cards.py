@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from omni.ui import b_theme
 from omni.ui.components import design
 from omni.ui.components.base import TokenFrame
 
@@ -47,8 +48,6 @@ class Card(TokenFrame):
             pad = design.space("2_5")
             # ظل الكارت من توكن `shadow.card`. الستايل شيت مابيرسمش ظل،
             # فبيترسم بتأثير Qt وبيتحفظ على الكارت عشان مايتجمّعش.
-            from omni.ui import b_theme
-
             effect = b_theme.shadow("card")
             if effect is not None:
                 self.card_shadow = effect

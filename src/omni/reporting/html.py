@@ -8,7 +8,6 @@ of the saved source it was read from.
 
 from __future__ import annotations
 
-from decimal import Decimal
 from html import escape
 from pathlib import Path
 from typing import Any, Final

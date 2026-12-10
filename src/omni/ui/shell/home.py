@@ -27,6 +27,7 @@ from omni.ui.tokens import load_tokens
 #: من غير ما يفتح شاشة البيانات.
 PREVIEW_ROWS = 8
 
+
 def _box(layout: QGridLayout, parent: QWidget) -> QWidget:
     """A widget that carries one grid, so a card body can hold a grid."""
     holder = QWidget(parent)
@@ -161,7 +162,9 @@ class HomeScreen(QWidget):
         self.preview_search.setFixedWidth(150)
         self.preview_search.textChanged.connect(self._filter_preview)
         self.preview_card.add_header_widget(self.preview_search)
-        self.columns_button = Button(t("shell.home.columns"), kind="ghost", size="sm", parent=self.preview_card)
+        self.columns_button = Button(
+            t("shell.home.columns"), kind="ghost", size="sm", parent=self.preview_card
+        )
         self.columns_menu = QMenu(self.columns_button)
         self.columns_button.setMenu(self.columns_menu)
         self.preview_card.add_header_widget(self.columns_button)

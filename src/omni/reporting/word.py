@@ -8,7 +8,6 @@ as the rightmost one. Numbers stay left-to-right inside their cell.
 
 from __future__ import annotations
 
-from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 

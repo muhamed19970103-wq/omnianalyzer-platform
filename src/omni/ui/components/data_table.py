@@ -39,9 +39,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.branding.money import is_money, number_text
 from omni.ui.components import design
 from omni.ui.components.labels import text as label_text
-from omni.branding.money import is_money, number_text
 from omni.ui.components.numbers import DASH, arabic, format_amount
 from omni.ui.components.status import STATES, TONES, design_state, label_of
 from omni.ui.components.surface import ThemedWidget, sheet_rule

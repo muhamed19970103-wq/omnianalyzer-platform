@@ -42,8 +42,8 @@ from omni.storage import columnar
 from omni.storage.budget import manager_for
 from omni.trust import Confidence
 from omni.ui import b_theme
-from omni.ui.designer import DesignerPanel
 from omni.ui.components.cards import Card
+from omni.ui.designer import DesignerPanel
 from omni.ui.grid import DuckTableModel, VirtualGrid
 from omni.ui.inspector import highlight_pixmap
 from omni.ui.pipeline import PipelinePanel

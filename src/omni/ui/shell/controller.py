@@ -10,13 +10,13 @@ from typing import Any, cast
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
-    QMenu,
     QApplication,
     QDockWidget,
     QFileDialog,
     QInputDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QStatusBar,
     QToolBar,
@@ -34,8 +34,8 @@ from omni.samples.projects import app_data_dir
 from omni.trust import Provenance, kind_from_origin
 from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
-from omni.ui.components.labels import text as label_text
 from omni.ui.components.kpi import Kpi, KpiStrip
+from omni.ui.components.labels import text as label_text
 from omni.ui.jobs import JobCancelledError, TaskRunner
 from omni.ui.project_file import (
     Decision,

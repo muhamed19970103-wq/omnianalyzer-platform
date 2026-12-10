@@ -23,9 +23,9 @@ from __future__ import annotations
 
 import time
 from collections import OrderedDict
-from pathlib import Path
 from decimal import Decimal
-from typing import Any
+from pathlib import Path
+from typing import Any, Final
 
 import duckdb
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt, Signal

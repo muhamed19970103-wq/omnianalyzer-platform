@@ -18,7 +18,7 @@ ICON_BOX: int = 44
 class EmptyState(TokenWidget):
     """A title, a hint that says what to do next, and one action."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0917 - one state widget, built from its parts in order
         self,
         title: str,
         hint: str,
