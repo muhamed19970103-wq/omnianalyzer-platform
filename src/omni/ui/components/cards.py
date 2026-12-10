@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from omni.ui import b_theme
 from omni.ui.components import design
@@ -38,6 +45,9 @@ class Card(TokenFrame):
         self.heading = QLabel(title, self)
         self.heading.setObjectName("CardTitle")
         self.heading.setVisible(bool(title))
+        # سطر العنوان مايتضغطش: ارتفاعه على قد خطه. الكارت المضغوط كان بيعصّر
+        # السطر، فحروف العربي اللي بتطلع فوق سطر الأسماء بتتقصّ من فوق.
+        self.heading.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.head_left: QHBoxLayout | None = None
         self.header_band: QFrame | None = None
 
@@ -55,6 +65,14 @@ class Card(TokenFrame):
                 self.setGraphicsEffect(effect)
         else:
             pad = self.tokens.space["md"]
+            # عنوان الكارت من غير رأس: كان ملزوق في الحد العلوي بالظبط، وخط
+            # عربي بيطلع فوق سطر الأسماء فبيتقصّ نصّه، وأول عنصر في الجسم
+            # بيلمسه. البادينج هنا نفس بادينج الجسم أفقيًا، وأقل شوية فوق.
+            self.heading.setContentsMargins(pad, design.space("2_5"), pad, 0)
+            # العنوان كان ابن للكارت بس **مش في التخطيط**: بيترسم في (0، 0) و
+            # الجسم بيبدأ فوقه، فأول عنصر جواه بيلمسه وبيغطّي حروفه. دلوقتي ليه
+            # سطره فوق الجسم.
+            column.addWidget(self.heading)
         self._body_widget = QWidget(self)
         self.body = QVBoxLayout(self._body_widget)
         self.body.setContentsMargins(pad, pad, pad, pad)
