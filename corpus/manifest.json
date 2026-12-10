@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "note": "مانيفست واحد للـcorpus كله. أي ملف في corpus/files/ لازم يكون له صف هنا، وأي ملف حقيقي ما يدخلش الريبو العام إلا بعد إخفاء الهوية (docs/anonymization.md).",
+  "files": [
+    {
+      "name": "arabic_cp1256",
+      "path": "corpus/files/arabic_cp1256.csv",
+      "bytes": 50,
+      "sha256": "b9f4e1f37189a848242d6d4e6ed3eae837a11dab144cd4d63cbafe58c48e9449",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "csv",
+        "encoding-cp1256",
+        "arabic"
+      ]
+    },
+    {
+      "name": "arabic_utf8_bom",
+      "path": "corpus/files/arabic_utf8_bom.csv",
+      "bytes": 84,
+      "sha256": "ab8d16f3bc8ad6d131284a85ee49c0d57df25a5bb64e6c5138c053176ee283c0",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "csv",
+        "encoding-utf8-bom",
+        "arabic"
+      ]
+    },
+    {
+      "name": "clean",
+      "path": "corpus/files/clean.xlsx",
+      "bytes": 4965,
+      "sha256": "e82b661fb1ebcd9090f4f951898cb4d7a557717628fc111a0b111a9d0f89b3ed",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "clean-header",
+        "formulas"
+      ]
+    },
+    {
+      "name": "corrupt",
+      "path": "corpus/files/corrupt.xlsx",
+      "bytes": 600,
+      "sha256": "8fe4ac5967bdd09c3598c174d6b0cb452f644068f846167ed5de618c2369b4b0",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "truncated-archive",
+        "corrupt-input"
+      ]
+    },
+    {
+      "name": "euro",
+      "path": "corpus/files/euro.csv",
+      "bytes": 46,
+      "sha256": "a7e3ef14e49c79c3791caf71076732c11c774f73986d9904fb39a4c7fdb65a5d",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "csv",
+        "decimal-comma",
+        "semicolon-separator"
+      ]
+    },
+    {
+      "name": "macro",
+      "path": "corpus/files/macro.xlsm",
+      "bytes": 5131,
+      "sha256": "a00c2d0a44d35c82663cf89873afa0820838ff8913b44c31850de773820a5101",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "macro-payload",
+        "xlsm-container"
+      ]
+    },
+    {
+      "name": "messy",
+      "path": "corpus/files/messy.xlsx",
+      "bytes": 6823,
+      "sha256": "2e38c0a89e23a3029b7e7e6418783c9e7d55aef1b26feaaf72fb23282f658c83",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "merged-cells",
+        "title-row",
+        "two-tables-one-sheet",
+        "hidden-sheet",
+        "hidden-row",
+        "hidden-column",
+        "external-link",
+        "formula-cached-value",
+        "hardcoded-number-in-formula-column"
+      ]
+    },
+    {
+      "name": "noheader",
+      "path": "corpus/files/noheader.csv",
+      "bytes": 18,
+      "sha256": "d613c3cca7a0aafd47e7cd81c7ee0268504b13e8c24b2668dcde8a86386c5cef",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "csv",
+        "no-header-row"
+      ]
+    },
+    {
+      "name": "side_by_side",
+      "path": "corpus/files/side_by_side.xlsx",
+      "bytes": 4895,
+      "sha256": "af8cf16374038e56a19b994201a145becc69b32d7eb1ffe8eeddefc062881c0d",
+      "type": "synthetic",
+      "source": "tests/corpus_builder.py::build_corpus، ثم corpus/generate.py (طوابع وقت مثبّتة)",
+      "license": "Proprietary (repository owner) — مولّد داخل المستودع، مش من ملف عميل",
+      "labels": [
+        "two-tables-side-by-side",
+        "empty-columns"
+      ]
+    }
+  ]
+}
