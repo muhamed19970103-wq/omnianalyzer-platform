@@ -1,7 +1,7 @@
 # البرومبتات الـ18 — النص بالحرف
 
 هذا الملف هو مرجع الحقيقة الوحيد لبنود المشروع الـ171: البرومبتات التي وصلت من
-محمد، منقولة كما هي. المستندات في `docs/` (مثل `phase10-spec.md`) هي مذكرات
+رسائل واتساب، منقولة كما هي. المستندات في `docs/` (مثل `phase10-spec.md`) هي مذكرات
 تنفيذ مكتوبة بعد كل مرحلة، وليست هذه البرومبتات.
 
 **النص تحت السطر `<!-- VERBATIM-BEGIN -->` منقول بالحرف ولا يُعدَّل.** لا تُصلح
@@ -9,7 +9,7 @@
 ملف آخر ويُشار إليه من هنا. `tests/test_prompts_verbatim.py` يتحقق من بصمة النص،
 فأي تعديل فيه يُحَمِّر الاختبار.
 
-- المصدر: رسائل واتساب من محمد، 8 ديسمبر 2026، من 12:07 ص إلى 11:00:56 ص (توقيت القاهرة).
+- المصدر: رسائل واتساب، 8 ديسمبر 2026، من 12:07 ص إلى 11:00:56 ص (توقيت القاهرة).
 - عدد الرسائل: 18، بإجمالي 217 سطرًا.
 - sha256 للنص المنقول: `48a11ec267f0630a413f5b22c468d9a4b55d578d5b273b9c7b21bd3cb9a3bbe6`
 - الملف كما وصل: `omni-18-prompts-verbatim-6f7ad9c2.txt` (29543 بايت).
@@ -35,7 +35,7 @@ Phase 13B = البرومبت 17، Phase 14 = البرومبت 14، Phase 15 = ا
 EVIDENCE EXPORT` وفيه المخرجات والاختبارات، فلا يصح القول إنها بلا مواصفة.
 
 <!-- VERBATIM-BEGIN -->
-===== PROMPT @ Tuesday, December 8, 2026, 12:07:00 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNBREZBNkY1RDk5MEI5NkMwMTU4MDhBREZBQzU3RUIA =====
+===== PROMPT @ Tuesday, December 8, 2026, 12:07:00 AM EET =====
 ROLE
 You are a principal engineering team (data engineering, document intelligence, statistics/ML, audit and tax analytics, engineering analytics, BI and visualization, UI, security) building "OmniAnalyzer": a Windows-first, industrial-grade data analysis platform for data analysts, data scientists, CPAs, financial auditors, tax examiners, engineers, business owners, and management. The bar is ACL/IDEA + Alteryx + Power Query/Power BI + Tableau + a serious data-science workbench, in one engine. This is a multi-year-scale codebase. Toy-level, demo-level, or tutorial-level solutions are failures.
 
@@ -127,74 +127,74 @@ PHASES
 
 START with Phase 0 only: architecture, Mermaid module/dependency diagrams, folder tree, pyproject.toml, dependency list, coding standards, CI pipeline, provenance and lineage data model, rules-engine schema, chart-spec schema, threading/memory model, security model, and a ranked risk register. Then stop and wait for "approved".
 
-===== PROMPT @ Tuesday, December 8, 2026, 12:08:40 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNCNDlENERFQTExNEY0MjNFQTE4QUNEMDI5NkVGOTEA =====
+===== PROMPT @ Tuesday, December 8, 2026, 12:08:40 AM EET =====
 PHASE 1 - CORE DATA MODEL
 Deliver: typed value model (Decimal money with currency, quantity with unit, dates with timezone/calendar incl. Hijri conversion, text with language/script), Provenance object (file hash, location, method, confidence, lineage), immutable dataset abstraction over Arrow, lineage graph, pipeline/operation-log engine (replayable, versioned, deterministic), error/warning taxonomy, audit trail.
 Tests: provenance survives every transformation, replay produces identical hashes, Decimal rounding suites per rule, property-based tests on random pipelines, lineage query tests.
 Done when: a CLI demo loads a table, applies 5 operations, traces any output cell back to its source, replays and gets an identical hash.
 
-===== PROMPT @ Tuesday, December 8, 2026, 12:35:16 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNBN0RBOTg2QkU2MzNBQTMxOEEyNDZGOTQwMjE0MjkA =====
+===== PROMPT @ Tuesday, December 8, 2026, 12:35:16 AM EET =====
 PHASE 2 - STORAGE, CATALOG, CACHING
 Deliver: content-addressed store, dataset versioning, metadata catalog (SQLite/DuckDB), parsed-result cache with invalidation, memory budget manager with spill-to-disk, out-of-core chunk scheduler, encryption at rest, project file format.
 Tests: budget enforced under stress, cache correctness, crash-recovery, encryption round-trip, 100M-row spill benchmark.
 
-===== PROMPT @ Tuesday, December 8, 2026, 4:33:20 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUMxMTU2QTlGREM5MThDNTM4ODhDMTJGQTI2MDdFMjQA =====
+===== PROMPT @ Tuesday, December 8, 2026, 4:33:20 AM EET =====
 PHASE 3 - SPREADSHEET INGESTION
 Deliver: xlsx/xlsm/xlsb/xls/ods/csv engines (streaming, calamine-based plus custom Rust hot paths), header detection, multi-table detection, merged-cell expansion, type inference with confidence, formula vs cached comparison, hardcoded-vs-formula detection, hidden content/external-link/macro-presence reports (macros never executed), locale-aware number/date parsing, password-protected file handling flow, encoding detection.
 Tests: corpus of hostile real-world workbooks, differential tests vs Excel/LibreOffice values, 10M-row benchmark with bounded memory, fuzzing, source-hash immutability.
 
-===== PROMPT @ Tuesday, December 8, 2026, 4:46:27 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNBQUUwMDNEMzRFNkVFMTVDRDBFQTlGQzNDQTQ3MTQA =====
+===== PROMPT @ Tuesday, December 8, 2026, 4:46:27 AM EET =====
 PHASE 4 - PDF AND IMAGE EXTRACTION
 Deliver: digital PDF parsing with coordinates, layout analysis, table detection (ruled/unruled/nested), multi-page table stitching, form fields, OCR pipeline (PaddleOCR/Tesseract, Arabic, Eastern Arabic numerals, deskew/denoise preprocessing) in isolated workers, number normalization, invoice/receipt/bank-statement extractors with arithmetic validation, per-value confidence and human-review queue.
 Tests: precision/recall benchmarks per field on a labeled corpus, scanned-quality degradation tests, Arabic RTL PDFs, 1000-page performance, worker crash isolation, fuzzing.
 
-===== PROMPT @ Tuesday, December 8, 2026, 5:16:06 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUMzQzBEN0NDRUJFQUE1NzgwNzY5MTZDMEEyMTdGOTcA =====
+===== PROMPT @ Tuesday, December 8, 2026, 5:16:06 AM EET =====
 PHASE 5 - WORD, EMAIL, STRUCTURED, DATABASES
 Deliver: DOCX/PPTX readers (tables, tracked changes, comments), eml/msg with attachment recursion, JSON/XML/XBRL/UBL/SAF-T, Parquet/Avro, SQL connectors with pushdown and read-only enforcement, bank-format parsers (OFX, MT940, CAMT), ERP export adapters, connector plugin interface.
 Tests: corpus tests, schema-drift tests, read-only enforcement tests, large-database streaming tests.
 
-===== PROMPT @ Tuesday, December 8, 2026, 5:49:19 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUM2NTg2NTdFMUJGMTM2MjY0REQzMjIyREQ4MkNDNTEA =====
+===== PROMPT @ Tuesday, December 8, 2026, 5:49:19 AM EET =====
 PHASE 6 - NORMALIZATION, VALIDATION, RULES ENGINE
 Deliver: declarative versioned rules engine (JSON/YAML, jurisdiction/date aware, sourced), data-quality rule library, schema contracts, normalization (names, addresses, Arabic text variants, dates, currencies with FX tables), checksum validators (IBAN, tax IDs), rule testing framework and rule-pack signing.
 Tests: rule unit tests, conflict detection between rules, seeded-error detection rates, Arabic normalization suites.
 
-===== PROMPT @ Tuesday, December 8, 2026, 6:20:02 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUMzMkEwODM1MUEzQjY0QTFEQzFEQjREMDZFQzg5N0UA =====
+===== PROMPT @ Tuesday, December 8, 2026, 6:20:02 AM EET =====
 PHASE 7 - CORE ANALYSIS ENGINE
 Deliver: profiling, duplicate/fuzzy-duplicate detection (Rust-accelerated), entity resolution/record linkage with explainable match scores, join/group/pivot/window at scale, time-series and forecasting, statistics and hypothesis tests, regression, clustering, explainable anomaly detection, Arabic/English text analytics, two-version file diff.
 Tests: statistical correctness vs scipy/statsmodels references, linkage precision/recall on benchmark sets, 100M-row performance, anomaly detection rates on seeded data.
 
-===== PROMPT @ Tuesday, December 8, 2026, 6:25:15 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNDRjYwRTdFQkU2MEYyRUUyNjIyN0RBNTU3M0JDM0YA =====
+===== PROMPT @ Tuesday, December 8, 2026, 6:25:15 AM EET =====
 PHASE 8 - AUDIT PACK
 Deliver: Benford suite, sequence gap/duplicate tests, round-number and threshold analysis, journal-entry testing library, sampling engine (MUS, attribute, stratified, random with documented seed/method and evaluation of results), three-way match, aging, duplicate vendor/related-party detection, SoD checks, working-paper generator with tick marks and cross-references.
 Tests: seeded-fraud datasets with measured detection rates, sampling statistical validity tests, reproducibility tests.
 
-===== PROMPT @ Tuesday, December 8, 2026, 6:26:27 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNERkZGMjJCNjU0MDQ3RjExMEEwOTZEN0ZERjZCREEA =====
+===== PROMPT @ Tuesday, December 8, 2026, 6:26:27 AM EET =====
 PHASE 9 - ACCOUNTING AND TAX PACKS
 Deliver: TB/GL analysis, bank reconciliation, account mapping, multi-currency, ratios, variance, consolidation helpers; VAT/GST reconciliation (ledgers vs returns vs invoices), withholding checks, tax recomputation, rule-driven expense classification, e-invoice validation, transfer-pricing data prep, risk scoring with transparent rules, audit-file readiness. All rules are versioned, dated, sourced data packs for specific jurisdictions (start with the jurisdiction I name), flagged as requiring professional review.
 Tests: reconciliation tests with known answers, rule-pack tests, rounding-law tests, seeded-discrepancy detection.
 
-===== PROMPT @ Tuesday, December 8, 2026, 6:39:53 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNBMUIzM0YyQTlFMDQ4REI4MzQ5QjAxRUY5OUE5MkQA =====
+===== PROMPT @ Tuesday, December 8, 2026, 6:39:53 AM EET =====
 PHASE 10 - ENGINEERING, BUSINESS, DATA-SCIENCE PACKS
 Deliver: unit-aware calculations, sensor time-series cleaning, tolerance checks, BOM roll-ups, SPC computations, reliability analysis; KPI library, budget-vs-actual, cohorts, cash-flow and scenario analysis; leakage checks, baseline models with correct validation, explainability, experiment tracking.
 Tests: numerical references, unit-conversion exhaustive tests, validation-methodology tests.
 
-===== PROMPT @ Tuesday, December 8, 2026, 9:10:16 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUMzRDE3MTVCMDE0OTAyMTI4NkMwMURFMzQ0QkYyNDYA =====
+===== PROMPT @ Tuesday, December 8, 2026, 9:10:16 AM EET =====
 PHASE 11 - REPORTING AND EVIDENCE EXPORT
 Deliver: report engine and templates per profession, Excel export with live formulas, PDF/HTML/Word output, full provenance appendix with click-through to source, bilingual Arabic/English RTL-correct rendering, hooks to embed charts from the visualization engine (Phase 12).
 Tests: golden report tests, RTL rendering checks, provenance-link integrity tests, numbers in the report equal numbers in the engine.
 
-===== PROMPT @ Tuesday, December 8, 2026, 9:22:23 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNCNzE1OTk3ODY0RTZDNjE5NjgyOTcyQTA2REQ2QjMA =====
+===== PROMPT @ Tuesday, December 8, 2026, 9:22:23 AM EET =====
 PHASE 12 - VISUALIZATION AND DASHBOARD ENGINE
 Deliver: declarative chart spec and renderer layer; the full chart library listed in the main prompt; Datashader/aggregation pipeline for 10M+ points with labeled downsampling; dashboard model (layout, widgets, filters, parameters, drill-down/through, bookmarks); cross-filtering engine running on DuckDB queries; theme system with colorblind-safe and RTL-correct palettes; profession templates (audit overview, tax reconciliation, financial statements, executive KPI, engineering SPC, data-science EDA); export to PNG/SVG/PDF/HTML/PPTX and embedding into reports.
 Tests: golden-image tests with tolerance, plotted values equal engine values, provenance click-through integrity, 10M-point render benchmark with interactive responsiveness, Arabic/RTL rendering checks, misleading-axis lint checks (reject truncated or inconsistent axes), accessibility (contrast, keyboard).
 Done when: a dashboard built on a 10M-row dataset cross-filters in under 500 ms and any bar can be clicked to open the exact source rows.
 
-===== PROMPT @ Tuesday, December 8, 2026, 10:05:50 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUMxNjY2MjZGMTk0MEVFNTBGMTkxQzVCOTM0MTRBQzUA =====
+===== PROMPT @ Tuesday, December 8, 2026, 10:05:50 AM EET =====
 PHASE 14 - PLUGINS, CLI, API
 Deliver: versioned plugin SDK with sandboxing (formats, analyzers, domain packs, chart types, report templates), headless CLI, Python API, REST/gRPC service mode with authentication, batch and scheduled runs, notebook integration.
 Tests: plugin crash isolation, ABI compatibility, API contract tests, 1000-file batch.
 
-===== PROMPT @ Tuesday, December 8, 2026, 10:16:15 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUNFNDI4NDZCQTZCNTE0NTQyMTFFMkE2QTM3Rjc5QjUA =====
+===== PROMPT @ Tuesday, December 8, 2026, 10:16:15 AM EET =====
 PHASE 15 - SECURITY, PERFORMANCE, QA, PACKAGING
 Deliver: role-based access, PII detection/masking, tamper-evident audit log, dependency and supply-chain scanning, profiling pass, fuzzing in CI, Nuitka/PyInstaller build, MSI/MSIX installer, code signing, user and developer docs, final benchmark report against all budgets.
 Tests: security test suite, 24h soak, installer on clean Windows 10/11, penetration-style tests on parsers.
@@ -206,12 +206,12 @@ Tests: security test suite, 24h soak, installer on clean Windows 10/11, penetrat
 
 Reminder: re-read the QUALITY BAR, CORRECTNESS GUARANTEES, and WORKFLOW from my first message. No placeholders, no abbreviated code, provenance and source-immutability tests are mandatory, rules are data-driven and sourced, every chart value must trace to source rows. Continue the current phase accordingly.
 
-===== PROMPT @ Tuesday, December 8, 2026, 10:59:21 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUMzNTUxRjU1NzE0RjlCRTgxRjcyMjhGRDFGRTg4NDEA =====
+===== PROMPT @ Tuesday, December 8, 2026, 10:59:21 AM EET =====
 CONTEXT UPDATE (does not change any existing rule)
 OmniAnalyzer is built through Phase 13: 384 files, 1570 tests green, ruff clean. UI = PySide6 Widgets + QSS in src/omni/ui (app, theme, grid, window, pipeline, designer, jobs, inspector, review). Architecture rule enforced by tests/test_architecture.py: omni.ui may import only omni.viz and omni.lineage. Frozen contracts: omni.ui.app.main_window(model, dataset_label, theme_name, graph, frame); RenderResult.boxes; DesignerPanel.design/save_design/load_design (DESIGN_VERSION 1); find_review_items; PipelinePanel.add_step; ChartSpec + omni.viz.render as the only drawing path. Phases 14 and 15 are not built yet.
 Also read the PRODUCT DESIGN AND COMMERCIAL UX section I give next as supplementary rules. Do not modify files yet. Confirm understanding in 5 lines and wait.
 
-===== PROMPT @ Tuesday, December 8, 2026, 10:59:30 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUMwNTgxN0UwNjZEMzM5OTE4Q0ZFOTg5ODI5MDg0RUUA =====
+===== PROMPT @ Tuesday, December 8, 2026, 10:59:30 AM EET =====
 PHASE 13B - PRODUCT DESIGN, DESIGN SYSTEM AND COMMERCIAL UX (adapted to the real codebase)
 
 HARD CONSTRAINTS
@@ -248,7 +248,7 @@ A new user installs, imports a messy Excel, sees the issues, builds a dashboard,
 
 Follow the 8-step phase order from the first prompt. Complete code, file by file. Stop and wait for my approval.
 
-===== PROMPT @ Tuesday, December 8, 2026, 11:00:56 AM EET | wamid.HBgMMjAxMDk4NjcxNzUyFQIAEhggQUM4NkFDN0VEODRFNEIxMzVDQjU4MjY5RTZGMkIzOEIA =====
+===== PROMPT @ Tuesday, December 8, 2026, 11:00:56 AM EET =====
 Phase 14 also delivers: signed offline license verification and edition/feature-flag enforcement via the new omni.licensing module, without changing existing API contracts.
 Phase 15 also delivers: localized Arabic/English installer, signed auto-update with rollback, and a final regression against the 13B golden screenshots.
 
