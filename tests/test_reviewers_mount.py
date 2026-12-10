@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication
 @pytest.fixture(scope="module")
 def app():
     """One application for the module."""
-    from omni.ui.app import create_app
+    from omni.ui.app import create_app  # noqa: PLC0415 - inside the test on purpose
 
     return create_app([])
 
@@ -26,11 +26,11 @@ def app():
 @pytest.fixture
 def window():
     """نافذة كاملة بقشرة على جدول صغير."""
-    import duckdb
-    import pandas as pd
+    import duckdb  # noqa: PLC0415 - inside the test on purpose
+    import pandas as pd  # noqa: PLC0415 - inside the test on purpose
 
-    from omni.ui.app import main_window
-    from omni.ui.grid import DuckTableModel
+    from omni.ui.app import main_window  # noqa: PLC0415 - inside the test on purpose
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - inside the test on purpose
 
     connection = duckdb.connect()
     connection.register("src", pd.DataFrame({"البند": ["إيجار"], "المبلغ": [100.0]}))
@@ -42,13 +42,14 @@ def window():
 @pytest.mark.usefixtures("app")
 def test_the_reviewers_screen_is_a_tab_in_the_window(window) -> None:
     """التاب موجود، ومش بديل عن أي تاب تاني."""
-    from omni.ui.shell.reviewers_screen import ReviewersScreen
+    from omni.ui.shell.reviewers_screen import ReviewersScreen  # noqa: PLC0415 - inside the test on purpose
 
     shell = window.shell
     tabs = [window.tabs.widget(index) for index in range(window.tabs.count())]
     assert isinstance(shell.reviewers, ReviewersScreen)
     assert shell.reviewers in tabs, "شاشة الخبراء مش في شريط التابات"
-    assert shell.assurance in tabs and shell.dashboard in tabs, "تاب قديم اتشال"
+    assert shell.assurance in tabs, "تاب قديم اتشال"
+    assert shell.dashboard in tabs, "تاب قديم اتشال"
 
 
 @pytest.mark.usefixtures("app")

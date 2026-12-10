@@ -85,11 +85,11 @@ def test_the_engine_picture_is_scaled_to_the_card_and_not_cropped() -> None:
     العيب اللي الاختبار ده بيحرسه: `setPixmap` بحجمه الأصلي كان بيقصّ أطراف
     الصورة، وأطراف الرسم هي المحور الرأسي وأرقامه وأسماء البنود على الأفقي.
     """
-    import duckdb
-    import pandas as pd
+    import duckdb  # noqa: PLC0415 - inside the test on purpose
+    import pandas as pd  # noqa: PLC0415 - inside the test on purpose
 
-    from omni.ui.grid import DuckTableModel
-    from omni.ui.shell.dashboard import DashboardScreen
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415 - inside the test on purpose
+    from omni.ui.shell.dashboard import DashboardScreen  # noqa: PLC0415 - inside the test on purpose
 
     connection = duckdb.connect()
     connection.register(
@@ -101,11 +101,12 @@ def test_the_engine_picture_is_scaled_to_the_card_and_not_cropped() -> None:
     screen.show()
     try:
         assert screen.show_mark("line") is True
-        from PySide6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication  # noqa: PLC0415 - inside the test on purpose
 
         QApplication.processEvents()
         shown = screen.picture.pixmap()
-        assert shown is not None and not shown.isNull()
+        assert shown is not None
+        assert not shown.isNull()
         assert shown.width() <= screen.picture.width() + 1, "الصورة أعرض من الكارت فبتتقصّ"
         assert shown.height() <= screen.picture.height() + 1, "الصورة أطول من الكارت فبتتقصّ"
     finally:

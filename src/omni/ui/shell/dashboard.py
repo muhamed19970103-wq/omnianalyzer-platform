@@ -368,6 +368,10 @@ class BarChart(QWidget):
         painter.end()
 
 
+#: A picture narrower or shorter than this has no size to scale to yet.
+MIN_PICTURE_SIDE = 2
+
+
 class DashboardScreen(QWidget):
     """The dashboard: settings on the reading edge, cards and a chart beside them."""
 
@@ -716,12 +720,13 @@ class DashboardScreen(QWidget):
         return wanted
 
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
-        """Keep every grip at its element's corner when the screen changes size."""
+        """Keep every grip at its element's corner, and the engine picture at the card's size."""
         super().resizeEvent(event)
         for frame, handle in self._handles.items():
             if handle.isVisible():
                 self._move_handle(frame, handle)
                 handle.raise_()
+        self._fit_picture()
 
     def _rename_selected(self, text: str) -> str:
         """The panel's title field renames the card it is showing.
@@ -992,16 +997,14 @@ class DashboardScreen(QWidget):
         if pixmap is None or pixmap.isNull():
             return
         size = self.picture.size()
-        if size.width() < 2 or size.height() < 2:
+        if size.width() < MIN_PICTURE_SIDE or size.height() < MIN_PICTURE_SIDE:
             return
-        self.picture.setPixmap(
-            pixmap.scaled(size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        scaled = pixmap.scaled(
+            size,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
         )
-
-    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt's name
-        """الكارت بيتغيّر حجمه كتير (لوحة الخصائص، مقبض التحجيم) فالصورة تتبع."""
-        super().resizeEvent(event)
-        self._fit_picture()
+        self.picture.setPixmap(scaled)
 
     def mark(self) -> str:
         """المارك اللي الكارت بيرسمه دلوقتي."""

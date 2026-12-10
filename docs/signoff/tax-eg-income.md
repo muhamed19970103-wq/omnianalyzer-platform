@@ -6,7 +6,7 @@
 - **بصمة الحزمة:** `393ff4db5aacfbc6ac5598683a97c815cccf45a306bc0572b471a75af9c77763`
 - **الحالة:** unreviewed
 - **راجعها:** —
-- **معرّف المراجع:**
+- **معرّف المراجع:** —
 - **تاريخ المراجعة:** —
 - **بند A9:** «docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>)»
 

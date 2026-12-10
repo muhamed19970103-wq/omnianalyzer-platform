@@ -49,8 +49,6 @@ from omni.ui.project_file import (
 from omni.ui.shell.analysis import AnalysisScreen
 from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
-from omni.ui.shell.reviewers_screen import ReviewersScreen
-from omni.ui.widgets.chrome import ProjectBar
 from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
@@ -63,6 +61,7 @@ from omni.ui.shell.jobs_center import JobCenter
 from omni.ui.shell.notifications import NotificationCenter
 from omni.ui.shell.palette import CommandPalette
 from omni.ui.shell.review_screen import ReviewScreen
+from omni.ui.shell.reviewers_screen import ReviewersScreen
 from omni.ui.shell.ribbon import Ribbon
 from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.templates_gallery import TemplateGallery

@@ -16,10 +16,6 @@ from pathlib import Path
 import pytest
 
 from omni.assurance.reviewers import (
-<<<<<<< HEAD
-    FILE_NAME,
-=======
->>>>>>> A9: وحدة الخبراء وشاشتهم وملف بياناتهم (شغل لين B)
     REVIEWER_ID,
     ReviewerError,
     ReviewerList,
@@ -27,11 +23,6 @@ from omni.assurance.reviewers import (
     load_reviewers,
     parse_reviewers,
     save_reviewers,
-<<<<<<< HEAD
-    shipped_path,
-    user_path,
-=======
->>>>>>> A9: وحدة الخبراء وشاشتهم وملف بياناتهم (شغل لين B)
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,15 +35,9 @@ EXPECTED_IDS = ("reviewer-example-one", "reviewer-example-two", "reviewer-exampl
 
 
 def _copy(tmp_path: Path) -> Path:
-<<<<<<< HEAD
-    """نسخة من الملف المسلَّم في مجلد مؤقت، عشان الاختبار ما يلمسش الشجرة."""
-    target = tmp_path / "reviewers.json"
-    shutil.copy(shipped_path(), target)
-=======
     """نسخة من الملف الأصلي في مجلد مؤقت، عشان الاختبار ما يلمسش الشجرة."""
     target = tmp_path / "reviewers.json"
     shutil.copy(default_path(), target)
->>>>>>> A9: وحدة الخبراء وشاشتهم وملف بياناتهم (شغل لين B)
     return target
 
 
@@ -64,33 +49,10 @@ def test_the_shipped_list_is_the_three_people_the_user_named() -> None:
     assert all(entry.active for entry in reviewers.reviewers)
 
 
-<<<<<<< HEAD
-def test_the_shipped_copy_is_the_config_file_in_the_tree() -> None:
-    """النسخة المسلَّمة هي `config/reviewers.json`، مش ملف في مجلد الوثائق."""
-    assert shipped_path() == ROOT / "config" / "reviewers.json"
-    assert shipped_path().is_file()
-
-
-def test_the_app_reads_and_writes_the_users_own_copy(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """التعديل بيتكتب في مجلد حالة المستخدم، والقراءة بتفضّله على النسخة المسلَّمة."""
-    monkeypatch.setenv("OMNI_STATE_DIR", str(tmp_path / "state"))
-    mine = user_path()
-    assert mine == tmp_path / "state" / FILE_NAME
-    assert default_path() == shipped_path()  # لسه مفيش نسخة للمستخدم
-    updated, _ = load_reviewers().with_added("أحمد فتحي")
-    assert save_reviewers(updated) == mine
-    assert mine.is_file()
-    assert default_path() == mine
-    assert load_reviewers().names()[-1] == "أحمد فتحي"
-    assert shipped_path().read_text(encoding="utf-8") != mine.read_text(encoding="utf-8")
-=======
 def test_the_default_path_is_the_config_file_the_program_reads() -> None:
     """المكان هو `config/reviewers.json`، مش مجلد الوثائق."""
     assert default_path() == ROOT / "config" / "reviewers.json"
     assert default_path().is_file()
->>>>>>> A9: وحدة الخبراء وشاشتهم وملف بياناتهم (شغل لين B)
 
 
 def test_a_new_reviewer_is_saved_and_read_back(tmp_path: Path) -> None:
@@ -202,20 +164,12 @@ def test_every_record_points_at_an_id_and_not_at_a_name() -> None:
     reviewers = load_reviewers()
     for path in RECORDS:
         fields = dict(
-<<<<<<< HEAD
-            re.findall(r"^- \*\*(.+?):\*\*[ \t]*(.*)$", path.read_text(encoding="utf-8"), re.M)
-=======
             re.findall(r"^- \*\*(.+?):\*\*\s*(.*)$", path.read_text(encoding="utf-8"), re.M)
->>>>>>> A9: وحدة الخبراء وشاشتهم وملف بياناتهم (شغل لين B)
         )
         assert "معرّف المراجع" in fields, f"{path.name} ناقصه خانة المعرّف"
         reference = fields["معرّف المراجع"]
         if fields["الحالة"] == "unreviewed":
-<<<<<<< HEAD
-            assert reference in {"", "—"}, f"{path.name} غير مراجَع وبيشاور على {reference}"
-=======
             assert reference == "—", f"{path.name} غير مراجَع وبيشاور على {reference}"
->>>>>>> A9: وحدة الخبراء وشاشتهم وملف بياناتهم (شغل لين B)
         else:
             assert reference in {entry.id for entry in reviewers.reviewers}
 
@@ -223,11 +177,7 @@ def test_every_record_points_at_an_id_and_not_at_a_name() -> None:
 def test_no_expert_name_is_written_as_free_text() -> None:
     """مفيش اسم خبير مكتوب في كود أو وثيقة: الاسم في الملف بس."""
     names = [name for name in EXPECTED_NAMES if name != "خبير مثال ج"]
-<<<<<<< HEAD
-    allowed = {shipped_path().resolve()}
-=======
     allowed = {default_path().resolve()}
->>>>>>> A9: وحدة الخبراء وشاشتهم وملف بياناتهم (شغل لين B)
     hits: list[str] = []
     for path in [
         *SIGNOFF.glob("*.md"),

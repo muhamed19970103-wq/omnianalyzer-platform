@@ -47,14 +47,8 @@ def app():  # type: ignore[no-untyped-def]
 def screen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ReviewersScreen:
     """شاشة على نسخة مؤقتة، والقارئ الافتراضي بيشاور عليها."""
     path = tmp_path / "reviewers.json"
-<<<<<<< HEAD
-    shutil.copy(registry.shipped_path(), path)
-    monkeypatch.setattr(registry, "default_path", lambda: path)
-    monkeypatch.setattr(registry, "user_path", lambda: path)
-=======
     shutil.copy(registry.default_path(), path)
     monkeypatch.setattr(registry, "default_path", lambda: path)
->>>>>>> A9: وحدة الخبراء وشاشتهم وملف بياناتهم (شغل لين B)
     widget = ReviewersScreen(path)
     yield widget
     widget.close()
