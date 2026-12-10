@@ -297,6 +297,69 @@ jobs:
           }
           Write-Host "all five file gates passed"
 
+      - name: Open the real window from the built exe
+        shell: pwsh
+        run: |
+          # An exit code is not evidence that a window appeared: a build that
+          # starts, draws nothing and returns 0 passes an exit-code test, and the
+          # complaint that started this work was exactly "I press and nothing
+          # opens". The exe records how far it got in
+          # %LOCALAPPDATA%\OmniAnalyzer\startup.log, so the window title line
+          # being there and the failure line not being there is the evidence.
+          $exe = $env:EXE_PATH
+          if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
+          $log = Join-Path $env:LOCALAPPDATA "OmniAnalyzer\startup.log"
+          "a,b`n1,2`n3,4" | Set-Content -Path "smoke.csv" -Encoding utf8
+          python -c "import pandas as pd; pd.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]}).to_excel('smoke.xlsx', index=False)"
+          if ($LASTEXITCODE -ne 0) { throw "could not write the xlsx fixture" }
+          $cases = @(
+            @{ Label = "window only"; Args = @("--check") },
+            @{ Label = "csv then window"; Args = @("--file", "smoke.csv", "--check") },
+            @{ Label = "xlsx then window"; Args = @("--file", "smoke.xlsx", "--check") }
+          )
+          foreach ($case in $cases) {
+            if (Test-Path $log) { Remove-Item $log -Force }
+            $exeArgs = $case.Args
+            $out = & $exe @exeArgs 2>&1
+            $code = $LASTEXITCODE
+            Write-Host ("--- {0}: exit={1}" -f $case.Label, $code)
+            $out | ForEach-Object { Write-Host $_ }
+            if ($code -ne 0) { throw ("{0}: the exe exited {1}" -f $case.Label, $code) }
+            if (-not (Test-Path $log)) { throw ("{0}: the exe wrote no startup log to {1}" -f $case.Label, $log) }
+            $text = Get-Content $log -Raw
+            if ($text -notmatch "OMNI-STARTUP-OK") { throw ("{0}: the startup log has no OMNI-STARTUP-OK" -f $case.Label) }
+            if ($text -match "OMNI-STARTUP-FAILED") { throw ("{0}: the startup log records a failure:`n{1}" -f $case.Label, $text) }
+            if ($text -notmatch "window-title=\S+") { throw ("{0}: no window-title line, so no window was built" -f $case.Label) }
+            Write-Host ("{0}: window built and recorded" -f $case.Label)
+          }
+
+      - name: Create a project in the real user folder and open it again
+        shell: pwsh
+        run: |
+          # The "new project" button writes under %LOCALAPPDATA%\OmniAnalyzer, not
+          # into a pytest temp folder, and the WinError 5 that broke that button
+          # only appears on the real path. Two separate processes, so "create" and
+          # "open it again" are two runs of the program and not one object kept
+          # alive in memory.
+          $root = Join-Path $env:LOCALAPPDATA ("OmniAnalyzer\projects\smoke-" + $env:GITHUB_RUN_ID)
+          $env:SMOKE_ROOT = $root
+          $env:SMOKE_NAME = "مشروع دخان"
+          $env:SMOKE_ROWS = "30"
+          python .github/smoke/create_project.py
+          if ($LASTEXITCODE -ne 0) { throw "creating the project failed" }
+          if (-not (Test-Path $root)) { throw "no project folder on disk: $root" }
+          $manifest = Join-Path $root "manifest.json"
+          if (-not (Test-Path $manifest)) { throw "no manifest.json in $root: the project was not really created" }
+          $leaf = Split-Path $root -Leaf
+          $left = @(Get-ChildItem -Path (Split-Path $root -Parent) -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like (".{0}.creating-*" -f $leaf) })
+          if ($left.Count -gt 0) { throw ("a staging folder was left behind: " + ($left.Name -join ", ")) }
+          Write-Host ("project on disk: {0}" -f $root)
+          Write-Host ("manifest bytes: {0}" -f (Get-Item $manifest).Length)
+          python .github/smoke/reopen_project.py
+          if ($LASTEXITCODE -ne 0) { throw "opening the project again failed" }
+          Write-Host "the project survived a close and a second process read it back"
+
       - name: Workers answer on their real protocols
         # Runs after a successful build even when a file gate failed, so one red
         # gate does not hide the worker evidence as well.
