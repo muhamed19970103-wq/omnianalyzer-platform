@@ -39,7 +39,9 @@ EG = "EG"
 UNREGISTERED_TODAY: dict[str, set[str]] = {
     "config/packs/accounting-eg-2026.json": set(),
     "config/packs/eg-vat-2026.json": set(),
-    "config/packs/eg-wht-2026.json": {"eg-mof-405-2018-p1", "eg-mof-405-2018-p2"},
+    # Empty since section 1.b registers the two 405/2018 images: the pack cites
+    # them and the registry now carries their bytes.
+    "config/packs/eg-wht-2026.json": set(),
     "src/omni/fiscal/data/eg-income-2026.json": set(),
     "src/omni/fiscal/data/eg-income-91-2005.json": {
         "npi-eg-income-rates-2026",
@@ -69,7 +71,9 @@ class TestTheRegistryFile:
     def test_every_row_carries_the_digest_of_a_file_in_the_tree(self) -> None:
         """A row without a hash is not a source; a row whose hash differs is a swapped file."""
         loaded = registry()
-        assert len(loaded.sources) == 11
+        # 11 primary documents plus the two 405/2018 secondary-source images
+        # that section 1.b registers so their digests are checked.
+        assert len(loaded.sources) == 13
         assert all(source.has_hash for source in loaded.sources), [
             source.source_id for source in loaded.sources if not source.has_hash
         ]

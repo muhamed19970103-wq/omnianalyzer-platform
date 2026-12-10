@@ -50,6 +50,9 @@ datas = [
     (str(PKG / "fiscal" / "data"), "omni/fiscal/data"),
     (str(ROOT / "schemas"), "schemas"),
     (str(ROOT / "config"), "config"),
+    # The licence report ships inside the installer (P21-53) and the fiscal
+    # integrity check reads docs/sources/source-manifest.json at run time.
+    (str(ROOT / "docs" / "sources"), "docs/sources"),
 ]
 datas += collect_data_files("hijridate")
 
