@@ -1,0 +1,49 @@
+name: Nightly fuzz
+
+# The whole fuzz corpus, every night. It is not part of the PR checks on
+# purpose: pr-checks.yml runs `--ignore=tests/fuzz`, because 40 parser targets
+# and the bounded budget would slow every pull request. Before this file the
+# only fuzz that ran anywhere was tests/test_fuzz_budget.py plus one file from
+# tests/fuzz/, so the targets added for P1-56 never ran in CI at all.
+#
+# Measured on a 1-core Linux box, `tests/fuzz/ tests/test_fuzz_budget.py` is
+# 65.38s and 1019 passed before the Arabic OCR data is installed; with the data
+# it is 1021 passed. Well under the 30-minute ceiling, so it stays one job.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  fuzz:
+    name: every parser target
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMNI_FUZZ_CASES: "2000"
+      QT_QPA_PLATFORM: "offscreen"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,ui]"
+      - name: System libraries Qt loads when it imports
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0
+      - name: Arabic OCR data (tesseract)
+        run: |
+          dir="$RUNNER_TEMP/tessdata"
+          mkdir -p "$dir/configs"
+          curl -sSL -o "$dir/ara.traineddata" https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
+          curl -sSL -o "$dir/eng.traineddata" https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata
+          printf 'tessedit_create_tsv 1\n' > "$dir/configs/tsv"
+          echo "OMNI_TESSDATA=$dir" >> "$GITHUB_ENV"
+      - name: Every fuzz target, plus the bounded budget
+        run: python -m pytest tests/fuzz/ tests/test_fuzz_budget.py -q -rf -p no:cacheprovider

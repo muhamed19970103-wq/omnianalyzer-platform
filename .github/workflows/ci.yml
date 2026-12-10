@@ -63,6 +63,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0
 
+      - name: Arabic OCR data (tesseract)
+        # Without the Arabic model two OCR tests skip themselves ("Arabic
+        # tesseract data is absent") and two image paths fail with
+        # OMNI-EXT-034, so a runner that has the engine but not the data proves
+        # nothing about Arabic OCR. The tsv config is text, not a model: the OCR
+        # path asks for it and refuses with OMNI-EXT-037 without it.
+        run: |
+          dir="$RUNNER_TEMP/tessdata"
+          mkdir -p "$dir/configs"
+          curl -sSL -o "$dir/ara.traineddata" https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
+          curl -sSL -o "$dir/eng.traineddata" https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata
+          printf 'tessedit_create_tsv 1\n' > "$dir/configs/tsv"
+          echo "OMNI_TESSDATA=$dir" >> "$GITHUB_ENV"
+
       - name: Lint (ruff)
         run: python -m ruff check src tests scripts
       - name: Format check (ruff)
