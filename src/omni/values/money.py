@@ -98,9 +98,48 @@ SAR = Currency("SAR", 2, "Saudi Riyal", "ريال سعودي")
 AED = Currency("AED", 2, "UAE Dirham", "درهم إماراتي")
 JPY = Currency("JPY", 0, "Japanese Yen", "ين ياباني")
 KWD = Currency("KWD", 3, "Kuwaiti Dinar", "دينار كويتي")
+# The rest of the region. A currency that is not registered is refused outright
+# (OMNI-VAL-003), so a Bahraini or Omani amount could not be held at all, and the
+# three-minor-unit currencies must not be given two places: rounding 1.234 BHD to
+# 1.23 loses money the same way a wrong number does.
+BHD = Currency("BHD", 3, "Bahraini Dinar", "دينار بحريني")
+OMR = Currency("OMR", 3, "Omani Rial", "ريال عماني")
+JOD = Currency("JOD", 3, "Jordanian Dinar", "دينار أردني")
+TND = Currency("TND", 3, "Tunisian Dinar", "دينار تونسي")
+LYD = Currency("LYD", 3, "Libyan Dinar", "دينار ليبي")
+IQD = Currency("IQD", 3, "Iraqi Dinar", "دينار عراقي")
+QAR = Currency("QAR", 2, "Qatari Riyal", "ريال قطري")
+MAD = Currency("MAD", 2, "Moroccan Dirham", "درهم مغربي")
+DZD = Currency("DZD", 2, "Algerian Dinar", "دينار جزائري")
+YER = Currency("YER", 2, "Yemeni Rial", "ريال يمني")
+SYP = Currency("SYP", 2, "Syrian Pound", "ليرة سورية")
+LBP = Currency("LBP", 2, "Lebanese Pound", "ليرة لبنانية")
+SDG = Currency("SDG", 2, "Sudanese Pound", "جنيه سوداني")
 
 CURRENCIES: Final[dict[str, Currency]] = {
-    currency.code: currency for currency in (EGP, USD, EUR, SAR, AED, JPY, KWD)
+    currency.code: currency
+    for currency in (
+        EGP,
+        USD,
+        EUR,
+        SAR,
+        AED,
+        JPY,
+        KWD,
+        BHD,
+        OMR,
+        JOD,
+        TND,
+        LYD,
+        IQD,
+        QAR,
+        MAD,
+        DZD,
+        YER,
+        SYP,
+        LBP,
+        SDG,
+    )
 }
 
 

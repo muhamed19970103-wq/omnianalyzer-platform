@@ -125,7 +125,7 @@ def _fraction_digits(cleaned: str) -> int:
     return len(cleaned) - last - 1
 
 
-def read_reversed_arabic(value: str, *, decimal_mark: str = ".") -> ReversalReading:
+def read_reversed_arabic(value: str | None, *, decimal_mark: str = ".") -> ReversalReading:
     """Read a value that may be laid out in visual order, and say which reading won.
 
     A value with no Arabic-Indic digit is never reversed: a Latin number is not

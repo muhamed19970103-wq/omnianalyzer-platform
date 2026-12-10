@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from omni.normalization.numbers import parse_decimal, read_number
+from omni.normalization.pipeline import FieldPolicy, mixed_percent_note, normalize_field
 
 
 class TestSeparators:
@@ -242,3 +243,45 @@ class TestNV03:
     def test_nv03_the_region_currencies_are_read(self, written: str, code: str) -> None:
         """NV-03: every currency of the region resolves to its ISO code."""
         assert read_number(f"1.234 {written}").currency == code
+
+
+class TestNV06:
+    """NV-06: the pipeline read the percent and then threw it away.
+
+    Measured on ``022c128``: ``read_rate("12%")`` was right (12, percent, 0.12) and
+    ``read_rate("12.5")`` was right (12.5, no percent), but ``normalize_field``
+    called ``read_number`` and ``NormalizedField`` had no ``percent`` and no
+    ``as_fraction``, so a column mixing the two came out as 12 and 12.5 with
+    nothing said. Every total taken from that column is meaningless.
+    """
+
+    def test_nv06_the_percent_survives_the_pipeline(self) -> None:
+        """NV-06: the field keeps both the written number and its fraction of one."""
+        policy = FieldPolicy(kind="number")
+        percent = normalize_field("rate", "12%", policy)
+        plain = normalize_field("rate", "12.5", policy)
+        assert (percent.value, percent.percent, percent.as_fraction) == (12, True, Decimal("0.12"))
+        assert (plain.value, plain.percent, plain.as_fraction) == (Decimal("12.5"), False, None)
+
+    def test_nv06_a_column_mixing_percents_and_numbers_carries_one_note(self) -> None:
+        """NV-06: one note for the column, saying what its total already is."""
+        policy = FieldPolicy(kind="number")
+        fields = [
+            normalize_field("rate", "12%", policy),
+            normalize_field("rate", "12.5", policy),
+            normalize_field("rate", "8%", policy),
+        ]
+        note = mixed_percent_note(fields)
+        assert note is not None
+        code, message = note
+        assert code == "OMNI-NRM-023"
+        assert "مش معناه حاجة" in message
+        assert "12%" in message
+        assert "12.5" in message
+
+    @pytest.mark.parametrize("values", [["12%", "8%", "3,5%"], ["12.5", "8", "3.5"], ["12%", "نص"]])
+    def test_nv06_a_column_of_one_shape_carries_no_note(self, values: list[str]) -> None:
+        """NV-06: the note is a signal, so a clean column stays silent."""
+        policy = FieldPolicy(kind="number")
+        fields = [normalize_field("rate", value, policy) for value in values]
+        assert mixed_percent_note(fields) is None

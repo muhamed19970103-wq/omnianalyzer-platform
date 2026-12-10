@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 
 from omni.core.exceptions import OmniValueError
-from omni.values.money import EGP, KWD, USD, Currency, Money, RoundingMode
+from omni.values.money import EGP, KWD, USD, Currency, Money, RoundingMode, get_currency
 
 
 @pytest.mark.parametrize(
@@ -99,3 +99,28 @@ def test_negative_and_abs() -> None:
 
 def test_format_uses_currency_scale() -> None:
     assert Money.parse("1234567.891", EGP).format() == "1,234,567.89 EGP"
+
+
+class TestNV07:
+    """NV-07: the region's currencies were not registered at all.
+
+    Measured on ``022c128``: ``get_currency("BHD")``, ``OMR``, ``JOD``, ``TND``,
+    ``LYD`` and ``IQD`` all raised ``OMNI-VAL-003 unknown currency; register it``, so
+    an amount in any of them could not be held. ``KWD`` was registered with three
+    minor units; the rest of the three-minor-unit currencies have to match it, or
+    1.234 BHD is rounded to 1.23 and the money is gone.
+    """
+
+    @pytest.mark.parametrize("code", ["BHD", "OMR", "JOD", "TND", "LYD", "IQD", "KWD"])
+    def test_nv07_a_three_minor_unit_currency_keeps_three_places(self, code: str) -> None:
+        """NV-07: the Gulf and Levant dinars are divided into a thousand fils."""
+        currency = get_currency(code)
+        assert currency.minor_units == 3
+        assert currency.quantum == Decimal("0.001")
+
+    @pytest.mark.parametrize(
+        "code", ["QAR", "MAD", "DZD", "YER", "SYP", "LBP", "SDG", "SAR", "AED", "EGP"]
+    )
+    def test_nv07_a_two_minor_unit_currency_keeps_two_places(self, code: str) -> None:
+        """NV-07: the currencies that are divided into a hundred keep two places."""
+        assert get_currency(code).minor_units == 2
