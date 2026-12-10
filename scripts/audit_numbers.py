@@ -42,6 +42,10 @@ SOURCES: dict[str, str] = {
     "CardSub": "a screen's own sentence about the open table: counts, findings, links",
     "FooterText": "the pager: which rows of the open table are on screen",
     "FooterPage": "the pager: the page number, which starts at one",
+    "cardRange": (
+        "the line under the grid: which of the table's own rows are on screen, from "
+        "the model's row count and the first and last row the view reports"
+    ),
 }
 
 

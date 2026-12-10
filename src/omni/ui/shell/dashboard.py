@@ -338,8 +338,24 @@ class DashboardScreen(QWidget):
                 t("shell.dashboard.avg"),
             )
         ]
+        # الكتالوج: ارتفاع 60px، وعرض الكارت = (المحتوى − 40) ÷ 5، فثلاث كروت
+        # مابيتمدّدوش على الشاشة كلها؛ الخانتين الفاضيتين بيفضلوا خلفية.
+        height = int(b_theme.tokens()["metrics"]["kpi_card_h"])
+        self.card_slots: list[QWidget] = []
         for card in self.cards:
-            self.cards_row.addWidget(card, 1)
+            card.setFixedHeight(height)
+            card.setMinimumWidth(0)
+            slot = QWidget(self)
+            slot_column = QVBoxLayout(slot)
+            slot_column.setContentsMargins(0, 0, 0, 0)
+            slot_column.addWidget(card)
+            self.cards_row.addWidget(slot, 1)
+            self.card_slots.append(slot)
+        # خانتان فاضيتان: خمس خانات في الصف، فالكروت مابيتمدّدوش على العرض كله.
+        for _ in range(2):
+            spare = QWidget(self)
+            self.cards_row.addWidget(spare, 1)
+            self.card_slots.append(spare)
         layout.addLayout(self.cards_row)
 
         self.chips_row = QHBoxLayout()
@@ -374,8 +390,10 @@ class DashboardScreen(QWidget):
         gallery_column = QVBoxLayout(self.gallery)
         gallery_column.setContentsMargins(0, 8, 0, 0)
         gallery_column.setSpacing(8)
-        self.empty_title = QLabel(t("shell.dashboard.empty_title"), self.gallery)
-        self.empty_title.setObjectName("cardTitle")
+        # رسالة واحدة: السبب فوق (self.empty) وبعده اللي يعمله القارئ.
+        # عنوان تاني «لا توجد عناصر بعد» كان بيتقري كإن فيه مشكلتين.
+        self.empty_title = QLabel("", self.gallery)
+        self.empty_title.setVisible(False)
         self.empty_hint = QLabel(t("shell.dashboard.empty_hint"), self.gallery)
         self.empty_hint.setObjectName("muted")
         gallery_column.addWidget(self.empty_title)
@@ -576,6 +594,8 @@ class DashboardScreen(QWidget):
         self.empty.setVisible(False)
         self.gallery.setVisible(False)
         self.chart.setVisible(True)
+        for card in self.cards:
+            card.setVisible(True)
         self.chart.set_series(series)
         self.chart.set_highlight(self._filters.get(self._dimension, ""))
         if totals:
@@ -583,6 +603,10 @@ class DashboardScreen(QWidget):
             self.cards[0].set_value(f"{totals['total']:,.2f}", "", "flat")
             self.cards[1].set_value(f"{int(totals['rows']):,}", "", "flat")
             self.cards[2].set_value(f"{totals['average']:,.2f}", "", "flat")
+            # الرقم الطويل بيوسّع الكارت: عرضه الأدنى = عرض محتواه، وإلا الرقم
+            # بيدفع العنوان بره حدود الكارت والكلمة بتتقص.
+            for card in self.cards:
+                card.setMinimumWidth(0)
         self._rebuild_chips()
         return len(series)
 
@@ -600,8 +624,9 @@ class DashboardScreen(QWidget):
         self.empty.setVisible(True)
         self.gallery.setVisible(True)
         self.chart.setVisible(False)
+        # كروت المؤشرات بتتشال في الحالة الفاضية: كارت بيطبع «—» بيتقري فراغ.
         for card in self.cards:
-            card.set_value("—", "", "flat")
+            card.setVisible(False)
 
     # -- export ----------------------------------------------------------------
 
