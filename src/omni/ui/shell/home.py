@@ -49,7 +49,7 @@ class HomeScreen(QWidget):
     action_chosen = Signal(str)
     sample_chosen = Signal(str)
 
-    def __init__(  # noqa: PLR0915 - one screen built from one set of arguments
+    def __init__(  # noqa: PLR0915 - the home screen wires its own cards in one place
         self,
         dataset_label: str,
         theme_name: str = "light",

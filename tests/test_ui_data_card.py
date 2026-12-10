@@ -81,14 +81,15 @@ def test_the_data_tab_is_the_card_and_the_grid_sits_inside_it() -> None:
 def test_the_card_header_carries_the_four_tools_with_their_labels() -> None:
     window = _window()
     buttons = _header_buttons(window.data_card)
-    keys = (
-        "components.filter.search",
-        "components.filter.columns",
-        "shell.ribbon.pin",
-        "shell.ribbon.export_excel",
-    )
-    for key in keys:
-        assert label_text(key) in buttons, f"رأس الكارت ناقصه {label_text(key)}"
+    # كتالوج الكروت: خمس أدوات في رأس كارت الجدول.
+    for text in (
+        label_text("shell.ribbon.search"),
+        label_text("components.filter.columns"),
+        label_text("shell.ribbon.filter"),
+        label_text("shell.ribbon.pin"),
+        label_text("shell.ribbon.export_excel"),
+    ):
+        assert text in buttons, f"رأس الكارت ناقصه {text}"
 
 
 def test_the_columns_menu_hides_and_shows_a_real_column() -> None:
@@ -118,6 +119,6 @@ def test_the_search_button_reaches_the_filter_row(monkeypatch: Any) -> None:
         return True
 
     monkeypatch.setattr(window.shell, "_focus_filter", fake_focus)
-    button = _header_buttons(window.data_card)[label_text("components.filter.search")]
+    button = _header_buttons(window.data_card)[label_text("shell.ribbon.filter")]
     button.click()
     assert reached == [window.grid], "زرار البحث في رأس الكارت لازم يوصل لصف الفلتر"

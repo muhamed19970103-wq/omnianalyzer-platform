@@ -24,6 +24,7 @@ from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -33,9 +34,20 @@ from PySide6.QtWidgets import (
 
 from omni.branding.catalog import t
 from omni.ui import b_theme
+from omni.ui.components.cards import Card
 from omni.ui.shell.b_shell import KpiCard
 
 __all__ = ["BarChart", "DashboardScreen"]
+
+#: القوالب الستة اللي الكتالوج بيسمّيها: كل واحد تجميع جاهز على البيانات المفتوحة.
+_TEMPLATES: tuple[tuple[str, str, str], ...] = (
+    ("audit", "shell.dashboard.template_audit", "sum"),
+    ("tax", "shell.dashboard.template_tax", "sum"),
+    ("statements", "shell.dashboard.template_statements", "sum"),
+    ("kpi", "shell.dashboard.template_kpi", "count"),
+    ("spc", "shell.dashboard.template_spc", "avg"),
+    ("eda", "shell.dashboard.template_eda", "avg"),
+)
 
 #: How many categories a bar chart shows before the rest are folded into «أخرى».
 MAX_BARS = 12
@@ -54,7 +66,14 @@ class BarChart(QWidget):
         self.setMouseTracking(True)
         self._series: list[tuple[str, float]] = []
         self._hover = -1
+        self._highlight = ""
         self._mode = "light"
+
+    def set_highlight(self, label: str) -> int:
+        """العمود المختار: هو الوحيد اللي بيفضل بلون التمييز."""
+        self._highlight = label or ""
+        self.update()
+        return 0
 
     def set_series(self, series: list[tuple[str, float]]) -> int:
         """Replace the bars, and hand back how many were drawn."""
@@ -215,7 +234,14 @@ class BarChart(QWidget):
             bar_left = int(self._slot_left(index) + slot * 0.15)
             width = int(slot * 0.7)
             height = int((base - top) * (value / ceiling)) if ceiling else 0
-            colour = QColor(tokens.get(f"chart_{index % 5 + 1}", tokens["accent_primary"]))
+            # سلسلة واحدة = لون واحد. ألوان مختلفة لكل عمود بتتقري كإن كل عمود
+            # فئة معناها مختلف، والفرق بين رسم احترافي ورسم تقرير مدرسي هو ده
+            # بالظبط. العمود اللي القارئ اختاره بس هو اللي بياخد لون التمييز.
+            colour = QColor(tokens.get("chart_1", tokens["accent_primary"]))
+            if self._highlight and label != self._highlight:
+                muted = QColor(colour)
+                muted.setAlphaF(0.35)
+                colour = muted
             if index == self._hover:
                 colour = colour.lighter(112)
             painter.fillRect(bar_left, base - height, width, height, colour)
@@ -297,7 +323,6 @@ class DashboardScreen(QWidget):
         self.export_svg_button.setObjectName("dashExportSvg")
         for button in (self.export_png_button, self.export_svg_button):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            header.addWidget(button)
         # The button's own checked flag is not a path, so it is dropped here.
         self.export_png_button.clicked.connect(lambda _checked=False: self.export_png())
         self.export_svg_button.clicked.connect(lambda _checked=False: self.export_svg())
@@ -323,13 +348,55 @@ class DashboardScreen(QWidget):
         layout.addLayout(self.chips_row)
 
         self.chart = BarChart(self)
-        layout.addWidget(self.chart, 1)
+        # الرسم جوه كارت التصميم: رأس 28px بالعنوان وأدوات التصدير عليه،
+        # بدل ما كان الرسم ملقوط في الشاشة والأزرار في صف عريض فوقه.
+        self.chart_card = Card(
+            t("shell.dashboard.chart_title", measure="", dimension="").strip(),
+            theme_name,
+            header=True,
+        )
+        self.chart_card.add(self.chart)
+        for button in (self.export_png_button, self.export_svg_button):
+            self.chart_card.add_header_widget(button)
+        layout.addWidget(self.chart_card, 1)
 
         self.empty = QLabel(t("shell.dashboard.pick_measure"), self)
         self.empty.setObjectName("emptyHint")
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty.setVisible(False)
-        layout.addWidget(self.empty)
+        # الرسالة والمعرض جوه كارت الرسم، مش معلّقين تحت الشاشة في الفراغ.
+        self.chart_card.add(self.empty)
+
+        # الحالة الفاضية بتعرض معرض القوالب الستة: أول ما الشاشة تفتح فاضية،
+        # المعرض هو اللي بيقول للقارئ يبدأ منين بدل ما يسيبه قدام مربع فاضي.
+        self.gallery = QWidget(self)
+        self.gallery.setObjectName("templateGallery")
+        gallery_column = QVBoxLayout(self.gallery)
+        gallery_column.setContentsMargins(0, 8, 0, 0)
+        gallery_column.setSpacing(8)
+        self.empty_title = QLabel(t("shell.dashboard.empty_title"), self.gallery)
+        self.empty_title.setObjectName("cardTitle")
+        self.empty_hint = QLabel(t("shell.dashboard.empty_hint"), self.gallery)
+        self.empty_hint.setObjectName("muted")
+        gallery_column.addWidget(self.empty_title)
+        gallery_column.addWidget(self.empty_hint)
+        gallery_grid = QGridLayout()
+        gallery_grid.setSpacing(8)
+        self.template_buttons: dict[str, Any] = {}
+        for position, (key, label, aggregation) in enumerate(_TEMPLATES):
+            button = QPushButton(t(label), self.gallery)
+            button.setObjectName(f"template-{key}")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setMinimumHeight(56)
+            button.clicked.connect(
+                lambda _checked=False, chosen=aggregation: self.apply_template(chosen)
+            )
+            gallery_grid.addWidget(button, position // 3, position % 3)
+            self.template_buttons[key] = button
+        gallery_column.addLayout(gallery_grid)
+        gallery_column.addStretch(1)
+        self.gallery.setVisible(False)
+        self.chart_card.add(self.gallery)
 
         self.chart.bar_clicked.connect(self._on_bar)
         self.dimension_box.currentTextChanged.connect(self._on_dimension)
@@ -477,8 +544,17 @@ class DashboardScreen(QWidget):
             "average": float(average or 0),
         }
 
+    def _refresh_chart_title(self) -> None:
+        """عنوان كارت الرسم بيقول اللي مرسوم فعلًا: المقياس والبُعد الحاليين."""
+        if not self._measure or not self._dimension:
+            return
+        self.chart_card.set_title(
+            t("shell.dashboard.chart_title", measure=self._measure, dimension=self._dimension)
+        )
+
     def refresh(self) -> int:
         """Redraw the cards and the bars, and say whether there was anything to draw."""
+        self._refresh_chart_title()
         if self._model is None:
             self._show_empty(t("shell.dashboard.open_project_first"))
             return 0
@@ -498,8 +574,10 @@ class DashboardScreen(QWidget):
             self.chart.set_series([])
             return 0
         self.empty.setVisible(False)
+        self.gallery.setVisible(False)
         self.chart.setVisible(True)
         self.chart.set_series(series)
+        self.chart.set_highlight(self._filters.get(self._dimension, ""))
         if totals:
             # نفس صيغة الخلية في الجدول: فاصلة الآلاف وخانتين للكسر.
             self.cards[0].set_value(f"{totals['total']:,.2f}", "", "flat")
@@ -508,10 +586,19 @@ class DashboardScreen(QWidget):
         self._rebuild_chips()
         return len(series)
 
+    def apply_template(self, aggregation: str) -> int:
+        """قالب = اختيار تجميع جاهز على البيانات المفتوحة، وبيرسم على طول."""
+        keys = [self.aggregation_box.itemData(i) for i in range(self.aggregation_box.count())]
+        if aggregation in keys:
+            self.aggregation_box.setCurrentIndex(keys.index(aggregation))
+        self._aggregation = aggregation
+        return self.refresh()
+
     def _show_empty(self, text: str) -> None:
         """Say why there is nothing to draw, instead of an empty box."""
         self.empty.setText(text)
         self.empty.setVisible(True)
+        self.gallery.setVisible(True)
         self.chart.setVisible(False)
         for card in self.cards:
             card.set_value("—", "", "flat")

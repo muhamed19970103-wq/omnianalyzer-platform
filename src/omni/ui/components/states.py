@@ -18,13 +18,14 @@ ICON_BOX: int = 44
 class EmptyState(TokenWidget):
     """A title, a hint that says what to do next, and one action."""
 
-    def __init__(  # noqa: PLR0917 - one state widget, built from its parts in order
+    def __init__(
         self,
         title: str,
         hint: str,
         action_text: str = "",
         theme_name: str = "light",
         parent: QWidget | None = None,
+        *,
         glyph: str = "",
         hints: Sequence[tuple[str, str]] = (),
     ) -> None:

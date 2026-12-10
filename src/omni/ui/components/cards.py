@@ -88,6 +88,11 @@ class Card(TokenFrame):
         self.header_band = band
         return band
 
+    def set_title(self, title: str) -> None:
+        """غيّر عنوان الكارت بعد بنائه، وأخفِه لو بقى فاضيًا."""
+        self.heading.setText(title)
+        self.heading.setVisible(bool(title))
+
     def add_header_widget(self, widget: QWidget) -> QWidget:
         """Put a control at the left end of the header and hand it back."""
         if self.head_left is None:

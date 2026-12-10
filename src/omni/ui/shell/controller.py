@@ -553,9 +553,12 @@ class Shell(QObject):
         if card is None:
             return 0
         grid = getattr(self.window, "grid", None)
+        # كتالوج الكروت بيسمّي خمس أدوات في رأس كارت الجدول: بحث، أعمدة، فلتر،
+        # تثبيت، Excel. «بحث» بيوصل لمربع البحث في المتصفح، و«فلتر» لصف الفلتر.
         tools: list[tuple[str, Any]] = [
-            (label_text("components.filter.search"), lambda: self._on_ribbon_command("filter")),
+            (t("shell.ribbon.search"), lambda: self._on_ribbon_command("search")),
             (label_text("components.filter.columns"), None),
+            (t("shell.ribbon.filter"), lambda: self._on_ribbon_command("filter")),
             (t("shell.ribbon.pin"), lambda: self._on_ribbon_command("pin")),
             (t("shell.ribbon.export_excel"), lambda: self._on_ribbon_command("export")),
         ]
@@ -1333,11 +1336,10 @@ class Shell(QObject):
             # مفتوح على مجموعة أعمدة أقل من اللي في المصدر، و«*» بترجّع
             # صفوف أعرض من الأعمدة اللي في الشاشة.
             select = ", ".join(identifier(name) for name in columns)
-            # Both names are the model's own: the columns are quoted by identifier()
-            # and the table is the one the model was opened on.
+            # الأسماء جاية من `identifier()` والمصدر من الموديل نفسه، مش من
+            # نص المستخدم، فالسطر مش قابل للحقن؛ والـnoqa مكتوب بالسبب.
             rows = model.query(
-                f"SELECT {select} FROM {model.source} "  # noqa: S608
-                f"LIMIT {HOME_PREVIEW_ROWS}"
+                f"SELECT {select} FROM {model.source} LIMIT {HOME_PREVIEW_ROWS}"  # noqa: S608
             )
             numeric = set(model.numeric_columns())
         except Exception:  # جدول ما اتقراش مش سبب تكسر الرئيسية

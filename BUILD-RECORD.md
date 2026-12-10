@@ -116,3 +116,7 @@ known_open:
     reversed.
   - the temporary-folder notice is not in the interface yet.
   - a table column with no text is not reported to the user as dropped.
+
+## سجل البناء (قرارات ونِتائج مقاسة)
+
+- 2026-12-10 · هاش النسخة: الغلطة كانت في مكان واحد (تسجيل هاش المصدر في صف النسخة)؛ اتفحصت ٨ مسارات هاش تانية (oplog · signing · provenance · project_file · store · cache · table_report) وهي متسقة، مغطاة بـ71 اختبار.

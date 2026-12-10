@@ -147,11 +147,11 @@ def test_a_broken_file_shows_a_dialog_instead_of_nothing(
     window.shell.wait_for_load()
     error = (window.shell.load_state or {}).get("error")
     loader = window.shell.loader
+    running = getattr(loader, "is_running", lambda: None)()
     assert error, (
         "the load neither landed nor failed: the worker's signal never reached the "
         f"window (state {window.shell.load_state}, window id {id(window)}, "
-        f"isValid {_is_valid(window)}, loader running "
-        f"{getattr(loader, 'is_running', lambda: None)()})"
+        f"isValid {_is_valid(window)}, loader running {running})"
     )
     assert no_modal_dialogs, f"the load failed ({error}) and no dialog was shown"
     headline, detail = no_modal_dialogs[0][1], no_modal_dialogs[0][2]
