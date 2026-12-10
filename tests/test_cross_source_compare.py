@@ -303,3 +303,34 @@ def test_the_gap_lines_add_up_to_the_total_difference() -> None:
     ]
     # الصف المطابق مش في القايمة: أثره صفر ومش بيفسّر أي فرق.
     assert all(line.key != "F-9" for line in lines)
+
+
+def test_the_difference_column_adds_up_to_the_total_difference() -> None:
+    """مجموع عمود الفرق = الفرق الكلي، حتى مع صفوف في ناحية واحدة.
+
+    الصف الموجود في مصدر واحد بيفرقه بمبلغه بالإشارة: 900 في sales بس = +900،
+    120 في invoice بس = −120. قبل كده كان بيتساب فاضي، فاللي بيجمع العمود
+    بيطلع 500 بدل 1,280.
+    """
+    connection = _connection(
+        [
+            ("F-1", "شركة النيل", "410.40"),
+            ("F-2", "شركة الدلتا", "2500.50"),
+            ("F-3", "مكتب الجيزة", "400.00"),
+            ("F-4", "قناة السويس", "900.00"),
+        ],
+        [
+            ("F-1", "شركة النيل", "410.40"),
+            ("F-2", "شركة الدلتا", "2000.50"),
+            ("F-3", "مكتب الجيزة", "400.00"),
+            ("F-5", "شركة أكتوبر", "120.00"),
+        ],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    by_key = {row.key: row for row in comparison.rows}
+
+    assert by_key["F-4"].difference == Decimal("900.00")
+    assert by_key["F-5"].difference == Decimal("-120.00")
+    column = sum(row.difference for row in comparison.rows if row.difference is not None)
+    assert column == Decimal("1280.00")
+    assert column == comparison.totals.difference

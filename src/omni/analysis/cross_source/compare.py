@@ -272,6 +272,17 @@ def _unmapped(rows: Sequence[Mapping[str, Any]], spec: SourceSpec) -> tuple[str,
     return tuple(column for column in report.unmapped_columns if column not in used)
 
 
+def _difference(left: Decimal | None, right: Decimal | None) -> Decimal | None:
+    """الفرق = sales − invoice، والصف اللي في ناحية واحدة بيفرقه بمبلغه.
+
+    900 في sales بس = +900.00، و120 في invoice بس = −120.00. من غير كده عمود
+    الفرق مايجمعش على الفرق الكلي، والمحاسب يلف يدوّر على فرق مش موجود.
+    """
+    if left is None and right is None:
+        return None
+    return (left or Decimal("0")) - (right or Decimal("0"))
+
+
 def _pair_by_key(
     left_rows: Sequence[Mapping[str, Any]],
     right_rows: Sequence[Mapping[str, Any]],
@@ -428,9 +439,7 @@ def compare_sources(
             warnings.append(f"float:{left.amount_column}")
         if right_float:
             warnings.append(f"float:{right.amount_column}")
-        difference = (
-            left_value - right_value if left_value is not None and right_value is not None else None
-        )
+        difference = _difference(left_value, right_value)
         rows.append(
             RowComparison(
                 key=key,
