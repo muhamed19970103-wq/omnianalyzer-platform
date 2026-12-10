@@ -30,6 +30,7 @@ from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties, fontManager
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
+from omni.viz.axis import axis_ticks
 from omni.viz.categories import OTHER_LABEL, CategoryCap, cap_categories
 from omni.viz.design_style import ChartStyle, thousands
 from omni.viz.lint import LintIssue, assert_clean
@@ -1333,6 +1334,19 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             # كانت بتطلع بعلامتين على رسمة عريضة قصيرة وبخمسة على طويلة.
             limits = axes.get_xlim() if spec.mark is MarkType.BAR else axes.get_ylim()
             ticks = _nice_value_ticks(min(limits), max(limits))
+            if (
+                spec.mark in (MarkType.COLUMN, MarkType.BAR)
+                and drawn_values
+                and min(drawn_values) >= 0
+            ):
+                # the dashboard draws bars with this ladder; the page handed to a
+                # client must read the same series the same way
+                ticks = axis_ticks(drawn_values)
+                low, high = sorted(limits)
+                widened = (low, max(high, ticks[-1]))
+                if limits[0] > limits[1]:
+                    widened = widened[::-1]
+                (axes.set_xlim if spec.mark is MarkType.BAR else axes.set_ylim)(*widened)
             if len(ticks) >= MIN_VALUE_TICKS:
                 value_axis.set_ticks(ticks)
         _arabic_period_ticks(axes)
