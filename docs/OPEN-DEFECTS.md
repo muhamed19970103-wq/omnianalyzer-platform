@@ -80,3 +80,28 @@ entry. The measurement stays visible and a regression still turns the run red.
 would accept, the `xfail` marker is removed, and this entry goes with it.
 
 **Recorded:** 2026-12-10.
+
+---
+
+## DF-09 — The dashboard axis and the exported report axis disagree
+
+**Where:** `src/omni/ui/shell/dashboard.py` draws the bars in the app;
+`src/omni/viz/render.py:1192` draws them for the exported report through
+`MaxNLocator(nbins=4)`.
+
+**What it does:** the same series is labelled differently in the app and on the
+page the user hands to a client. Measured 2026-12-10:
+
+| tallest value | app axis | report axis |
+| --- | --- | --- |
+| 300 | 0 / 100 / 200 / 300 | 0 / 80 / 160 / 240 / 320 |
+| 885 | 0 / 200 / … / 1000 | 0 / 250 / 500 / 750 / 1000 |
+| 1234 | 0 / 250 / … / 1250 | 0 / 400 / 800 / 1200 / 1600 (30% empty above the bar) |
+| 97 | 0 / 20 / … / 100 | 0 / 25 / 50 / 75 / 100 |
+
+**What "fixed" means:** both surfaces take their ticks from
+`src/omni/viz/axis.py`, and a test compares the two surfaces on the same series.
+The shared ladder is already in place; the report side still calls matplotlib's
+own locator.
+
+**Recorded:** 2026-12-10. Target: v0.1.6.

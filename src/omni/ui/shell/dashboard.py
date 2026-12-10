@@ -14,7 +14,6 @@ it. The chips above the chart say what is narrowing and take it back.
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +38,7 @@ from omni.ui import b_theme
 from omni.ui.components.cards import Card
 from omni.ui.components.fields import Switch
 from omni.ui.shell.b_shell import KpiCard
+from omni.viz.axis import axis_ticks
 
 __all__ = ["BarChart", "DashboardScreen"]
 
@@ -115,7 +115,7 @@ class BarChart(QWidget):
         """The value axis: ticks that land on round numbers, from zero to a top."""
         if not self._series:
             return []
-        return _axis_ticks(max(value for _label, value in self._series))
+        return axis_ticks([value for _label, value in self._series])
 
     def value_text(self, index: int) -> str:
         """What one bar says above itself."""
@@ -860,46 +860,6 @@ class DashboardScreen(QWidget):
 def _ident(name: str) -> str:
     """Quote one identifier the way the rest of the query layer does."""
     return '"' + str(name).replace('"', '""') + '"'
-
-
-#: خطوات المحور المسموحة: مضاعفات ١ أو ١٫٥ أو ٢ أو ٢٫٥ أو ٥ من قوة العشرة.
-#: محور بخطوة ١١٠ بيدي ٠/١١٠/٢٢٠/٣٣٠/٤٤٠، ومحاسب ما بيقراش الأرقام دي.
-_ROUND_FACTORS: tuple[float, ...] = (1.0, 1.5, 2.0, 2.5, 5.0)
-
-
-def _round_step(raw: float) -> float:
-    """The smallest round step at or above `raw`, from the allowed ladder."""
-    if raw <= 0:
-        return 1.0
-    magnitude = float(10.0 ** math.floor(math.log10(raw)))
-    for candidate_magnitude in (magnitude, magnitude * 10.0):
-        for factor in _ROUND_FACTORS:
-            step = factor * candidate_magnitude
-            if raw <= step + 1e-12:
-                return step
-    return 10.0 * magnitude
-
-
-def _axis_ticks(tallest: float) -> list[float]:
-    """Tick values whose every label is a round multiple of a round step.
-
-    The top is chosen from the step, not the step from the top: the tick count
-    may be anything from four to six lines, and the choice is the one that
-    leaves the least empty plot above the tallest bar while keeping the labels
-    readable.
-    """
-    if tallest <= 0:
-        return [0.0] * 4
-    best: tuple[tuple[float, int], list[float]] | None = None
-    for intervals in (3, 4, 5):
-        step = _round_step(tallest / intervals)
-        ticks = [round(step * index, 6) for index in range(intervals + 1)]
-        headroom = ticks[-1] - tallest
-        # Least empty space above the bars; on a tie, the axis with more lines.
-        key = (headroom, -intervals)
-        if best is None or key < best[0]:
-            best = (key, ticks)
-    return best[1]
 
 
 def _number_text(value: float) -> str:

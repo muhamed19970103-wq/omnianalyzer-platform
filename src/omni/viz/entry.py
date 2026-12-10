@@ -32,6 +32,7 @@ from typing import Any, Final
 
 from omni.viz import (
     aggregate,
+    axis,
     cache,
     categories,
     crossfilter,
@@ -122,6 +123,19 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
         summary="Reduce a long series to a target and declare the reduction.",
         call=aggregate.downsample_series,
         module="omni.viz.aggregate",
+    ),
+    # -- the value axis every chart labels
+    Capability(
+        name="viz.axis.axis_ticks",
+        summary="The tick values a value axis carries: round steps, a top chosen from the step.",
+        call=axis.axis_ticks,
+        module="omni.viz.axis",
+    ),
+    Capability(
+        name="viz.axis.round_step",
+        summary="The smallest round step at or above a raw step, from 1, 1.5, 2, 2.5, 5 times a power of ten.",
+        call=axis.round_step,
+        module="omni.viz.axis",
     ),
     # -- the stateful engines a screen holds on to
     Capability(

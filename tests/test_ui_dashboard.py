@@ -172,7 +172,7 @@ def test_the_chart_has_a_value_axis_with_gridlines(screen) -> None:
     # A gridline is a row of the grid colour across the plot.
     image = chart.grab().toImage()
     grid = b_theme.tokens()["color"]["light"]["border_subtle"].upper()
-    rows = 0
+    drawn = set()
     for y in range(chart.height()):
         hits = sum(
             1
@@ -181,9 +181,13 @@ def test_the_chart_has_a_value_axis_with_gridlines(screen) -> None:
         )
         # The bars cover most of a line, so a tenth of the row is a drawn line.
         if hits > (chart.width() - 120) * 0.1:
-            rows += 1
-    # خط الصفر هو خط القاعدة المرسوم بلون الحد، فالمقاس هنا هو الخطوط اللي فوقه.
-    assert rows >= len(values) - 1, f"only {rows} gridline rows were painted for {values}"
+            drawn.add(y)
+    # كل خط شبكة مرسوم على نفس y بتاع علامته، مش على صف قرّبه.
+    left, top, right, base = chart._plot()
+    ceiling = values[-1]
+    for value in values[1:]:
+        expected = int(base - (base - top) * (value / ceiling))
+        assert any(abs(y - expected) <= 1 for y in drawn), (value, expected, sorted(drawn))
 
 
 def test_the_chart_exports_a_png_and_an_svg(screen, monkeypatch, tmp_path) -> None:
