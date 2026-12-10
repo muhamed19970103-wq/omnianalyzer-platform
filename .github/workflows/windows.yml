@@ -372,7 +372,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "creating the project failed" }
           if (-not (Test-Path $root)) { throw "no project folder on disk: $root" }
           $manifest = Join-Path $root "manifest.json"
-          if (-not (Test-Path $manifest)) { throw "no manifest.json in $root: the project was not really created" }
+          if (-not (Test-Path $manifest)) { throw "no manifest.json in ${root}: the project was not really created" }
           $leaf = Split-Path $root -Leaf
           $left = @(Get-ChildItem -Path (Split-Path $root -Parent) -Force -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -like (".{0}.creating-*" -f $leaf) })
