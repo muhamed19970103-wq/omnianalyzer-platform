@@ -389,6 +389,8 @@ def shell_qss(mode: str) -> str:
 QToolBar#stepBarRow {{ background: {titlebar}; border: 0; padding: 0; }}
 QToolBar#stepBarRow QLabel {{ color: {ink}; background: transparent; }}
 QToolBar#stepBarRow QToolButton {{ color: {faint}; background: transparent; border: 0; }}
+QWidget#dashResizeHandle {{ background: {colours["bg_sidebar_deep"]};
+    border: {hair}px solid {colours["accent_primary"]}; border-radius: {lg}px; }}
 QFrame#ProjectBar {{ background: {titlebar}; border: 0; }}
 QFrame#ProjectBar QLabel {{ color: {ink}; background: transparent; }}
 QFrame#ProjectBar QLineEdit {{ background: {colours["bg_sidebar_deep"]}; color: {ink};

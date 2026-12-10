@@ -61,6 +61,63 @@ MAX_BARS = 12
 PANEL_WIDTH = 300
 
 
+#: The grip a selected element carries in edit mode, and the narrowest a card may
+#: be dragged to: below that its own title and value stop fitting.
+HANDLE_SIZE = 12
+MIN_ELEMENT_WIDTH = 160
+
+
+class ResizeHandle(QWidget):
+    """The grip on a selected element: dragging it asks for a new width."""
+
+    dragged = Signal(int)
+
+    def __init__(self, target: QWidget, parent: Any = None) -> None:
+        """Build a grip that measures the element it resizes, not the screen it sits on."""
+        super().__init__(parent if parent is not None else target)
+        self.target = target
+        self.setObjectName("dashResizeHandle")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFixedSize(HANDLE_SIZE, HANDLE_SIZE)
+        self.setCursor(Qt.CursorShape.SizeHorCursor)
+        self.setToolTip(t("shell.dashboard.resize_handle"))
+        self._start_x = 0
+        self._start_width = 0
+
+    def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt API
+        """Draw the grip itself, in the theme's own ink.
+
+        The grip is painted rather than styled: a plain QWidget carries no sheet of
+        its own, and the one control that says "this element can be resized" has to
+        be visible whatever sheet the window is wearing.
+        """
+        colours = b_theme.tokens().get("colors", {}).get("light", {})
+        ink = QColor(colours.get("accent_primary", "#1D6FA5"))
+        surface = QColor(colours.get("bg_surface", "#FFFFFF"))
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(QPen(ink, 1))
+        painter.setBrush(surface)
+        painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 2, 2)
+        for offset in (3, 6, 9):
+            painter.drawLine(offset, HANDLE_SIZE - 3, HANDLE_SIZE - 3, offset)
+        painter.end()
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt API
+        """Remember where the drag started and how wide the element was."""
+        self._start_x = int(event.globalPosition().x())
+        self._start_width = self.target.width()
+        event.accept()
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt API
+        """Ask for the width the pointer is at, not for a step."""
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self.dragged.emit(self._start_width + int(event.globalPosition().x()) - self._start_x)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+
 class BarChart(QWidget):
     """Bars drawn from a series, each one pressable."""
 
@@ -277,6 +334,8 @@ class BarChart(QWidget):
 class DashboardScreen(QWidget):
     """The dashboard: settings on the reading edge, cards and a chart beside them."""
 
+    MIN_ELEMENT_WIDTH = MIN_ELEMENT_WIDTH
+
     def __init__(  # noqa: PLR0915 - one screen, built once
         self, model: Any = None, theme_name: str = "light", parent: Any = None
     ) -> None:
@@ -291,6 +350,7 @@ class DashboardScreen(QWidget):
         self._aggregation = "sum"
         self._edit = False
         self._views: dict[str, dict[str, Any]] = {}
+        self._handles: dict[QFrame, ResizeHandle] = {}
         self._selected: QWidget | None = None
         self.element_frames: list[QFrame] = []
         layout = QVBoxLayout(self)
@@ -514,6 +574,11 @@ class DashboardScreen(QWidget):
         """Show the properties panel while editing, and take it away when done."""
         self._edit = bool(enabled)
         self.property_panel.setVisible(self._edit and self._selected is not None)
+        for frame in list(self._handles):
+            if self._edit and frame is self._selected:
+                self._place_handle(frame)
+            else:
+                self._hide_handle(frame)
 
     def select_element(self, frame: QFrame) -> None:
         """Mark one element as selected and show its properties beside it."""
@@ -530,7 +595,75 @@ class DashboardScreen(QWidget):
             self.property_value.setText(card.value.text())
             self.property_value.setVisible(True)
             self.property_hint.setVisible(False)
+        for other in list(self._handles):
+            if other is not frame:
+                self._hide_handle(other)
+        if self._edit:
+            self._place_handle(frame)
         self.property_panel.setVisible(self._edit)
+
+    def resize_handle(self, frame: QFrame) -> ResizeHandle | None:
+        """The grip on this element, when it has one and it is on screen."""
+        handle = self._handles.get(frame)
+        return handle if handle is not None and handle.isVisible() else None
+
+    def _place_handle(self, frame: QFrame) -> ResizeHandle:
+        """Put the grip at the element's bottom corner and show it.
+
+        The grip belongs to the screen, not to the element: a child of the frame
+        sits under the card that fills it, so the reader could not see the one
+        control that says the element can be resized.
+        """
+        handle = self._handles.get(frame)
+        if handle is None:
+            handle = ResizeHandle(frame, self)
+            handle.dragged.connect(
+                lambda width, target=frame: self._apply_width(target, width)  # noqa: B023
+            )
+            self._handles[frame] = handle
+        self._move_handle(frame, handle)
+        handle.raise_()
+        handle.show()
+        return handle
+
+    def _move_handle(self, frame: QFrame, handle: ResizeHandle) -> None:
+        """Park the grip on the element's own bottom corner."""
+        corner = frame.mapTo(self, QPoint(0, max(0, frame.height() - HANDLE_SIZE)))
+        handle.move(corner)
+
+    def _hide_handle(self, frame: QFrame) -> None:
+        """Take the grip off an element that is no longer being edited."""
+        handle = self._handles.get(frame)
+        if handle is not None:
+            handle.hide()
+
+    def _apply_width(self, frame: QFrame, width: int) -> int:
+        """Give the element the width the reader dragged it to, inside usable bounds.
+
+        The width is fixed rather than a stretch factor: the row keeps handing the
+        rest of its space to the elements the reader has not touched.
+        """
+        index = self.element_frames.index(frame) if frame in self.element_frames else -1
+        if not 0 <= index < len(self.card_slots):
+            return 0
+        slot = self.card_slots[index]
+        wanted = max(MIN_ELEMENT_WIDTH, int(width))
+        slot.setMinimumWidth(wanted)
+        slot.setMaximumWidth(wanted)
+        self.layout().activate()
+        handle = self._handles.get(frame)
+        if handle is not None and handle.isVisible():
+            self._move_handle(frame, handle)
+            handle.raise_()
+        return wanted
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
+        """Keep every grip at its element's corner when the screen changes size."""
+        super().resizeEvent(event)
+        for frame, handle in self._handles.items():
+            if handle.isVisible():
+                self._move_handle(frame, handle)
+                handle.raise_()
 
     def _rename_selected(self, text: str) -> str:
         """The panel's title field renames the card it is showing.

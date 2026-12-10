@@ -553,5 +553,6 @@
   "shell.dashboard.bookmark_deleted": "Deleted the view “{name}»",
   "shell.dashboard.bookmark_missing": "No saved view called “{name}”",
   "shell.dashboard.bookmark_needs_name": "Name the view first",
-  "shell.dashboard.card_title": "Card title"
+  "shell.dashboard.card_title": "Card title",
+  "shell.dashboard.resize_handle": "Drag to change the width"
 }
