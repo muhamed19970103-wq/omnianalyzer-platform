@@ -1,0 +1,231 @@
+{
+ "schema_version": "1.0",
+ "pack_id": "eg-wht",
+ "version": "2026.2.4",
+ "jurisdiction": "EG",
+ "title_ar": "حزمة الخصم والإضافة المصرية",
+ "title_en": "Egyptian withholding pack",
+ "effective_from": "2005-07-01",
+ "effective_to": null,
+ "review_required": true,
+ "review_note_ar": "كل قاعدة هنا تحتاج مراجعة مهني قبل الاعتماد عليها.",
+ "sources": [
+  {
+   "id": "eg-income-tax-law-91-2005",
+   "title_ar": "قانون الضريبة على الدخل رقم 91 لسنة 2005",
+   "title_en": "Income Tax Law No. (91) of 2005",
+   "issuer_ar": "وزارة المالية المصرية",
+   "url": "https://a-tla.org/sites/default/files/2026-04/Egypt%20-%20Law%20No.%2091-2005%20Income%20Tax%20Law%20ENGLISH.pdf",
+   "citation": "Article (59); Article (70)",
+   "quoted_en": "Article (59): Bodies and establishments set out below shall withhold a percentage of every amount more than three hundred pounds which they pay by way of commission, brokerage, or for procurement, supply, contracting operations, or services rendered to any private sector person. A Minister's decree shall be issued for determining the percentage that will not exceed 5% of the amount ... excluding premiums paid to insurance companies. Article (70): The bodies stipulated in article 59 of this law shall withhold on account of the tax, 5% of each amount in excess of 100 LE they pay to those carrying on non-commercial professions which will be specified by a decree of the Minister.",
+   "fetched_at": "2026-12-08",
+   "document_sha256": "72becc61c56f5e097866dd44ff75d5132338dd91ce33bb15b107a1c266adfab8",
+   "local_file": "docs/sources/eg-income-tax-law-91-2005-en.pdf"
+  },
+  {
+   "id": "eg-mof-405-2018-p1",
+   "title_ar": "قرار وزير المالية رقم 405 لسنة 2018 بتحديد نسب الخصم تحت حساب الضريبة — الصفحة 2 من الوقائع المصرية العدد 195 تابع (ب)",
+   "issuer_ar": "وزارة المالية",
+   "url": "https://michaelnabil.com/%d9%82%d8%b1%d8%a7%d8%b1-%d9%88%d8%b2%d9%8a%d8%b1-%d8%a7%d9%84%d9%85%d8%a7%d9%84%d9%8a%d8%a9-%d8%b1%d9%82%d9%85-%d9%a4%d9%a0%d9%a5-%d9%84%d8%b3%d9%86%d8%a9-%d9%a2%d9%a0%d9%a1%d8%a8-%d8%a8%d8%b4%d8%a3/",
+   "citation": "المادة 1 (إعمالًا للمادة 59 من قانون الضريبة على الدخل رقم 91 لسنة 2005): المقدمة وجدول النسب",
+   "fetched_at": "2026-12-08",
+   "document_sha256": "e6bd0c862f05a1a28347e9386bfa5ede40b0fc0f679adb379892397e89f37f3c",
+   "document_bytes": 92502,
+   "file_ar": "docs/sources/eg-mof-405-2018/405-p1.jpg",
+   "note_ar": "صورة صفحة من الوقائع المصرية العدد 195 تابع (ب) في 1 سبتمبر 2018، منقولة عن موقع ناشر ثانوي، لا من ملف رسمي. الملف الرسمي في مستودع dspace محمي بتسجيل دخول."
+  },
+  {
+   "id": "eg-mof-405-2018-p2",
+   "title_ar": "قرار وزير المالية رقم 405 لسنة 2018 — الصفحة 3 من الوقائع المصرية العدد 195 تابع (ب)",
+   "issuer_ar": "وزارة المالية",
+   "url": "https://michaelnabil.com/%d9%82%d8%b1%d8%a7%d8%b1-%d9%88%d8%b2%d9%8a%d8%b1-%d8%a7%d9%84%d9%85%d8%a7%d9%84%d9%8a%d8%a9-%d8%b1%d9%82%d9%85-%d9%a4%d9%a0%d9%a5-%d9%84%d8%b3%d9%86%d8%a9-%d9%a2%d9%a0%d9%a1%d8%a8-%d8%a8%d8%b4%d8%a3/",
+   "citation": "المادة 1 (تكملة جدول النسب)، والمادة 2 (إلغاء القراريْن 537/2005 و380/2018)، والمادة 3 (العمل به من تاريخ النشر 2018-09-01)",
+   "fetched_at": "2026-12-08",
+   "document_sha256": "8ef5aa49070720903789a8adf5de2f12de1044c51f388e45ead89e4a1012f598",
+   "document_bytes": 87057,
+   "file_ar": "docs/sources/eg-mof-405-2018/405-p2.jpg",
+   "note_ar": "صورة الصفحة الثانية من القرار، منقولة عن نفس الناشر الثانوي."
+  }
+ ],
+ "rates": [
+  {
+   "kind": "non_commercial_professions",
+   "rate": "0.05",
+   "from": "2005-07-01",
+   "to": null,
+   "source_id": "eg-income-tax-law-91-2005",
+   "citation": "Article (70)",
+   "threshold": "100",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (70): \"5% of each amount in excess of 100 LE\"",
+   "note_ar": "5% على كل مبلغ يزيد عن 100 جنيه يُدفع لمن يزاول مهنة غير تجارية، من الجهات المذكورة في المادة 59.",
+   "threshold_verified": false,
+   "verified": false
+  }
+ ],
+ "rules": [
+  {
+   "rule_id": "eg-wht-non-commercial-5",
+   "kind": "withholding_rate",
+   "applies_to": "non_commercial_professions",
+   "statement_ar": "تُخصم 5% من كل مبلغ يزيد عن 100 جنيه يُدفع لمن يزاول مهنة غير تجارية، والحد الأدنى والمهنة يحددهما قرار وزاري.",
+   "source_id": "eg-income-tax-law-91-2005",
+   "citation": "Article (70)",
+   "review_required": true
+  },
+  {
+   "rule_id": "eg-wht-commercial-ceiling",
+   "kind": "withholding_ceiling",
+   "applies_to": "commercial_ceiling",
+   "statement_ar": "النسبة على العمولة والسمسرة والتوريد والمقاولات والخدمات يحددها قرار وزاري بما لا يجاوز 5%، وتُطبق على كل مبلغ يزيد عن 300 جنيه، عدا أقساط التأمين.",
+   "source_id": "eg-income-tax-law-91-2005",
+   "citation": "Article (59)",
+   "review_required": true
+  }
+ ],
+ "unsourced_items": [
+  {
+   "item_ar": "النسب الفعلية للخصم على العمولة والسمسرة والتوريد والمقاولات والخدمات",
+   "reason_ar": "النسب نُقلت من صورة صفحتي الوقائع المصرية العدد 195 تابع (ب) في 1 سبتمبر 2018 لقرار وزير المالية 405 لسنة 2018، لا من الملف الرسمي: نسخة المستودع الرسمية محمية بتسجيل دخول، والتنزيل يرجع صفحة Login لا PDF. وقد قوبلت النسب الثمانية صفًا بصف بالصورتين المخزّنتين في 2026-12-10: كلها مطابقة، والتفاصيل في docs/sources/eg-mof-405-2018/COMPARISON.md.",
+   "status": "بانتظار تأكيد المراجع",
+   "alternative_ar": "تُراجع الأرقام مع المستشار ثم تُعلَّم مُتحققة، أو يُستبدل المصدر بالملف الرسمي عند توفره."
+  },
+  {
+   "item_ar": "قائمة المهن غير التجارية المشمولة بالمادة 70",
+   "reason_ar": "النص يحيلها إلى قرار وزاري ولم يُنزَّل.",
+   "status": "لم يُختبر",
+   "alternative_ar": "تُطلب من العميل أو تُنزَّل مع القرار، وتُدرج في الإعداد."
+  },
+  {
+   "item_ar": "الملف الرسمي لقرار 405 لسنة 2018",
+   "reason_ar": "مستودع dspace يعيد صفحة تسجيل دخول (310,019 بايت HTML) عند طلب الملفين العربي والإنجليزي.",
+   "status": "لم يُختبر",
+   "alternative_ar": "يُطلب من صاحب حساب في المستودع أو من مصلحة الضرائب، ويُحفظ بالهاش ويُستبدل به المصدر الثانوي."
+  }
+ ],
+ "withholding_rules": [
+  {
+   "payment_type": "contracting_and_supplies",
+   "rate": "0.01",
+   "source_id": "eg-mof-405-2018-p1",
+   "citation": "المادة 1 بند 1",
+   "from": "2018-09-01",
+   "to": null,
+   "threshold": "300",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
+   "verified": false,
+   "note_ar": "المقاولات والتوريدات، عدا توريدات المحاصيل البستانية للحكومة والقطاع العام من مالكي الغراس في حدود غراسهم.",
+   "threshold_verified": false
+  },
+  {
+   "payment_type": "purchases",
+   "rate": "0.01",
+   "source_id": "eg-mof-405-2018-p1",
+   "citation": "المادة 1 بند 2",
+   "from": "2018-09-01",
+   "to": null,
+   "threshold": "300",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
+   "verified": false,
+   "note_ar": "المشتريات.",
+   "threshold_verified": false
+  },
+  {
+   "payment_type": "services",
+   "rate": "0.03",
+   "source_id": "eg-mof-405-2018-p2",
+   "citation": "المادة 1 بند 3 (أ)",
+   "from": "2018-09-01",
+   "to": null,
+   "threshold": "300",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
+   "verified": false,
+   "note_ar": "الخدمات.",
+   "threshold_verified": false
+  },
+  {
+   "payment_type": "cooperative_transport_members",
+   "rate": "0.01",
+   "source_id": "eg-mof-405-2018-p2",
+   "citation": "المادة 1 بند 3 (ب)",
+   "from": "2018-09-01",
+   "to": null,
+   "threshold": "300",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
+   "verified": false,
+   "note_ar": "المبالغ التي تدفعها الجمعيات التعاونية للنقل بالسيارات لأعضائها مقابل النقل بسياراتهم.",
+   "threshold_verified": false
+  },
+  {
+   "payment_type": "agency_and_brokerage",
+   "rate": "0.05",
+   "source_id": "eg-mof-405-2018-p2",
+   "citation": "المادة 1 بند 3 (ج)",
+   "from": "2018-09-01",
+   "to": null,
+   "threshold": "300",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
+   "verified": false,
+   "note_ar": "الوكالة بالعمولة والسمسرة.",
+   "threshold_verified": false
+  },
+  {
+   "payment_type": "tobacco_fertilizer_cement_grants",
+   "rate": "0.05",
+   "source_id": "eg-mof-405-2018-p2",
+   "citation": "المادة 1 بند 3 (د)",
+   "from": "2018-09-01",
+   "to": null,
+   "threshold": "300",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
+   "verified": false,
+   "note_ar": "الخصومات والمنح والعمولات والحوافز الاستثنائية والإضافية التي تمنحها شركات الدخان والأسمدة والأسمنت.",
+   "threshold_verified": false
+  },
+  {
+   "payment_type": "petroleum_telecom_etc_discounts",
+   "rate": "0.02",
+   "source_id": "eg-mof-405-2018-p2",
+   "citation": "المادة 1 بند 3 (هـ)",
+   "from": "2018-09-01",
+   "to": null,
+   "threshold": "300",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
+   "verified": false,
+   "note_ar": "جميع الخصومات والمنح والعمولات التي تمنحها شركات البترول والاتصالات والأدوات الصحية والأجهزة الكهربائية والملابس والسلع الغذائية والمنظفات والصناعات الورقية وغيرها من الشركات المخاطبة بنظام الخصم.",
+   "threshold_verified": false
+  },
+  {
+   "payment_type": "export_support_fund",
+   "rate": "0.02",
+   "source_id": "eg-mof-405-2018-p2",
+   "citation": "المادة 1 بند 3 (و)",
+   "from": "2018-09-01",
+   "to": null,
+   "threshold": "300",
+   "threshold_source_id": "eg-income-tax-law-91-2005",
+   "threshold_citation": "Article (59): \"every amount more than three hundred pounds\"",
+   "verified": false,
+   "note_ar": "مساندة دعم الصادرات التي يمنحها صندوق تنمية الصادرات للمصدر.",
+   "threshold_verified": false
+  }
+ ],
+ "ceilings": [
+  {
+   "kind": "commercial_ceiling",
+   "max_rate": "0.05",
+   "source_id": "eg-income-tax-law-91-2005",
+   "citation": "Article (59)",
+   "note_ar": "سقف فقط: النص يقول إن النسبة يحددها قرار وزاري بما لا يجاوز 5% على كل مبلغ يزيد عن 300 جنيه، عدا أقساط التأمين. النسبة الفعلية ليست في نص القانون، فهذه ليست نسبة مقررة.",
+   "from": "2005-07-01",
+   "to": null
+  }
+ ]
+}

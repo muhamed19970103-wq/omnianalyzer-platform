@@ -214,13 +214,12 @@ def _all_prose(pack: dict[str, Any]) -> str:
 
 #: Every duration written out in words must be backed by a field of the same
 #: value. The phrase is checked against the pack's prose, and the field against
-#: the number the phrase says, so neither side can drift alone.
+#: the number the phrase says, so neither side can drift alone. The phrase lives
+#: in the rule statement or in a citation that quotes the law; a ``note_ar``
+#: points at the field instead of restating it.
 BACKED_DURATIONS: tuple[tuple[str, str, Decimal, str], ...] = (
-    ("eg-vat", "الاثني عشر شهرًا", Decimal(12), "registration_lookback_months"),
-    ("eg-vat", "ثلاثين يومًا", Decimal(30), "registration_filing_days"),
     ("eg-vat", "ثلاث سنوات", Decimal(3), "suspension_max_total_years"),
     ("eg-vat", "السنوات الخمس", Decimal(5), "suspension_disposal_ban_years"),
-    ("eg-income", "ثلاث سنوات", Decimal(3), "ipo_incentive_years"),
     ("eg-income", "ستين يومًا", Decimal(60), "real_estate_payment_days"),
 )
 
@@ -254,3 +253,43 @@ def test_the_ten_pound_rounding_step_is_a_field() -> None:
     pack = _pack("eg-income-91")
     assert "عشرة جنيهات" in _all_prose(pack)
     assert Decimal(str(pack["natural_person"]["rounding_step_egp"])) == Decimal(10)
+
+
+def _note_ar_only(node: Any) -> list[str]:
+    """Every ``note_ar`` that describes a figure, with the sources block left out."""
+    out: list[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "sources":
+                continue
+            if key == "note_ar" and isinstance(value, str):
+                out.append(value)
+            else:
+                out.extend(_note_ar_only(value))
+    elif isinstance(node, list):
+        for value in node:
+            out.extend(_note_ar_only(value))
+    return out
+
+
+@pytest.mark.parametrize("name", sorted(PACKS))
+def test_no_note_restates_a_figure_the_structure_holds(name: str) -> None:
+    """A note points at the field; it never repeats the figure.
+
+    Two copies of one number drift apart the first time the rate is amended, and
+    the copy a reader trusts is the note. ``statement_ar`` is exempt on purpose:
+    it is the rule itself, and the forward test above keeps it equal to the field.
+    """
+    pack = _pack(name)
+    inventory = _inventory(pack)
+    repeated = []
+    for note in _note_ar_only(pack):
+        for number, raw in _note_numbers(note):
+            if number in inventory:
+                repeated.append(f"{raw!r} in note {note[:60]!r}")
+    assert not repeated, "notes restating a figure the structure holds: " + "; ".join(repeated)
+
+
+def test_the_note_scanner_sees_a_repeated_rate() -> None:
+    """The guard above is only worth having if it fails on the defect it names."""
+    assert Decimal(14) in [n for n, _ in _note_numbers("النسبة العامة 14% على السلع")]

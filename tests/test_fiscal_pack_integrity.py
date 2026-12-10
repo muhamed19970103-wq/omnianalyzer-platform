@@ -71,16 +71,26 @@ def test_the_superseded_income_packs_are_kept_so_the_ledger_can_be_verified() ->
         "2026.1.4",
         "2026.1.5",
         "2026.1.6",
+        "2026.1.7",
     }
-    for version in ("2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3", "2026.1.4", "2026.1.5"):
+    superseded_versions = (
+        "2026.1.0",
+        "2026.1.1",
+        "2026.1.2",
+        "2026.1.3",
+        "2026.1.4",
+        "2026.1.5",
+        "2026.1.6",
+    )
+    for version in superseded_versions:
         superseded = ROOT / f"src/omni/fiscal/data/eg-income-{version}.json"
         assert superseded.is_file(), "the replaced version must stay on disk to be checkable"
 
 
 def test_the_superseded_income_91_packs_are_kept_so_the_ledger_can_be_verified() -> None:
     versions = {e.version for e in read_ledger(LEDGER) if e.pack_id == "eg-income-91"}
-    assert versions == {"2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3"}
-    for version in ("2026.1.0", "2026.1.1", "2026.1.2"):
+    assert versions == {"2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3", "2026.1.4"}
+    for version in ("2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3"):
         superseded = ROOT / f"src/omni/fiscal/data/eg-income-91-2005-{version}.json"
         assert superseded.is_file(), "the replaced version must stay on disk to be checkable"
     assert check(read_ledger(LEDGER), PACKS) == []

@@ -52,19 +52,23 @@ ARCHIVE_FILES: tuple[str, ...] = (
     "config/packs/eg-vat-2026.2.5.json",
     "config/packs/eg-vat-2026.2.6.json",
     "config/packs/eg-vat-2026.2.7.json",
+    "config/packs/eg-vat-2026.2.8.json",
     "config/packs/eg-wht-2026.2.0.json",
     "config/packs/eg-wht-2026.2.1.json",
     "config/packs/eg-wht-2026.2.2.json",
     "config/packs/eg-wht-2026.2.3.json",
+    "config/packs/eg-wht-2026.2.4.json",
     "src/omni/fiscal/data/eg-income-2026.1.0.json",
     "src/omni/fiscal/data/eg-income-2026.1.1.json",
     "src/omni/fiscal/data/eg-income-2026.1.2.json",
     "src/omni/fiscal/data/eg-income-2026.1.3.json",
     "src/omni/fiscal/data/eg-income-2026.1.4.json",
     "src/omni/fiscal/data/eg-income-2026.1.5.json",
+    "src/omni/fiscal/data/eg-income-2026.1.6.json",
     "src/omni/fiscal/data/eg-income-91-2005-2026.1.0.json",
     "src/omni/fiscal/data/eg-income-91-2005-2026.1.1.json",
     "src/omni/fiscal/data/eg-income-91-2005-2026.1.2.json",
+    "src/omni/fiscal/data/eg-income-91-2005-2026.1.3.json",
 )
 LEDGER = "src/omni/fiscal/data/pack-ledger.json"
 #: Stored copies of documents a released pack cites by url and hash only.

@@ -160,7 +160,7 @@ def test_the_presumptive_window_starts_in_2023_after_the_corrigendum() -> None:
     """Article 4 printed "January 2022"; the Official Gazette corrigendum corrects it to 2023."""
     pack_file = Path(__file__).resolve().parents[1] / "src/omni/fiscal/data/eg-income-2026.json"
     raw = json.loads(pack_file.read_text(encoding="utf-8"))
-    assert raw["version"] == "2026.1.6"
+    assert raw["version"] == "2026.1.7"
     assert raw["presumptive"]["period_start_min"] == "2023-01-01"
     rule = next(r for r in raw["rules"] if r["rule_id"] == "eg-income-presumptive")
     assert "2023-01-01" in rule["statement_ar"]
