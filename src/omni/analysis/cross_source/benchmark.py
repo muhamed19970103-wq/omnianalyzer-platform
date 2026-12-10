@@ -118,7 +118,7 @@ def _amount(index: int) -> Decimal:
 
 def _spelling(index: int) -> str:
     """The name as another system spelled it: a hamza, no legal form, a doubled space."""
-    name = _name(index).replace("ا", "أ", 1)  # noqa: RUF001 - the letter, not a Latin l
+    name = _name(index).replace("ا", "أ", 1)
     return name.replace("شركة ", "", 1).replace(" ", "  ", 1)
 
 

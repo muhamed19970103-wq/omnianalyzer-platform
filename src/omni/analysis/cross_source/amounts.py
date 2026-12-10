@@ -158,6 +158,12 @@ def parse_amount(text: str, *, currency: str = "", grouping: str = "auto") -> Am
     ``currency`` is the fallback when the text names none, which is the case for a
     bare spreadsheet cell whose column header carried the currency.
     """
+    if not isinstance(text, str):
+        raise OmniValueError(
+            "the value is not text, so it cannot be read as an amount",
+            code="OMNI-XSRC-010",
+            context={"type": type(text).__name__, "text": repr(text)[:80]},
+        )
     raw = text
     cleaned = _strip_noise(text)
     negative, body = _sign(cleaned)

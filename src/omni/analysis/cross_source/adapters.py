@@ -238,6 +238,10 @@ _ALIASES_LONGEST_FIRST: Final[tuple[tuple[str, str], ...]] = tuple(
     sorted(_ALIAS_TO_FIELD.items(), key=lambda item: -len(item[0]))
 )
 
+#: How many leading words the longest printed label spans. Bounding the label search
+#: by this keeps splitting one line linear in its length instead of quadratic.
+_MAX_ALIAS_WORDS: Final[int] = max(len(alias.split()) for alias, _ in _ALIASES_LONGEST_FIRST)
+
 
 @dataclass(frozen=True, slots=True)
 class ExtractionReport:
@@ -464,7 +468,11 @@ def _split_label(line: str) -> tuple[str, str] | None:
     for alias, _name in _ALIASES_LONGEST_FIRST:
         if folded.startswith(f"{alias} "):
             words = line.split()
-            for count in range(len(words) - 1, 0, -1):
+            # Only as many leading words as the longest alias could ever span. Trying
+            # every word count rebuilt a line of thousands of words each time, which
+            # turned one long line into quadratic work and hung the reader.
+            limit = min(len(words) - 1, _MAX_ALIAS_WORDS)
+            for count in range(limit, 0, -1):
                 if _folded(" ".join(words[:count])) == alias:
                     return " ".join(words[:count]), " ".join(words[count:])
             return None

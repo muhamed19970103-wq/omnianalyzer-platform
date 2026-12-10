@@ -1,0 +1,41 @@
+{
+  "bin2d_two_million_points": {
+    "budget_ms": 644.7,
+    "cells": 19200,
+    "elapsed_ms": 99.6,
+    "machine": "development container (Linux), not Windows",
+    "measured_at": "2026-12-10T12:12:36+00:00",
+    "reference_ms": 64.5,
+    "rows": 2000000
+  },
+  "cell_click_through_ten_million_rows": {
+    "budget_ms": 500.0,
+    "elapsed_ms": 386.7,
+    "measured_at": "2026-12-09T17:23:40+00:00",
+    "reference_ms": 127.9,
+    "rows": 10000000
+  },
+  "cross_filter_ten_million_rows": {
+    "budget_ms": 500.0,
+    "elapsed_ms": 472.4,
+    "measured_at": "2026-12-09T16:54:39+00:00",
+    "reference_ms": 125.1,
+    "rows": 10000000
+  },
+  "full_sort_two_million_points": {
+    "budget_ms": 177.4,
+    "elapsed_ms": 144.2,
+    "machine": "development container (Linux), not Windows",
+    "measured_at": "2026-12-10T12:12:35+00:00",
+    "reference_ms": 17.7,
+    "rows": 2000000
+  },
+  "group_by_two_million_points": {
+    "budget_ms": 86.6,
+    "elapsed_ms": 17.1,
+    "machine": "development container (Linux), not Windows",
+    "measured_at": "2026-12-10T12:12:35+00:00",
+    "reference_ms": 8.7,
+    "rows": 2000000
+  }
+}

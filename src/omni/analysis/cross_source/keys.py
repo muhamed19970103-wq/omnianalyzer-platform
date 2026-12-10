@@ -152,6 +152,11 @@ def address_score(left: str, right: str) -> float:
     return _jaccard(address_tokens(left), address_tokens(right))
 
 
+#: How many characters of a name the character comparison looks at. Long enough for a
+#: full legal name with its address, short enough that a damaged line cannot stall it.
+_MAX_SCORE_CHARS: Final[int] = 512
+
+
 def sequence_score(left: str, right: str) -> float:
     """Character similarity of the two folded names, for spelling differences.
 
@@ -162,7 +167,10 @@ def sequence_score(left: str, right: str) -> float:
     left_key, right_key = name_key(left), name_key(right)
     if not left_key or not right_key:
         return 0.0
-    return jaro_winkler(left_key, right_key)
+    # A name or an address is never this long. A damaged extractor can hand over a
+    # 100k-character line, and the character comparison costs time quadratic in its
+    # length, so the comparison is bounded to the part a reader would recognise.
+    return jaro_winkler(left_key[:_MAX_SCORE_CHARS], right_key[:_MAX_SCORE_CHARS])
 
 
 def phone_key(raw: str) -> str:
