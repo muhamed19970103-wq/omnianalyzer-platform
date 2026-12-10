@@ -94,7 +94,8 @@ def test_the_screen_reads_the_open_connection_and_compares(window) -> None:
 
     comparison = screen.compare()
 
-    assert comparison is not None
+    assert comparison is not None, screen.last_error()
+    assert screen.last_error() is None
     assert comparison.counts["differs"] == 1
     assert comparison.counts["only_right"] == 1
     by_key = {row.key: row for row in comparison.rows}
@@ -109,6 +110,10 @@ def test_the_table_shows_the_states_and_the_difference(window) -> None:
     screen = _open(window)
     screen.compare()
 
+    # الصفوف الفاضية مش دليل على «مفيش فروق»: لو المقارنة رمت، الجدول بيفضل فاضي
+    # برضه. السطر ده بيخلي أي فشل جاي يقول سببه بدل `[]`.
+    assert screen.comparison() is not None, screen.last_error()
+    assert screen.last_error() is None
     rows = screen._table.rows
     states = [row[1] for row in rows]
     assert t("shell.cross_source.state.differs") in states

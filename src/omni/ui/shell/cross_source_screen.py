@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import logging
 from decimal import Decimal
 from typing import Any, Final
 
@@ -35,6 +36,8 @@ from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import SelectField
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["CrossSourceScreen"]
 
@@ -78,6 +81,7 @@ class CrossSourceScreen(QWidget):
         self._connection: Any = None
         self._open_view = ""
         self._comparison: SourceComparison | None = None
+        self._last_error: BaseException | None = None
 
         self._card = Card(t("shell.cross_source.title"), theme_name, self, stretch=False)
         self._summary = QLabel(t("shell.cross_source.empty"), self._card)
@@ -294,11 +298,16 @@ class CrossSourceScreen(QWidget):
         try:
             comparison = compare_sources(self._connection, left, right)
         except Exception as error:
+            # فشل صامت في أداة تحليل = نتيجة كاذبة: جدول فاضي بيتقرا «مفيش فروق».
+            # الاستثناء بيتسجل في اللوج وبيتحتفظ بيه، والشاشة بتقول إن المقارنة فشلت.
+            self._last_error = error
+            logger.exception("cross-source comparison failed: %s vs %s", left.label, right.label)
             self._summary.setText(t("shell.cross_source.failed", reason=str(error)))
             self._table.set_rows([])
             self._unmapped.hide()
             return None
         self._comparison = comparison
+        self._last_error = None
         self._summary.setText(self._summary_text(comparison))
         self._show_unmapped(comparison)
         # العناوين بأسماء المصادر المختارة: «المصدر الأول» مش بيقول لمحمد هو
@@ -317,6 +326,10 @@ class CrossSourceScreen(QWidget):
     def comparison(self) -> SourceComparison | None:
         """آخر مقارنة اتعملت، للاختبارات وللتصدير بعدين."""
         return self._comparison
+
+    def last_error(self) -> BaseException | None:
+        """الاستثناء اللي منع آخر مقارنة، لو فيه — عشان الفشل ما يبقاش صامت."""
+        return self._last_error
 
     def _summary_text(self, comparison: SourceComparison) -> str:
         """سطر واحد بيقول كام صف في كل حالة، من غير ما يخفي حاجة."""
