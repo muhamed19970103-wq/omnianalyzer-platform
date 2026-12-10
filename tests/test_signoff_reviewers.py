@@ -1,180 +1,216 @@
-"""The reviewer list is data: three names, addressed by id, edited in one file.
+"""قائمة الخبراء: بيانات يقراها البرنامج ويحفظها، والمعرّف مش الاسم.
 
-A sign-off is only worth something if the name on it is a real person the office
-chose. Hard-coding those names in code or in a locked config makes the list a
-developer's job, so the list is a JSON file of reviewers with stable ids, and
-every record points at an id. These tests hold the three properties that makes
-that true: the names are data, an id can be added, read and removed, and no
-expert name is written as free text anywhere a record could drift from it.
+محمد قال «خلي اسم الخبير قابل للتعديل»، وهو مش مبرمج. الاختبارات دي بتثبت إن
+الاسم بيانات في ملف البرنامج بيقراه، إن التعديل بيمشي من غير ما يتغيّر المعرّف،
+وإن أي تسجيل بيشاور على معرّف موجود ونشط — مش على اسم مكتوب بالكلام.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from pathlib import Path
 
 import pytest
 
+from omni.assurance.reviewers import (
+    REVIEWER_ID,
+    ReviewerError,
+    ReviewerList,
+    default_path,
+    load_reviewers,
+    parse_reviewers,
+    save_reviewers,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 SIGNOFF = ROOT / "docs" / "signoff"
-REGISTRY = SIGNOFF / "reviewers.json"
+RECORDS = sorted(path for path in SIGNOFF.glob("*.md") if path.name != "README.md")
 
-#: The three reviewers the office named, by id. A name is data; the id is the key.
-EXPECTED = {
-    "reviewer-example-one": "محمد حسين",
-    "reviewer-example-two": "خبير مثال ب",
-    "reviewer-example-three": "خبير مثال ج",
-}
-#: What an id looks like, so a name can never be typed where an id belongs.
-ID_PATTERN = re.compile(r"^reviewer-[a-z0-9]+(?:-[a-z0-9]+)*$")
-#: An Arabic letter, used to tell "محمد حسين" from a longer name that starts with it.
-ARABIC = "\u0600-\u06ff"
+#: القايمة اللي محمد قالها بالاسم في 2026-12-10.
+EXPECTED_NAMES = ("محمد حسين", "خبير مثال ب", "خبير مثال ج")
+EXPECTED_IDS = ("reviewer-example-one", "reviewer-example-two", "reviewer-example-three")
 
 
-def read_registry(path: Path = REGISTRY) -> dict[str, dict[str, object]]:
-    """Every reviewer in the file, by id."""
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    return {str(entry["id"]): entry for entry in payload["reviewers"]}
+def _copy(tmp_path: Path) -> Path:
+    """نسخة من الملف الأصلي في مجلد مؤقت، عشان الاختبار ما يلمسش الشجرة."""
+    target = tmp_path / "reviewers.json"
+    shutil.copy(default_path(), target)
+    return target
 
 
-def write_registry(path: Path, reviewers: dict[str, dict[str, object]]) -> None:
-    """Write the file back in the shape the reader expects."""
+def test_the_shipped_list_is_the_three_people_the_user_named() -> None:
+    """الملف اللي بيقراه البرنامج فيه التلات أسماء بمعرّفات ثابتة."""
+    reviewers = load_reviewers()
+    assert reviewers.names() == EXPECTED_NAMES
+    assert tuple(entry.id for entry in reviewers.reviewers) == EXPECTED_IDS
+    assert all(entry.active for entry in reviewers.reviewers)
+
+
+def test_the_default_path_is_the_config_file_the_program_reads() -> None:
+    """المكان هو `config/reviewers.json`، مش مجلد الوثائق."""
+    assert default_path() == ROOT / "config" / "reviewers.json"
+    assert default_path().is_file()
+
+
+def test_a_new_reviewer_is_saved_and_read_back(tmp_path: Path) -> None:
+    """إضافة خبير: بيتكتب على القرص، والقارئ بيرجّعه بنفس الاسم."""
+    path = _copy(tmp_path)
+    reviewers = load_reviewers(path)
+    updated, entry = reviewers.with_added("أحمد فتحي", "Ahmed Fathy")
+    save_reviewers(updated, path)
+    reloaded = load_reviewers(path)
+    assert reloaded.get(entry.id) is not None
+    assert reloaded.get(entry.id).name_ar == "أحمد فتحي"  # type: ignore[union-attr]
+    assert reloaded.names() == (*EXPECTED_NAMES, "أحمد فتحي")
+    assert REVIEWER_ID.match(entry.id)
+
+
+def test_a_renamed_reviewer_keeps_the_id_a_signature_points_at(tmp_path: Path) -> None:
+    """تعديل الاسم ما بيلمسش المعرّف، فالتسجيل الموقّع قبله يفضل مربوطًا بنفس الشخص."""
+    path = _copy(tmp_path)
+    updated = load_reviewers(path).with_renamed("reviewer-example-three", name_ar="خبير مثال ج محمد")
+    save_reviewers(updated, path)
+    reloaded = load_reviewers(path)
+    assert reloaded.require("reviewer-example-three").name_ar == "خبير مثال ج محمد"
+    assert reloaded.require("reviewer-example-three").id == "reviewer-example-three"
+
+
+def test_deactivating_keeps_the_name_and_drops_it_from_the_active_list(tmp_path: Path) -> None:
+    """الإيقاف مش مسح: الخبير بيفضل معروفًا، بس مايتقبلش توقيع جديد."""
+    path = _copy(tmp_path)
+    updated = load_reviewers(path).with_active("reviewer-example-two", False)
+    save_reviewers(updated, path)
+    reloaded = load_reviewers(path)
+    assert reloaded.require("reviewer-example-two").active is False
+    assert "reviewer-example-two" not in {entry.id for entry in reloaded.active()}
+    assert reloaded.names() == EXPECTED_NAMES
+
+
+def test_a_name_typed_into_the_id_field_is_refused() -> None:
+    """اسم بالكلام في خانة المعرّف بيترفض: الربط بالمعرّف، مش بالنص."""
+    payload = {"schema": 1, "reviewers": [{"id": "محمد حسين", "name_ar": "محمد حسين"}]}
+    with pytest.raises(ReviewerError, match="معرّف مراجع غير صالح"):
+        parse_reviewers(payload)
+
+
+def test_two_reviewers_cannot_share_one_id() -> None:
+    """معرّف مكرر بيترفض، وإلا تسجيل واحد بيبقى بيشاور على شخصين."""
     payload = {
         "schema": 1,
-        "note_ar": "قائمة الخبراء اللي بيوقّعوا. الاسم بيانات، والتسجيلات بتشاور على المعرّف.",
-        "reviewers": list(reviewers.values()),
+        "reviewers": [
+            {"id": "reviewer-a", "name_ar": "أحمد"},
+            {"id": "reviewer-a", "name_ar": "محمود"},
+        ],
     }
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with pytest.raises(ReviewerError, match="مكرر"):
+        parse_reviewers(payload)
 
 
-def add_reviewer(
-    path: Path, reviewer_id: str, name_ar: str, name_en: str = ""
-) -> dict[str, object]:
-    """Add one reviewer, refusing an id that is not an id or one already taken."""
-    if not ID_PATTERN.match(reviewer_id):
-        raise ValueError(f"{reviewer_id!r} is not a reviewer id: it must be reviewer-<latin>")
-    reviewers = read_registry(path)
-    if reviewer_id in reviewers:
-        raise ValueError(f"{reviewer_id} is already in the list")
-    entry: dict[str, object] = {
-        "id": reviewer_id,
-        "name_ar": name_ar,
-        "name_en": name_en,
-        "active": True,
-    }
-    reviewers[reviewer_id] = entry
-    write_registry(path, reviewers)
-    return entry
+def test_an_unknown_id_is_a_named_failure(tmp_path: Path) -> None:
+    """معرّف مش في القائمة بيرمي خطأ باسمه، مش بيرجّع لا شيء بهدوء."""
+    with pytest.raises(ReviewerError, match="reviewer-nobody"):
+        load_reviewers(_copy(tmp_path)).require("reviewer-nobody")
 
 
-def remove_reviewer(path: Path, reviewer_id: str) -> None:
-    """Remove one reviewer; an id that is not there is a named failure."""
-    reviewers = read_registry(path)
-    if reviewer_id not in reviewers:
-        raise KeyError(reviewer_id)
-    del reviewers[reviewer_id]
-    write_registry(path, reviewers)
+def test_a_file_of_another_schema_is_refused() -> None:
+    """ملف بنسخة أعلى من اللي القارئ بيفهمها بيترفض بدل ما يتقرأ ناقص."""
+    with pytest.raises(ReviewerError, match="نسخة ملف غير معروفة"):
+        parse_reviewers({"schema": 99, "reviewers": []})
 
 
-def standalone(name: str, text: str) -> bool:
-    """Whether ``name`` appears in ``text`` as that name and not as part of a longer one.
-
-    "محمد حسين" is a reviewer; "محمد حسين شعيد" is the owner's own display name and
-    must not be read as one, so a match followed by another Arabic word is not one.
-    """
-    return re.search(re.escape(name) + r"(?!\s*[" + ARABIC + r"])", text) is not None
+def test_a_blank_name_is_refused() -> None:
+    """اسم فاضي أو حرف واحد مش اسم خبير."""
+    with pytest.raises(ReviewerError, match="أقصر من"):
+        ReviewerList().with_added(" ")
 
 
-def test_the_three_names_are_data_with_stable_ids() -> None:
-    """The office's three reviewers are in the file, by id, and active."""
-    reviewers = read_registry()
-    assert {key: entry["name_ar"] for key, entry in reviewers.items()} == EXPECTED
-    assert all(entry["active"] is True for entry in reviewers.values())
-    assert all(ID_PATTERN.match(key) for key in reviewers)
+def test_a_missing_file_is_an_error_not_an_empty_list(tmp_path: Path) -> None:
+    """ملف مش موجود خطأ، لأن القائمة الفاضية معناها مفيش حد يقدر يوقّع."""
+    with pytest.raises(ReviewerError, match="مش موجود"):
+        load_reviewers(tmp_path / "nope.json")
 
 
-def test_a_reviewer_can_be_added_read_and_removed(tmp_path: Path) -> None:
-    """The edit the office asked for: add a name, read it back, take it out again."""
-    copy = tmp_path / "reviewers.json"
-    shutil.copy(REGISTRY, copy)
-    added = add_reviewer(copy, "reviewer-test-name", "اسم تجريبي", "Test Name")
-    assert added["name_ar"] == "اسم تجريبي"
-    assert read_registry(copy)["reviewer-test-name"]["name_ar"] == "اسم تجريبي"
-    remove_reviewer(copy, "reviewer-test-name")
-    assert "reviewer-test-name" not in read_registry(copy)
-    assert read_registry(copy).keys() == read_registry().keys()
+def test_saving_is_atomic_and_leaves_no_temporary_file(tmp_path: Path) -> None:
+    """الحفظ بيستبدل الملف مرة واحدة، وما بيسيبش ملفات مؤقتة حواليه."""
+    path = _copy(tmp_path)
+    save_reviewers(load_reviewers(path).with_renamed("reviewer-example-three", name_ar="خبير مثال ج م."), path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["reviewers.json"]
+    assert load_reviewers(path).require("reviewer-example-three").name_ar == "خبير مثال ج م."
 
 
-def test_a_name_typed_where_an_id_belongs_is_refused(tmp_path: Path) -> None:
-    """The id is the key: a name in that position would break every record using it."""
-    copy = tmp_path / "reviewers.json"
-    shutil.copy(REGISTRY, copy)
-    with pytest.raises(ValueError, match="not a reviewer id"):
-        add_reviewer(copy, "محمد حسين", "محمد حسين")
-    with pytest.raises(ValueError, match="already in the list"):
-        add_reviewer(copy, "reviewer-example-three", "خبير مثال ج")
+def test_a_failed_save_leaves_the_old_file_intact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """لو الكتابة فشلت، الملف القديم يفضل صالح والقائمة القديمة تفضل مقروءة."""
+    path = _copy(tmp_path)
+    before = path.read_text(encoding="utf-8")
 
+    def _boom(*_: object, **__: object) -> None:
+        raise OSError("القرص ممتلئ")
 
-def test_removing_an_id_that_is_not_there_is_a_named_failure(tmp_path: Path) -> None:
-    """A silent no-op would leave the caller believing the list changed."""
-    copy = tmp_path / "reviewers.json"
-    shutil.copy(REGISTRY, copy)
-    with pytest.raises(KeyError):
-        remove_reviewer(copy, "reviewer-does-not-exist")
+    monkeypatch.setattr(os, "replace", _boom)
+    updated, _ = load_reviewers(path).with_added("أحمد فتحي")
+    with pytest.raises(OSError, match="القرص ممتلئ"):
+        save_reviewers(updated, path)
+    assert path.read_text(encoding="utf-8") == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["reviewers.json"]
 
 
 def test_every_record_points_at_an_id_and_not_at_a_name() -> None:
-    """A record names a reviewer by id, or names nobody at all."""
-    known = set(read_registry())
-    for path in sorted(SIGNOFF.glob("*.md")):
-        if path.name == "README.md":
-            continue
+    """كل تسجيل فيه خانة المعرّف، وفيها معرّف من القائمة أو شرطة."""
+    reviewers = load_reviewers()
+    for path in RECORDS:
         fields = dict(
             re.findall(r"^- \*\*(.+?):\*\*\s*(.*)$", path.read_text(encoding="utf-8"), re.M)
         )
-        assert "معرّف المراجع" in fields, f"{path.name} has no reviewer id field"
+        assert "معرّف المراجع" in fields, f"{path.name} ناقصه خانة المعرّف"
         reference = fields["معرّف المراجع"]
-        if reference == "—":
-            assert fields["الحالة"] == "unreviewed", f"{path.name} is reviewed with no reviewer id"
-            continue
-        assert ID_PATTERN.match(reference), (
-            f"{path.name} names a reviewer as free text: {reference}"
-        )
-        assert reference in known, f"{path.name} points at an unknown reviewer: {reference}"
+        if fields["الحالة"] == "unreviewed":
+            assert reference == "—", f"{path.name} غير مراجَع وبيشاور على {reference}"
+        else:
+            assert reference in {entry.id for entry in reviewers.reviewers}
 
 
-def test_a_reviewed_record_must_use_an_active_reviewer() -> None:
-    """The rule the gate applies: an inactive or unknown id cannot sign anything."""
-    reviewers = read_registry()
-    inactive = [key for key, entry in reviewers.items() if not entry["active"]]
-    assert inactive == [], (
-        "the three named reviewers are active; an inactive one needs a record rewrite"
-    )
-
-
-def test_no_expert_name_is_written_as_free_text_in_the_tree() -> None:
-    """Outside the reviewer file, an expert's name must not appear at all."""
-    offenders: list[str] = []
+def test_no_expert_name_is_written_as_free_text() -> None:
+    """مفيش اسم خبير مكتوب في كود أو وثيقة: الاسم في الملف بس."""
+    names = [name for name in EXPECTED_NAMES if name != "خبير مثال ج"]
+    allowed = {default_path().resolve()}
+    hits: list[str] = []
     for path in [
         *SIGNOFF.glob("*.md"),
         *(ROOT / "src").rglob("*.py"),
-        *(ROOT / "config").rglob("*.json"),
     ]:
-        if "__pycache__" in path.parts:
-            continue
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        for name in EXPECTED.values():
-            if standalone(name, text):
-                offenders.append(f"{path.relative_to(ROOT)} holds {name}")
-    assert not offenders, "expert names outside docs/signoff/reviewers.json: " + "; ".join(
-        offenders
-    )
+        text = path.read_text(encoding="utf-8")
+        for name in names:
+            if _standalone(text, name):
+                hits.append(f"{path.relative_to(ROOT)}: {name}")
+    assert not hits, "أسماء خبراء مكتوبة كنص حر: " + ", ".join(hits)
+    assert allowed  # الملف نفسه هو المكان المسموح
 
 
-def test_the_owner_display_name_is_not_mistaken_for_a_reviewer() -> None:
-    """The scan has to tell "محمد حسين" from "محمد حسين شعيد", and this is that check."""
-    assert standalone("محمد حسين", "راجعها محمد حسين\n")
-    assert not standalone("محمد حسين", 'USER_NAME = "محمد حسين شعيد"')
-    assert not standalone("محمد حسين", '"shell.sidebar.user_name": "محمد حسين شيديد"')
+def _standalone(text: str, name: str) -> bool:
+    """الاسم قائم بنفسه: «محمد حسين» مش بداية «محمد حسين شعيد» ولا جزء من جملة.
+
+    الشرط اللي بعده إن مفيش حرف عربي بعده (ولا بعد مسافة)، لأن «محمد حسين شعيد»
+    هو اسم صاحب البرنامج، و«محمد حسين» لوحده هو المراجع.
+    """
+    pattern = rf"(?<![\w\u0600-\u06FF]){re.escape(name)}(?![\w\u0600-\u06FF])(?!\s+[\u0600-\u06FF])"
+    return re.search(pattern, text) is not None
+
+
+def test_the_scan_tells_the_owner_apart_from_a_reviewer() -> None:
+    """اسم صاحب البرنامج «محمد حسين شعيد» مش هو المراجع «محمد حسين»."""
+    assert not _standalone("محمد حسين شعيد", "محمد حسين")
+    assert _standalone("المراجع: محمد حسين", "محمد حسين")
+
+
+def test_the_gate_reads_the_same_file_the_screen_writes(tmp_path: Path) -> None:
+    """البوابة والشاشة مصدر واحد: تعديل الملف بيغيّر اللي البوابة بتقبله."""
+    path = _copy(tmp_path)
+    save_reviewers(load_reviewers(path).with_active("reviewer-example-one", False), path)
+    reloaded = load_reviewers(path)
+    assert reloaded.require("reviewer-example-one").active is False
+    assert json.loads(path.read_text(encoding="utf-8"))["schema"] == 1

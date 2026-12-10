@@ -559,5 +559,21 @@
   "shell.project.rows": "{count} rows",
   "shell.project.columns": "{count} columns",
   "shell.controller.project_toolbar": "Project bar",
-  "shell.assurance.rules.title": "Rule evaluation results"
+  "shell.assurance.rules.title": "Rule evaluation results",
+  "shell.reviewers.title": "Approved reviewers",
+  "shell.reviewers.hint": "The name here is what a pack's sign-off record prints. The id never changes, so renaming a reviewer keeps every record already signed by them.",
+  "shell.reviewers.column_id": "Id",
+  "shell.reviewers.column_name": "Name",
+  "shell.reviewers.column_name_en": "Name in English",
+  "shell.reviewers.column_active": "Active",
+  "shell.reviewers.new_name": "New reviewer's name",
+  "shell.reviewers.new_name_hint": "For example: Ahmed Fathy",
+  "shell.reviewers.new_name_en": "Name in English (optional)",
+  "shell.reviewers.new_name_en_hint": "Ahmed Fathy",
+  "shell.reviewers.add": "Add reviewer",
+  "shell.reviewers.empty": "No reviewers yet. Type a name above and press Add reviewer.",
+  "shell.reviewers.added": "Saved: {name}",
+  "shell.reviewers.saved": "Saved to {path}",
+  "shell.reviewers.failed": "Not saved: {error}",
+  "shell.reviewers.no_file": "No reviewer file: {error}"
 }

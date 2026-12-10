@@ -17,6 +17,9 @@ from pathlib import Path
 
 import pytest
 
+from omni.assurance.reviewers import REVIEWER_ID as REVIEWER_ID_PATTERN
+from omni.assurance.reviewers import load_reviewers
+
 ROOT = Path(__file__).resolve().parents[1]
 SIGNOFF = ROOT / "docs" / "signoff"
 INDEX = json.loads((SIGNOFF / "index.json").read_text(encoding="utf-8"))
@@ -30,10 +33,10 @@ A9_QUOTE = (
     "procedure used, its reference, and its status (unreviewed / reviewed by "
     "<name> on <date>)"
 )
-#: The reviewer list the records point at, and what an id looks like.
-REVIEWERS = json.loads((SIGNOFF / "reviewers.json").read_text(encoding="utf-8"))["reviewers"]
-REVIEWER_IDS = {str(entry["id"]): entry for entry in REVIEWERS}
-REVIEWER_ID = re.compile(r"^reviewer-[a-z0-9]+(?:-[a-z0-9]+)*$")
+#: The reviewer list comes from the same reader the application uses, so the gate
+#: and the screen a person edits can never disagree about who may sign. It is read
+#: at check time, not at import, so an edit in the screen is felt immediately.
+REVIEWER_ID = REVIEWER_ID_PATTERN
 #: The statuses A9 allows.
 STATUSES = frozenset({"unreviewed", "reviewed"})
 #: The fields every record carries, by the label a reader sees.
@@ -85,6 +88,7 @@ def check_record(path: Path, pack_id: str, kind: str) -> None:
     assert fields["معرّف الحزمة"] == pack_id
     assert fields["النوع"] == kind
     assert fields["الحالة"] in STATUSES, fields["الحالة"]
+    registry = {entry.id: entry for entry in load_reviewers().reviewers}
     reference = fields["معرّف المراجع"]
     if fields["الحالة"] == "reviewed":
         assert fields["راجعها"] not in {"", "—"}, "a reviewed record names its reviewer"
@@ -92,11 +96,13 @@ def check_record(path: Path, pack_id: str, kind: str) -> None:
         assert reviewed_on <= date(2026, 12, 31)
         assert REVIEWER_ID.match(reference), (
             f"{path.name} names its reviewer as free text: {reference!r}; "
-            "use an id from reviewers.json"
+            "use an id from config/reviewers.json"
         )
-        assert reference in REVIEWER_IDS, f"{path.name} points at an unknown reviewer: {reference}"
-        assert REVIEWER_IDS[reference]["active"] is True, f"{reference} is no longer active"
-        assert fields["راجعها"] == REVIEWER_IDS[reference]["name_ar"], (
+        assert reference in registry, f"{path.name} points at an unknown reviewer: {reference}"
+        assert registry[reference].active is True, (
+            f"{reference} is deactivated; a record signed by them must be re-signed"
+        )
+        assert fields["راجعها"] == registry[reference].name_ar, (
             "the printed name must be the one the id stands for"
         )
     else:

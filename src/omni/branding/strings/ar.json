@@ -559,5 +559,21 @@
   "shell.project.rows": "{count} صف",
   "shell.project.columns": "{count} عمود",
   "shell.controller.project_toolbar": "شريط المشروع",
-  "shell.assurance.rules.title": "نتائج تقييم القواعد"
+  "shell.assurance.rules.title": "نتائج تقييم القواعد",
+  "shell.reviewers.title": "الخبراء المعتمدون",
+  "shell.reviewers.hint": "الاسم هنا هو اللي بيتطبع على تسجيل الحزمة. المعرّف ثابت وما بيتغيّرش، فلو عدّلت الاسم التسجيلات القديمة تفضل مربوطة بنفس الخبير.",
+  "shell.reviewers.column_id": "المعرّف",
+  "shell.reviewers.column_name": "الاسم",
+  "shell.reviewers.column_name_en": "الاسم بالإنجليزية",
+  "shell.reviewers.column_active": "نشط",
+  "shell.reviewers.new_name": "اسم الخبير الجديد",
+  "shell.reviewers.new_name_hint": "مثال: أحمد فتحي",
+  "shell.reviewers.new_name_en": "الاسم بالإنجليزية (اختياري)",
+  "shell.reviewers.new_name_en_hint": "Ahmed Fathy",
+  "shell.reviewers.add": "إضافة خبير",
+  "shell.reviewers.empty": "مافيش خبراء في القائمة. اكتب اسمًا فوق واضغط «إضافة خبير».",
+  "shell.reviewers.added": "اتحفظ: {name}",
+  "shell.reviewers.saved": "اتحفظ في {path}",
+  "shell.reviewers.failed": "مااتحفظش: {error}",
+  "shell.reviewers.no_file": "مافيش ملف خبراء: {error}"
 }

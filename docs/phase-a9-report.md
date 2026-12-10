@@ -30,29 +30,52 @@
 عن أسماء تانية، دي القايمة». القرار ده مش بند من ADDENDUM A، فمش داخل في سجل
 الاقتباسات فوق، ومتسجّل هنا بلفظه.
 
-اللي اتعمل:
+محمد مش مبرمج، وقالها بنفسه؛ فسطح التعديل لازم يكون جوّه البرنامج، مش ملف
+وإلا أمر في الطرفية. اللي اتعمل على تلات طبقات، ومصدر واحد بس:
 
-1. **الأسماء بيانات مش كود:** `docs/signoff/reviewers.json` (schema 1) فيه
-   `id` ثابت لكل خبير (`reviewer-example-one`، `reviewer-example-two`،
-   `reviewer-example-three`)، ومعاه `name_ar`، `name_en`، `active`. تعديل الاسم =
-   تعديل `name_ar` في الملف ده، والكود ما بيعرفش أي اسم.
-2. **كل سجل مربوط بالمعرّف:** الـ15 سجل فيهم سطر `- **معرّف المراجع:** —` بعد
-   `راجعها`. البوابة بترفض أي سجل `reviewed` فيه اسم مكتوب بالكلام في خانة
-   المعرّف (`test_a_reviewed_record_that_names_its_reviewer_as_text_is_refused`)،
-   وبترفض معرّف مش موجود في القائمة أو `active: false`، وبتشترط إن الاسم
-   المطبوع في `راجعها` يكون نفسه اللي المعرّف بيشاور عليه.
-3. **مسار تعديل متجرّب:** `tests/test_signoff_reviewers.py` (8 اختبارات) بيضيف
-   خبير على نسخة مؤقتة، يقراه، يشيله، ويرفض اسم مكتوب مكان المعرّف. الخطوات
-   للمستخدم في `docs/signoff/README.md` §قائمة الخبراء.
-4. **بحث عن اسم خبير مكتوب في الكود:** مفيش. اللي موجود أسماء عرض لصاحب
-   البرنامج نفسه: `src/omni/ui/widgets/chrome.py:99` (`USER_NAME`)،
-   `src/omni/branding/strings/ar.json:480`، `en.json:480`. الاختبار بيفرّق بين
-   «محمد حسين» و«محمد حسين شعيد» فما بيعتبرهمش نفس الاسم.
+**١. القارئ والحافظ: `src/omni/assurance/reviewers.py`**
+`Reviewer` و`ReviewerList` (معرّف ثابت + اسم + حالة نشاط)، و`load_reviewers` /
+`save_reviewers`. الحفظ ذرّي: ملف مؤقت في نفس المجلد ثم `Path.replace`، فلو
+الكتابة اتقطعت الملف القديم يفضل صالح. التحقق بيرفض: معرّفًا مش على صيغة
+`reviewer-…`، معرّفًا مكررًا، اسمًا أقصر من حرفين، `active` مش منطقي، ونسخة ملف
+أعلى من `1`. كل خطأ بيسمّي القيمة الغلط.
 
-**حدّ معروف:** البرنامج لسه مش بيقرأ `reviewers.json` وقت التشغيل. الملف هو
-سطح التعديل النهارده، والاختبارات هي اللي بتقراه. المكان الطبيعي للقراءة
-(`config/reviewers.json` أو وحدة في `src/omni/assurance/`) خارج نطاق lane B،
-فما اتعملش هنا ومسجّل في «ما لم يُنفَّذ».
+**٢. الشاشة: `src/omni/ui/shell/reviewers_screen.py`**
+`ReviewersScreen`: جدول (المعرّف، الاسم، الاسم بالإنجليزية، نشط)، خانة «اسم
+الخبير الجديد» + زرار «إضافة خبير»، تعديل الاسم في مكانه، ومفتاح إيقاف. كل تعديل
+بيتحفظ في `config/reviewers.json` في لحظته، والسطر الأخير بيقول اتحفظ فين. المعرّف
+ما بيتغيّرش من الشاشة أبدًا. نصوصها كلها من كتالوج `omni.branding` (مفاتيح
+`shell.reviewers.*` في `ar.json` و`en.json`)، لأن `tests/test_i18n.py` بيمنع أي
+نص عربي مكتوب في وحدة شل.
+
+**٣. البوابة: `tests/test_signoff_gate.py`**
+بتقرا القائمة عن طريق `load_reviewers()` نفسه — نفس الملف اللي الشاشة بتكتب فيه،
+وقت الفحص مش وقت التحميل. أي سجل `reviewed`: المعرّف لازم يكون موجودًا ونشطًا،
+والاسم المطبوع في `راجعها` لازم يكون نفسه `name_ar` بتاع المعرّف. اسم مكتوب كلامًا
+حرًا في خانة المعرّف بيترفض.
+
+**المصدر الواحد:** `config/reviewers.json`. ملف `docs/signoff/reviewers.json` اللي
+كان في الجولة الأولى اتشال، عشان مايبقاش فيه نسختين تتفرّقوا.
+
+**الملف اللي البرنامج بيقراه اليوم:**
+
+```json
+{"schema": 1, "reviewers": [
+  {"id": "reviewer-example-one",
+      "name_ar": "خبير مثال أ",
+      "name_en": "Example reviewer A", "active": true},
+  {"id": "reviewer-example-two",
+      "name_ar": "خبير مثال ب",
+      "name_en": "Example reviewer B", "active": true},
+  {"id": "reviewer-example-three",
+      "name_ar": "خبير مثال ج",
+      "name_en": "Example reviewer C", "active": true}]}
+```
+
+**بحث عن اسم خبير مكتوب في الكود:** مفيش. اللي موجود أسماء عرض لصاحب البرنامج
+نفسه: `src/omni/ui/widgets/chrome.py:99` (`USER_NAME = "محمد حسين شعيد"`)،
+`src/omni/branding/strings/ar.json` و`en.json`. الاختبار بيفرّق بين «محمد حسين»
+و«محمد حسين شعيد» (الاسم لازم يقف بنفسه، مش بداية اسم أطول).
 
 ## الحزم المغطّاة (15)
 
@@ -68,32 +91,56 @@
 
 ## الملفات
 
-**جديدة:** `docs/signoff/README.md`، `docs/signoff/index.json`،
-`docs/signoff/reviewers.json`، 15 ملف تسجيل، `tests/test_signoff_gate.py`،
-`tests/test_signoff_formulas.py`، `tests/test_signoff_reviewers.py`، وهذا التقرير.
+**جديدة:** `docs/signoff/README.md`، `docs/signoff/index.json`، 15 ملف تسجيل،
+`config/reviewers.json`، `src/omni/assurance/reviewers.py`،
+`src/omni/ui/shell/reviewers_screen.py`، `tests/test_signoff_gate.py`،
+`tests/test_signoff_formulas.py`، `tests/test_signoff_reviewers.py`،
+`tests/test_signoff_screen.py`، وهذا التقرير.
+
+**معدّلة:** `docs/signoff/*.md` (سطر `معرّف المراجع` في الـ15)،
+`src/omni/branding/strings/ar.json` و`en.json` (مفاتيح `shell.reviewers.*`)،
+`docs/signoff/index.json` (`reviewers.py` في `not_packs`).
+
+**متشال:** `docs/signoff/reviewers.json` — القائمة بقت في `config/reviewers.json`
+بس، عشان مايبقاش مصدرين.
 
 ## الاختبارات: قبل / بعد
 
 | المجموعة | قبل (`main`) | بعد |
 |---|---|---|
-| `tests/test_signoff_*.py` | 0 (مافيش ملفات) | **47** (23 + 16 + 8) |
+| `tests/test_signoff_*.py` | 0 (مافيش ملفات) | **61** (23 بوابة + 16 صيغ + 17 خبراء + 5 شاشة) |
+| الملفات الإتناشر اللي لمسها A6 وA9 | 443 | **540** |
 
 **أحمر قبل / أخضر بعد:** على شجرة `origin/main` قبل إضافة ملفات الاختبار كان
-`ERROR: file or directory not found: tests/test_signoff_gate.py`. بعد الإضافة:
-`47 passed`. البوابة نفسها اتجرّبت على تسجيل مكسور (بلا اسم مراجع، وبلا جملة
-الإخلاء) ورفضته: `test_a_reviewed_record_without_a_name_is_refused` و
-`test_a_record_that_drops_the_disclaimer_is_refused`.
+`ERROR: file or directory not found: tests/test_signoff_gate.py`. وعلى الـcommit
+اللي قبله (`979a812`) مع نفس الملفات التلاتة:
+`ERROR tests/test_signoff_reviewers.py` و`ERROR tests/test_signoff_screen.py`
+و`ERROR tests/test_signoff_gate.py` عند الجمع — مافيش `omni.assurance.reviewers`
+ومافيش `config/reviewers.json`. بعد الإضافة: `61 passed`. البوابة نفسها اتجرّبت
+على تسجيل مكسور (بلا اسم مراجع، وبلا جملة الإخلاء، وباسم مكتوب في خانة المعرّف،
+وبمراجع موقوف) ورفضته كلها.
 
 ## مخرجات الأدوات
 
 ```
-$ pytest tests/test_signoff_gate.py tests/test_signoff_formulas.py tests/test_signoff_reviewers.py -q
-47 passed
+$ pytest tests/test_signoff_*.py -q
+61 passed
 
-$ ruff check tests/test_signoff_gate.py tests/test_signoff_formulas.py tests/test_signoff_reviewers.py
+$ pytest tests/test_plugins_sandbox.py tests/test_plugins_registry.py tests/test_plugins_extensions.py \
+    tests/test_licensing.py tests/test_architecture.py tests/test_plugin_isolation.py \
+    tests/test_licensing_revocation.py tests/test_licensing_key_hygiene.py \
+    tests/test_signoff_gate.py tests/test_signoff_formulas.py \
+    tests/test_signoff_reviewers.py tests/test_signoff_screen.py -q
+540 passed in 12.03s
+
+$ ruff check src/omni/assurance/reviewers.py src/omni/ui/shell/reviewers_screen.py \
+    tests/test_signoff_gate.py tests/test_signoff_reviewers.py tests/test_signoff_screen.py
 All checks passed!
-$ ruff format --check …
-22 files already formatted
+$ ruff format --check … (نفس الملفات)
+5 files already formatted
+
+$ mypy src/omni/assurance/reviewers.py src/omni/ui/shell/reviewers_screen.py
+Found 90 errors in 23 files  # كلها في وحدات ui قديمة بيجرّها الاستيراد، مفيش خطأ في الملفين الجديدين
 $ mypy src/omni/plugins/ src/omni/licensing/
 Found 1 error in 1 file  # قائم قبل العمل، في src/omni/core/licence.py
 ```
@@ -142,23 +189,31 @@ Found 1 error in 1 file  # قائم قبل العمل، في src/omni/core/licen
      8 passed.
 2. **`docs/audit-model.md` §6** بيقول إن فرق الجدول «تقريب لخانتين لأعلى»،
    والاختبار بقى بيتحقق من ده بالضبط (`ceil(root × 100) / 100`) بدل تسامح عشوائي.
-3. **أعداد الاختبارات في النسخة الأولى من التقرير كانت غلط** (22 لبوابة A9 و4
+3. **`tests/test_i18n.py` بيمنع أي نص عربي مكتوب في وحدة شل**، فأي شاشة جديدة لازم
+   تاخد نصوصها من `omni.branding.catalog`. الشاشة الجديدة بتستخدم
+   `shell.reviewers.*` في `ar.json` و`en.json`؛ الاختبار كان أحمر قبل إضافة
+   المفاتيح وبيقفل الباب على أي شاشة تكتب نصًا في الكود.
+4. **`tests/test_signoff_gate.py::test_every_audit_pack_module_is_either_signed_off_or_named_as_not_a_pack`**
+   بيفرض إن كل وحدة في `src/omni/assurance/` تكون حزمة موقّعة أو مذكورة في
+   `not_packs` بـ`docs/signoff/index.json`. `reviewers.py` اتضاف بـ`not_packs` وسبب
+   مكتوب: بيانات تُقرأ وتُحفظ، مافيهاش صيغة تدقيق.
+5. **أعداد الاختبارات في النسخة الأولى من التقرير كانت غلط** (22 لبوابة A9 و4
    لـ`test_licensing_key_hygiene.py`). الأعداد المقاسة بالتشغيل: 23 و5، والمجموع
    79 اختبار جديد مش 69، و524 اختبار في الملفات الأحد عشر مش 514. التصحيح هنا
    وفي `docs/phase-a6-report.md`.
 
 ## ما لم يُنفَّذ أو لم يُختبر
 
-1. **مافيش مراجعة خبير لأي حزمة.** الأسماء اتحددت في `reviewers.json`، لكن كل
-   الحزم لسه `unreviewed`، لأن التوقيع محتاج مراجعة بشرية فعلية للصيغة مش اسم في
-   ملف. الاختبار بيفشل أول ما حد يكتب `reviewed` بلا معرّف مراجع صحيح. الاختبار `test_every_record_is_marked_unreviewed_until_a_professional_signs_it`
-   بيفشل أول ما حد يكتب `reviewed` بلا اسم.
-2. **مفيش ربط بين حالة التسجيل وواجهة المستخدم.** A5 بيطلب إن أي نتيجة من قاعدة
+1. **مافيش مراجعة خبير لأي حزمة.** الأسماء اتحددت في `config/reviewers.json`، لكن
+   كل الحزم لسه `unreviewed`، لأن التوقيع محتاج مراجعة بشرية فعلية للصيغة مش اسم
+   في ملف. الاختبار بيفشل أول ما حد يكتب `reviewed` بلا معرّف مراجع صحيح.
+2. **الشاشة مش مركّبة في شريط التنقّل.** الويدجت شغال ومتجرّب (لقطة في
+   `/downloads/reviewers-screen.png`)، لكن مدخلها في `src/omni/ui/shell/controller.py`
+   — ملف مش في مسارات lane B. التركيب سطر واحد وتجميله لوكيل الواجهة. **لم يُنفَّذ.**
+3. **مفيش ربط بين حالة التسجيل وواجهة المستخدم.** A5 بيطلب إن أي نتيجة من قاعدة
    غير مراجعة تظهر «غير معتمد»؛ الربط ده في `omni.rules`/`omni.ui` ومش في نطاق
    A9 هنا. **لم يُنفَّذ.**
-3. **السويت الكاملة: لم تُشغّل** (نفس سبب تقرير A6). اللي اتشغّل: 524 اختبار في
-   الملفات الأحد عشر اللي لمسها العمل.
-5. **`reviewers.json` مش مقروء من البرنامج وقت التشغيل.** القراءة محتاجة وحدة في
-   `src/omni/assurance/` أو `config/`، وده خارج نطاق lane B. **لم يُنفَّذ.**
-4. **حزمة `eg-wht`:** صفحة قرار 405/2018 من ناشر ثانوي، والحزمة نفسها معلّمة
+4. **السويت الكاملة: لم تُشغّل** (نفس سبب تقرير A6). اللي اتشغّل: 540 اختبار في
+   الملفات الإتناشر اللي لمسها العمل، و560 مع `tests/test_i18n.py`.
+5. **حزمة `eg-wht`:** صفحة قرار 405/2018 من ناشر ثانوي، والحزمة نفسها معلّمة
    `threshold_verified: false` و`verified: false`. مكتوبة «لم يُتحقق» في التسجيل.
