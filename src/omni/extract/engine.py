@@ -203,6 +203,9 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
             if layout.has_text:
                 if settings.tables:
                     layout.tables = tuple(detect_page_tables(page, number))
+                    # The page was examined, tables or none: the two facts are
+                    # different and the report must be able to tell them apart.
+                    layout.tables_checked = True
                 pages.append(layout)
                 continue
             issues.append(

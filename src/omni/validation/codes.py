@@ -266,6 +266,152 @@ _SPECS: Final[tuple[FindingSpec, ...]] = (
         PROJECT_RULES,
     ),
     FindingSpec(
+        "OMNI-VAL-060",
+        Severity.ERROR,
+        "الملف «{file}» وصل بلا صفوف، ومفيش حاجة تتحلل",
+        "the file {file} arrived with no rows, so there is nothing to analyse",
+        "افتح الملف وتأكد إن فيه صفوف بيانات، أو اختار ملف تاني",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-061",
+        Severity.ERROR,
+        "الملف «{file}» طلع عمود واحد بس، وفي {rows} صف الفاصل «{delimiter}» جوّه القيمة، "
+        "يعني الفاصل المختار مش فاصل الملف",
+        "the file {file} came out as one column while {rows} rows contain the delimiter "
+        "{delimiter} inside the value, so the chosen delimiter is not the file's",
+        "غيّر الفاصل أو سيب الاكتشاف التلقائي يختاره، وبعدين استورد تاني",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-062",
+        Severity.ERROR,
+        "اسم العمود «{column}» متكرر {count} مرات، والتحليل هيلخبط بينهم",
+        "the column name {column} appears {count} times, and the analysis cannot tell them apart",
+        "أعِد تسمية الأعمدة المتكررة في الملف الأصلي قبل الاستيراد",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-063",
+        Severity.WARNING,
+        "العمود رقم {position} بلا اسم، وهيتسمّى «{column}»",
+        "column {position} has no name and will be called {column}",
+        "سمّي العمود في الملف الأصلي لو التحليل بيعتمد عليه",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-064",
+        Severity.WARNING,
+        "الصف الأول شكله بيانات مش عناوين: {sample}",
+        "the first row looks like data, not headers: {sample}",
+        "حدّد رقم صف العناوين الصح، أو أضِف صف عناوين للملف",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-065",
+        Severity.ERROR,
+        "العمود «{column}» عمود فلوس وفيه {count} قيمة مش مقروءة، أولها «{cell}» "
+        "في الصف {row}: {reason}",
+        "the money column {column} holds {count} unreadable values, the first at row {row}: "
+        "{cell} ({reason})",
+        "صحّح الخانات دي في الملف الأصلي؛ مفيش رقم اتغيّر ولا هيتغيّر من غير قرار",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-066",
+        Severity.WARNING,
+        "العمود «{column}» عمود تواريخ وفيه {count} قيمة مش مقروءة، أولها «{cell}» "
+        "في الصف {row}: {reason}",
+        "the date column {column} holds {count} unreadable values, the first at row {row}: "
+        "{cell} ({reason})",
+        "راجع صيغة التاريخ في الملف الأصلي قبل ما تعتمد التحليل الزمني",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-067",
+        Severity.WARNING,
+        "العمود «{column}» فاضي في كل الصفوف",
+        "the column {column} is empty in every row",
+        "اشيل العمود أو املأه؛ العمود الفاضي بيدخل التحليل كصفر كدب",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-068",
+        Severity.WARNING,
+        "الملف فيه {count} صف مكرر بالحرف، أولهم الصف {first}",
+        "the file holds {count} duplicate rows, the first at row {first}",
+        "راجع التكرار قبل التحليل؛ التكرار بيضاعف أي مجموع",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-069",
+        Severity.ERROR,
+        "الملف فيه {count} خانة بحرف بديل (�)، يعني الترميز اللي اتقرأ بيه غلط",
+        "the file holds {count} cells with a replacement character, so the encoding is wrong",
+        "غيّر الترميز (UTF-8 أو Windows-1256) واستورد تاني",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-070",
+        Severity.ERROR,
+        "امتداد الملف بيقول «{declared}» واللي جوّاه «{detected}»",
+        "the file's extension says {declared} while its content is {detected}",
+        "تأكد إن الملف هو النوع الصح قبل ما تدخل التحليل",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-071",
+        Severity.INFO,
+        "الملف «{file}» عدّى {checks} فحص قبل التحليل، ومفيش ملاحظة",
+        "the file {file} passed {checks} checks before analysis with no remark",
+        "مفيش حاجة تعملها",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-072",
+        Severity.WARNING,
+        "الملف «{file}» محتاج مراجعة بشرية قبل التحليل: {reasons}",
+        "the file {file} needs a human review before analysis: {reasons}",
+        "راجع الملاحظات دي، وصحّحها في الملف الأصلي أو اعتمدها صريح",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-073",
+        Severity.WARNING,
+        "الرقم «{text}» اتقرأ {value}، بس تجميعه مش شكل آلاف صحيح (مجموعة فيها مش 3 أرقام)",
+        "the number {text} was read as {value}, but its grouping is not a valid thousands "
+        "shape: a group holds other than three digits",
+        "راجع الفواصل في الملف الأصلي قبل ما تعتمد الرقم",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-074",
+        Severity.WARNING,
+        "أرقام «{text}» مكتوبة بترتيب بصري معكوس، والقيمة المأخوذة {value} بعد العكس",
+        "the digits of {text} are laid out in visual order; the value taken is {value}, "
+        "read after reversing them",
+        "راجع الرقم في الملف الأصلي قبل ما تعتمده",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-075",
+        Severity.ERROR,
+        "الرقم «{text}» يقرأ قراءتين متعاكستين كلتاهما شكل مبلغ، ولا دليل يرجّح واحدة",
+        "the number {text} reads two opposite ways, both money shapes, and nothing decides "
+        "between them",
+        "أدخل الرقم يدويًا من المستند، أو أعلن ترتيب الأرقام لهذا الملف",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
+        "OMNI-VAL-076",
+        Severity.WARNING,
+        "المبلغ «{text}» محتاج تأكيد: ترتيب السطر مش حاكم، والقراءتين {first} و{second}",
+        "the amount {text} needs confirmation: the line's order is not settled and it "
+        "reads {first} or {second}",
+        "اعرض القراءتين على المستخدم واعتمد واحدة، أو أعلن ترتيب الأرقام للملف",
+        PROJECT_RULES,
+    ),
+    FindingSpec(
         "OMNI-VAL-058",
         Severity.WARNING,
         "القيمة «{field}» بلا درجة ثقة معلنة، ولا تُقبل بلا مراجعة",
@@ -289,6 +435,10 @@ NORMALIZATION_CODES: Final[dict[str, str]] = {
     "OMNI-NRM-016": "OMNI-VAL-036",
     "OMNI-NRM-017": "OMNI-VAL-025",
     "OMNI-NRM-018": "OMNI-VAL-026",
+    "OMNI-NRM-019": "OMNI-VAL-073",
+    "OMNI-NRM-020": "OMNI-VAL-074",
+    "OMNI-NRM-021": "OMNI-VAL-075",
+    "OMNI-NRM-022": "OMNI-VAL-076",
 }
 
 

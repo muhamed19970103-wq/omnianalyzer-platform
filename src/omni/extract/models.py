@@ -301,6 +301,23 @@ class PageLayout:
     image_count: int
     tables: tuple[TableGrid, ...] = ()
     method: str = "text"
+    # True once table detection actually ran on this page. It separates "the
+    # page was examined and holds no table" from "nobody looked", which are
+    # different facts and must not read the same in a report.
+    tables_checked: bool = False
+
+    @property
+    def table_strategy(self) -> str | None:
+        """How this page's tables were found: ``lines``, ``text``, ``words``, ``none``.
+
+        ``None`` means table detection never ran on this page, which is not the
+        same as finding nothing.
+        """
+        if not self.tables_checked:
+            return None
+        if not self.tables:
+            return "none"
+        return "/".join(sorted({table.strategy for table in self.tables}))
 
     @property
     def text(self) -> str:
@@ -319,6 +336,7 @@ class PageLayout:
             "method": self.method,
             "word_count": len(self.words),
             "tables": [table.to_dict(with_cells=False) for table in self.tables],
+            "table_strategy": self.table_strategy,
         }
         if with_words:
             payload["words"] = [word.to_dict() for word in self.words]

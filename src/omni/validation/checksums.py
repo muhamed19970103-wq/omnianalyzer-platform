@@ -59,6 +59,12 @@ def arabic_reason(reason: str) -> str:
     return reason
 
 
+#: The normalization rule each identifier kind is governed by, when the catalogue
+#: names one. A finding that names its rule can be traced back to the sentence the
+#: user is shown beside the value.
+RULE_FOR_KIND: Final[dict[str, str]] = {"iban": "N-VAL-01"}
+
+
 def _finding_for(check: Check, subject: str) -> Finding | None:
     if check.ok:
         if "shape only" in check.reason:
@@ -66,6 +72,7 @@ def _finding_for(check: Check, subject: str) -> Finding | None:
                 "OMNI-VAL-043",
                 subject=subject,
                 kind=check.kind,
+                rule_id=RULE_FOR_KIND.get(check.kind),
                 value=check.value,
                 detail=arabic_reason(check.reason),
                 detail_en=check.reason,
@@ -73,11 +80,17 @@ def _finding_for(check: Check, subject: str) -> Finding | None:
         return None
     if any(marker in check.reason for marker in UNVERIFIABLE):
         if "no validator named" in check.reason:
-            return finding("OMNI-VAL-042", subject=subject, kind=check.kind)
+            return finding(
+                "OMNI-VAL-042",
+                subject=subject,
+                kind=check.kind,
+                rule_id=RULE_FOR_KIND.get(check.kind),
+            )
         return finding(
             "OMNI-VAL-041",
             subject=subject,
             kind=check.kind,
+            rule_id=RULE_FOR_KIND.get(check.kind),
             value=check.value,
             detail=arabic_reason(check.reason),
             detail_en=check.reason,
@@ -86,6 +99,7 @@ def _finding_for(check: Check, subject: str) -> Finding | None:
         "OMNI-VAL-040",
         subject=subject,
         kind=check.kind,
+        rule_id=RULE_FOR_KIND.get(check.kind),
         value=check.value,
         detail=arabic_reason(check.reason),
         detail_en=check.reason,

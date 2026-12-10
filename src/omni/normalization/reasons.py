@@ -73,6 +73,35 @@ _REASONS: Final[tuple[Reason, ...]] = (
         "the value needs a declared hint",
     ),
     Reason(
+        "OMNI-NRM-019",
+        "الرقم مقروء لكن تجميعه مش سليم: مجموعة فيها مش 3 أرقام، فالشكل مش شكل آلاف صحيح",
+        "the number was read but its grouping is not sound: a group holds other than "
+        "three digits, so it is not a valid thousands grouping",
+    ),
+    Reason(
+        "OMNI-NRM-020",
+        "الأرقام العربية مكتوبة بترتيب بصري معكوس: القراءة المباشرة 3 منازل أو أكتر "
+        "فمستحيلة كشكل مبلغ، والقراءة المعكوسة منزلتين، فالقيمة المأخوذة هي المعكوسة",
+        "the Arabic-Indic digits are laid out in visual order: the direct reading is not "
+        "a money shape while the mirrored reading has two fraction digits, so the "
+        "mirrored value is the one taken",
+    ),
+    Reason(
+        "OMNI-NRM-021",
+        "القراءتان المباشرة والمعكوسة كلتاهما مستحيلة كشكل مبلغ (3 منازل أو أكتر)، "
+        "فمفيش دليل يرجّح واحدة، والقيمة مرفوضة بدل التخمين",
+        "the direct and the mirrored readings are both impossible as amounts (three "
+        "fraction digits or more), so nothing decides between them and the value is "
+        "refused instead of guessed",
+    ),
+    Reason(
+        "OMNI-NRM-022",
+        "ترتيب السطر مش واضح: الكلمات مش حاكمة والأرقام ليها قراءتين، "
+        "فالمبلغ محتاج تأكيد والقراءتين معروضين للمستخدم",
+        "the line's order is not settled: the words do not decide and the digits read "
+        "two ways, so the amount needs confirmation with both readings shown",
+    ),
+    Reason(
         "OMNI-NRM-017",
         "دقة العملة غير معلنة في الجدول، فالمبلغ لا يُقرَّب",
         "the currency precision is not declared in the table, so the amount is not rounded",

@@ -11,13 +11,16 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from itertools import product
-from typing import Any
+from typing import Any, Final
 
 from omni.extract.models import BBox, ExtractedValue, TableGrid, TextLine
 from omni.extract.normalize import (
+    ARABIC_INDIC,
+    EXTENDED_ARABIC_INDIC,
     digits_in,
     fold_digits,
     normalize_text,
@@ -217,6 +220,126 @@ def _fraction_length(token: str) -> int:
     return 0
 
 
+@dataclass(frozen=True, slots=True)
+class DocumentOrientation:
+    """Which way round one document's digits were written, and on what evidence."""
+
+    verdict: str
+    visual_evidence: int
+    logical_evidence: int
+    amounts: int
+    note_ar: str = ""
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialise for the report."""
+        return {
+            "verdict": self.verdict,
+            "visual_evidence": self.visual_evidence,
+            "logical_evidence": self.logical_evidence,
+            "amounts": self.amounts,
+            "note_ar": self.note_ar,
+        }
+
+
+#: The decision for the document being read, set once by ``extract_fields``.
+_ORIENTATION: ContextVar[DocumentOrientation | None] = ContextVar(
+    "document_orientation", default=None
+)
+#: Amounts whose own shape contradicts the document's decision, both readings kept.
+_CONTRADICTIONS: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
+    "contradicting_amounts", default=None
+)
+#: Amounts the evidence did not settle, with both readings, for the reviewer.
+_UNSETTLED: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
+    "unsettled_amounts", default=None
+)
+
+#: Three fraction digits or more cannot be an amount.
+_IMPOSSIBLE_PLACES: Final[int] = 3
+#: The fraction width of money in these documents.
+_MONEY_PLACES: Final[int] = 2
+
+
+def document_orientation(texts: Iterable[str]) -> DocumentOrientation:
+    """Decide once per document whether its digits are laid out in visual order.
+
+    The evidence is the amounts themselves: an amount written with three fraction
+    digits or more cannot be money, so if its mirror is a two-place amount the
+    file's digits are visual. An amount written as a money shape whose mirror is
+    impossible is evidence for reading directly. Evidence in both directions at
+    once is a contradiction: the file is ``unknown``, nothing is reversed, and
+    every amount is handed over with both readings. With evidence in one
+    direction only, that direction decides; a file with no evidence either way is
+    ``unknown``, and nothing is reversed on a guess.
+    """
+    visual = 0
+    logical = 0
+    amounts = 0
+    for text in texts:
+        for token in AMOUNT_TOKEN.findall(text or ""):
+            # Only Arabic-Indic amounts can have been laid out by an Arabic shaping
+            # pass; a Latin amount in a table cell is not evidence either way.
+            if not any(char in ARABIC_INDIC or char in EXTENDED_ARABIC_INDIC for char in token):
+                continue
+            folded = fold_digits(token)
+            written = parse_amount(folded)
+            if written is None:
+                continue
+            amounts += 1
+            mirrored = parse_amount(folded[::-1])
+            places = _fraction_length(folded)
+            if mirrored is None:
+                continue
+            mirror_places = _fraction_length(folded[::-1])
+            if places >= _IMPOSSIBLE_PLACES and mirror_places == _MONEY_PLACES:
+                visual += 1
+            elif places <= _MONEY_PLACES and mirror_places >= _IMPOSSIBLE_PLACES:
+                logical += 1
+    if visual and logical:
+        # A whole block saying the opposite is enough. An amount that cannot be
+        # money as written, in either direction, is real evidence; when the file
+        # holds both, no single order can be trusted, so nothing is reversed and
+        # every amount is handed over with both readings.
+        return DocumentOrientation(
+            "unknown",
+            visual,
+            logical,
+            amounts,
+            "الملف فيه دليل في الاتجاهين: مبالغ مستحيلة زي ما هي في اتجاه، ومبالغ "
+            "مستحيلة معكوسة في اتجاه تاني — فمفيش عكس أوتوماتيك، وكل مبلغ ليه "
+            "قراءتين محتاجة تأكيد",
+        )
+    if visual > logical:
+        return DocumentOrientation(
+            "visual",
+            visual,
+            logical,
+            amounts,
+            "أرقام الملف مكتوبة بترتيب بصري معكوس: المبالغ اللي مش ممكن تكون مبالغ "
+            "زي ما هي بتصير مبالغ سليمة لما تتعكس",
+        )
+    if logical > visual:
+        return DocumentOrientation(
+            "logical",
+            visual,
+            logical,
+            amounts,
+            "أرقام الملف بترتيب القراءة: المبالغ زي ما هي مبالغ سليمة، وعكسها مش مبلغ",
+        )
+    return DocumentOrientation(
+        "unknown",
+        visual,
+        logical,
+        amounts,
+        "ترتيب أرقام الملف مش محسوم: مفيش دليل كافي، والمبالغ الغامضة محتاجة تأكيد",
+    )
+
+
+def _document_verdict() -> str | None:
+    found = _ORIENTATION.get()
+    return None if found is None else found.verdict
+
+
 def _coerce(field: str, raw: str, *, reversed_order: bool = False) -> str | None:
     """Read a raw string as the type the field is supposed to be."""
     if not raw:
@@ -229,14 +352,33 @@ def _coerce(field: str, raw: str, *, reversed_order: bool = False) -> str | None
             return None
         written = parse_amount(tokens[-1])
         mirrored = reversed_arabic_amount(raw)
+        verdict = _document_verdict()
         if written is None:
             return None if mirrored is None else f"{mirrored:.2f}"
+        if verdict == "visual" and mirrored is not None:
+            written_places = _fraction_length(tokens[-1])
+            mirror_places = _fraction_length(fold_digits(raw)[::-1].split()[-1])
+            if written_places <= _MONEY_PLACES and mirror_places >= _IMPOSSIBLE_PLACES:
+                # This amount says the opposite of the document: it is money as
+                # written and its mirror is not. It is kept, and it is flagged.
+                bucket = _CONTRADICTIONS.get()
+                if bucket is not None:
+                    bucket.append((field, f"{written:.2f}", f"{mirrored:.2f}"))
+                return f"{written:.2f}"
+            return f"{mirrored:.2f}"
+        if verdict == "logical":
+            return f"{written:.2f}"
+        if verdict == "unknown" and mirrored is not None and written != mirrored:
+            # Nothing decides between the two readings, so the amount is handed to
+            # the reviewer with both, never silently reversed and never guessed.
+            bucket = _UNSETTLED.get()
+            if bucket is not None:
+                bucket.append((field, f"{written:.2f}", f"{mirrored:.2f}"))
+            return None
         if mirrored is not None and reversed_order:
-            # The label itself was read backwards, which means the same bidi pass
-            # reversed the Arabic-Indic digits; the mirrored reading is the number.
+            # No document decision: fall back to the label's own order.
             return f"{mirrored:.2f}"
         if mirrored is not None and _fraction_length(tokens[-1]) != 2:
-            # The written reading does not look like money; the mirrored one does.
             return f"{mirrored:.2f}"
         return f"{written:.2f}"
     if field in REFERENCE_FIELDS:
@@ -394,6 +536,10 @@ def extract_fields(
     confidences: dict[int, float] | None = None,
 ) -> list[ExtractedValue]:
     """Pull the wanted fields out of a page's lines."""
+    orientation = document_orientation([line.text for line in lines])
+    token = _ORIENTATION.set(orientation)
+    unsettled_token = _UNSETTLED.set([])
+    contradictions_token = _CONTRADICTIONS.set([])
     values: list[ExtractedValue] = []
     for field in wanted:
         hit = find_field(lines, field)
@@ -419,9 +565,57 @@ def extract_fields(
                 page=hit.line.page,
                 bbox=hit.line.bbox,
                 raw=hit.line.text,
-                note=f"label={hit.label}",
+                note=(
+                    f"label={hit.label}"
+                    + (
+                        "; reversed from visual order"
+                        if _document_verdict() == "visual"
+                        and field in AMOUNT_FIELDS
+                        else ""
+                    )
+                ),
             )
         )
+    # One entry per amount, not one per label attempt that met it.
+    for field, written, mirrored in dict.fromkeys(_UNSETTLED.get() or ()):
+        values.append(
+            ExtractedValue(
+                field=field,
+                value=None,
+                confidence=0.0,
+                method="orientation",
+                note=f"needs confirmation: written {written}, mirrored {mirrored}",
+            )
+        )
+    for field, written, mirrored in dict.fromkeys(_CONTRADICTIONS.get() or ()):
+        values.append(
+            ExtractedValue(
+                field=field,
+                value=written,
+                confidence=0.0,
+                method="orientation",
+                note=(
+                    "contradicts the document's visual order: "
+                    f"written {written}, mirrored {mirrored}"
+                ),
+            )
+        )
+    values.append(
+        ExtractedValue(
+            field="orientation",
+            value=orientation.verdict,
+            confidence=1.0,
+            method="document",
+            note=(
+                f"visual evidence {orientation.visual_evidence}, "
+                f"logical evidence {orientation.logical_evidence}, "
+                f"amounts {orientation.amounts}"
+            ),
+        )
+    )
+    _ORIENTATION.reset(token)
+    _UNSETTLED.reset(unsettled_token)
+    _CONTRADICTIONS.reset(contradictions_token)
     return values
 
 

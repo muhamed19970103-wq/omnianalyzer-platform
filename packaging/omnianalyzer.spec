@@ -100,6 +100,7 @@ hiddenimports = [
     "omni.api",
     "omni.assurance",
     "omni.audit",
+    "omni.bank",
     "omni.batch",
     "omni.business",
     "omni.cli",

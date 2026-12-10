@@ -40,6 +40,12 @@ MAX_DECIMAL_PLACES: Final[int] = 2
 #: Three digits after a lone mark is the ambiguous case: 1.234 can be 1234 or
 #: 1.234, so the reader keeps the more likely value and reports the other.
 AMBIGUOUS_TAIL_DIGITS: Final[int] = 3
+#: One occurrence of a mark; two or more means every one of them groups.
+SINGLE_OCCURRENCE: Final[int] = 1
+#: A number is grouped only when a mark splits it into at least two groups.
+MIN_GROUPS: Final[int] = 2
+#: A thousands group holds exactly three digits; anything else is a broken shape.
+GROUP_SIZE: Final[int] = 3
 #: A percent reading is checked against the full hundred, never against 1.
 PERCENT_FULL: Final[Decimal] = Decimal(100)
 
@@ -188,36 +194,64 @@ def parse_decimal(text: str, *, decimal_hint: str | None = None) -> Decimal | No
     single dot with exactly three digits after it is read as thousands and
     reported as ambiguous by the caller, which keeps the value and the doubt.
     """
+    cleaned = _clean(text)
+    if not cleaned:
+        return None
+    mark = decimal_mark(cleaned, decimal_hint=decimal_hint)
+    if mark is None:
+        return _to_decimal(cleaned.replace(".", "").replace(",", ""), "")
+    return _read_with_hint(cleaned, mark)
+
+
+def _clean(text: str) -> str:
+    """Fold the Arabic separators and drop every thousands mark."""
     cleaned = text.replace("٫", ".").replace("٬", ",").strip()  # noqa: RUF001 - the Arabic separators are the input being read
     for mark in GROUP_MARKS:
         cleaned = cleaned.replace(mark, " ")
-    cleaned = cleaned.replace(" ", "")
-    if not cleaned:
-        return None
+    return cleaned.replace(" ", "")
+
+
+def decimal_mark(cleaned: str, *, decimal_hint: str | None = None) -> str | None:
+    """Which mark in ``cleaned`` is the decimal one, under the reading rules.
+
+    The decision lives in one place so the reader and the grouping check cannot
+    drift apart: the value and the doubt about its shape are judged by the same
+    rule. ``None`` means every mark is a thousands mark.
+    """
     if decimal_hint is not None:
-        return _read_with_hint(cleaned, decimal_hint)
-    return _read_without_hint(cleaned)
-
-
-def _read_without_hint(cleaned: str) -> Decimal | None:
-    """Read with no declared separator: the last mark that appears is the decimal one."""
+        return decimal_hint if decimal_hint in cleaned else None
     last_dot = cleaned.rfind(".")
     last_comma = cleaned.rfind(",")
     if last_dot >= 0 and last_comma >= 0:
-        separator = "." if last_dot > last_comma else ","
-        return _read_with_hint(cleaned, separator)
+        return "." if last_dot > last_comma else ","
     if last_dot < 0 and last_comma < 0:
-        return _to_decimal(cleaned, "")
+        return None
     separator = "." if last_dot >= 0 else ","
-    if cleaned.count(separator) > 1:
-        return _to_decimal(cleaned.replace(separator, ""), "")
-    index = cleaned.rfind(separator)
-    digits_after = len(cleaned) - index - 1
+    if cleaned.count(separator) > SINGLE_OCCURRENCE:
+        return None
+    digits_after = len(cleaned) - cleaned.rfind(separator) - 1
     if digits_after == 0:
-        return _to_decimal(cleaned[:index], "")
-    if digits_after <= MAX_DECIMAL_PLACES or digits_after > AMBIGUOUS_TAIL_DIGITS:
-        return _read_with_hint(cleaned, separator)
-    return _to_decimal(cleaned.replace(separator, ""), "")
+        return None
+    readable = digits_after <= MAX_DECIMAL_PLACES or digits_after > AMBIGUOUS_TAIL_DIGITS
+    return separator if readable else None
+
+
+def grouping_is_broken(cleaned: str, *, decimal_hint: str | None = None) -> bool:
+    """True when the digits are grouped in something other than threes.
+
+    ``1.234.5`` and ``1,2,3`` are read as 12345 by every reader that just drops
+    the marks. The value is still the value, but the shape is not a valid
+    thousands grouping, so the reading carries a caveat instead of passing as
+    clean.
+    """
+    mark = decimal_mark(cleaned, decimal_hint=decimal_hint)
+    integer_part = cleaned if mark is None else cleaned[: cleaned.rfind(mark)]
+    groups = re.split(r"[.,'\u00a0\u202f]", integer_part)
+    if len(groups) < MIN_GROUPS:
+        return False
+    return not all(len(group) == GROUP_SIZE for group in groups[1:]) or not (
+        1 <= len(groups[0]) <= GROUP_SIZE
+    )
 
 
 def _read_with_hint(cleaned: str, separator: str) -> Decimal | None:
@@ -258,6 +292,34 @@ def _known_currency(token: str | None) -> str | None:
         return normalize_currency(token)
     except NormalizationError:
         return None
+
+
+def _caveat(
+    *,
+    cleaned: str,
+    decimal_hint: str | None,
+    parsed: Decimal,
+    alternative: Decimal | None,
+    is_percent: bool,
+    currency_token: str | None,
+    currency_code: str | None,
+) -> tuple[str | None, str]:
+    """The one caveat the reading carries, in the order the doubt matters.
+
+    A currency word that is not a currency is the widest doubt, then a value
+    that reads two ways, then a grouping that is not threes, then a percentage
+    outside 0..100. One code, so a screen shows one sentence, not four.
+    """
+    code: str | None = None
+    if currency_token is not None and currency_code is None:
+        code = "OMNI-NRM-011"
+    if alternative is not None:
+        code = "OMNI-NRM-018"
+    if code is None and grouping_is_broken(cleaned, decimal_hint=decimal_hint):
+        code = "OMNI-NRM-019"
+    if is_percent and (parsed < 0 or parsed > PERCENT_FULL):
+        code = "OMNI-NRM-016"
+    return code, "" if code is None else message_ar(code)
 
 
 def read_number(value: str | None, *, decimal_hint: str | None = None) -> NumberReading:
@@ -326,12 +388,16 @@ def read_number(value: str | None, *, decimal_hint: str | None = None) -> Number
         other = parse_decimal(cleaned_text, decimal_hint=".")
         if other is not None and other != parsed:
             alternative = other
-            note_code = "OMNI-NRM-018"
-            note_ar = message_ar("OMNI-NRM-018")
 
-    if is_percent and (parsed < 0 or parsed > PERCENT_FULL):
-        note_code = "OMNI-NRM-016"
-        note_ar = message_ar("OMNI-NRM-016")
+    note_code, note_ar = _caveat(
+        cleaned=cleaned_text,
+        decimal_hint=decimal_hint,
+        parsed=parsed,
+        alternative=alternative,
+        is_percent=is_percent,
+        currency_token=currency_token,
+        currency_code=currency_code,
+    )
 
     return NumberReading(
         original=original,

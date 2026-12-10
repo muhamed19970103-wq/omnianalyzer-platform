@@ -99,6 +99,23 @@ class MoneyReading:
         }
 
 
+def _record_check(trace: NormalizationTrace, rule_id: str) -> NormalizationTrace:
+    """Record a rule that ran and confirmed the value without changing it.
+
+    The ISO 4217 check reads the currency code, not the amount, so it changes no
+    character of the value: the step says "this rule ran here" and leaves the
+    chain and the result exactly as they were.
+    """
+    return NormalizationTrace(
+        original=trace.original,
+        result=trace.result,
+        steps=(
+            *trace.steps,
+            TraceStep(rule_id=rule_id, before=trace.result, after=trace.result),
+        ),
+    )
+
+
 def _currency_for(code: str) -> Currency | None:
     """Build the currency definition when the table declares its precision."""
     places = minor_units(code)
@@ -132,7 +149,7 @@ def read_money(
         return MoneyReading(
             original="" if value is None else str(value),
             value=None,
-            trace=number.trace,
+            trace=_record_check(number.trace, "N-CUR-01"),
             number=number,
             code="OMNI-NRM-011",
             reason_ar=message_ar("OMNI-NRM-011"),
@@ -167,7 +184,7 @@ def read_money(
             code=number.code,
             reason_ar=number.reason_ar,
         )
-    trace = number.trace
+    trace = _record_check(number.trace, "N-CUR-01")
     definition = _currency_for(code)
     if places is None or definition is None:
         return MoneyReading(

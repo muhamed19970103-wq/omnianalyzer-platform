@@ -40,6 +40,8 @@ LAYERS: dict[str, int] = {
     "dataset": 2,  # dataset: the table itself
     "rules": 2,  # rules: the dated rule packs a check reads
     # layer 3 - storage and the engines that read or write a table: extract, normalization, viz.
+    # bank reads raw statement files and produces records, the same work as extract.
+    "bank": 3,  # bank: OFX, MT940 and CAMT.053 into one statement record
     "extract": 3,  # extract: raw bytes into values
     "normalization": 3,  # normalization: a raw value into a comparable one, from dated tables
     "oplog": 3,  # oplog: executes datasets

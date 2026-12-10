@@ -32,6 +32,10 @@ TASHKEEL: Final[str] = "\u064b-\u0652\u0670\u0640"
 _ARABIC_DIACRITICS = re.compile(f"[{TASHKEEL}]")
 _SPACES = re.compile(r"\s+")
 _NUMBERISH = re.compile(r"^[0-9.,٫٬\s'+-]+$")
+#: A thousands group holds exactly three digits; any other tail is a decimal.
+GROUP_TAIL_DIGITS: Final[int] = 3
+#: Three places or more cannot be an amount, which is what makes a mirror possible.
+IMPOSSIBLE_MONEY_PLACES: Final[int] = 3
 
 CURRENCY_TOKENS: Final[tuple[str, ...]] = (
     "جنيه",
@@ -84,12 +88,42 @@ def _strip_currency(text: str) -> str:
     return cleaned
 
 
+def _mark_is_decimal(digits_after: int) -> bool:
+    """Whether a lone mark with ``digits_after`` digits after it is a decimal mark.
+
+    A thousands group holds exactly three digits, so three digits is the
+    ambiguous grouping case and everything except three (and a bare ``12.``) is a
+    decimal.
+    """
+    if digits_after == 0:
+        return False
+    return digits_after != GROUP_TAIL_DIGITS
+
+
 def parse_amount(text: str | None, *, decimal_hint: str | None = None) -> Decimal | None:
     """Read one amount as a ``Decimal``, or ``None`` when the text is not one.
 
     ``decimal_hint`` is ``","`` for documents that write ``1.234,56``; without a
     hint the separator that appears last wins, which is the only rule that reads
     both European and English invoices correctly.
+
+    One mark, and the digits after it, settle the rest:
+
+    * three digits after a lone mark is a thousands group, so ``1.234`` is 1234.
+      That shape is genuinely ambiguous (it also reads as 1.234), and this reader
+      chooses thousands because the documents it reads are invoices and
+      statements where the dot and the comma group thousands far more often than
+      they carry three decimals; ``omni.normalization.numbers.read_number``
+      reads the same value and reports the other reading as an alternative, so
+      the doubt reaches the screen instead of dying here;
+    * any other tail (one, two, or four and more digits) cannot be a thousands
+      group, because a group holds exactly three digits, so it is a decimal:
+      ``1.2345`` is 1.2345, never 12345;
+    * a trailing sign is a negative, the way accounting exports write it.
+
+    These are the same rules ``omni.normalization.numbers`` applies; the two
+    readers are held against each other in
+    ``tests/test_normalization_number_agreement.py``.
     """
     if text is None:
         return None
@@ -97,8 +131,8 @@ def parse_amount(text: str | None, *, decimal_hint: str | None = None) -> Decima
     if not raw:
         return None
     negative = False
-    if raw[0] in "-−(" or raw[-1] == ")":
-        negative = raw[0] in "-−(" or raw[-1] == ")"
+    if raw[0] in "-−(" or raw[-1] == ")" or raw[-1] in "-−":
+        negative = raw[0] in "-−(" or raw[-1] == ")" or raw[-1] in "-−"
         raw = raw.strip("-−()").strip()
     raw = raw.replace("٫", ".").replace("٬", ",")
     if not raw or not _NUMBERISH.match(raw):
@@ -110,14 +144,12 @@ def parse_amount(text: str | None, *, decimal_hint: str | None = None) -> Decima
         decimal_separator = decimal_hint
     elif dots and commas:
         decimal_separator = "," if raw.rfind(",") > raw.rfind(".") else "."
-    elif commas:
-        # A single comma with one or two digits after it is a decimal comma;
-        # anything else is a thousands separator.
+    elif commas and dots == 0:
         digits_after = len(raw) - raw.rfind(",") - 1
-        decimal_separator = "," if commas == 1 and digits_after in (1, 2) else None
+        decimal_separator = "," if commas == 1 and _mark_is_decimal(digits_after) else None
     elif dots:
         digits_after = len(raw) - raw.rfind(".") - 1
-        decimal_separator = "." if dots == 1 and digits_after in (1, 2) else None
+        decimal_separator = "." if dots == 1 and _mark_is_decimal(digits_after) else None
     integer_part = raw
     fraction = ""
     if decimal_separator is not None and decimal_separator in raw:
@@ -185,15 +217,21 @@ def parse_date_iso(text: str | None) -> str | None:
     return None
 
 
-def reversed_arabic_amount(text: str) -> Decimal | None:
+def reversed_arabic_amount(text: str | None) -> Decimal | None:
     """Read an Arabic-Indic amount that a shaping engine emitted reversed.
 
     Some generators (and some PDF exporters) lay Arabic-Indic digits out in
-    visual order, so ``٤١٠.٤٠`` comes out of the file as ``٠٤.٠١٤``. The only
-    honest way to notice is that the reversed reading has a two-digit fraction
-    and the written one does not; the caller is told which reading was used.
+    visual order, so ``٤١٠.٤٠`` comes out of the file as ``٠٤.٠١٤``.
+
+    This function computes the mirror and nothing else: whether the mirror is the
+    number is the caller's decision, because the evidence differs by document. In
+    a real Arabic invoice the whole line is read backwards and the mirror is the
+    amount; in a document whose digits were extracted in logical order the mirror
+    is 4014 for a correct 410.40. ``omni.normalization.reversal.read_reversed_arabic``
+    states the rule this repository would apply (mirror only when the written
+    reading cannot be money) and reports it in Arabic.
     """
-    raw = str(text).strip()
+    raw = "" if text is None else str(text).strip()
     if not any(char in ARABIC_INDIC or char in EXTENDED_ARABIC_INDIC for char in raw):
         return None
     folded = fold_digits(raw)
