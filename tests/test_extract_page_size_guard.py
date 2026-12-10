@@ -9,8 +9,10 @@ guard turns that into an error with a code, the numbers, and what to change.
 from __future__ import annotations
 
 import pymupdf
+import pytest
 
 from omni.extract.engine import MAX_PAGE_PIXELS, ExtractOptions, extract_document
+from omni.extract.ocr import available_languages
 
 
 def _page_of_inches(path, width_in: float, height_in: float) -> None:
@@ -42,8 +44,16 @@ def test_a_page_too_large_for_its_dpi_is_reported_not_rendered(tmp_path) -> None
     assert result.report.ocr_pages == 0
 
 
+@pytest.mark.skipif(
+    "eng" not in available_languages(),
+    reason="no Tesseract English data on this machine, so the page cannot be read at all",
+)
 def test_a_page_inside_the_limit_is_not_refused(tmp_path) -> None:
-    """The guard must not touch an ordinary page: A4 at 300 dpi is 8.7 MP."""
+    """The guard must not touch an ordinary page: A4 at 300 dpi is 8.7 MP.
+
+    This one reads the page, so it needs a recogniser; the refusal test above it
+    does not, and still runs where no engine is installed.
+    """
     path = tmp_path / "a4.pdf"
     _page_of_inches(path, 8.27, 11.69)
     result = extract_document(path, ExtractOptions(ocr=True, dpi=300, isolate=False, lang="eng"))
