@@ -44,9 +44,8 @@ def test_the_one_redaction_is_named_and_the_digest_before_it_is_kept() -> None:
     assert hashlib.sha256(body).hexdigest() != before, (
         "the file claims a redaction but the text is byte-identical to what arrived"
     )
-    assert "اسم واحد" in head and "wamid" in head, (
-        "the header must say what was removed, not only that something was"
-    )
+    assert "اسم واحد" in head, "the header must say what was removed, not only that something was"
+    assert "wamid" in head, "the header must say what was removed, not only that something was"
 
 
 def test_every_prompt_is_present_and_named() -> None:

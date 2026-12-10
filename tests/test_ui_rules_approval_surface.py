@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from typing import Any
 
 from omni.rules.approval import NOT_APPROVED_AR, ApprovalState
 from omni.rules.engine import PackEvaluation, RuleOutcome
@@ -19,7 +22,7 @@ from omni.ui.rules_panel import RulesPanel
 @pytest.fixture(scope="module")
 def app():
     """One application for the module."""
-    from omni.ui.app import create_app
+    from omni.ui.app import create_app  # noqa: PLC0415
 
     return create_app([])
 
@@ -114,13 +117,13 @@ def test_a_fiscal_pack_gets_a_banner_and_no_per_rule_rows() -> None:
     assert not panel.is_banner_visible()
 
 
-def _window_with_shell():
+def _window_with_shell() -> Any:
     """نافذة كاملة بقشرة، عشان السطح يتجرّب من مكانه الحقيقي مش من الكلاس لوحده."""
-    import duckdb
-    import pandas as pd
+    import duckdb  # noqa: PLC0415
+    import pandas as pd  # noqa: PLC0415
 
-    from omni.ui.app import main_window
-    from omni.ui.grid import DuckTableModel
+    from omni.ui.app import main_window  # noqa: PLC0415
+    from omni.ui.grid import DuckTableModel  # noqa: PLC0415
 
     connection = duckdb.connect()
     connection.register("src", pd.DataFrame({"المبلغ": [100.0, 100.0]}))
@@ -133,9 +136,9 @@ def test_the_panel_is_mounted_in_the_assurance_screen_and_reachable_from_the_win
     window = _window_with_shell()
     try:
         screen = window.shell.assurance
-        assert screen in [
-            window.tabs.widget(index) for index in range(window.tabs.count())
-        ], "شاشة الضمان مش في شريط التابات"
+        assert screen in [window.tabs.widget(index) for index in range(window.tabs.count())], (
+            "شاشة الضمان مش في شريط التابات"
+        )
         panels = screen.findChildren(RulesPanel)
         assert panels, "لوحة نتايج القواعد مش متنصّبة في الشاشة"
         assert panels[0] is screen.rules
@@ -183,9 +186,9 @@ def test_a_long_pack_is_fully_drawn_and_the_screen_scrolls_to_its_last_row() -> 
     العيب اللي الاختبار ده بيحرسه: الكروت بقت تلاتة، والكارت التالت كان بيتضغط
     على قد الشاشة فسطوره بتتقصّ جواه من غير أي طريقة توصّلها.
     """
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication  # noqa: PLC0415
 
-    from omni.ui.shell.assurance_screen import AssuranceScreen
+    from omni.ui.shell.assurance_screen import AssuranceScreen  # noqa: PLC0415
 
     screen = AssuranceScreen("light")
     screen.resize(900, 420)
@@ -218,8 +221,6 @@ def test_a_long_pack_is_fully_drawn_and_the_screen_scrolls_to_its_last_row() -> 
 
 def test_both_sheets_paint_the_flag_and_leave_the_host_flat() -> None:
     """الوسم لازم يبان: الورقتين بيلوّنوا البانر بلون الخطر، والحاوية شفافة."""
-    from pathlib import Path
-
     theme = Path("src/omni/ui/assets/theme")
     for mode, colour in (("light", "#AC2B25"), ("dark", "#F26D6D")):
         sheet = (theme / f"omnianalyzer-b-{mode}.qss").read_text(encoding="utf-8")

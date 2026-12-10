@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _metrics():
+def _metrics() -> Any:
     spec = importlib.util.spec_from_file_location("corpus_metrics", ROOT / "corpus" / "metrics.py")
-    assert spec and spec.loader
+    assert spec
+    assert spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -35,16 +37,18 @@ def test_p21_31_report_is_split_by_type_never_merged() -> None:
     assert out["synthetic"]["train"] == {"tp": 8, "fp": 2, "fn": 0, "precision": 0.8, "recall": 1.0}
     assert out["real"]["train"]["precision"] == 0.25
     # مفيش أي رقم مجمّع في أي مستوى
-    assert "all" not in out and "total" not in out and "overall" not in out
+    assert "all" not in out
+    assert "total" not in out
+    assert "overall" not in out
 
 
 def test_p21_31_merge_is_refused() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="ممنوع"):
         _metrics().merged(RECORDS)
 
 
 def test_p21_31_unknown_type_is_refused_not_folded() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="مفيش قسم له"):
         _metrics().report([{"type": "mixed", "split": "train", "tp": 1, "fp": 0, "fn": 0}])
 
 

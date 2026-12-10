@@ -48,7 +48,11 @@ def test_any_user_facing_text_about_roles_says_work_organisation() -> None:
     for path in UI.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if "الأدوار" in node.value and "تنظيم عمل" not in node.value:
-                    mentions.append(f"{path.name}: {node.value.strip()[:60]}")
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and "الأدوار" in node.value
+                and "تنظيم عمل" not in node.value
+            ):
+                mentions.append(f"{path.name}: {node.value.strip()[:60]}")
     assert not mentions, mentions

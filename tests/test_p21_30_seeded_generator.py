@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+from typing import Any
 
 import openpyxl
 
@@ -19,9 +20,10 @@ CORPUS = ROOT / "corpus"
 SEED = 20260101
 
 
-def _generate():
+def _generate() -> Any:
     spec = importlib.util.spec_from_file_location("corpus_generate_seed", CORPUS / "generate.py")
-    assert spec and spec.loader
+    assert spec
+    assert spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

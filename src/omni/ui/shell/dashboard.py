@@ -625,9 +625,7 @@ class DashboardScreen(QWidget):
         handle = self._handles.get(frame)
         if handle is None:
             handle = ResizeHandle(frame, self)
-            handle.dragged.connect(
-                lambda width, target=frame: self._apply_width(target, width)  # noqa: B023
-            )
+            handle.dragged.connect(lambda width, target=frame: self._apply_width(target, width))
             self._handles[frame] = handle
         self._move_handle(frame, handle)
         handle.raise_()

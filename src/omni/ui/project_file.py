@@ -17,6 +17,7 @@ from __future__ import annotations
 import getpass
 import hashlib
 import json
+import logging
 import os
 import tempfile
 from dataclasses import asdict, dataclass, field
@@ -25,6 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from omni.viz.dashboard import Bookmark
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "FORMAT",
@@ -176,7 +179,8 @@ def _bookmarks(raw: Any) -> list[Bookmark]:
     for item in raw:
         try:
             found.append(Bookmark.model_validate(item))
-        except Exception:  # noqa: BLE001 - a broken bookmark is skipped, not fatal
+        except Exception as exc:  # a broken bookmark is skipped, not fatal
+            logger.warning("bookmark skipped: %s", exc)
             continue
     return found
 

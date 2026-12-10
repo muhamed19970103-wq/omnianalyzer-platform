@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -18,9 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "corpus"
 
 
-def _manifest():
+def _manifest() -> Any:
     spec = importlib.util.spec_from_file_location("corpus_manifest_split", CORPUS / "manifest.py")
-    assert spec and spec.loader
+    assert spec
+    assert spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -46,7 +49,8 @@ def test_p21_32_tuning_guard_refuses_the_test_split() -> None:
     module = _manifest()
     data = json.loads((CORPUS / "manifest.json").read_text(encoding="utf-8"))
     by_split = {entry["split"]: entry["name"] for entry in data["files"]}
-    assert "test" in by_split and "train" in by_split
+    assert "test" in by_split
+    assert "train" in by_split
     with pytest.raises(AssertionError):
         module.assert_not_test(by_split["test"])
     module.assert_not_test(by_split["train"])  # لا يرفع
@@ -54,8 +58,6 @@ def test_p21_32_tuning_guard_refuses_the_test_split() -> None:
 
 def test_p21_32_manifest_check_reports_a_wrong_split(tmp_path: Path) -> None:
     module = _manifest()
-    import shutil
-
     root = tmp_path / "repo"
     shutil.copytree(CORPUS, root / "corpus")
     path = root / "corpus" / "manifest.json"

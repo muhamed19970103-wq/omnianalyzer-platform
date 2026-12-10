@@ -11,8 +11,8 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.ui.app import create_app
-from omni.ui.designer import MARKS, ChartEditor, DesignerPanel
-from omni.viz.models import Channel, MarkType
+from omni.ui.designer import MARKS, DesignerPanel
+from omni.viz.models import MarkType
 
 EIGHT = (
     MarkType.TREEMAP,
@@ -61,7 +61,7 @@ def test_the_gallery_offers_every_mark_the_renderer_draws(mark: MarkType) -> Non
 @pytest.mark.usefixtures("app")
 @pytest.mark.parametrize(
     ("mark", "category"),
-    (
+    [
         (MarkType.TREEMAP, "المنطقة"),
         (MarkType.SUNBURST, "المسار"),
         (MarkType.SANKEY, "الحركة"),
@@ -70,9 +70,11 @@ def test_the_gallery_offers_every_mark_the_renderer_draws(mark: MarkType) -> Non
         (MarkType.RADAR, "المنطقة"),
         (MarkType.CALENDAR_HEATMAP, "التاريخ"),
         (MarkType.BULLET, "المنطقة"),
-    ),
+    ],
 )
-def test_a_dropped_card_draws_its_own_mark_not_a_bar_fallback(app, mark: MarkType, category: str) -> None:
+def test_a_dropped_card_draws_its_own_mark_not_a_bar_fallback(
+    app, mark: MarkType, category: str
+) -> None:
     panel = DesignerPanel(wide_frame())
     panel.editor.x_field.setCurrentText(category)
     card = panel.canvas.add_widget(mark)

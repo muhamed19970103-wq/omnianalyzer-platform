@@ -7,17 +7,22 @@ a LibreOffice recalculation that never ran on this machine.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "corpus" / "reference"
 
 
-def _builder():
-    spec = importlib.util.spec_from_file_location("build_reference", REFERENCE / "build_reference.py")
-    assert spec and spec.loader
+def _builder() -> Any:
+    spec = importlib.util.spec_from_file_location(
+        "build_reference", REFERENCE / "build_reference.py"
+    )
+    assert spec
+    assert spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -36,8 +41,6 @@ def test_p21_35_stored_reference_matches_a_fresh_computation() -> None:
 
 
 def test_p21_35_reference_names_the_source_bytes_it_describes() -> None:
-    import hashlib
-
     stored = _stored()
     source = ROOT / stored["source"]
     assert hashlib.sha256(source.read_bytes()).hexdigest() == stored["source_sha256"]
@@ -46,7 +49,8 @@ def test_p21_35_reference_names_the_source_bytes_it_describes() -> None:
 def test_p21_35_reference_records_tool_versions_and_method() -> None:
     stored = _stored()
     versions = stored["tool_versions"]
-    assert versions["python"] and versions["openpyxl"]
+    assert versions["python"]
+    assert versions["openpyxl"]
     assert stored["method"].strip()
     # The external check is named and honestly marked as not run.
     assert versions["libreoffice"]["status"] == "لم يُختبر"

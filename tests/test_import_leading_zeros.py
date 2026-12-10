@@ -62,7 +62,7 @@ def test_money_is_still_an_exact_decimal(tmp_path: Path) -> None:
     assert frame["code"].to_list() == [Decimal("0.5000"), Decimal("12.7500")]
 
 
-def test_the_ingest_inference_agrees_with_the_loader(tmp_path: Path) -> None:
+def test_the_ingest_inference_agrees_with_the_loader() -> None:
     profile = infer_column("code", ["0010", "0011"])
     assert profile.kind is ColumnKind.TEXT
 

@@ -89,9 +89,7 @@ _MODE_COMPARE: Final[str] = "compare"
 #: دي أسماء أعمدة في ملفات المستخدم، مش نص بيتعرض، وعشان كده القيمة واحدة في
 #: الكتالوجين: المطابقة بتحصل على اللي في الملف نفسه.
 _PAGE_COLUMNS: Final[tuple[str, ...]] = tuple(
-    part.strip()
-    for part in t("shell.cross_source.page_columns").split(",")
-    if part.strip()
+    part.strip() for part in t("shell.cross_source.page_columns").split(",") if part.strip()
 )
 
 #: أقل ارتفاع يفضل للجدول الأساسي لما اللوحة بتتظبط على صفوف كاملة.
@@ -540,7 +538,7 @@ class CrossSourceScreen(QWidget):
         """زوّد مصدرًا للتجميع: عرض، وعمود مبلغ، وعمود مفتاح اختياري."""
         if len(self._linked_rows) >= _MAX_LINKED_SOURCES:
             return
-        number = len(self._linked_rows) + 1
+        len(self._linked_rows) + 1
         box = QWidget(self._linked_controls)
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)

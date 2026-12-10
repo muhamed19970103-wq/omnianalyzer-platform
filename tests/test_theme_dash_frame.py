@@ -13,7 +13,6 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import duckdb
 import pandas as pd
-from PySide6.QtWidgets import QApplication
 
 from omni.ui import b_theme
 from omni.ui.app import create_app

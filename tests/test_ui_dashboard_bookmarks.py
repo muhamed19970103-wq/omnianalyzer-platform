@@ -98,5 +98,5 @@ def test_deleting_a_view_takes_it_out_of_the_list(screen) -> None:
 
 
 def test_a_view_saved_under_no_name_is_refused(screen) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="a saved view needs a name"):
         screen.save_bookmark("   ")

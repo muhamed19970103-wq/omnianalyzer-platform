@@ -12,20 +12,22 @@ import importlib.util
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "corpus"
 
 
-def _manifest():
+def _manifest() -> Any:
     spec = importlib.util.spec_from_file_location("corpus_manifest_real", CORPUS / "manifest.py")
-    assert spec and spec.loader
+    assert spec
+    assert spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def _with_real_entry(tmp_path: Path, **fields) -> tuple[object, Path, Path]:
+def _with_real_entry(tmp_path: Path, **fields: Any) -> tuple[object, Path, Path]:
     module = _manifest()
     root = tmp_path / "repo"
     shutil.copytree(CORPUS, root / "corpus")

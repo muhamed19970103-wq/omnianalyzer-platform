@@ -555,7 +555,12 @@ class MainWindow(QMainWindow):
         # وكل أمر بياخد جملة كاملة في التلميح، لأن الأسماء قصيرة والكلمة لوحدها
         # مش بتقول على إيه بتعمل.
         for text, shortcut, slot, hint in (
-            ("تحديث", QKeySequence.StandardKey.Refresh, self._refresh, "يقرأ الملف تاني ويحدّث الأرقام والجدول."),
+            (
+                "تحديث",
+                QKeySequence.StandardKey.Refresh,
+                self._refresh,
+                "يقرأ الملف تاني ويحدّث الأرقام والجدول.",
+            ),
             (
                 "الانتقال إلى آخر صف",
                 QKeySequence("Ctrl+End"),

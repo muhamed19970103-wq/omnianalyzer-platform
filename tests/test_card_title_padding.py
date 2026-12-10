@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QApplication, QLabel
 @pytest.fixture(scope="module")
 def app():
     """One application for the module."""
-    from omni.ui.app import create_app
+    from omni.ui.app import create_app  # noqa: PLC0415
 
     return create_app([])
 
@@ -28,19 +28,20 @@ def app():
 @pytest.mark.usefixtures("app")
 def test_a_card_without_a_header_insets_its_title() -> None:
     """العنوان مش على الحد: بادينج فوق ومن الجنبين."""
-    from omni.ui.components.cards import Card
+    from omni.ui.components.cards import Card  # noqa: PLC0415
 
     card = Card("عنوان تجريبي", "light")
     margins = card.heading.contentsMargins()
     assert margins.top() > 0, "العنوان لسه ملزوق في الحد العلوي"
-    assert margins.right() > 0 and margins.left() > 0, "العنوان لسه على الحد من الجنب"
+    assert margins.right() > 0, "العنوان لسه على الحد من الجنب"
+    assert margins.left() > 0, "العنوان لسه على الحد من الجنب"
     assert margins.bottom() == 0, "بادينج تحت العنوان بيبعد الجسم عن عنوانه"
 
 
 @pytest.mark.usefixtures("app")
 def test_the_title_keeps_room_for_its_own_font_when_the_card_is_squeezed() -> None:
     """حتى لو الكارت اتضغط، سطر العنوان بيوسع للخط اللي جواه."""
-    from omni.ui.components.cards import Card
+    from omni.ui.components.cards import Card  # noqa: PLC0415
 
     card = Card("عنوان تجريبي", "light", stretch=False)
     card.resize(320, 60)
@@ -57,7 +58,7 @@ def test_the_title_keeps_room_for_its_own_font_when_the_card_is_squeezed() -> No
 @pytest.mark.usefixtures("app")
 def test_a_card_with_a_header_row_is_untouched() -> None:
     """الكروت اللي ليها رأس (شريط 28px) مالهاش علاقة بالبادينج ده."""
-    from omni.ui.components.cards import Card
+    from omni.ui.components.cards import Card  # noqa: PLC0415
 
     card = Card("عنوان برأس", "light", header=True)
     assert card.header_band is not None

@@ -308,7 +308,7 @@ def test_every_mark_type_has_a_drawer() -> None:
     """
     from omni.viz.render import SUPPORTED_MARKS  # noqa: PLC0415 - the list is the point
 
-    assert SUPPORTED_MARKS == set(MarkType)
+    assert set(MarkType) == SUPPORTED_MARKS
 
 
 def test_a_chart_type_with_an_unknown_mark_is_refused(plugins: Path) -> None:

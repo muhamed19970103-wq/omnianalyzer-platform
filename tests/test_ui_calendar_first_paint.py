@@ -60,5 +60,6 @@ def test_the_editor_preview_repaints_to_the_dropped_mark() -> None:
     after = panel.editor.preview.pixmap()
     assert card.picture.toolTip() == ""
     assert panel.editor.spec().mark is MarkType.CALENDAR_HEATMAP
-    assert after is not None and not after.isNull()
+    assert after is not None
+    assert not after.isNull()
     assert before is None or before.cacheKey() != after.cacheKey()

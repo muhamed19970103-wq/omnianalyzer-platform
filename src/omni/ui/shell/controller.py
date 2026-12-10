@@ -49,7 +49,6 @@ from omni.ui.project_file import (
 from omni.ui.shell.analysis import AnalysisScreen
 from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
-from omni.ui.widgets.chrome import ProjectBar
 from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
@@ -67,6 +66,7 @@ from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
 from omni.ui.shell.trust import ProvenancePopover
+from omni.ui.widgets.chrome import ProjectBar
 from omni.viz.aggregate import identifier
 from omni.viz.models import MarkType
 
