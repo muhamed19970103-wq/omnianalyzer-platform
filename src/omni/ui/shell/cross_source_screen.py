@@ -391,9 +391,7 @@ class CrossSourceScreen(QWidget):
                 words.append(t("shell.cross_source.warn.unmapped", columns=detail))
             elif kind == "amount":
                 column, _, value = detail.partition("=")
-                words.append(
-                    t("shell.cross_source.warn.amount", column=column, value=value)
-                )
+                words.append(t("shell.cross_source.warn.amount", column=column, value=value))
             elif kind == "float":
                 words.append(t("shell.cross_source.warn.float", column=detail))
             elif kind == "unreadable":

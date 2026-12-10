@@ -56,9 +56,7 @@ def _window() -> Any:
     frame = pd.DataFrame({"finding": ["نقص مستندات", "خطأ تسجيل"], "amount": [1200.5, -350.0]})
     connection = duckdb.connect()
     connection.register("src", frame)
-    return main_window(
-        DuckTableModel(connection, "src"), dataset_label="تجربة", with_shell=True
-    )
+    return main_window(DuckTableModel(connection, "src"), dataset_label="تجربة", with_shell=True)
 
 
 def test_the_call_comes_back_before_the_file_is_read(big_file: Path) -> None:

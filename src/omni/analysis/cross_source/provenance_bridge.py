@@ -42,9 +42,7 @@ _MAX_NOTE: int = 2000
 
 def _basis(result: MatchResult) -> ConfidenceBasis:
     """How the confidence was arrived at, in the contract's own vocabulary."""
-    decided_by_identifier = result.rule.startswith("identifier.") and result.rule.endswith(
-        ".equal"
-    )
+    decided_by_identifier = result.rule.startswith("identifier.") and result.rule.endswith(".equal")
     if result.decision is Decision.CONFIRMED and decided_by_identifier:
         return ConfidenceBasis.EXACT
     return ConfidenceBasis.DETERMINISTIC_RULE

@@ -35,7 +35,10 @@ def main() -> int:
         check=True,
     )
     dropped = 0
-    with zipfile.ZipFile(raw) as source, zipfile.ZipFile(ROOT / name, "w", zipfile.ZIP_DEFLATED) as archive:
+    with (
+        zipfile.ZipFile(raw) as source,
+        zipfile.ZipFile(ROOT / name, "w", zipfile.ZIP_DEFLATED) as archive,
+    ):
         for item in source.infolist():
             if item.filename == prefix + "COMMIT":
                 dropped += 1
@@ -46,12 +49,17 @@ def main() -> int:
     with zipfile.ZipFile(ROOT / name) as archive:
         stamps = [name_ for name_ in archive.namelist() if name_.endswith("/COMMIT")]
         inside = archive.read(prefix + "COMMIT").decode("utf-8") if stamps else ""
-    stamped = next((line.split(":", 1)[1].strip() for line in inside.splitlines() if line.startswith("sha:")), "")
+    stamped = next(
+        (line.split(":", 1)[1].strip() for line in inside.splitlines() if line.startswith("sha:")),
+        "",
+    )
     if len(stamps) != 1:
         print(f"source archive: FAILED - the archive carries {len(stamps)} COMMIT entries, not one")
         return 1
     if stamped != sha:
-        print(f"source archive: FAILED - the COMMIT inside says {stamped or 'nothing'} but HEAD is {sha}")
+        print(
+            f"source archive: FAILED - the COMMIT inside says {stamped or 'nothing'} but HEAD is {sha}"
+        )
         return 1
     print(
         f"source archive: {name} {(ROOT / name).stat().st_size} bytes, "

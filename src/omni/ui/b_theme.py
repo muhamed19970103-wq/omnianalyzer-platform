@@ -191,7 +191,9 @@ def _restyle(app: QApplication, mode: str, profile: dict[str, Any] | None = None
     if timing:
         worst = sorted(slowest, reverse=True)[:10]
         detail = ", ".join(f"{name}={seconds * 1000:.0f}ms" for seconds, name in worst)
-        _LOGGER.warning("theme %s restyled in %.0f ms; slowest set_theme: %s", mode, total * 1000, detail)
+        _LOGGER.warning(
+            "theme %s restyled in %.0f ms; slowest set_theme: %s", mode, total * 1000, detail
+        )
     return total
 
 
@@ -206,7 +208,9 @@ def _report(
     """One line with everything the freeze could have come from."""
     app = QApplication.instance()
     widgets = len(app.allWidgets()) if app is not None else 0
-    own_sheet = sum(1 for widget in app.allWidgets() if widget.styleSheet()) if app is not None else 0
+    own_sheet = (
+        sum(1 for widget in app.allWidgets() if widget.styleSheet()) if app is not None else 0
+    )
     named = _families_named_in(sheet)
     missing = _missing_families(sheet)
     _LOGGER.warning(
@@ -305,7 +309,9 @@ def switch_profile(app: QApplication, mode: str, *, screen: str | None = None) -
     widgets = app.allWidgets()
     profile["widgets"] = len(widgets)
     profile["top_level_windows"] = len(app.topLevelWidgets())
-    profile["styles"] = len({id(widget.style()) for widget in widgets if widget.style() is not None})
+    profile["styles"] = len(
+        {id(widget.style()) for widget in widgets if widget.style() is not None}
+    )
     profile["effects"] = sum(1 for widget in widgets if widget.graphicsEffect() is not None)
     return profile
 

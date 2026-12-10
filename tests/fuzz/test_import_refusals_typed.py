@@ -48,9 +48,7 @@ def test_a_workbook_the_engine_cannot_read_is_refused_with_its_own_code(
     target.write_bytes(b"PK\x03\x04")
     monkeypatch.setattr(service, "ingest", lambda *a, **k: SimpleNamespace(tables=[]))  # noqa: ARG005  # the lambda signature is the point of the case
     try:
-        assert (
-            _code(lambda: service.workbook_table(ImportRequest(target, "t"))) == "OMNI-IO-008"
-        )
+        assert _code(lambda: service.workbook_table(ImportRequest(target, "t"))) == "OMNI-IO-008"
     finally:
         # A forked child inherits the patched module; undo before any other test forks,
         # or that child dies and the failure lands on the wrong test.
@@ -60,7 +58,9 @@ def test_a_workbook_the_engine_cannot_read_is_refused_with_its_own_code(
 def test_an_invalid_table_name_is_refused_with_a_code(tmp_path: Path) -> None:
     source = tmp_path / "rows.csv"
     source.write_text("البند,المبلغ\nإيجار,12000\n", encoding="utf-8")  # noqa: RUF001  # Arabic input under test; the ambiguous letter is the data
-    assert _code(lambda: execute(ImportRequest(source, 'bad"name'), duckdb.connect())) == "OMNI-IO-004"  # noqa: E501  # one long line keeps the assert and its message together
+    assert (
+        _code(lambda: execute(ImportRequest(source, 'bad"name'), duckdb.connect())) == "OMNI-IO-004"
+    )  # noqa: E501  # one long line keeps the assert and its message together
 
 
 def test_a_missing_table_name_is_refused_with_a_code(tmp_path: Path) -> None:

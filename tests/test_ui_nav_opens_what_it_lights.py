@@ -30,9 +30,7 @@ def app():
 @pytest.fixture
 def shell():
     """نافذة كاملة على جدول صغير."""
-    frame = pd.DataFrame(
-        {"القيد": ["J1", "J2"], "المدين": [100.0, 50.0], "الدائن": [100.0, 50.0]}
-    )
+    frame = pd.DataFrame({"القيد": ["J1", "J2"], "المدين": [100.0, 50.0], "الدائن": [100.0, 50.0]})
     connection = duckdb.connect()
     connection.register("src", frame)
     win = main_window(DuckTableModel(connection, "src"), dataset_label="قيود", with_shell=True)

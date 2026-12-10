@@ -27,6 +27,7 @@ ROWS = [
 
 class TestFieldChecks:
     """The declared field checks: required, pattern, allowed, range, date order, unique, sum."""
+
     def test_a_required_field_that_is_empty_is_named_with_its_row(self) -> None:
         """The user is told which row, not that something somewhere is missing."""
         rows = [{"code": "A-1"}, {"code": ""}]
@@ -97,6 +98,7 @@ class TestFieldChecks:
 
 class TestDeclaredChecks:
     """A declared set of checks runs over rows and names the row that failed."""
+
     def test_declared_checks_run_in_one_pass(self) -> None:
         """A table's rules are data, and one call returns one report."""
         rows = [{"code": "A-1", "amount": Decimal("100")}, {"code": "", "amount": Decimal("-1")}]

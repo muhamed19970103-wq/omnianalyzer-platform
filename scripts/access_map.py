@@ -169,8 +169,10 @@ def build(root: Path) -> dict[str, Any]:
             direct.setdefault(target, set()).add(name)
 
     def _screen_side(importer: str) -> bool:
-        return importer.startswith("omni.ui.") or importer in ("omni.desktop", "omni.ui") or (
-            importer.startswith("omni.cli")
+        return (
+            importer.startswith("omni.ui.")
+            or importer in ("omni.desktop", "omni.ui")
+            or (importer.startswith("omni.cli"))
         )
 
     rows: list[dict[str, Any]] = []
@@ -223,8 +225,16 @@ def markdown(report: dict[str, Any]) -> str:
         "| --- | --- | --- | --- |",
     ]
     for pack, counts in report["packs"].items():
-        lines.append(f"| `{pack}` | {counts['total']} | {counts['reachable']} | {counts['orphans']} |")
-    lines += ["", "## غير موصولة، بالترتيب اللي بيتسلّم بيه", "", "| الموديول | الباك |", "| --- | --- |"]
+        lines.append(
+            f"| `{pack}` | {counts['total']} | {counts['reachable']} | {counts['orphans']} |"
+        )
+    lines += [
+        "",
+        "## غير موصولة، بالترتيب اللي بيتسلّم بيه",
+        "",
+        "| الموديول | الباك |",
+        "| --- | --- |",
+    ]
     for row in report["orphan_rows"]:
         lines.append(f"| `{row['module']}` | `{row['pack']}` |")
     lines += ["", "## كل موديول وطريقه", "", "| الموديول | الطريق |", "| --- | --- |"]

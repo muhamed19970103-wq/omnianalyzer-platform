@@ -130,9 +130,7 @@ class ValidationReport:
     @property
     def ok(self) -> bool:
         """True when nothing at error or fatal level was found."""
-        return not any(
-            item.severity in {Severity.ERROR, Severity.FATAL} for item in self.findings
-        )
+        return not any(item.severity in {Severity.ERROR, Severity.FATAL} for item in self.findings)
 
     @property
     def errors(self) -> tuple[Finding, ...]:

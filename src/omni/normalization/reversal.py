@@ -64,8 +64,13 @@ class ReversalReading:
     @property
     def reversed(self) -> bool:
         """True when the mirrored reading is the one that was kept."""
-        return self.mirrored is not None and self.value is not None and (
-            self.written.value is None or self.value == self.mirrored.value != self.written.value
+        return (
+            self.mirrored is not None
+            and self.value is not None
+            and (
+                self.written.value is None
+                or self.value == self.mirrored.value != self.written.value
+            )
         )
 
     def explain_ar(self) -> str:
@@ -180,6 +185,4 @@ def read_reversed_arabic(value: str) -> ReversalReading:
         return ReversalReading(
             original, written, mirrored, None, code, message_ar(code), builder.finish()
         )
-    return ReversalReading(
-        original, written, mirrored, written.value, None, "", builder.finish()
-    )
+    return ReversalReading(original, written, mirrored, written.value, None, "", builder.finish())

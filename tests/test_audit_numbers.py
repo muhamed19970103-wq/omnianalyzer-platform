@@ -48,7 +48,9 @@ def test_no_screen_shows_a_number_nobody_computed() -> None:
 def test_no_sample_data_is_left_inside_the_package() -> None:
     """No file under src/ carries a company name, a licence, seats or a row count."""
     report = _module().audit(ROOT)
-    offenders = [(row["file"], row["line"], row["kind"], row["text"]) for row in report["package_findings"]]
+    offenders = [
+        (row["file"], row["line"], row["kind"], row["text"]) for row in report["package_findings"]
+    ]
     assert offenders == []
 
 

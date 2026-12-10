@@ -37,9 +37,7 @@ STATUS_FORMAT = 1
 #: Why a test is allowed to be skipped, by the module it lives in. A skip with no
 #: reason here is a test that quietly stopped running.
 SKIP_REASONS: dict[str, str] = {
-    "tests.test_connectors_integration": (
-        "محتاجين قاعدة بيانات حقيقية مش موجودة في بيئة التشغيل"
-    ),
+    "tests.test_connectors_integration": ("محتاجين قاعدة بيانات حقيقية مش موجودة في بيئة التشغيل"),
 }
 
 
@@ -64,8 +62,7 @@ def _chunks(root: Path, count: int) -> list[list[str]]:
     that holds one slow interface file has to be its own chunk anyway.
     """
     files = sorted(
-        path.relative_to(root).as_posix()
-        for path in (root / "tests").rglob("test_*.py")
+        path.relative_to(root).as_posix() for path in (root / "tests").rglob("test_*.py")
     )
     buckets: list[list[str]] = [[] for _ in range(max(1, count))]
     for position, name in enumerate(files):

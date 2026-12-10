@@ -569,8 +569,7 @@ def extract_fields(
                     f"label={hit.label}"
                     + (
                         "; reversed from visual order"
-                        if _document_verdict() == "visual"
-                        and field in AMOUNT_FIELDS
+                        if _document_verdict() == "visual" and field in AMOUNT_FIELDS
                         else ""
                     )
                 ),

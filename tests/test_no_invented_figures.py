@@ -125,9 +125,7 @@ def test_the_bars_add_up_to_the_total_card(app) -> None:
         screen.aggregation_box.setCurrentText(t("shell.dashboard.count"))
         app.processEvents()
         counted = screen.series()
-        assert sum(value for _label, value in counted) == pytest.approx(
-            screen.totals()["total"]
-        )
+        assert sum(value for _label, value in counted) == pytest.approx(screen.totals()["total"])
     finally:
         screen.close()
 

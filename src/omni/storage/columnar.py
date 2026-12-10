@@ -161,14 +161,11 @@ def _numeric_text(name: str) -> str:
     """One text column read as a number: thousands separators, (900) as minus."""
     column = _quote(name)
     return (
-        f"try_cast(replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '')"
-        " AS DOUBLE)"
+        f"try_cast(replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '') AS DOUBLE)"
     )
 
 
-def retype_parquet(
-    connection: Any, path: Path, *, compression: str = "zstd"
-) -> dict[str, str]:
+def retype_parquet(connection: Any, path: Path, *, compression: str = "zstd") -> dict[str, str]:
     """Type the text columns of a Parquet file that only hold numbers, dates or times.
 
     The streaming import asks DuckDB for typed Parquet, and DuckDB leaves a

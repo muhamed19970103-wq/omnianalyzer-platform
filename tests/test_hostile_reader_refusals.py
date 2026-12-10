@@ -180,9 +180,7 @@ def test_df04_a_corrupt_parquet_is_refused_by_every_reader(tmp_path: Path, case:
     for name, call in calls.items():
         with pytest.raises(OmniError) as caught:
             call()
-        assert caught.value.code.startswith("OMNI-RDR-"), (
-        f"{case}/{name} refused without a code"
-    )
+        assert caught.value.code.startswith("OMNI-RDR-"), f"{case}/{name} refused without a code"
 
 
 # --------------------------------------------------------------------------- DF-05

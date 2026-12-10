@@ -276,9 +276,7 @@ class TestAdapters:
     def test_pdf_text_is_read_label_by_label(self) -> None:
         """Colon, wide gap and single space all separate a printed label from its value."""
         text = (
-            "اسم الشركة: شركة النور للتجارة\n"
-            "الرقم الضريبي    123-456-789\n"
-            "الهاتف 0100 123 4567\n"
+            "اسم الشركة: شركة النور للتجارة\nالرقم الضريبي    123-456-789\nالهاتف 0100 123 4567\n"
         )
         record, report = from_pdf_text(text, uri="invoice.pdf", page="3")
         assert record.name == "شركة النور للتجارة"
@@ -335,10 +333,12 @@ class TestDecisions:
 
     def test_a_name_alone_is_only_probable(self) -> None:
         """An identical name is a question, not a merge."""
-        left, _ = from_excel_row({"اسم الشركة": "شركة النور للتجارة"}, sheet="s", row_number=1,
-                                 uri="a.xlsx")
-        right, _ = from_database_row({"company": "النور للتجارة"}, uri="db://erp",
-                                     table="customers", key="1")
+        left, _ = from_excel_row(
+            {"اسم الشركة": "شركة النور للتجارة"}, sheet="s", row_number=1, uri="a.xlsx"
+        )
+        right, _ = from_database_row(
+            {"company": "النور للتجارة"}, uri="db://erp", table="customers", key="1"
+        )
         result = MatchEngine().compare(left, right)
         assert result.decision is Decision.PROBABLE
         assert result.field_score == 1.0
@@ -372,32 +372,50 @@ class TestDecisions:
 
     def test_two_unrelated_records_do_not_match(self) -> None:
         """Different names, different addresses, no shared identifier."""
-        left, _ = from_excel_row({"اسم الشركة": "مخبز الأمل", "العنوان": "3 شارع الهرم"},
-                                 sheet="s", row_number=1, uri="a.xlsx")
-        right, _ = from_database_row({"company": "شركة الصفا للأدوات",
-                                      "address": "9 شارع رمسيس"},
-                                     uri="db://erp", table="customers", key="2")
+        left, _ = from_excel_row(
+            {"اسم الشركة": "مخبز الأمل", "العنوان": "3 شارع الهرم"},
+            sheet="s",
+            row_number=1,
+            uri="a.xlsx",
+        )
+        right, _ = from_database_row(
+            {"company": "شركة الصفا للأدوات", "address": "9 شارع رمسيس"},
+            uri="db://erp",
+            table="customers",
+            key="2",
+        )
         result = MatchEngine().compare(left, right)
         assert result.decision is Decision.NONE
         assert result.confidence < 0.75
 
     def test_a_currency_mismatch_is_not_agreement(self) -> None:
         """Two amounts in two currencies were not compared, and say so."""
-        left, _ = from_excel_row({"اسم الشركة": "شركة النور", "المبلغ": "1000", "العملة": "EGP"},
-                                 sheet="s", row_number=1, uri="a.xlsx")
-        right, _ = from_database_row({"company": "شركة النور", "amount": "1000 USD"},
-                                     uri="db://erp", table="customers", key="1")
+        left, _ = from_excel_row(
+            {"اسم الشركة": "شركة النور", "المبلغ": "1000", "العملة": "EGP"},
+            sheet="s",
+            row_number=1,
+            uri="a.xlsx",
+        )
+        right, _ = from_database_row(
+            {"company": "شركة النور", "amount": "1000 USD"},
+            uri="db://erp",
+            table="customers",
+            key="1",
+        )
         result = MatchEngine().compare(left, right)
         assert "amount.currency_conflict" in [item.rule for item in result.evidence]
 
     def test_two_candidates_within_the_tie_margin_are_flagged(self) -> None:
         """Two possible answers are not one answer."""
-        left, _ = from_excel_row({"اسم الشركة": "شركة النور للتجارة"}, sheet="s", row_number=1,
-                                 uri="a.xlsx")
-        first, _ = from_database_row({"company": "النور للتجارة"}, uri="db://erp",
-                                     table="customers", key="1")
-        second, _ = from_database_row({"company": "شركة النور التجارية"}, uri="db://erp",
-                                      table="customers", key="2")
+        left, _ = from_excel_row(
+            {"اسم الشركة": "شركة النور للتجارة"}, sheet="s", row_number=1, uri="a.xlsx"
+        )
+        first, _ = from_database_row(
+            {"company": "النور للتجارة"}, uri="db://erp", table="customers", key="1"
+        )
+        second, _ = from_database_row(
+            {"company": "شركة النور التجارية"}, uri="db://erp", table="customers", key="2"
+        )
         reconciliation = MatchEngine().reconcile([left, first, second])
         assert reconciliation.counts["confirmed"] == 0
         assert all(result.ambiguous for result in reconciliation.review_queue())
@@ -562,10 +580,12 @@ class TestProvenanceAndLog:
 
     def test_a_probable_decision_is_flagged_for_review(self) -> None:
         """A question is not a finding, and the provenance record says so."""
-        left, _ = from_excel_row({"اسم الشركة": "شركة النور للتجارة"}, sheet="s", row_number=1,
-                                 uri="a.xlsx")
-        right, _ = from_database_row({"company": "النور للتجارة"}, uri="db://erp",
-                                     table="customers", key="1")
+        left, _ = from_excel_row(
+            {"اسم الشركة": "شركة النور للتجارة"}, sheet="s", row_number=1, uri="a.xlsx"
+        )
+        right, _ = from_database_row(
+            {"company": "النور للتجارة"}, uri="db://erp", table="customers", key="1"
+        )
         result = MatchEngine().compare(left, right)
         provenance = decision_provenance(
             result,

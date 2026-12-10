@@ -151,7 +151,9 @@ def test_the_restyle_still_asks_every_component_for_the_new_mode() -> None:
             if callable(setter):
                 original = setter
 
-                def recording(mode: str, _original: object = original, _name: str = type(widget).__name__) -> None:
+                def recording(
+                    mode: str, _original: object = original, _name: str = type(widget).__name__
+                ) -> None:
                     asked.append(_name)
                     _original(mode)  # type: ignore[operator]
 

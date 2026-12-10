@@ -28,8 +28,7 @@ from typing import Any, Final
 RETRIEVED_ON: Final[str] = "2026-12-09"
 
 UNICODE_NFKC: Final[str] = (
-    "Unicode Standard Annex #15, Normalization Form KC "
-    "(https://www.unicode.org/reports/tr15/)"
+    "Unicode Standard Annex #15, Normalization Form KC (https://www.unicode.org/reports/tr15/)"
 )
 UNICODE_ARABIC: Final[str] = (
     "Unicode Standard, Arabic block U+0600-U+06FF and Arabic Presentation Forms"
@@ -272,8 +271,7 @@ _RULES: Final[tuple[NormalizationRule, ...]] = (
         scope="number",
         title_ar="قراءة القوسين كسالب",
         why_ar=(
-            "المحاسبة تكتب السالب بين قوسين: (1,234.56) تعني −1234.56، "
-            "وقراءتها موجبة خطأ في الرصيد"
+            "المحاسبة تكتب السالب بين قوسين: (1,234.56) تعني −1234.56، وقراءتها موجبة خطأ في الرصيد"
         ),
         source=PROJECT_DECISION,
         example_before="(1,234.56)",
@@ -375,8 +373,7 @@ _RULES: Final[tuple[NormalizationRule, ...]] = (
         scope="date",
         title_ar="قراءة الشهر بالاسم",
         why_ar=(
-            "«٢ يناير ٢٠٢٦» و«2 January 2026» و«Jan 2, 2026» تاريخ واحد، "
-            "والأرقام الهندية تُحوَّل أولًا"
+            "«٢ يناير ٢٠٢٦» و«2 January 2026» و«Jan 2, 2026» تاريخ واحد، والأرقام الهندية تُحوَّل أولًا"
         ),
         source=CLDR_AR,
         example_before="٢ يناير ٢٠٢٦",
@@ -457,8 +454,7 @@ _RULES: Final[tuple[NormalizationRule, ...]] = (
         scope="address",
         title_ar="فكّ اختصارات العنوان",
         why_ar=(
-            "«ش» و«ش.» تعني شارع، و«ميد» ميدان؛ "
-            "فكّها يجعل عنوانين مكتوبين بطريقتين قابلين للمقارنة"
+            "«ش» و«ش.» تعني شارع، و«ميد» ميدان؛ فكّها يجعل عنوانين مكتوبين بطريقتين قابلين للمقارنة"
         ),
         source=PROJECT_DECISION,
         example_before="ش. النيل",

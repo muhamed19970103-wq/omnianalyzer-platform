@@ -767,7 +767,9 @@ def refusal(error: Exception) -> OmniError | None:
     code = getattr(error, "code", "")
     if code == LICENCE_CODE:
         message = getattr(error, "message", "") or str(error)
-        return OmniValueError(message, code=LICENCE_CODE, context=dict(getattr(error, "context", {})))
+        return OmniValueError(
+            message, code=LICENCE_CODE, context=dict(getattr(error, "context", {}))
+        )
     text = str(error)
     if LICENCE_CODE in text:
         message = text.split(LICENCE_CODE, 1)[1].lstrip("] ").strip()
@@ -798,9 +800,7 @@ def explain_failure(kind: str, error: Exception) -> OmniValueError:
         )
     if not detail:
         return OmniValueError(base, code="OMNI-IO-010", context=context)
-    return OmniValueError(
-        f"{base} — التفصيل: {detail[:300]}", code="OMNI-IO-010", context=context
-    )
+    return OmniValueError(f"{base} — التفصيل: {detail[:300]}", code="OMNI-IO-010", context=context)
 
 
 def _guarded(kind: str, call: Callable[[], ImportPreview]) -> ImportPreview:
@@ -900,9 +900,7 @@ def _preview_image(request: ImportRequest, limit: int) -> ImportPreview:
     )
 
 
-def _execute_image(
-    request: ImportRequest, connection: duckdb.DuckDBPyConnection
-) -> int:
+def _execute_image(request: ImportRequest, connection: duckdb.DuckDBPyConnection) -> int:
     """Load an image's recognised lines as a table."""
     rows = _image_lines(request.path)
     table = _table_from_rows(("السطر", "النص", OCR_IMAGE_NOTE), list(rows))
@@ -1060,9 +1058,7 @@ def _stream_text_into(request: ImportRequest, connection: duckdb.DuckDBPyConnect
     # a file-lock error, which sends the reader to the wrong place entirely. The
     # reader below is closed before the folder goes, so this is the second line
     # of defence, not the first.
-    with tempfile.TemporaryDirectory(
-        prefix="omni-import-", ignore_cleanup_errors=True
-    ) as folder:
+    with tempfile.TemporaryDirectory(prefix="omni-import-", ignore_cleanup_errors=True) as folder:
         target = Path(folder) / "stream.arrow"
         stream_text_to_arrow(
             request.path,
@@ -1119,14 +1115,11 @@ def _numeric_text(name: str) -> str:
     """One text column read as a number: thousands separators, (900) as minus."""
     column = _ident(name)
     return (
-        f"try_cast(replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '')"
-        " AS DOUBLE)"
+        f"try_cast(replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '') AS DOUBLE)"
     )
 
 
-def _cast_accounting_numbers(
-    connection: duckdb.DuckDBPyConnection, table: str
-) -> dict[str, str]:
+def _cast_accounting_numbers(connection: duckdb.DuckDBPyConnection, table: str) -> dict[str, str]:
     """Give every text column that holds only numbers, dates or times its type.
 
     One scan answers all three questions per column, and a column is only cast
@@ -1182,7 +1175,9 @@ def _cast_accounting_numbers(
             select.append(f"try_cast(trim({column}) AS {chosen[name]}) AS {column}")
     staging = f"{table}__typed"
     # Every identifier is quoted by _ident; the casts are chosen above.
-    connection.execute(f"CREATE TABLE {_ident(staging)} AS SELECT {', '.join(select)} FROM {_ident(table)}")  # noqa: S608
+    connection.execute(
+        f"CREATE TABLE {_ident(staging)} AS SELECT {', '.join(select)} FROM {_ident(table)}"
+    )  # noqa: S608
     connection.execute(f"DROP TABLE {_ident(table)}")
     connection.execute(f"ALTER TABLE {_ident(staging)} RENAME TO {_ident(table)}")
     return chosen
@@ -1252,7 +1247,11 @@ def _execute_text(
         try:
             rows = _stream_text_into(request, connection)
         except StreamError as exc:
-            raise OmniValueError("الملف بلا صفوف، لا شيء لاستيراده", code="OMNI-IO-007", context={"path": str(request.path)}) from exc  # noqa: E501  # one long line keeps the assert and its message together
+            raise OmniValueError(
+                "الملف بلا صفوف، لا شيء لاستيراده",
+                code="OMNI-IO-007",
+                context={"path": str(request.path)},
+            ) from exc  # noqa: E501  # one long line keeps the assert and its message together
     else:
         rows = _duckdb_text_into(request, connection)
     # Before the count: a file of blank lines writes zero rows, so the count fires

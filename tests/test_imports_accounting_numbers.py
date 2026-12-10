@@ -58,13 +58,11 @@ def test_a_column_with_one_note_stays_text(tmp_path) -> None:
     """عمود فيه قيمة واحدة مش رقم يفضل نص: مفيش تخمين على بيانات حد."""
     connection = _table(
         tmp_path,
-        "اسم العميل,المبلغ\n"
-        'شركة النور,"1,250.00"\n'
-        "شركة الأمل,غير محدد\n",
+        'اسم العميل,المبلغ\nشركة النور,"1,250.00"\nشركة الأمل,غير محدد\n',
     )
     kinds = {row[0]: row[1] for row in connection.execute("DESCRIBE t").fetchall()}
     assert kinds["المبلغ"] == "VARCHAR"
-    assert connection.execute('SELECT count(*) FROM t').fetchone()[0] == 2
+    assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 2
 
 
 def test_the_parquet_path_types_the_same_column_the_same_way(tmp_path) -> None:

@@ -399,9 +399,7 @@ class ChartEditor(QWidget):
         except Exception:  # the editor reports in Arabic, never prints an exception
             # An exception's text is English and names Python types; the reader
             # gets a sentence and a way forward instead.
-            self.preview.setText(
-                "مش قادرين نرسم الاختيار ده. جرّب عمود أرقام على المحور الرأسي."
-            )
+            self.preview.setText("مش قادرين نرسم الاختيار ده. جرّب عمود أرقام على المحور الرأسي.")
             self.last_path = None
             self.changed.emit()
             return None

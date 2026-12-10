@@ -70,8 +70,10 @@ def main() -> int:
     sheet = application.styleSheet()
     available = set(b_theme.QFontDatabase.families())
     fallbacks = b_theme.font_fallbacks(sheet)
-    print(f"fonts: {len(b_theme.sheet_families(sheet))} named, "
-          f"{len(available)} families available on this machine")
+    print(
+        f"fonts: {len(b_theme.sheet_families(sheet))} named, "
+        f"{len(available)} families available on this machine"
+    )
     for name, resolved in fallbacks.items():
         state = "ok" if resolved == name and name in available else f"SUBSTITUTED -> {resolved}"
         print(f"  {name}: {state}")
@@ -90,7 +92,9 @@ def main() -> int:
     began = time.perf_counter()
     application.setStyleSheet(plain)
     without_fonts = (time.perf_counter() - began) * 1000
-    print(f"setStyleSheet as it ships: {with_fonts:.1f} ms | without any font-family: {without_fonts:.1f} ms")
+    print(
+        f"setStyleSheet as it ships: {with_fonts:.1f} ms | without any font-family: {without_fonts:.1f} ms"
+    )
     window.close()
     flush(application)
     return 0

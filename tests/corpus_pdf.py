@@ -56,6 +56,8 @@ ARABIC_FONT_NAME = "NotoArabic"
 LATIN_FONT_PATH = next(
     (path for path in LATIN_CANDIDATES if Path(path).is_file()), LATIN_CANDIDATES[-1]
 )
+
+
 #: MuPDF reads the CSS as text, so a Windows path's backslashes are escape
 #: sequences there: "\a" is a character, not a separator, and Windows measured
 #: "cannot locate font 'D:aomnianalyzer-platform...'" with the Arabic missing

@@ -227,9 +227,7 @@ def check_sum_equals(
             continue
         try:
             pairs = zip(values, fields, strict=True)
-            actual = sum(
-                (as_decimal(value, field_name=name) for value, name in pairs), Decimal(0)
-            )
+            actual = sum((as_decimal(value, field_name=name) for value, name in pairs), Decimal(0))
             expected = as_decimal(row.get(target), field_name=target)
         except (ValueError, InvalidOperation):
             continue

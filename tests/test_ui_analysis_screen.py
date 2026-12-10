@@ -64,9 +64,9 @@ def test_the_analysis_tab_has_its_own_tab_and_the_nav_opens_it(window) -> None:
     titles = [window.tabs.tabText(index) for index in range(window.tabs.count())]
 
     assert titles.count(titles[-1]) == 1
-    assert shell.analysis in [
-        window.tabs.widget(index) for index in range(window.tabs.count())
-    ], "شاشة التحليل مش تاب في النافذة"
+    assert shell.analysis in [window.tabs.widget(index) for index in range(window.tabs.count())], (
+        "شاشة التحليل مش تاب في النافذة"
+    )
     shell.show_tab(shell.analysis)
     assert window.tabs.currentWidget() is shell.analysis
 

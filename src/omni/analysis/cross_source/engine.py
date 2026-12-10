@@ -394,8 +394,7 @@ class MatchEngine:
         ]
         if disagreeing:
             notes.append(
-                "the identifier decided against the fields that disagree: "
-                + ", ".join(disagreeing)
+                "the identifier decided against the fields that disagree: " + ", ".join(disagreeing)
             )
         return Decision.CONFIRMED, 1.0, first.rule, tuple(notes)
 
@@ -432,9 +431,7 @@ class MatchEngine:
                 (f"{len(agreeing)} fields agree at or above {self._policy.corroborating_score}",),
             )
         if field_score >= self._policy.probable_threshold:
-            notes = [
-                f"{len(agreeing)} field(s) agree, which is not enough to confirm on its own"
-            ]
+            notes = [f"{len(agreeing)} field(s) agree, which is not enough to confirm on its own"]
             return Decision.PROBABLE, field_score, rule, tuple(notes)
         threshold = self._policy.probable_threshold
         return (
@@ -586,9 +583,7 @@ class MatchEngine:
         )
 
     @staticmethod
-    def _partner_cluster(
-        result: MatchResult, record_id: str, cluster_of: dict[str, int]
-    ) -> int:
+    def _partner_cluster(result: MatchResult, record_id: str, cluster_of: dict[str, int]) -> int:
         """The entity the other side of ``result`` already belongs to."""
         other = result.right_id if result.left_id == record_id else result.left_id
         return cluster_of.get(other, -1)

@@ -91,7 +91,9 @@ def test_a_lost_original_is_covered_by_a_test_that_exists() -> None:
         if verdict != "lost-original":
             continue
         for name in _covered_by_files(covered):
-            assert (ROOT / name).exists(), f"{path} claims coverage from a file that is not here: {name}"
+            assert (ROOT / name).exists(), (
+                f"{path} claims coverage from a file that is not here: {name}"
+            )
 
 
 def test_a_restored_file_is_actually_back() -> None:

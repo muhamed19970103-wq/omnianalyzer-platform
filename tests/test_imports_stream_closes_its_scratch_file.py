@@ -109,7 +109,9 @@ def test_a_locked_file_is_not_reported_as_a_broken_encoding() -> None:
     from omni.imports.service import explain_failure
 
     locked = explain_failure("csv", PermissionError(32, "The process cannot access the file"))
-    broken = explain_failure("csv", UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"))
+    broken = explain_failure(
+        "csv", UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+    )
 
     assert locked.code == "OMNI-IO-016"
     assert "مفتوح في برنامج تاني" in locked.message

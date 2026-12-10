@@ -39,7 +39,9 @@ def detect_format(text: str) -> str:
 def read_statement(source: str | Path, *, format_hint: str = "") -> StatementRead:
     """Read a statement from text or from a path, in any of the three formats."""
     if isinstance(source, Path) or (
-        isinstance(source, str) and "\n" not in source and len(source) < MAX_INLINE_TEXT
+        isinstance(source, str)
+        and "\n" not in source
+        and len(source) < MAX_INLINE_TEXT
         and Path(source).is_file()
     ):
         text = Path(source).read_text(encoding="utf-8", errors="replace")

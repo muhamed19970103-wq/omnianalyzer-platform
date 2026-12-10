@@ -312,9 +312,7 @@ def compare_sources(
         if right_float:
             warnings.append(f"float:{right.amount_column}")
         difference = (
-            left_value - right_value
-            if left_value is not None and right_value is not None
-            else None
+            left_value - right_value if left_value is not None and right_value is not None else None
         )
         rows.append(
             RowComparison(

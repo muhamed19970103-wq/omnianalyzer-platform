@@ -11,6 +11,7 @@ from omni.validation.confidence import DEFAULT_THRESHOLD, ConfidenceGate
 
 class TestTheDecision:
     """Above the threshold the value is accepted; below it a human decides."""
+
     def test_a_confident_value_is_accepted(self) -> None:
         """A value above the threshold may be used."""
         decision = ConfidenceGate().decide(field_name="total", confidence=0.98)
@@ -49,6 +50,7 @@ class TestTheDecision:
 
 class TestTheReport:
     """The report carries the Arabic reason the review screen shows."""
+
     def test_the_report_carries_the_arabic_reason(self) -> None:
         """The review screen shows why the value is there."""
         result = ConfidenceGate().check(field_name="total", confidence=0.2)
@@ -74,6 +76,7 @@ class TestTheReport:
 
 class TestTheSharedThreshold:
     """The gate uses the same threshold the extraction review screen uses."""
+
     def test_the_threshold_matches_the_extraction_review_queue(self) -> None:
         """Two thresholds would make a value acceptable in one layer and suspect in the other."""
         source = Path(__file__).resolve().parents[1] / "src" / "omni" / "extract" / "review.py"

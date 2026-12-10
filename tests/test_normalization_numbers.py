@@ -42,6 +42,7 @@ class TestSeparators:
 
 class TestNegatives:
     """Parentheses, a trailing minus, and the Unicode minus signs."""
+
     def test_parentheses_mean_negative(self) -> None:
         """Accounting writes a negative between parentheses."""
         assert read_number("(1,234.56)").value == Decimal("-1234.56")
@@ -61,6 +62,7 @@ class TestNegatives:
 
 class TestPercent:
     """A percent sign makes the reading a percent and checks it against a hundred."""
+
     def test_percent_is_flagged_and_not_divided(self) -> None:
         """A normalization does not decide the arithmetic: 14 stays 14."""
         reading = read_number("14٪")
@@ -82,6 +84,7 @@ class TestPercent:
 
 class TestCurrency:
     """A currency token beside a number is lifted out of the digits and named."""
+
     def test_the_currency_written_beside_the_amount_is_extracted(self) -> None:
         """An amount carries its currency with it."""
         assert read_number("1,234.56 ج.م").currency == "EGP"
@@ -94,6 +97,7 @@ class TestCurrency:
 
 class TestAmbiguity:
     """1.234 keeps the value it most likely has and reports the other reading."""
+
     def test_one_dot_and_three_digits_returns_both_readings(self) -> None:
         """1.234 is one thousand two hundred and thirty four, or one and a bit."""
         reading = read_number("1.234")
@@ -115,6 +119,7 @@ class TestAmbiguity:
 
 class TestRefusals:
     """Text that is not a number comes back empty with a code, never as a guess."""
+
     def test_text_without_a_number_is_refused_with_a_code(self) -> None:
         """A plausible number would be an invented one."""
         reading = read_number("غير متاح")

@@ -200,9 +200,7 @@ def _missing_source(rule: NormalizationRule) -> RuleConflict | None:
     )
 
 
-def _order_dependence(
-    steps: Sequence[Step], samples: Iterable[str]
-) -> list[RuleConflict]:
+def _order_dependence(steps: Sequence[Step], samples: Iterable[str]) -> list[RuleConflict]:
     """Every adjacent pair must give the same result whichever runs first."""
     found: list[RuleConflict] = []
     texts = [text for text in samples if text]

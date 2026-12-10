@@ -443,8 +443,7 @@ class DashboardScreen(QWidget):
         clause = f"{where} AND " if where else " WHERE "
         # Every identifier is quoted by _ident and every value is bound.
         sql = (
-            f"SELECT {expression} FROM {self._model.source}{clause}"
-            f"{label} NOT IN ({placeholders})"
+            f"SELECT {expression} FROM {self._model.source}{clause}{label} NOT IN ({placeholders})"
         )
         rows = self._model.query(sql, [*params, *shown])
         total = float(rows[0][0] or 0) if rows else 0.0

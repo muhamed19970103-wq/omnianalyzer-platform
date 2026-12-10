@@ -26,6 +26,7 @@ ADDRESS_CORPUS = [
 
 class TestNames:
     """A name normalizes to a comparable key and keeps the written form beside it."""
+
     def test_the_honorific_is_split_and_kept(self) -> None:
         """The title is data, so it moves to its own field instead of vanishing."""
         reading = read_name("السيد أحمد")
@@ -62,6 +63,7 @@ class TestNames:
 
 class TestAddresses:
     """Address abbreviations are expanded and every expansion is a recorded step."""
+
     def test_the_abbreviation_is_expanded(self) -> None:
         """«ش.» is «شارع», and the key says so."""
         reading = read_address("ش. النيل")

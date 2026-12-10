@@ -46,9 +46,7 @@ LETTER_TABLE = str.maketrans(
 # The Arabic percent sign and the Arabic decimal and thousands separators are
 # punctuation with a fixed Latin counterpart; leaving them in a matching key
 # makes "١٢٪" and "12%" two different strings.
-PUNCTUATION = str.maketrans(
-    {"ـ": "", "،": ",", "؛": ";", "؟": "?", "٪": "%", "٫": ".", "٬": ","}
-)
+PUNCTUATION = str.maketrans({"ـ": "", "،": ",", "؛": ";", "؟": "?", "٪": "%", "٫": ".", "٬": ","})
 
 HONORIFICS = (
     "السيد",

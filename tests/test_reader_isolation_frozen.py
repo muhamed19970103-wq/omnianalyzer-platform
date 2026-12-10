@@ -67,7 +67,9 @@ def test_the_spawned_parser_is_started_with_that_command(
 
 def test_the_launcher_answers_as_a_parser_child_in_a_real_process() -> None:
     """عملية حقيقية بالعلم: تقرا الطلب من stdin وترجّع النتيجة، من غير نافذة."""
-    payload = pickle.dumps(("preview", (ImportRequest(SALES, "src"), 3)), protocol=pickle.HIGHEST_PROTOCOL)
+    payload = pickle.dumps(
+        ("preview", (ImportRequest(SALES, "src"), 3)), protocol=pickle.HIGHEST_PROTOCOL
+    )
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(ROOT / "src")
     environment["QT_QPA_PLATFORM"] = "offscreen"
@@ -179,9 +181,7 @@ def test_a_spawned_preview_survives_a_build_with_no_module_switch(
         shutil.copy2(sys.executable, shim)
         stand_in = tmp_path / "omni-desktop-child.py"
         stand_in.write_text(
-            "import sys\n"
-            "from omni.readers.worker import main\n"
-            "raise SystemExit(main())\n",
+            "import sys\nfrom omni.readers.worker import main\nraise SystemExit(main())\n",
             encoding="utf-8",
         )
         monkeypatch.setattr(isolate, "PARSER_WORKER_FLAG", str(stand_in))

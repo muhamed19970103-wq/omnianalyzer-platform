@@ -60,9 +60,7 @@ class TestACleanFile:
         """The real preview of a clean file passes every check."""
         path = _csv(
             tmp_path,
-            "المنتج,الكمية,المبلغ,التاريخ\n"
-            "ورق,3,120.50,2026-01-02\n"
-            "حبر,1,80.00,2026-01-03\n",
+            "المنتج,الكمية,المبلغ,التاريخ\nورق,3,120.50,2026-01-02\nحبر,1,80.00,2026-01-03\n",
         )
         verdict = check_preview(_request(path), preview(_request(path)))
         assert verdict.decision == ADMIT
@@ -207,9 +205,7 @@ class TestTheChecksThemselves:
 
     def test_a_money_column_of_real_numbers_is_read_as_its_own_text(self) -> None:
         """Numbers the file already typed are not re-parsed from a float guess."""
-        found, notes, _checks = inspect_table(
-            ("المبلغ",), [(120.5,), (80.0,)], subject="f.csv"
-        )
+        found, notes, _checks = inspect_table(("المبلغ",), [(120.5,), (80.0,)], subject="f.csv")
         assert not [item for item in found if item.code == "OMNI-VAL-065"]
         assert any("Decimal" in note for note in notes)
 

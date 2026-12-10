@@ -282,10 +282,7 @@ def test_a_word_part_that_expands_is_refused_under_a_small_address_space(
     """
     document = hostile.docx_bomb(tmp_path / "bomb.docx", megabytes=40)
     assert document.stat().st_size < 1024 * 1024, "the bomb should be tiny on disk"
-    code = (
-        "from omni.readers.ooxml import read_docx\n"
-        f"read_docx(r'{document}')\n"
-    )
+    code = f"from omni.readers.ooxml import read_docx\nread_docx(r'{document}')\n"
     result = _run_limited(code, megabytes=1200, seconds=90)
     verdict, peak = _verdict(result)
     assert verdict != "MEMORY-EXHAUSTED", (
@@ -363,9 +360,7 @@ def test_mail_with_a_traversal_name_writes_nothing_outside_its_own_folder(
     """An attachment name is data. Only an extractor turns it into a path."""
     folder = tmp_path / "attachments"
     folder.mkdir()
-    message = hostile.eml_with_nested_mail_and_traversal(
-        folder / "nested.eml", marker=b"MARKER"
-    )
+    message = hostile.eml_with_nested_mail_and_traversal(folder / "nested.eml", marker=b"MARKER")
     before = set(tmp_path.rglob("*"))
     read_eml(message)
     after = set(tmp_path.rglob("*"))

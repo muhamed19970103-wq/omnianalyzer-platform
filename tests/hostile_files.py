@@ -163,9 +163,7 @@ _DOCX_CONTENT_TYPES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 
 def _document_xml(paragraphs: int = 3, body_text: str = "Invoice 410.40") -> bytes:
-    runs = "".join(
-        f"<w:p><w:r><w:t>{body_text}</w:t></w:r></w:p>" for _ in range(paragraphs)
-    )
+    runs = "".join(f"<w:p><w:r><w:t>{body_text}</w:t></w:r></w:p>" for _ in range(paragraphs))
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
@@ -259,11 +257,13 @@ def pdf_with_javascript_and_launch(path: Path, *, sentinel: Path) -> Path:
         b"<< /Type /Catalog /Pages 2 0 R /OpenAction 4 0 R "
         b"/Names << /JavaScript << /Names [(start) 4 0 R] >> >> >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
-        b"/Annots [6 0 R] /Contents 7 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Annots [6 0 R] /Contents 7 0 R >>",
         b"<< /Type /Action /S /JavaScript /JS (" + javascript.encode("latin-1") + b") >>",
-        b"<< /Type /Action /S /Launch /F (" + str(sentinel).encode("latin-1")
-        + b") /Win << /F (" + str(sentinel).encode("latin-1") + b") >> >>",
+        b"<< /Type /Action /S /Launch /F ("
+        + str(sentinel).encode("latin-1")
+        + b") /Win << /F ("
+        + str(sentinel).encode("latin-1")
+        + b") >> >>",
         b"<< /Type /Annot /Subtype /Link /Rect [0 0 100 100] /A 5 0 R >>",
         b"<< /Length 44 >>\nstream\nBT /F1 12 Tf 40 800 Td (Invoice 410.40) Tj ET\nendstream",
     ]
@@ -481,9 +481,7 @@ def child_env() -> dict[str, str]:
     """The environment a limited child needs to import the same tree."""
     env = dict(os.environ)
     package = Path(__file__).resolve().parents[1] / "src"
-    env["PYTHONPATH"] = os.pathsep.join([str(package), env.get("PYTHONPATH", "")]).strip(
-        os.pathsep
-    )
+    env["PYTHONPATH"] = os.pathsep.join([str(package), env.get("PYTHONPATH", "")]).strip(os.pathsep)
     env["HOME"] = env.get("HOME", tempfile.gettempdir())
     return env
 

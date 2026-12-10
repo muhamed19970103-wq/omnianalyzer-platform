@@ -148,9 +148,9 @@ def _pandas_rows(frame: Any, limit: int) -> tuple[tuple[str, ...], list[tuple[An
     return columns, rows, total
 
 
-def _mapping_rows(records: Sequence[Mapping[str, Any]], limit: int) -> tuple[
-    tuple[str, ...], list[tuple[Any, ...]], int
-]:
+def _mapping_rows(
+    records: Sequence[Mapping[str, Any]], limit: int
+) -> tuple[tuple[str, ...], list[tuple[Any, ...]], int]:
     columns: list[str] = []
     for record in records:
         for key in record:

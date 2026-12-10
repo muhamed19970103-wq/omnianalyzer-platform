@@ -9,6 +9,7 @@ from omni.normalization.dates import hijri_display, read_date
 
 class TestTheWrittenShapes:
     """The written shapes: digits, Arabic-Indic digits, named months, Hijri."""
+
     def test_an_iso_date_is_read_without_ambiguity(self) -> None:
         """YYYY-MM-DD has one reading and it is recorded as such."""
         reading = read_date("2026-01-02")
@@ -35,6 +36,7 @@ class TestTheWrittenShapes:
 
 class TestTheAmbiguity:
     """A day-first date that could be month-first keeps both candidates and says so."""
+
     def test_two_readings_are_returned_and_neither_is_chosen(self) -> None:
         """02/01/2026 is two dates, and the platform does not pick one."""
         reading = read_date("02/01/2026")
@@ -57,6 +59,7 @@ class TestTheAmbiguity:
 
 class TestHijri:
     """A Hijri date is read and shown with its Gregorian counterpart, never converted silently."""
+
     def test_the_hijri_date_is_computed_for_display(self) -> None:
         """The Umm al-Qura date comes from the values layer, not from a guess."""
         text = hijri_display(date(2026, 1, 2))
@@ -78,6 +81,7 @@ class TestHijri:
 
 class TestRefusals:
     """A date that cannot be read comes back empty with a code and an Arabic reason."""
+
     def test_text_without_a_date_is_refused(self) -> None:
         """No date pattern means no date."""
         reading = read_date("بلا تاريخ")

@@ -11,6 +11,7 @@ BAD_IBAN = "EG380019000500000000263180003"
 
 class TestIban:
     """A valid IBAN passes; a wrong check digit fails and both reasons are carried."""
+
     def test_a_valid_iban_passes_silently(self) -> None:
         """A correct identifier is not a finding."""
         result = validate_identifier("iban", GOOD_IBAN)
@@ -36,6 +37,7 @@ class TestIban:
 
 class TestUnknownIsNotWrong:
     """An identifier of a kind we cannot verify is unverifiable, not wrong."""
+
     def test_a_country_without_a_registered_length_cannot_be_verified(self) -> None:
         """An unregistered country is a gap in the table, not a forged number."""
         result = validate_identifier("iban", "ZZ5900500000000000000000000")
@@ -50,6 +52,7 @@ class TestUnknownIsNotWrong:
 
 class TestShapeOnly:
     """A length-and-shape check says it checked the shape only."""
+
     def test_a_tax_id_with_no_check_digit_says_so(self) -> None:
         """Nine digits prove the shape and nothing else, and the finding says so."""
         result = validate_identifier("eg-tr", "123456789")
@@ -64,6 +67,7 @@ class TestShapeOnly:
 
 class TestOtherKinds:
     """Tax ids and the other identifier kinds go through the same registry."""
+
     def test_a_luhn_number(self) -> None:
         """A card number that fails Luhn is reported, not stored."""
         assert validate_identifier("luhn", "4111111111111111").ok
@@ -77,6 +81,7 @@ class TestOtherKinds:
 
 class TestAColumn:
     """A whole column is checked and every row keeps its own label."""
+
     def test_the_failing_row_is_named(self) -> None:
         """A column check points at the row, not at the table."""
         rows = [{"iban": GOOD_IBAN}, {"iban": BAD_IBAN}]
@@ -91,6 +96,7 @@ class TestAColumn:
 
 class TestTheTranslation:
     """The Arabic reason for each checksum outcome."""
+
     def test_a_known_reason_becomes_arabic(self) -> None:
         """The Arabic sentence replaces the validator's English one."""
         assert arabic_reason("the mod-97 checksum does not match") == "بصمة mod-97 لا تطابق"

@@ -51,16 +51,24 @@ def main() -> int:
     suite_ignored = listed(text, SUITE_IGNORE_MARKER)
     problems: list[str] = []
     if ui_job is None:
-        problems.append(f"could not read the UI job's list ({UI_JOB_MARKER}) out of {WORKFLOW.name}")
+        problems.append(
+            f"could not read the UI job's list ({UI_JOB_MARKER}) out of {WORKFLOW.name}"
+        )
     if suite_ignored is None:
-        problems.append(f"could not read the suite's ignore list ({SUITE_IGNORE_MARKER}) out of {WORKFLOW.name}")
+        problems.append(
+            f"could not read the suite's ignore list ({SUITE_IGNORE_MARKER}) out of {WORKFLOW.name}"
+        )
     if problems:
         return report(problems)
 
     for name in sorted(suite_ignored - ui_job):
-        problems.append(f"{name}: the suite ignores it and the UI job does not run it, so nothing runs it")
+        problems.append(
+            f"{name}: the suite ignores it and the UI job does not run it, so nothing runs it"
+        )
     for name in sorted(ui_job - suite_ignored):
-        problems.append(f"{name}: the UI job runs it and the suite does not ignore it, so it runs twice")
+        problems.append(
+            f"{name}: the UI job runs it and the suite does not ignore it, so it runs twice"
+        )
     for name in sorted(ui_job | suite_ignored):
         if not (ROOT / name).is_file():
             problems.append(f"{name}: named in a gate list but not in the tree")

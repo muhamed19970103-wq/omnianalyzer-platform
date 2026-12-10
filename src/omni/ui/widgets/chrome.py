@@ -59,6 +59,7 @@ APP_TITLE = "OmniAnalyzer"
 #: The version every screen's status strip repeats.
 VERSION = "2.0.3"
 
+
 @dataclass(frozen=True)
 class NavEntry:
     """One destination in the side bar: its key, its label and its count."""

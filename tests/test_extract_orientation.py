@@ -22,9 +22,7 @@ class TestTheDecision:
 
     def test_a_file_of_impossible_amounts_is_visual(self) -> None:
         """Two amounts that cannot be money as written say the file is visual."""
-        found = document_orientation(
-            ["المجموع: ٠٠.٠٦٣", "الضريبة: ٠٤.٠٥", "الإجمالي: ٠٤.٠١٤"]
-        )
+        found = document_orientation(["المجموع: ٠٠.٠٦٣", "الضريبة: ٠٤.٠٥", "الإجمالي: ٠٤.٠١٤"])
         assert found.verdict == "visual"
         assert found.visual_evidence == 2
         assert found.note_ar
@@ -203,9 +201,7 @@ def _mixed_document(path: Path) -> None:
 class TestTheContradictingFile:
     """A whole block that says the opposite stops the decision for the file."""
 
-    def test_a_mixed_file_is_marked_for_review_and_picks_no_reading(
-        self, tmp_path: Path
-    ) -> None:
+    def test_a_mixed_file_is_marked_for_review_and_picks_no_reading(self, tmp_path: Path) -> None:
         """Both orders on one page: no value, both readings, file flagged."""
         path = tmp_path / "mixed.pdf"
         _mixed_document(path)

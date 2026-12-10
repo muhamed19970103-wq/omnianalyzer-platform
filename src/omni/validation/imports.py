@@ -303,9 +303,7 @@ def _duplicate_rows(rows: Sequence[Sequence[Any]]) -> tuple[int, int]:
 
 
 def _replacement_cells(rows: Iterable[Sequence[Any]]) -> int:
-    return sum(
-        1 for row in rows for cell in row if isinstance(cell, str) and REPLACEMENT in cell
-    )
+    return sum(1 for row in rows for cell in row if isinstance(cell, str) and REPLACEMENT in cell)
 
 
 def _money_failures(values: Sequence[Any]) -> tuple[int, str, int, str]:
@@ -436,9 +434,7 @@ def inspect_table(
     for position, column in enumerate(columns, start=1):
         if _looks_unnamed(column, position):
             label = str(column).strip() or _column_letters(position)
-            found.append(
-                finding("OMNI-VAL-063", subject=subject, position=position, column=label)
-            )
+            found.append(finding("OMNI-VAL-063", subject=subject, position=position, column=label))
 
     checks += 1
     sample = _header_row_looks_like_data(columns)
@@ -503,8 +499,9 @@ def _decide(findings: Sequence[Finding]) -> str:
     return ADMIT
 
 
-def _record(ledger: DecisionLedger, subject: str, decision: str, report_: ValidationReport,
-            kind: str) -> None:
+def _record(
+    ledger: DecisionLedger, subject: str, decision: str, report_: ValidationReport, kind: str
+) -> None:
     """Put every finding and the decision itself in the ledger, in order."""
     for item in report_.findings:
         ledger.record_finding(item)
@@ -542,8 +539,9 @@ def finish_verdict(
     report_ = report(subject, *items)
     if decision == REVIEW:
         reasons = "؛ ".join(item.message_ar for item in report_.warnings[:3])
-        report_ = report(subject, *items, finding("OMNI-VAL-072", subject=subject, file=subject,
-                                                  reasons=reasons))
+        report_ = report(
+            subject, *items, finding("OMNI-VAL-072", subject=subject, file=subject, reasons=reasons)
+        )
     book = ledger if ledger is not None else DecisionLedger()
     _record(book, subject, decision, report_, kind)
     return ImportVerdict(
@@ -586,9 +584,11 @@ def check_preview(
     )
 
     checks += 1
-    declared = str(getattr(request, "path", "")).rsplit(".", 1)[-1].lower() if getattr(
-        request, "path", None
-    ) else ""
+    declared = (
+        str(getattr(request, "path", "")).rsplit(".", 1)[-1].lower()
+        if getattr(request, "path", None)
+        else ""
+    )
     # A generic suffix that was sniffed into a real kind is not a mismatch: the
     # import service already told the screen what it found.
     sniffed_generic = declared in {"txt", "dat", "log", ""} and kind in {"csv", "tsv"}

@@ -61,7 +61,8 @@ def _read_pdf(path: Path) -> tuple[int, str]:
 
 
 def test_a_pdf_with_javascript_is_read_without_running_it(
-    tmp_path: Path, no_network: None  # noqa: ARG001  # the fixture argument is part of the test signature
+    tmp_path: Path,
+    no_network: None,  # noqa: ARG001  # the fixture argument is part of the test signature
 ) -> None:
     """The script stays inert: the page still reads, and nothing is executed."""
     path = _pdf_with_action(
@@ -90,7 +91,8 @@ def test_a_pdf_with_a_launch_action_runs_nothing(tmp_path: Path, no_network: Non
 
 
 def test_a_docx_with_an_external_relationship_is_read_offline(
-    tmp_path: Path, no_network: None  # noqa: ARG001  # the fixture argument is part of the test signature
+    tmp_path: Path,
+    no_network: None,  # noqa: ARG001  # the fixture argument is part of the test signature
 ) -> None:
     """A relationship pointing at a URL must not become a request."""
     source = tmp_path / "plain.docx"
@@ -121,7 +123,8 @@ def test_a_docx_with_an_external_relationship_is_read_offline(
 
 
 def test_a_zip_entry_that_lies_about_its_size_is_refused_with_a_code(
-    tmp_path: Path, no_network: None  # noqa: ARG001  # the fixture argument is part of the test signature
+    tmp_path: Path,
+    no_network: None,  # noqa: ARG001  # the fixture argument is part of the test signature
 ) -> None:
     """A header claiming a tiny entry is a damaged file, not an empty workbook.
 

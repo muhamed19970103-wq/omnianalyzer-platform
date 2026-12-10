@@ -75,14 +75,11 @@ def test_the_reader_worker_answers_a_request_on_stdin(arguments: list[str]) -> N
 
 
 @pytest.mark.parametrize("arguments", [[PLUGIN_WORKER_FLAG], ["-m", PLUGIN_WORKER_MODULE]])
-def test_the_plugin_worker_answers_a_request_on_stdin(
-    arguments: list[str], tmp_path: Path
-) -> None:
+def test_the_plugin_worker_answers_a_request_on_stdin(arguments: list[str], tmp_path: Path) -> None:
     """الإضافة: نفس العقد، والرد JSON مش فاضي."""
     entry = tmp_path / "probe_plugin.py"
     entry.write_text(
-        "def run(payload):\n"
-        '    return {"probe": payload.get("probe", ""), "answer": 42}\n',
+        'def run(payload):\n    return {"probe": payload.get("probe", ""), "answer": 42}\n',
         encoding="utf-8",
     )
     request = json.dumps({"entry": str(entry), "callable": "run", "payload": {"probe": "ok"}})

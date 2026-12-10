@@ -45,7 +45,9 @@ def check() -> int:
         print("COMMIT: FAILED - GITHUB_SHA is not set, so there is nothing to hold the stamp to")
         return 1
     if not COMMIT.is_file():
-        print("COMMIT: FAILED - COMMIT is missing, so nothing names the commit this archive came from")
+        print(
+            "COMMIT: FAILED - COMMIT is missing, so nothing names the commit this archive came from"
+        )
         return 1
     stamped = stamped_sha()
     if not stamped:

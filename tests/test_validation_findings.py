@@ -12,6 +12,7 @@ from omni.validation.findings import finding, lift, registered_codes, report
 
 class TestOneFinding:
     """A finding carries a code, a severity, the numbers and an Arabic message."""
+
     def test_a_finding_carries_code_severity_arabic_and_source(self) -> None:
         """A finding with any of those missing cannot be shown or defended."""
         item = finding(
@@ -58,6 +59,7 @@ class TestOneFinding:
 
 class TestTheReport:
     """The report groups findings, counts them, and writes one Arabic summary."""
+
     def test_a_report_without_errors_is_acceptable(self) -> None:
         """A warning is something to look at, not something that blocks."""
         warning = finding("OMNI-VAL-026", subject="amount", text="1.234", value="1234")
@@ -95,6 +97,7 @@ class TestTheReport:
 
 class TestLiftingANormalizationRefusal:
     """A normalization refusal becomes a validation finding without losing its code."""
+
     def test_a_refusal_becomes_a_finding(self) -> None:
         """The report speaks one language for every refusal."""
         item = lift("OMNI-NRM-010", subject="amount", detail="no digits")
@@ -117,6 +120,7 @@ class TestLiftingANormalizationRefusal:
 
 class TestTheCodeRegistry:
     """Every code used has a spec: severity, Arabic message, remediation and source."""
+
     def test_the_validation_codes_do_not_collide_with_the_core_taxonomy(self) -> None:
         """Two meanings for one code is a report nobody can read."""
         assert not (set(CODES) & set(TAXONOMY))

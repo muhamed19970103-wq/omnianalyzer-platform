@@ -152,9 +152,7 @@ def _decimal_token(token: str, grouping: str) -> str:
     return sign + f"{head}.{tail}"
 
 
-def parse_amount(
-    text: str, *, currency: str = "", grouping: str = "auto"
-) -> AmountReading:
+def parse_amount(text: str, *, currency: str = "", grouping: str = "auto") -> AmountReading:
     """Read one amount out of ``text``, exactly, or raise.
 
     ``currency`` is the fallback when the text names none, which is the case for a

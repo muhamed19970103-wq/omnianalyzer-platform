@@ -127,8 +127,7 @@ class SourceStamp:
             )
         digest = self.sha256.strip().lower()
         if digest and (
-            len(digest) != _SHA256_HEX_LEN
-            or not all(c in "0123456789abcdef" for c in digest)
+            len(digest) != _SHA256_HEX_LEN or not all(c in "0123456789abcdef" for c in digest)
         ):
             raise OmniValueError(
                 "sha256 must be 64 lowercase hex characters",

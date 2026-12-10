@@ -85,6 +85,7 @@ class TestArabicVariants:
 
 class TestTheKeyMatchesTheRulesEngine:
     """The key must equal what the rules engine's own fold() produces, letter for letter."""
+
     def test_the_key_uses_every_letter_the_rules_engine_folds(self) -> None:
         """The two tables are one table: a letter folded by one is folded by the other."""
         engine = {chr(code) for code in LETTER_TABLE}
@@ -112,6 +113,7 @@ class TestTheKeyMatchesTheRulesEngine:
 
 class TestTheDisplayForm:
     """The display form keeps the writing a reader sees and only unifies what has one shape."""
+
     def test_display_keeps_the_letters_as_written(self) -> None:
         """The key is for matching; the display value is what the user recognises."""
         reading = normalize_arabic_text("أحمد", mode="display")
@@ -136,6 +138,7 @@ class TestTheDisplayForm:
 
 class TestHelpers:
     """has_arabic, has_diacritics and folded_letters."""
+
     def test_diacritics_are_detected(self) -> None:
         """A value with tashkeel can be reported as such."""
         assert has_diacritics("مُحَمَّد")

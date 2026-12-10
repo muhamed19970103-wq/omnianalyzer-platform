@@ -45,10 +45,10 @@ ESCAPE = re.compile(r"\\u[0-9A-Fa-f]{4}|\\x[0-9A-Fa-f]{2}|\\[nrt]")
 
 #: A formatted measure: what a number looks like once a screen has dressed it up.
 MEASURE = re.compile(
-    r"\d{1,3}(?:,\d{3})+"          # 11,479,303
-    r"|\d+\.\d+"                   # 0.18, 4.2
-    r"|\d+\s?%"                    # 18%
-    r"|\d+\s?(?:ث|ms|مللي)"        # 0.18ث, 180 مللي
+    r"\d{1,3}(?:,\d{3})+"  # 11,479,303
+    r"|\d+\.\d+"  # 0.18, 4.2
+    r"|\d+\s?%"  # 18%
+    r"|\d+\s?(?:ث|ms|مللي)"  # 0.18ث, 180 مللي
 )
 
 
@@ -67,9 +67,7 @@ def _offending_literals(root: Path, allowed: dict[str, str]) -> list[dict[str, A
                     continue
                 if shown in allowed:
                     continue
-                found.append(
-                    {"file": str(path), "line": number, "call": call, "text": shown}
-                )
+                found.append({"file": str(path), "line": number, "call": call, "text": shown})
     return found
 
 

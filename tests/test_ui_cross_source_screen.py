@@ -33,11 +33,9 @@ def window():
     frame = pd.DataFrame({"رقم الفاتورة": ["F-1"], "المبلغ": [1000.0]})
     connection = duckdb.connect()
     connection.register("اكسل", frame)
-    connection.execute(
-        'CREATE TABLE "بي دي اف" ("رقم الفاتورة" VARCHAR, "المبلغ" DOUBLE)'
-    )
-    connection.execute('INSERT INTO "بي دي اف" VALUES (\'F-1\', 750.0)')
-    connection.execute('INSERT INTO "بي دي اف" VALUES (\'F-2\', 400.0)')
+    connection.execute('CREATE TABLE "بي دي اف" ("رقم الفاتورة" VARCHAR, "المبلغ" DOUBLE)')
+    connection.execute("INSERT INTO \"بي دي اف\" VALUES ('F-1', 750.0)")
+    connection.execute("INSERT INTO \"بي دي اف\" VALUES ('F-2', 400.0)")
     win = main_window(DuckTableModel(connection, "اكسل"), dataset_label="مبيعات", with_shell=True)
     yield win
     win.close()
@@ -71,8 +69,7 @@ def _with_a_strange_column() -> duckdb.DuckDBPyConnection:
     connection = duckdb.connect()
     for name in ("اكسل", "بي دي اف"):
         connection.execute(
-            f'CREATE TABLE "{name}" '
-            '("رقم الفاتورة" VARCHAR, "المبلغ" DOUBLE, "خانة غريبة" VARCHAR)'
+            f'CREATE TABLE "{name}" ("رقم الفاتورة" VARCHAR, "المبلغ" DOUBLE, "خانة غريبة" VARCHAR)'
         )
         connection.execute(
             f'INSERT INTO "{name}" VALUES (?, ?, ?)',  # noqa: S608 - اسم من قايمة

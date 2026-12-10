@@ -222,8 +222,11 @@ def static_report(root: Path) -> dict[str, Any]:
                 tree = ast.parse(path.read_text(encoding="utf-8"))
             except SyntaxError:
                 continue
-            module = path.relative_to(root / "src").with_suffix("").as_posix().replace("/", ".") \
-                if folder.startswith("src") else ""
+            module = (
+                path.relative_to(root / "src").with_suffix("").as_posix().replace("/", ".")
+                if folder.startswith("src")
+                else ""
+            )
             wired = bool(module) and module in imported
             if module and not wired:
                 orphans.append(module)
@@ -321,7 +324,11 @@ def main() -> int:
         Path(arguments.report).write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-    print(json.dumps({key: report[key] for key in ("clean", "numbers", "verdicts")}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {key: report[key] for key in ("clean", "numbers", "verdicts")}, ensure_ascii=False
+        )
+    )
     for row in report["invented"][:40]:
         print("invented   ", row["state"], "|", row["screen"], "|", row["widget"], "|", row["text"])
     for row in report["unaccounted"][:40]:

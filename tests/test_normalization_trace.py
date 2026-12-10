@@ -19,6 +19,7 @@ from omni.normalization.trace import (
 
 class TestTheTraceJoinsUp:
     """Each step's hash chains to the step before it, and the chain verifies."""
+
     def test_a_trace_that_does_not_join_up_is_refused(self) -> None:
         """A step that starts from a value nobody produced is a broken record."""
         with pytest.raises(ValueError, match="discontinuous"):
@@ -48,6 +49,7 @@ class TestTheTraceJoinsUp:
 
 class TestWhatTheTraceSays:
     """A step records the rule, the two values and the reason, so a reader can follow it."""
+
     def test_the_trace_names_every_rule_that_changed_the_value(self) -> None:
         """A user asking why a name changed gets the rules, not a shrug."""
         trace = normalize_arabic_text("مُحَمَّد").trace
@@ -76,6 +78,7 @@ class TestWhatTheTraceSays:
 
 class TestTheChain:
     """A trace that was edited, reordered or spliced stops verifying."""
+
     def test_each_step_is_chained_to_the_one_before_it(self) -> None:
         """Two traces of the same value have the same head; a different path does not."""
         first = normalize_arabic_text("أحمد").trace
@@ -116,6 +119,7 @@ class TestTheChain:
 
 class TestAReadingWithoutARewrite:
     """A value that did not change still gets a step that says it did not change."""
+
     def test_a_static_trace_records_a_decision_that_changed_no_characters(self) -> None:
         """A reading rule still has to leave a trace."""
         trace = static_trace("EGP", "EGP", ("N-CUR-01",))

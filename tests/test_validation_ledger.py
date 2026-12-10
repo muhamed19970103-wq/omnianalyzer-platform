@@ -27,6 +27,7 @@ def _ledger() -> DecisionLedger:
 
 class TestTheChain:
     """Each entry hashes the one before it, so an edited entry stops verifying."""
+
     def test_the_first_entry_starts_from_the_genesis_hash(self) -> None:
         """The chain has one beginning, and it is declared."""
         assert _ledger().entries[0].prev_hash == GENESIS
@@ -93,6 +94,7 @@ class TestTheChain:
 
 class TestWhatIsRecorded:
     """A normalization, a finding and a report are recorded with their reason and source."""
+
     def test_a_normalization_is_recorded_with_its_rule_and_reason(self) -> None:
         """The field, the rule, the two values and the Arabic reason."""
         ledger = DecisionLedger()
@@ -147,6 +149,7 @@ class TestWhatIsRecorded:
 
 class TestPersistence:
     """The ledger round-trips through JSONL and still verifies after a reload."""
+
     def test_the_ledger_round_trips_through_jsonl(self, tmp_path: Path) -> None:
         """The trail survives the process, and still verifies after a reload."""
         ledger = _ledger()

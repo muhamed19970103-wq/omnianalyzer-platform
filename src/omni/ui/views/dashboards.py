@@ -576,7 +576,9 @@ class DashboardsScreen(QWidget):
             box.setObjectName("Combo")
             box.addItems(items)
             box.setMinimumWidth(0)
-            box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            box.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
             box.setMinimumContentsLength(6)
             box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             box.setFixedHeight(TABLE_ROW_HEIGHT)

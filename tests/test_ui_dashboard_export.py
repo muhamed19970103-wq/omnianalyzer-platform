@@ -72,7 +72,7 @@ def test_the_file_is_one_page_that_needs_nothing_beside_it(window, tmp_path: Pat
     assert 'dir="rtl"' in page
     assert "<svg" in page
     assert "<table>" in page
-    for outside in ('<link', 'src="http', "src='http", "<script"):
+    for outside in ("<link", 'src="http', "src='http", "<script"):
         assert outside not in page
 
 
@@ -118,9 +118,7 @@ def test_the_ribbon_button_exports_through_the_picker(window, tmp_path: Path, mo
 def test_choosing_powerpoint_writes_nothing_yet(window, monkeypatch) -> None:
     """PowerPoint معروض في القايمة بس لسه: الاختيار بيسيب الشاشة زي ما هي."""
     called: list[str] = []
-    monkeypatch.setattr(
-        controller_module, "ask_dashboard_format", lambda _parent: None
-    )
+    monkeypatch.setattr(controller_module, "ask_dashboard_format", lambda _parent: None)
     monkeypatch.setattr(
         controller_module.QFileDialog,
         "getSaveFileName",

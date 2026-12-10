@@ -55,6 +55,7 @@ NAMED_ANOMALIES = 3
 #: مفتاح عمود الترقيم في جدول الشاشة؛ مش عمود في الملف.
 INDEX_COLUMN = "index"
 
+
 class AnalysisScreen(TokenWidget):
     """تحليل الجدول المفتوح: توزيعات، ارتباط، شواذ، وترتيب."""
 
@@ -220,9 +221,7 @@ class AnalysisScreen(TokenWidget):
         self._summary_label.setText(self._summary)
         self._correlation_label.setText(self._correlation)
         self._anomaly_label.setText(
-            " · ".join(self._anomalies)
-            if self._anomalies
-            else t("shell.analysis.anomalies.none")
+            " · ".join(self._anomalies) if self._anomalies else t("shell.analysis.anomalies.none")
         )
         self._ranking_label.setText(self._rank(profile))
         self._rebuild_table()
@@ -230,11 +229,7 @@ class AnalysisScreen(TokenWidget):
 
     def _numeric_columns(self, profile: Any) -> list[str]:
         """أسماء الأعمدة الرقمية، بترتيب ظهورها في الجدول."""
-        return [
-            column.name
-            for column in profile.profiles
-            if column.kind in {"numeric", "money"}
-        ]
+        return [column.name for column in profile.profiles if column.kind in {"numeric", "money"}]
 
     def _correlate(self, frame: Any, profile: Any) -> str:
         """أقوى ارتباط بين عمودين رقميين، بالأسماء لا بالأرقام فقط."""
@@ -305,12 +300,7 @@ class AnalysisScreen(TokenWidget):
         """ارسم بيانات الجدول المفتوح، واملأ لوحة تفاصيل الأعمدة."""
         self._rebuild_data()
         keys = ("column", "kind", "nulls", "distinct", "top")
-        self._profile.set_rows(
-            [
-                dict(zip(keys, cells, strict=False))
-                for cells in self._rows
-            ]
-        )
+        self._profile.set_rows([dict(zip(keys, cells, strict=False)) for cells in self._rows])
 
     def _rebuild_data(self) -> None:
         """جدول الشاشة: صف لكل صف في الجدول المفتوح، وعمود لكل عمود فيه."""
@@ -329,9 +319,7 @@ class AnalysisScreen(TokenWidget):
             )
             self._table.set_rows([])
             return
-        numeric = {
-            name for name, kind in self._kinds.items() if kind in {"numeric", "money"}
-        }
+        numeric = {name for name, kind in self._kinds.items() if kind in {"numeric", "money"}}
         columns = [Column(INDEX_COLUMN, t("shell.analysis.columns.index"), kind="index")]
         for position, name in enumerate(frame.columns):
             columns.append(
@@ -345,8 +333,5 @@ class AnalysisScreen(TokenWidget):
         self._data_columns = [str(name) for name in frame.columns]
         self._table.set_columns(columns)
         self._table.set_rows(
-            [
-                [row_number, *list(values)]
-                for row_number, values in enumerate(frame.rows(), start=1)
-            ]
+            [[row_number, *list(values)] for row_number, values in enumerate(frame.rows(), start=1)]
         )

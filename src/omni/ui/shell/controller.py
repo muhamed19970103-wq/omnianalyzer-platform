@@ -604,8 +604,7 @@ class Shell(QObject):
             # when no template was supplied, until a report pack registers
             # itself under the same key; a tab that shows nothing is the defect
             # this map exists to prevent.
-            "reports": getattr(self, "templates", None)
-            or getattr(window, "designer_scroll", None),
+            "reports": getattr(self, "templates", None) or getattr(window, "designer_scroll", None),
         }
         if key == "review":
             self._show_left_column()
@@ -739,9 +738,7 @@ class Shell(QObject):
         except Exception as error:
             self.notify(t("shell.controller.report_failed", reason=str(error)), "danger")
             return None
-        window.statusBar().showMessage(
-            t("shell.controller.report_exported", name=written.name)
-        )
+        window.statusBar().showMessage(t("shell.controller.report_exported", name=written.name))
         self.notify(t("shell.controller.report_exported", name=written.name), "success")
         return written
 
@@ -1280,9 +1277,7 @@ class Shell(QObject):
             cards.append(Kpi(t("shell.kpi.elapsed"), self._elapsed_text()))
         return self._set_kpi_cards(cards)
 
-    def _home_preview(
-        self, model: Any
-    ) -> tuple[list[str], list[tuple[Any, ...]], set[str]]:
+    def _home_preview(self, model: Any) -> tuple[list[str], list[tuple[Any, ...]], set[str]]:
         """أول صفوف الجدول المفتوح، عشان الرئيسية تبقى فيها بيانات حقيقية."""
         if model is None:
             return [], [], set()

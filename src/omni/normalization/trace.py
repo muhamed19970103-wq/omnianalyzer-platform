@@ -143,10 +143,7 @@ class NormalizationTrace:
         if not self.steps:
             return "لم تُطبَّق أي قاعدة تطبيع على هذه القيمة."
         if not self.changed:
-            return (
-                "القيمة سليمة كما هي: "
-                f"طُبِّقت {len(self.steps)} قاعدة ولم تغيّر فيها شيئًا."
-            )
+            return f"القيمة سليمة كما هي: طُبِّقت {len(self.steps)} قاعدة ولم تغيّر فيها شيئًا."
         lines = [step.explain_ar() for step in self.steps if step.changed]
         return "\n".join(lines)
 

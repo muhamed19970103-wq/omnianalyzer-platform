@@ -54,9 +54,7 @@ def test_the_assurance_tab_is_its_own_screen(window) -> None:
     assert isinstance(shell.assurance, AssuranceScreen)
     assert shell.assurance is not shell.dashboard
     assert shell.assurance is not shell.review_screen
-    assert shell.assurance in [
-        window.tabs.widget(index) for index in range(window.tabs.count())
-    ]
+    assert shell.assurance in [window.tabs.widget(index) for index in range(window.tabs.count())]
 
 
 def test_an_unbalanced_entry_reaches_the_screen_from_the_engine(window) -> None:
@@ -93,9 +91,7 @@ def test_the_screen_shows_what_the_engine_returns_not_its_own_copy(window) -> No
 
 def test_a_clean_table_shows_no_finding(window) -> None:
     shell = window.shell
-    clean = pd.DataFrame(
-        {"القيد": ["J1", "J2"], "المدين": [100.0, 50.0], "الدائن": [100.0, 50.0]}
-    )
+    clean = pd.DataFrame({"القيد": ["J1", "J2"], "المدين": [100.0, 50.0], "الدائن": [100.0, 50.0]})
     shell.assurance.set_source(_model(clean).connection, "src")
     shell.assurance.run_scan()
 

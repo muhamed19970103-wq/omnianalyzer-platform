@@ -10,6 +10,7 @@ from omni.values.money import RoundingMode
 
 class TestTheCurrency:
     """The currency comes from the text or the policy, and an assumed one is recorded."""
+
     def test_the_currency_in_the_text_wins(self) -> None:
         """An amount that names its currency is read in that currency."""
         reading = read_money("1,234.56 ج.م")
@@ -45,6 +46,7 @@ class TestTheCurrency:
 
 class TestTheScale:
     """Rounding to the currency's ISO 4217 minor units, with the mode recorded in the trace."""
+
     def test_two_decimal_currency_rounds_half_up(self) -> None:
         """The project default: a half goes up."""
         reading = read_money("1,234.565", currency="EGP")
@@ -91,6 +93,7 @@ class TestTheScale:
 
 class TestTheTraceAndTheExplanation:
     """Every money reading carries its steps and the Arabic sentence a user can read."""
+
     def test_the_rounding_is_recorded_as_a_step(self) -> None:
         """A rounded amount is a changed value, and a change needs a trace."""
         reading = read_money("1,234.5678", currency="EGP")

@@ -488,9 +488,7 @@ def _run(argv: list[str] | None = None) -> int:
         )
         # A number that is computed and never printed is not measured: the build
         # gate reads these two off the printed line, not out of the code.
-        sys.stdout.write(
-            "commercial={commercial} licence={licence}\n".format(**facts)
-        )
+        sys.stdout.write("commercial={commercial} licence={licence}\n".format(**facts))
         window.close()
         return EXIT_OK
     window.resize(1440, 900)

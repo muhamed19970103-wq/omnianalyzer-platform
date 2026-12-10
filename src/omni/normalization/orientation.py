@@ -1,4 +1,3 @@
-
 """Which way round a line of Arabic was read, decided by its words.
 
 Digits do not say how they were laid out: ``٤١٠.٤٠`` and ``٠٤.٠١٤`` are both
@@ -166,9 +165,7 @@ def read_orientation(text: str, lexicon: frozenset[str] | None = None) -> LineOr
             mirrored += 1
     builder = TraceBuilder(text or "")
     if checked == 0:
-        return LineOrientation(
-            text, 0, 0, "unknown", message_ar("OMNI-NRM-022"), builder.finish()
-        )
+        return LineOrientation(text, 0, 0, "unknown", message_ar("OMNI-NRM-022"), builder.finish())
     share = mirrored / checked
     if mirrored and share >= VISUAL_SHARE:
         builder.apply(RULE_ID, lambda _text: "visual")
@@ -246,7 +243,13 @@ def orient_amount(
     if orientation.verdict == "visual":
         code = "OMNI-NRM-020"
         return OrientedAmount(
-            amount, written, mirrored, orientation, mirrored.value, written.value, code,
+            amount,
+            written,
+            mirrored,
+            orientation,
+            mirrored.value,
+            written.value,
+            code,
             message_ar(code),
         )
     if orientation.verdict == "logical":
@@ -259,7 +262,13 @@ def orient_amount(
     if both and places >= IMPOSSIBLE_MONEY_PLACES:
         code = "OMNI-NRM-020"
         return OrientedAmount(
-            amount, written, mirrored, orientation, mirrored.value, written.value, code,
+            amount,
+            written,
+            mirrored,
+            orientation,
+            mirrored.value,
+            written.value,
+            code,
             message_ar(code),
         )
     if both:

@@ -144,9 +144,7 @@ def build_document(
                 measure=measure,
             )
         )
-        layout.append(
-            LayoutItem(widget_id=widget_id, column=index * 4, row=0, width=4, height=3)
-        )
+        layout.append(LayoutItem(widget_id=widget_id, column=index * 4, row=0, width=4, height=3))
         frames[widget_id] = shown
 
     # عنوان القسم «حسب المنطقة»، والشارت جوّاه بيقول «المبلغ حسب المنطقة»:

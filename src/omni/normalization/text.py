@@ -39,19 +39,21 @@ TextMode = Literal["key", "display"]
 
 #: Every letter the rules engine folds, read from the engine's own table so the
 #: key this layer builds and the key ``fold()`` builds can never drift apart.
-_LETTER_MAP: Final[dict[str, str]] = {
-    chr(code): target for code, target in LETTER_TABLE.items()
-}
+_LETTER_MAP: Final[dict[str, str]] = {chr(code): target for code, target in LETTER_TABLE.items()}
 
 #: Presentation-form ligatures of lam + alef, isolated and final shapes.
 LAM_ALEF: Final[dict[str, str]] = {
     source: target for source, target in _LETTER_MAP.items() if target == "لا"
 }
 ALEF_FORMS: Final[dict[str, str]] = {
-    source: target for source, target in _LETTER_MAP.items() if target == "ا"  # noqa: RUF001 - the Arabic letter is the point of the table
+    source: target
+    for source, target in _LETTER_MAP.items()
+    if target == "ا"  # noqa: RUF001 - the Arabic letter is the point of the table
 }
 TAA_MARBUTA: Final[dict[str, str]] = {
-    source: target for source, target in _LETTER_MAP.items() if target == "ه"  # noqa: RUF001 - the Arabic letter is the point of the table
+    source: target
+    for source, target in _LETTER_MAP.items()
+    if target == "ه"  # noqa: RUF001 - the Arabic letter is the point of the table
 }
 ALEF_MAQSURA: Final[dict[str, str]] = {
     source: target for source, target in _LETTER_MAP.items() if source in {"ى", "ﻯ", "ﻰ"}

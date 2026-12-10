@@ -15,7 +15,9 @@ import json
 from pathlib import Path
 from typing import Any, Final
 
-THEME: Final[Path] = Path(__file__).resolve().parents[1] / "src" / "omni" / "ui" / "assets" / "theme"
+THEME: Final[Path] = (
+    Path(__file__).resolve().parents[1] / "src" / "omni" / "ui" / "assets" / "theme"
+)
 SOURCE: Final[Path] = THEME / "tokens.final.json"
 TARGET: Final[Path] = THEME / "tokens.json"
 

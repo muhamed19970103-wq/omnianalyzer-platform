@@ -25,6 +25,7 @@ def _has_arabic(text: str) -> bool:
 
 class TestCatalogueCompleteness:
     """Every rule carries an id, an Arabic title and why, a source and the date it was read."""
+
     def test_every_rule_has_an_arabic_title_and_reason(self) -> None:
         """A rule the user cannot read in their own language is not explainable."""
         for item in all_rules():
@@ -68,6 +69,7 @@ class TestCatalogueCompleteness:
 
 class TestCatalogueAccess:
     """Looking a rule up by id, by key and by scope."""
+
     def test_a_rule_is_found_by_id(self) -> None:
         """The trace names rules by id, so lookup by id has to work."""
         assert rule("N-AR-05").key == "alef_forms"

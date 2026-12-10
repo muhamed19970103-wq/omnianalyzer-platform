@@ -70,10 +70,7 @@ class MoneyReading:
         if not self.ok or self.currency is None:
             lines.append(self.reason_ar)
             return "\n".join(line for line in lines if line)
-        lines.append(
-            f"قُرئ المبلغ {self.value} {name_ar(self.currency.code)} "
-            f"من «{self.original}»."
-        )
+        lines.append(f"قُرئ المبلغ {self.value} {name_ar(self.currency.code)} من «{self.original}».")
         if self.amount is not None:
             lines.append(
                 f"قُرِّب إلى {self.currency.minor_units} منزلة، وهي منازل العملة المعلنة في ISO 4217."

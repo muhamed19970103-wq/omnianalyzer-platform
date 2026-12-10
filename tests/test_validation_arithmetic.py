@@ -27,6 +27,7 @@ ITEMS = [
 
 class TestTheLines:
     """Line total equals quantity times price, and the lines add up to the subtotal."""
+
     def test_a_balanced_invoice_passes(self) -> None:
         """Every check the document supports, and none of them complains."""
         result = validate_invoice_math(
@@ -67,6 +68,7 @@ class TestTheLines:
 
 class TestTheTax:
     """Tax equals base times rate, and net plus tax equals the gross the document states."""
+
     def test_tax_that_matches_the_base_times_the_rate(self) -> None:
         """14% of 1300 is 182."""
         assert check_tax(Decimal("1300"), Decimal("0.14"), Decimal("182.00")) == []
@@ -91,6 +93,7 @@ class TestTheTax:
 
 class TestTolerance:
     """A difference inside the tolerance is silent; outside it the finding carries it."""
+
     def test_one_piastre_is_absorbed(self) -> None:
         """A one-piastre difference is a rounding artefact of a two-decimal currency."""
         assert check_lines_sum(ITEMS, Decimal("1300.01")) == []
@@ -108,6 +111,7 @@ class TestTolerance:
 
 class TestTheMoneyPath:
     """A float on the money path is refused instead of being rounded into a wrong figure."""
+
     def test_a_float_is_refused(self) -> None:
         """A binary float in a money path is a defect, not a conversion."""
         with pytest.raises(MoneyPathError):
@@ -136,6 +140,7 @@ class TestTheMoneyPath:
 
 class TestWhatIsNotChecked:
     """A missing figure is not a mismatch, and the check does not invent one."""
+
     def test_a_missing_tax_line_is_not_a_zero_tax_line(self) -> None:
         """An absent field is absent; inventing a zero would invent a finding."""
         result = validate_invoice_math(subtotal=Decimal("1300"), items=ITEMS)

@@ -218,12 +218,14 @@ def test_the_report_uses_latin_digits_only(tmp_path: Path) -> None:
     written = write_report(built.report, built.path)
 
     document = docx.Document(str(written))
-    text = "\n".join([p.text for p in document.paragraphs] + [
-        cell.text for table in document.tables for row in table.rows for cell in row.cells
-    ])
+    text = "\n".join(
+        [p.text for p in document.paragraphs]
+        + [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    )
     arabic_indic = set("٠١٢٣٤٥٦٧٨٩")
     assert not (arabic_indic & set(text)), sorted(arabic_indic & set(text))
     assert "5 صفوف" in text
+
 
 def test_a_table_name_with_a_space_and_arabic_is_not_quoted_twice(tmp_path: Path) -> None:
     """اسم جدول فيه مسافة وعربي: التقرير بيطلع، مش Parser Error.
@@ -233,9 +235,7 @@ def test_a_table_name_with_a_space_and_arabic_is_not_quoted_twice(tmp_path: Path
     بتبعته فعلًا: منصّص.
     """
     connection = duckdb.connect()
-    connection.execute(
-        'CREATE TABLE "مبيعات 2026" ("العميل" VARCHAR, "المبلغ" DOUBLE)'
-    )
+    connection.execute('CREATE TABLE "مبيعات 2026" ("العميل" VARCHAR, "المبلغ" DOUBLE)')
     connection.execute("INSERT INTO \"مبيعات 2026\" VALUES ('شركة النور للتجارة', 12500.0)")
 
     built = build_from_table(

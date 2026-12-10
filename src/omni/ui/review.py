@@ -175,9 +175,7 @@ def outlier_rules(model: Any, multiple: float = OUTLIER_MULTIPLE) -> list[Outlie
             continue
         if label.strip().lower() not in {name.lower() for name in AMOUNT_NAMES}:
             continue
-        rules.append(
-            OutlierRule(column=label, mean=mean, limit=mean * multiple, multiple=multiple)
-        )
+        rules.append(OutlierRule(column=label, mean=mean, limit=mean * multiple, multiple=multiple))
     return rules
 
 
@@ -309,9 +307,7 @@ def _outliers(
     return False
 
 
-def _duplicates(
-    model: Any, rows: int, labels: Sequence[tuple[int, str]], add: Adder
-) -> bool:
+def _duplicates(model: Any, rows: int, labels: Sequence[tuple[int, str]], add: Adder) -> bool:
     """تكرار محتمل: نفس المبلغ ونفس الحساب ونفس التاريخ في صفين.
 
     البند ده مش محتاج حد شذوذ ولا عدد قيم: صفين متطابقين حقيقتان مهما كان عدد
@@ -342,7 +338,4 @@ def _duplicates(
 
 def find_review_items(model: Any, limit: int = 40) -> list[tuple[int, str, str]]:
     """الصف، العمود، والسبب — للشاشات التي تقرأ ثلاثية واحدة."""
-    return [
-        (item.row, item.column, item.why)
-        for item in review_queue(model, limit=limit)
-    ]
+    return [(item.row, item.column, item.why) for item in review_queue(model, limit=limit)]

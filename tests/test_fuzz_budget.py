@@ -63,7 +63,7 @@ def test_preview_never_raises_on_hostile_input(tmp_path: Path, name: str) -> Non
     except OmniValueError as error:
         assert error.code.startswith("OMNI-")  # noqa: PT017  # the contract accepts either branch, a coded refusal or a preview
         assert error.message.strip()  # noqa: PT017  # the contract accepts either branch, a coded refusal or a preview
-        assert any("\u0600" <= ch <= "\u06FF" for ch in error.message)  # noqa: PT017  # the contract accepts either branch, a coded refusal or a preview
+        assert any("\u0600" <= ch <= "\u06ff" for ch in error.message)  # noqa: PT017  # the contract accepts either branch, a coded refusal or a preview
         if name == "blank_lines_only":
             assert error.code == "OMNI-IO-011"  # noqa: PT017  # the contract accepts either branch, a coded refusal or a preview
     else:

@@ -45,9 +45,7 @@ def has_arabic_text(text: str) -> bool:
     the letters they came from, so a check for U+0600-U+06FF alone says "no
     Arabic" about a page full of it.
     """
-    return any(
-        low <= character <= high for character in text for low, high in ARABIC_RANGES
-    )
+    return any(low <= character <= high for character in text for low, high in ARABIC_RANGES)
 
 
 @pytest.fixture(scope="session")
@@ -104,9 +102,7 @@ def corpus(tmp_path_factory) -> dict[str, Path]:
             f"document, not the product (text on the page: {text[:160]!r})"
         )
     for name in ("invoice_ar", "receipt_ar"):
-        text = " ".join(
-            word[4] for word in pymupdf.open(str(paths[name]))[0].get_text("words")
-        )
+        text = " ".join(word[4] for word in pymupdf.open(str(paths[name]))[0].get_text("words"))
         assert has_arabic_text(text), (
             f"the fixture drew no Arabic into {name}: {text[:120]!r} - the face did "
             "not load, so every assertion about Arabic fields below is about a "
@@ -211,8 +207,10 @@ def test_unruled_table_is_detected_without_rules(digital, corpus) -> None:
     )
     found = document[0].find_tables()
     raw = [
-        (len([row for row in table.extract() if row]),
-         max((len(row) for row in table.extract() if row), default=0))
+        (
+            len([row for row in table.extract() if row]),
+            max((len(row) for row in table.extract() if row), default=0),
+        )
         for table in getattr(found, "tables", [])
     ]
     tables = digital["table_unruled"].report.tables

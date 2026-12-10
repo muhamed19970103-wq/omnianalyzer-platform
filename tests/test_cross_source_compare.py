@@ -28,8 +28,7 @@ def _connection(left: list[tuple], right: list[tuple]) -> duckdb.DuckDBPyConnect
     connection = duckdb.connect()
     for name, rows in (("اكسل", left), ("بي دي اف", right)):
         connection.execute(
-            f'CREATE TABLE "{name}" '
-            '("رقم الفاتورة" VARCHAR, "العميل" VARCHAR, "المبلغ" VARCHAR)'
+            f'CREATE TABLE "{name}" ("رقم الفاتورة" VARCHAR, "العميل" VARCHAR, "المبلغ" VARCHAR)'
         )
         for row in rows:
             connection.execute(
