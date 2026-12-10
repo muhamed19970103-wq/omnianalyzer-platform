@@ -6,8 +6,8 @@ from decimal import Decimal
 
 import pytest
 
-from omni.extract.documents import recover_decimals
-from omni.extract.models import BBox, ExtractedValue, Word
+from omni.extract.documents import extract_fields, recover_decimals
+from omni.extract.models import BBox, ExtractedValue, TextLine, Word
 from omni.extract.normalize import (
     digits_in,
     parse_amount,
@@ -47,6 +47,36 @@ class TestNormalize:
             assert parsed is None
         else:
             assert parsed == Decimal(expected)
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("\u200f١٢٬٣٤٥٫٦٧\u200f", "12345.67"),  # RLM around the amount
+            ("\u2067١٢٬٣٤٥٫٦٧\u2069", "12345.67"),  # bidi isolate around it
+            ("١٢٬\u200f٣٤٥٫٦٧", "12345.67"),  # RLM inside the number
+            ("١٢٬٣٤٥٫٦٧\u200e", "12345.67"),  # LRM after it
+            ("\u061c12,345.67", "12345.67"),  # Arabic letter mark before it
+            ("\u202b١٢٬٣٤٥٫٦٧\u202c", "12345.67"),  # an embedding pair
+        ],
+    )
+    def test_a_bidi_mark_does_not_eat_an_amount(self, text: str, expected: str) -> None:
+        """Arabic PDFs and Arabic OCR output carry bidi marks around numbers.
+
+        An invisible mark is not a digit, so it must not decide whether the
+        number can be read: the amount is either read or reported missing, and
+        here it is read.
+        """
+        assert parse_amount(text) == Decimal(expected)
+
+    def test_a_bidi_mark_does_not_break_a_label_hit(self) -> None:
+        """The label and its amount sit on one line, RLM at the start and all."""
+        line = TextLine(
+            text="\u200fالإجمالي ١٢٬٣٤٥٫٦٧ ج.م\u200f",
+            bbox=BBox(x0=10, y0=20, x1=600, y1=40),
+            page=1,
+        )
+        values = extract_fields([line], ["total"], ocr=True, confidences={1: 0.9})
+        assert values[0].value == "12345.67"
 
     def test_reversed_arabic_amount(self) -> None:
         """A generator that shapes Arabic can emit the digits back to front."""

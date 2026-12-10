@@ -30,6 +30,11 @@ MINUS_SIGNS: Final[tuple[str, ...]] = ("-", "\u2212", "−", "−", "﴿")
 
 TASHKEEL: Final[str] = "\u064b-\u0652\u0670\u0640"
 _ARABIC_DIACRITICS = re.compile(f"[{TASHKEEL}]")
+#: Invisible direction marks: ALM, LRM, RLM, the embedding/override pair and the
+#: isolates. A PDF generator and an Arabic OCR pass both leave them around a
+#: number, and none of them is a character a reader can see or a number may keep.
+BIDI_MARKS: Final[str] = "\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069"
+_BIDI = re.compile(f"[{BIDI_MARKS}]")
 _SPACES = re.compile(r"\s+")
 _NUMBERISH = re.compile(r"^[0-9.,٫٬\s'+-]+$")
 #: A thousands group holds exactly three digits; any other tail is a decimal.
@@ -70,7 +75,7 @@ def strip_tashkeel(text: str) -> str:
 
 def unify_arabic(text: str) -> str:
     """Normalise alef/ya/ta-marbuta variants so labels match however they were typed."""
-    folded = strip_tashkeel(unicodedata.normalize("NFKC", text))
+    folded = _BIDI.sub("", strip_tashkeel(unicodedata.normalize("NFKC", text)))
     for source, target in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه")):
         folded = folded.replace(source, target)
     return _SPACES.sub(" ", folded).strip()
