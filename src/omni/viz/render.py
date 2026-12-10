@@ -9,6 +9,7 @@ a golden image means something.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -245,6 +246,8 @@ class RenderResult:
     flat_note: str = ""
     #: مدى محور القيم كما اترسم فعلًا (أوطى وأعلى قيمة على المحور).
     value_range: tuple[float, float] = (0.0, 0.0)
+    #: قيم علامات محور القيم كما اترسمت، عشان حد يتأكد إن المحور مش فاضي.
+    value_ticks: tuple[float, ...] = ()
 
 
 def _arabic_font() -> FontProperties:
@@ -392,6 +395,44 @@ def _tick_places(numbers: Sequence[float]) -> int:
         if "." in text:
             places = max(places, len(text.split(".", 1)[1]))
     return min(places, MAX_TICK_PLACES)
+
+
+#: عدد علامات محور القيم اللي بنستهدفه، بغض النظر عن ارتفاع الرسمة.
+VALUE_TICK_TARGET = 4
+
+#: أقل عدد علامات يستحق إننا نحط أرقامها بدل ما نسيب matplotlib يختار.
+MIN_VALUE_TICKS = 2
+
+
+def _nice_value_ticks(low: float, high: float, target: int = VALUE_TICK_TARGET) -> list[float]:
+    """علامات محور القيم بأرقام مستديرة، عددها من المدى مش من ارتفاع الرسمة.
+
+    matplotlib بيختار عدد العلامات من المساحة المتاحة، فرسمة عريضة قصيرة بتطلع
+    بعلامتين أو تلاتة وواحدة طويلة بخمسة. الورق بيتطبع بمقاس واحد، فالمحور لازم
+    يفضل زي ما هو مهما كان ارتفاع الرسمة.
+    """
+    span = high - low
+    if span <= 0:
+        return []
+    raw = span / max(target - 1, 1)
+    magnitude = 10.0 ** math.floor(math.log10(raw))
+    step = magnitude
+    for factor in (1.0, 2.0, 2.5, 5.0, 10.0):
+        step = factor * magnitude
+        if span / step <= target:
+            break
+    start = math.ceil(low / step) * step
+    ticks: list[float] = []
+    value = start
+    while value <= high + step * 1e-9:
+        ticks.append(round(value, 10))
+        value += step
+    return ticks
+
+
+def _value_axis(axes: Axes, spec: ChartSpec) -> Any:
+    """المحور اللي بيحمل القيمة: أفقي في البار، رأسي في الباقي."""
+    return axes.xaxis if spec.mark is MarkType.BAR else axes.yaxis
 
 
 VALUE_AXIS_MARKS: frozenset[MarkType] = frozenset(
@@ -1177,8 +1218,8 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             axes.invert_xaxis()
             x_inverted = True
 
+        value_axis = axes.xaxis if spec.mark is MarkType.BAR else axes.yaxis
         if style is not None and style.grouped_numbers:
-            value_axis = axes.xaxis if spec.mark is MarkType.BAR else axes.yaxis
             money_axis = _is_money_column(frame, spec.encoding[Channel.Y].field)
             value_axis.set_major_formatter(
                 FuncFormatter(
@@ -1190,6 +1231,13 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             # Grouped labels are wider than bare numbers, so the axis needs
             # fewer of them; without this they overlap into one grey smear.
             value_axis.set_major_locator(MaxNLocator(nbins=4))
+        if spec.mark in VALUE_AXIS_MARKS and value_axis.get_scale() == "linear":
+            # عدد العلامات بيتحسب من المدى، مش من ارتفاع الرسمة: نفس البيانات
+            # كانت بتطلع بعلامتين على رسمة عريضة قصيرة وبخمسة على طويلة.
+            limits = axes.get_xlim() if spec.mark is MarkType.BAR else axes.get_ylim()
+            ticks = _nice_value_ticks(min(limits), max(limits))
+            if len(ticks) >= MIN_VALUE_TICKS:
+                value_axis.set_ticks(ticks)
         _arabic_period_ticks(axes)
         integrity = integrity_label(spec.integrity, lang="ar" if theme.direction == "rtl" else "en")
         caption_parts = [f"مصدر البيانات: {spec.provenance_node_id}"]
@@ -1286,6 +1334,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             value_labels=written_values,
             flat_note=flat_note,
             value_range=(float(axes.get_ylim()[0]), float(axes.get_ylim()[1])),
+            value_ticks=tuple(float(value) for value in _value_axis(axes, spec).get_ticklocs()),
             boxes=tuple(boxes),
             aggregation=cap,
         )

@@ -202,3 +202,33 @@ def test_a_value_label_gets_its_own_room_so_it_never_touches_the_axis(
     assert low_labelled < low_plain
     # ١٢٪ من المدى على الأقل، مش بكسل واحد
     assert (low_plain - low_labelled) / abs(low_plain) > 0.1
+
+
+def test_rp51_the_value_axis_keeps_its_ticks_when_the_chart_grows(tmp_path: Path) -> None:
+    """عدد علامات محور القيم من المدى، مش من ارتفاع الرسمة.
+
+    matplotlib بيختار العلامات من المساحة المتاحة، فنفس البيانات على رسمة عريضة
+    قصيرة كانت بتطلع بعلامتين أو تلاتة، وعلى رسمة طويلة بتطلع بخمسة. الورق بيتطبع
+    بمقاس واحد، فالمحور لازم يفضل زي ما هو.
+    """
+    rows = _rows([120.0, 160.0, 200.0, 240.0])
+    short = render(
+        chart_spec(show_values=True),
+        rows,
+        tmp_path / "short.png",
+        fmt="png",
+        size=(6.69, 2.79),
+        dpi=100,
+    )
+    tall = render(
+        chart_spec(show_values=True),
+        rows,
+        tmp_path / "tall.png",
+        fmt="png",
+        size=(6.69, 4.5),
+        dpi=100,
+    )
+    assert len(short.value_ticks) >= 3, f"the axis has only {short.value_ticks}"
+    assert short.value_ticks == tall.value_ticks, (
+        f"short chart ticks {short.value_ticks}, tall chart ticks {tall.value_ticks}"
+    )

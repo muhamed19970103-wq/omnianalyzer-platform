@@ -35,6 +35,7 @@ from omni.reporting.model import (
     Table,
     column_letter,
 )
+from omni.reporting.model import Paragraph as TextBlock
 from omni.reporting.numbers import report_number
 from omni.reporting.provenance import ProvenanceRef
 
@@ -207,10 +208,22 @@ def _header_and_footer(document: DocxDocument, report: Report, lang: str) -> Non
     run.font.name = ARABIC_FONT
     run.font.size = NOTE_SIZE
     _set_rtl(run)
-    # التاريخ على ناحية ورقم الصفحة على الناحية التانية، في فقرتين: فقرة RTL
-    # بمحاذاة شمال بتقع على يمين الصفحة في LibreOffice، وفقرة LTR بمحاذاة شمال
-    # بتقع على شمالها. سطر واحد بجدول أو بمسافة جدولة كان بيلزق الاتنين.
-    foot = section.footer
+    _write_footer(section.footer, report, lang)
+    # أول صفحة بتحمل العنوان في المتن، فمش محتاجة تكراره في الهيدر: العنوان كان
+    # بيطلع مرتين ورا بعض في أول الورقة. التذييل بيفضل على كل صفحة، ومن غير
+    # النسخة دي أول صفحة كانت هتطلع بلا تاريخ ولا رقم.
+    if title:
+        section.different_first_page_header_footer = True
+        _write_footer(section.first_page_footer, report, lang)
+
+
+def _write_footer(foot: Any, report: Report, lang: str) -> None:
+    """التاريخ على ناحية ورقم الصفحة على الناحية التانية.
+
+    في فقرتين: فقرة RTL بمحاذاة شمال بتقع على يمين الصفحة في LibreOffice، وفقرة
+    LTR بمحاذاة شمال بتقع على شمالها. سطر واحد بجدول أو بمسافة جدولة كان بيلزق
+    الاتنين.
+    """
     for leftover in list(foot.paragraphs)[1:]:
         foot._element.remove(leftover._p)
     date_line = foot.paragraphs[0]
@@ -244,6 +257,16 @@ def _header_and_footer(document: DocxDocument, report: Report, lang: str) -> Non
     _isolated_field(number_line, "NUMPAGES")
 
 
+def _set_line_spacing(paragraph: Paragraph, size: Pt) -> None:
+    """ارتفاع السطر بالنقط، بنفس الرقم اللي التقدير بيحسب بيه.
+
+    من غير السطر ده LibreOffice بيحسب ارتفاع السطر من مقاييس الخط نفسه، وطالع
+    أعلى من تقديرنا بنحو ٤٥٪، فتقسيم الصفحات بيتصرف على أرقام مش صحيحة: عنوان
+    بيدخل آخر صفحة ومحتواه بينزل اللي بعدها.
+    """
+    paragraph.paragraph_format.line_spacing = Pt(size.pt * LINE_FACTOR)
+
+
 def _paragraph(
     document: DocxDocument,
     text: str,
@@ -257,6 +280,7 @@ def _paragraph(
     paragraph = document.add_paragraph()
     paragraph.paragraph_format.space_before = Pt(space_before)
     paragraph.paragraph_format.space_after = Pt(space_after)
+    _set_line_spacing(paragraph, size)
     # عنوان في آخر صفحة وقسمه في اللي بعدها: القارئ بيقلب صفحة ويلاقي جدول بلا
     # عنوان. العنوان بيفضل مع اللي بعده.
     paragraph.paragraph_format.keep_with_next = bold and space_before >= HEADING_GAP
@@ -320,6 +344,9 @@ CELL_MARGIN = 5.0
 #: تقدير ارتفاع الجدول تقريبي، وصف واحد زيادة في الحساب أرخص بكتير من صف بيتقطع
 #: في صفحة تانية: الجدول اللي مش داخل بينزل صفحة كاملة بدل ما يتقسم.
 TABLE_FIT_SAFETY = 20.0
+
+#: أقصى عدد فقرات بيدخلوا في مجموعة العنوان: عنوان + شرحه.
+MAX_LEADING_PARAGRAPHS = 2
 
 
 def _usable_height(document: DocxDocument) -> float:
@@ -566,6 +593,7 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
         cell.width = Emu(int(widths[position] * 12700))
         paragraph = cell.paragraphs[0]
         _set_bidi(paragraph)
+        _set_line_spacing(paragraph, size)
         run = paragraph.add_run(prepared.headers[column])
         run.bold = True
         run.font.size = size
@@ -579,6 +607,7 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
             cell = row.cells[position]
             cell.width = Emu(int(widths[position] * 12700))
             paragraph = cell.paragraphs[0]
+            _set_line_spacing(paragraph, size)
             if source_column is not None and column == source_column:
                 paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 for order, ref in enumerate(prepared.refs[index]):
@@ -753,6 +782,27 @@ def _table_of_contents(
     document.add_page_break()
 
 
+def _title_block(document: DocxDocument, report: Report, lang: str, usable_width: float) -> float:
+    """عنوان التقرير أول سطر في المتن، مش في الهيدر بس.
+
+    الهيدر بيحمل العنوان على كل صفحة، لكن أول حاجة القارئ بيشوفها لما يفتح الملف
+    كانت «الملخص التنفيذي»: ورقة مش بتتعرف من أول نظرة، والملف اللي بيتبعت لمحمد
+    أو للعميل بيفضل بلا عنوان. الـHTML بيكتب `<h1>` بالعنوان، والوورد لازم يطابقه.
+    """
+    title = report.title_ar if lang == "ar" else report.title_en
+    if not title:
+        return 0.0
+    client = report.client_ar if lang == "ar" else report.client_en
+    _paragraph(document, title, bold=True, size=TITLE_SIZE, space_before=0.0, space_after=6.0)
+    height = _paragraph_height(title, TITLE_SIZE, usable_width)
+    if client:
+        # التقرير لمين: الهيدر كان بيقولها، والصفحة الأولى بقى عنوانها في المتن
+        # فلازم تقولها هي كمان.
+        _paragraph(document, client, space_after=6.0)
+        height += _paragraph_height(client, BODY_SIZE, usable_width)
+    return height
+
+
 def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
     report: Report,
     path: str | Path,
@@ -780,11 +830,12 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
     style.font.size = BODY_SIZE
     fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
     fonts.set(qn("w:cs"), ARABIC_FONT)
-    # العنوان مكتوب في الهيدر على كل صفحة، فمش بيتكتب تاني أول سطر في المتن:
-    # الورقة كانت بتبدأ بعنوانين ورا بعض.
+    pager = _Pager(document)
+    # العنوان أول المتن، والهيدر بيكرره على كل صفحة.
+    pager.advance(_title_block(document, report, lang, pager.usable_width))
     if toc:
         _table_of_contents(document, toc, lang)
-    pager = _Pager(document)
+        pager.reset()
     portrait_width = pager.usable_width
     wide_open = False
     for index, section in enumerate(report.sections):
@@ -818,11 +869,21 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
         # بيلاقي عنوان بلا جدول، أو صفحة فاضية بين الاتنين.
         group = heading_height
         first = 0
-        while first < len(blocks) and isinstance(blocks[first], Paragraph):
+        # `Paragraph` في الملف ده هو فقرة الـdocx؛ فقرة التقرير اسمها `TextBlock`.
+        # المقارنة كانت بالاسم الغلط، فالحلقة ما كانتش بتشتغل أبدًا: العنوان
+        # والشرح ما كانوش بيتحسبوا مع أول بلوك.
+        while first < min(len(blocks), MAX_LEADING_PARAGRAPHS) and isinstance(
+            blocks[first], TextBlock
+        ):
             group += _block_height(blocks[first], lang, pager)
             first += 1
         if first < len(blocks):
+            # نفس هامش الأمان اللي بيتحسب بيه الجدول تحت: من غيره العنوان والشرح
+            # بيفضلوا في آخر صفحة والجدول بينزل اللي بعدها، والقارئ بيلاقي عنوان
+            # من غير محتواه.
             group += _block_height(blocks[first], lang, pager)
+            if isinstance(blocks[first], Table):
+                group += TABLE_FIT_SAFETY
         if not pager.fits(group) and pager.used > 0:
             pager.break_page()
         _paragraph(
@@ -833,6 +894,11 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
             space_before=10.0,
             space_after=4.0,
         )
+        # العنوان بيفضل مع اللي بعده: من غير كده لو دخل آخر الصفحة، القارئ بيلاقي
+        # عنوان زي «٤. حركة الحسابات الشهرية» في صفحة وجدوله في اللي بعدها. حساب
+        # الارتفاعات هنا تقدير، والقرار النهائي عند اللي بيقسّم الصفحات، فبنقول
+        # له بالخاصية اللي بتخصه.
+        document.paragraphs[-1].paragraph_format.keep_with_next = True
         pager.advance(heading_height)
         for block in blocks:
             height = _block_height(block, lang, pager)
@@ -857,6 +923,8 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
                 pager.advance(height)
             else:
                 _paragraph(document, block.text_ar if lang == "ar" else block.text_en)
+                # شرح القسم بيفضل مع الجدول اللي بيشرحه، مش في صفحة لوحده.
+                document.paragraphs[-1].paragraph_format.keep_with_next = True
                 pager.advance(height)
         if wide_open and wide_here:
             _narrow_page(document)

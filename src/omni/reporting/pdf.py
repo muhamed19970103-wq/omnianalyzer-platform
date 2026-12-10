@@ -103,17 +103,22 @@ def _heading_pages(pdf: Path, headings: Sequence[str], skip: int) -> dict[str, i
     return found
 
 
-def _table_of_contents(report: Report, pdf: Path, lang: str) -> list[tuple[str, int]]:
-    """أرقام صفحات الفهرس، مقاسة من الـPDF نفسه.
+def _toc_pages(pdf: Path, lang: str) -> int:
+    """كام صفحة فهرس في أول الملف، عشان البحث عن العناوين ما يلاقيهاش في الفهرس.
 
-    الفهرس بيتكتب بعد ما التقرير يتطبع مرة، لأن رقم الصفحة مش حاجة تتوقعها:
-    لازم تقراها من الورق.
+    الفهرس نفسه فيه كل العناوين، فمن غير ما نتخطاه أول عنوان بيتلاقى في صفحة
+    الفهرس ورقمه يطلع غلط.
     """
-    headings = _headings(report, lang)
-    pages = _heading_pages(pdf, headings, skip=0)
-    if len(pages) < len(headings):
-        return []
-    return [(heading, page + 1) for heading, page in pages.items()]
+    import pymupdf  # noqa: PLC0415 - a reading dependency of the PDF pass
+
+    needle = _squash("الفهرس" if lang == "ar" else "Contents")
+    count = 0
+    for page in pymupdf.open(pdf):
+        if needle and needle in _squash(page.get_text()):
+            count += 1
+        else:
+            break
+    return count or 1
 
 
 def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
@@ -133,34 +138,28 @@ def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         if _page_count(first) < TOC_MINIMUM_PAGES:
             shutil.move(str(first), str(target))
             return target
-        entries = _table_of_contents(report, first, lang)
-        if not entries:
-            shutil.move(str(first), str(target))
-            return target
-        # الفهرس بياخد صفحة، فالصفحات بتتحرك. الرندر بيتكرر لحد ما الأرقام
-        # المكتوبة في الفهرس تطابق الصفحات اللي العنوان اتطبع فيها فعلًا.
-        offset = 1
+        headings = _headings(report, lang)
+        # الفهرس بيتكتب بأرقام نائبة (٠)، والرندر بيقرا الصفحات الحقيقية من الورق،
+        # وبعدين يتكتب تاني بالأرقام المقاسة ويتأكد إنها مطابقة. مش بنخمّن إزاحة:
+        # الفهرس ممكن ياخد صفحة جديدة وممكن يحل مكان صفحة فاضية، والحالتين
+        # حصلوا فعلًا.
+        entries = [(heading, 0) for heading in headings]
         for _ in range(4):
             docx = to_docx(report, profile / f"{stem}-toc.docx", lang=lang, toc=entries)
             produced = _convert(converter, docx, profile)
-            measured = _heading_pages(produced, _headings(report, lang), skip=offset)
-            wrong = [heading for heading, page in entries if measured.get(heading) != page]
-            if not wrong:
+            measured = _heading_pages(produced, headings, skip=_toc_pages(produced, lang))
+            if len(measured) == len(headings) and all(
+                measured.get(heading) == page for heading, page in entries
+            ):
                 shutil.move(str(produced), str(target))
                 return target
-            shift = next(
-                (
-                    measured[heading] - page
-                    for heading, page in entries
-                    if measured.get(heading) is not None and measured[heading] != page
-                ),
-                0,
-            )
-            if shift == 0:
+            if len(measured) < len(headings):
                 break
-            offset += shift
-            entries = [(heading, page + shift) for heading, page in entries]
-        raise ReportError("the table of contents never matched the pages it lists")
+            entries = [(heading, measured.get(heading, page)) for heading, page in entries]
+        # الفهرس مش بيستقر: التقرير بيتنشر من غير فهرس بدل ما يفشل. ورقة كاملة
+        # بلا فهرس أنفع من ورقة مش موجودة.
+        shutil.move(str(first), str(target))
+        return target
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     return target

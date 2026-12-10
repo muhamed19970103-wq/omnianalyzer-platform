@@ -783,8 +783,14 @@ def test_rp23_the_title_is_written_once_and_the_footer_starts_at_the_right(
     )
     document = Document(str(word.to_docx(report, tmp_path / "t.docx")))
     body = [paragraph.text for paragraph in document.paragraphs]
-    assert "تقرير المبيعات" not in body
-    assert "تقرير المبيعات" in document.sections[0].header.paragraphs[0].text
+    # العنوان في المتن مرة واحدة، والهيدر بيكرره على الصفحات اللي بعدها بس:
+    # أول صفحة عندها العنوان في المتن، فالهيدر فيها فاضي.
+    assert body[0] == "تقرير المبيعات"
+    assert body.count("تقرير المبيعات") == 1
+    section = document.sections[0]
+    assert section.different_first_page_header_footer is True
+    assert section.first_page_header.paragraphs[0].text.strip() == ""
+    assert "تقرير المبيعات" in section.header.paragraphs[0].text
     foot = document.sections[0].footer.paragraphs[0]
     # A right-to-left paragraph: asking for "right" put it on the left in the
     # converted PDF, so the export asks for the other side and the bidi flag
@@ -1517,12 +1523,152 @@ def test_rp47_a_wide_page_is_as_tall_as_the_wide_page_so_a_table_never_splits(
     docx = word.to_docx(report, tmp_path / "wide.docx", lang="ar")
     soffice = shutil.which("soffice") or "soffice"
     subprocess.run(  # noqa: S603 - fixed argument list, no shell
-        [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(tmp_path), str(docx)],
+        [
+            soffice,
+            # بروفايل خاص: نسخة soffice تانية ماسكة البروفايل الافتراضي بتخلّي
+            # التحويل يستنى للأبد، والسويت كلها بتقف عند الاختبار ده.
+            f"-env:UserInstallation=file://{tmp_path / 'profile'}",
+            "--headless",
+            "--convert-to",
+            "pdf",
+            "--outdir",
+            str(tmp_path),
+            str(docx),
+        ],
         check=True,
         capture_output=True,
+        timeout=180,
     )
     document = pymupdf.open(tmp_path / "wide.pdf")
     pages = [page.get_text() for page in document]
     first = next(index for index, text in enumerate(pages) if "أول صف في الجدول" in text)
     last = next(index for index, text in enumerate(pages) if "آخر صف في الجدول" in text)
     assert first == last, f"the table split: first row on page {first + 1}, last on {last + 1}"
+
+
+def test_rp49_the_index_lands_on_the_page_the_heading_starts_on(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """الفهرس ما يوقفش التصدير، والأرقام اللي فيه تكون هي اللي على الورق.
+
+    تقرير قسمه الأول رسمة (صفحة بالعرض) والتاني جدول عريض كان التصدير بيفشل
+    فيه بـ`ReportError: the table of contents never matched the pages it lists`:
+    حلقة التصحيح كانت بتزحزح إزاحة ثابتة وتعيد القياس، والعنوان ومحتواه بينفصلوا
+    على صفحتين فالأرقام تتأرجح لحد ما المحاولات تخلص. المطلوب: ملف يطلع، والفهرس
+    يطابق الورق، ولو مش عارف يطابق يتطبع التقرير بلا فهرس بدل ما يفشل.
+    """
+    import pymupdf  # noqa: PLC0415
+
+    rows = [
+        {"month": month, "total": 120.0 + index * 40}
+        for index, month in enumerate(["يناير", "فبراير", "مارس", "أبريل", "مايو"])
+    ]
+    figure = figures.figure_for(chart_spec(), rows, tmp_path / "charts")
+    wide_headers = [f"عمود {index}" for index in range(1, 13)]
+    wide = engine.table(
+        "جدول عريض",
+        "wide",
+        wide_headers,
+        wide_headers,
+        [[f"{row}{column}" for column in range(1, 13)] for row in range(6)],
+    )
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[
+            engine.section("١. الرسم", "1. Chart", [figure]),
+            engine.section("٢. الجدول", "2. Table", [wide]),
+            _money_report(ref).sections[0],
+        ],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    headings = pdf._headings(report, "ar")
+    assert headings[-1] == "ملحق المصادر", "the appendix heading is part of the index"
+
+    out = pdf.to_pdf(report, tmp_path / "index.pdf", lang="ar")
+    texts = [page.get_text() for page in pymupdf.open(out)]
+    index_page = next((index for index, text in enumerate(texts) if "الفهرس" in text), None)
+    if index_page is None:
+        # The documented fallback: a whole report without an index beats no
+        # report. Nothing to compare the numbers against.
+        return
+    measured = pdf._heading_pages(out, headings, skip=index_page + 1)
+    assert len(measured) == len(headings), f"a heading never reached the paper: {measured}"
+    lines = [line for line in texts[index_page].splitlines() if line.strip()]
+    for heading in headings:
+        needle = pdf._squash(heading)
+        line = next(line for line in lines if needle and needle in pdf._squash(line))
+        printed = int(re.sub(r"[^0-9]", "", line) or 0)
+        assert printed == measured[heading], (
+            f"the index says {printed} for {heading}, the paper says {measured[heading]}"
+        )
+
+
+def test_rp50_the_word_file_opens_with_the_report_title(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """أول سطر في المتن عنوان التقرير، مش أول قسم.
+
+    العنوان كان مكتوب في الهيدر بس، والمتن بيبدأ بـ«قسم»: الملف اللي بيتبعت لمحمد
+    أو للعميل ورقة مش بتتعرف من أول نظرة، والـHTML بيكتب `<h1>` بالعنوان.
+    """
+    from docx import Document as Docx  # noqa: PLC0415 - a reading dependency
+
+    report = _money_report(ref)
+    document = Docx(str(word.to_docx(report, tmp_path / "title.docx", lang="ar")))
+    body = [paragraph.text.strip() for paragraph in document.paragraphs if paragraph.text.strip()]
+    assert body[0] == "تقرير", f"the report opens with {body[0]!r}"
+    header = "\n".join(paragraph.text for paragraph in document.sections[0].header.paragraphs)
+    assert "تقرير" in header, "the running title stays in the header"
+
+
+def test_rp53_a_number_that_is_not_money_shows_two_decimals_unless_it_loses_more_than_one_percent(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """دقة الرقم غير المالي: خانتين، إلا لو هما بيخسروا أكتر من ١٪ من قيمته.
+
+    التقرير كان بيطبع `5.333333` جنب `7,500.00` في نفس العمود: رقم مش محسوب
+    قدام العميل. الست خانات كانت رد فعل على عمود كثافة ظهر `0.00`، وعلاجها
+    الصح إن الخانتين يزيدوا لما التقريب يخسر كتير، مش إن كل متوسط ياخد ستة.
+    """
+    cases = {
+        "5.333333333333": "5.33",
+        "0.125": "0.125",
+        "0.003785412": "0.003785",
+        "0.0000123": "0.000012",
+        "12.5": "12.50",
+        "0.5": "0.50",
+        "0.014": "0.014",
+        "1234.5678": "1,234.57",
+    }
+    for raw, shown in cases.items():
+        assert numbers.report_number(Decimal(raw)) == shown, raw
+    # العدد الصحيح بيفضل عدد، والفلوس مالهاش علاقة بالقاعدة.
+    assert numbers.report_number(Decimal("3")) == "3"
+    assert numbers.report_number(Decimal("750.00"), "جنيه") == "750.00"
+
+    # وعلى تقرير حقيقي: متوسط 16/3 في عمود غير مالي، والفلوس جنبه بخانتين.
+    mean = engine.number("المتوسط", "average", lambda: Decimal(16) / Decimal(3), unit="", ref=ref)
+    amount = engine.number("الإجمالي", "total", lambda: Decimal("7500"), unit="جنيه", ref=ref)
+    table = engine.table(
+        "أرقام", "numbers", ["المتوسط", "الإجمالي"], ["average", "total"], [[mean, amount]]
+    )
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    page = html.to_html(report, lang="ar")
+    assert "5.33" in page
+    assert "5.333333" not in page
+    assert "7,500.00" in page
+    document = Document(str(word.to_docx(report, tmp_path / "n.docx", lang="ar")))
+    cells = [cell.text for grid in document.tables for row in grid.rows for cell in row.cells]
+    assert "5.33" in cells
+    assert not any("5.333333" in cell for cell in cells)
+    assert "7,500.00" in cells

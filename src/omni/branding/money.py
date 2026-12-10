@@ -1,7 +1,12 @@
 """قاعدة واحدة لصيغة الرقم في البرنامج كله.
 
-الفلوس بخانتين عشريتين، وأي وحدة تانية بفاصلة آلاف ولحد ست خانات مع حذف
-الأصفار الزايدة من الآخر: 0.003785412 تظهر 0.003785، مش 0.00.
+الفلوس بخانتين عشريتين. وأي وحدة تانية بخانتين كمان، **إلا** لو الخانتين
+هيخسروا أكتر من ١٪ من قيمة الرقم: ساعتها بياخد خانات لحد ستة (بحذف الأصفار
+الزايدة). يعني 5.333333 تظهر 5.33، و0.125 تظهر 0.125، و0.003785412 تظهر
+0.003785، و12.5 تظهر 12.50. الأعداد الصحيحة بتفضل بلا خانات: العدد 3 يظهر 3.
+
+السبب: الست خانات كانت رد فعل على عمود كثافة ظهر 0.00، وكانت بتخلّي كل متوسط
+في التقرير يطلع 5.333333. الخانتين بيمنعوا الأول (بالاستثناء) والتاني (بالأصل).
 
 المكان ده هو المصدر الوحيد للقاعدة: الشاشة، والجدول، والكروت، وتقرير وورد،
 وصفحة HTML كلهم بيقروا منها، فمستحيل رقم يظهر بشكل في مكان وبشكل تاني في
@@ -10,7 +15,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Final
 
 __all__ = ["MONEY_UNITS", "MONEY_WORDS", "is_money", "number_text"]
@@ -63,6 +68,12 @@ MONEY_WORDS: Final[tuple[str, ...]] = (
 #: أقصى عدد خانات عشرية لغير الفلوس.
 _LEAST_DECIMALS: Final[int] = 6
 
+#: الخانتين اللي بتبدأ بيهم كل الأرقام غير المالية.
+_TWO_DECIMALS: Final[int] = 2
+
+#: أقصى نسبة من قيمة الرقم مسموح تخسرها عشان تقرّب لخانتين (١٪).
+_MAX_LOSS: Final[Decimal] = Decimal("0.01")
+
 
 def is_money(unit: str = "", column: str = "") -> bool:
     """الرقم فلوس؟ إما الوحدة عملة، أو اسم العمود بيقول كده."""
@@ -80,7 +91,29 @@ def number_text(value: Any, unit: str = "", column: str = "") -> str:
         return str(value)
     if is_money(unit, column):
         return f"{number:,.2f}"
-    text = f"{number:,.{_LEAST_DECIMALS}f}"
-    if "." in text:
+    if number == number.to_integral_value():
+        # العدد الصحيح بيفضل عدد: «عدد القيم 3» مش «3.00».
+        return f"{number:,.0f}"
+    places = _places_for(number)
+    text = f"{_rounded(number, places):,.{places}f}"
+    if places > _TWO_DECIMALS and "." in text:
         text = text.rstrip("0").rstrip(".")
     return text or "0"
+
+
+def _rounded(number: Decimal, places: int) -> Decimal:
+    """تقريب النص والعرض بنفس القاعدة، وإلا الرقم المعروض يختلف عن المقيس."""
+    return number.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+
+
+def _places_for(number: Decimal) -> int:
+    """كام خانة عشرية يستحق الرقم.
+
+    خانتين، إلا لو هما هيخسروا أكتر من ١٪ من قيمة الرقم: ساعتها ست خانات
+    (بحذف الأصفار الزايدة). 0.125 بتخسر ٤٪ فبتاخد ست، و5.333333 بتخسر ٠٫٠٦٪
+    فبتفضل خانتين.
+    """
+    two = _rounded(number, _TWO_DECIMALS)
+    if number == 0 or abs(number - two) / abs(number) <= _MAX_LOSS:
+        return _TWO_DECIMALS
+    return _LEAST_DECIMALS
