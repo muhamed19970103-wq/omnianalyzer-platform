@@ -225,9 +225,16 @@ def ocr_image_paddle(
     for result in results:
         data = result if isinstance(result, dict) else getattr(result, "json", {})
         data = data.get("res", data) if isinstance(data, dict) else {}
-        texts = data.get("rec_texts") or []
-        scores = data.get("rec_scores") or []
-        boxes = data.get("rec_boxes") or data.get("rec_polys") or []
+        # PaddleOCR returns numpy arrays here, and ``array or []`` raises
+        # "truth value of an array is ambiguous", so test for None explicitly.
+        texts = data.get("rec_texts")
+        scores = data.get("rec_scores")
+        boxes = data.get("rec_boxes")
+        if boxes is None:
+            boxes = data.get("rec_polys")
+        texts = [] if texts is None else texts
+        scores = [] if scores is None else scores
+        boxes = [] if boxes is None else boxes
         for text, score, box in zip(texts, scores, boxes, strict=False):
             clean = str(text).strip()
             if not clean:

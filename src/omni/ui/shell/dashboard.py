@@ -22,6 +22,8 @@ from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
+    QFrame,
+    QSizePolicy,
     QComboBox,
     QFileDialog,
     QGridLayout,
@@ -35,6 +37,7 @@ from PySide6.QtWidgets import (
 from omni.branding.catalog import t
 from omni.ui import b_theme
 from omni.ui.components.cards import Card
+from omni.ui.components.fields import Switch
 from omni.ui.shell.b_shell import KpiCard
 
 __all__ = ["BarChart", "DashboardScreen"]
@@ -51,6 +54,10 @@ _TEMPLATES: tuple[tuple[str, str, str], ...] = (
 
 #: How many categories a bar chart shows before the rest are folded into «أخرى».
 MAX_BARS = 12
+
+
+#: عرض لوحة الخصائص: ٣٠٠ بكسل من الكتالوج، وبتزحزح المحتوى مش بتطفّي عليه.
+PANEL_WIDTH = 300
 
 
 class BarChart(QWidget):
@@ -105,14 +112,10 @@ class BarChart(QWidget):
         return 56
 
     def grid_values(self) -> list[float]:
-        """The value axis: five lines from zero to a rounded top."""
+        """The value axis: ticks that land on round numbers, from zero to a top."""
         if not self._series:
             return []
-        tallest = max(value for _label, value in self._series)
-        if tallest <= 0:
-            return [0.0] * 5
-        step = _nice_step(tallest / 4)
-        return [round(step * index, 6) for index in range(5)]
+        return _axis_ticks(max(value for _label, value in self._series))
 
     def value_text(self, index: int) -> str:
         """What one bar says above itself."""
@@ -285,6 +288,9 @@ class DashboardScreen(QWidget):
         self._dimension = ""
         self._measure = ""
         self._aggregation = "sum"
+        self._edit = False
+        self._selected: QWidget | None = None
+        self.element_frames: list[QFrame] = []
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(8)
@@ -326,6 +332,10 @@ class DashboardScreen(QWidget):
         # The button's own checked flag is not a path, so it is dropped here.
         self.export_png_button.clicked.connect(lambda _checked=False: self.export_png())
         self.export_svg_button.clicked.connect(lambda _checked=False: self.export_svg())
+        self.edit_switch = Switch(t("shell.dashboard.edit_mode"), False, self)
+        self.edit_switch.setObjectName("dashEditSwitch")
+        self.edit_switch.toggled.connect(self._set_edit_mode)
+        header.addWidget(self.edit_switch)
         layout.addLayout(header)
 
         self.cards_row = QHBoxLayout()
@@ -348,9 +358,19 @@ class DashboardScreen(QWidget):
             slot = QWidget(self)
             slot_column = QVBoxLayout(slot)
             slot_column.setContentsMargins(0, 0, 0, 0)
-            slot_column.addWidget(card)
+            frame = QFrame(slot)
+            frame.setObjectName("dashElementFrame")
+            frame_column = QVBoxLayout(frame)
+            # الإطار بيترسم على حد الإطار نفسه، فالمحتوى بيتزحزح جواه ٢px
+            # عشان الحد يبان بدل ما الكارت يغطيه.
+            frame_column.setContentsMargins(2, 2, 2, 2)
+            frame_column.addWidget(card)
+            frame.installEventFilter(self)
+            card.installEventFilter(self)
+            slot_column.addWidget(frame)
             self.cards_row.addWidget(slot, 1)
             self.card_slots.append(slot)
+            self.element_frames.append(frame)
         # خانتان فاضيتان: خمس خانات في الصف، فالكروت مابيتمدّدوش على العرض كله.
         for _ in range(2):
             spare = QWidget(self)
@@ -370,11 +390,22 @@ class DashboardScreen(QWidget):
             t("shell.dashboard.chart_title", measure="", dimension="").strip(),
             theme_name,
             header=True,
+            # جسم الكارت بيملا الارتفاع: الرسم هو المحتوى، مش سطر فوق فراغ.
+            stretch=False,
         )
+        # الرسم بيملا جسم الكارت بدل ما يقعد على ارتفاع محتواه ويسيب فراغ تحته.
+        self.chart.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.chart_card.add(self.chart)
         for button in (self.export_png_button, self.export_svg_button):
             self.chart_card.add_header_widget(button)
-        layout.addWidget(self.chart_card, 1)
+        # اللوحة بتزحزح الشبكة: الرسم بيفضل مرن والمحتوى بيضيق بمقدار عرض اللوحة،
+        # بدل ما اللوحة تطفّي على الكروت.
+        self.property_panel = self._build_property_panel()
+        self.stage = QHBoxLayout()
+        self.stage.setSpacing(8)
+        self.stage.addWidget(self.chart_card, 1)
+        self.stage.addWidget(self.property_panel)
+        layout.addLayout(self.stage, 1)
 
         self.empty = QLabel(t("shell.dashboard.pick_measure"), self)
         self.empty.setObjectName("emptyHint")
@@ -424,6 +455,61 @@ class DashboardScreen(QWidget):
             self.set_model(model)
 
     # -- model -----------------------------------------------------------------
+
+    def _build_property_panel(self) -> QFrame:
+        """The 300px properties panel, hidden until a card is selected."""
+        panel = QFrame(self)
+        panel.setObjectName("dashPropertyPanel")
+        panel.setFixedWidth(PANEL_WIDTH)
+        panel.setVisible(False)
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(12, 12, 12, 12)
+        column.setSpacing(8)
+        self.property_title = QLabel(t("shell.dashboard.properties"), panel)
+        self.property_title.setObjectName("cardTitle")
+        column.addWidget(self.property_title)
+        self.property_value = QLabel("", panel)
+        self.property_value.setObjectName("kpiValue")
+        self.property_value.setVisible(False)
+        column.addWidget(self.property_value)
+        self.property_hint = QLabel(t("shell.dashboard.no_selection"), panel)
+        self.property_hint.setObjectName("muted")
+        self.property_hint.setWordWrap(True)
+        column.addWidget(self.property_hint)
+        column.addStretch(1)
+        return panel
+
+    def _set_edit_mode(self, enabled: bool) -> None:
+        """Show the properties panel while editing, and take it away when done."""
+        self._edit = bool(enabled)
+        self.property_panel.setVisible(self._edit and self._selected is not None)
+
+    def select_element(self, frame: QFrame) -> None:
+        """Mark one element as selected and show its properties beside it."""
+        for other in self.element_frames:
+            other.setProperty("selected", other is frame)
+            other.style().unpolish(other)
+            other.style().polish(other)
+        self._selected = frame
+        index = self.element_frames.index(frame) if frame in self.element_frames else -1
+        if 0 <= index < len(self.cards):
+            card = self.cards[index]
+            self.property_title.setText(card.title.text())
+            self.property_value.setText(card.value.text())
+            self.property_value.setVisible(True)
+            self.property_hint.setVisible(False)
+        self.property_panel.setVisible(self._edit)
+
+    def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802 - Qt API
+        """A press selects the element it landed on, but only while editing."""
+        from PySide6.QtCore import QEvent  # noqa: PLC0415 - Qt enum, used once
+
+        if self._edit and event.type() == QEvent.Type.MouseButtonPress:
+            for frame in self.element_frames:
+                if watched is frame or frame.isAncestorOf(watched):
+                    self.select_element(frame)
+                    return True
+        return super().eventFilter(watched, event)
 
     def set_model(self, model: Any) -> int:
         """Fill the choices from a table's own columns and draw the first view."""
@@ -776,17 +862,44 @@ def _ident(name: str) -> str:
     return '"' + str(name).replace('"', '""') + '"'
 
 
-def _nice_step(raw: float) -> float:
-    """Round a step up to 1, 2, 2.5 or 5 times a power of ten, so axis numbers read."""
+#: خطوات المحور المسموحة: مضاعفات ١ أو ١٫٥ أو ٢ أو ٢٫٥ أو ٥ من قوة العشرة.
+#: محور بخطوة ١١٠ بيدي ٠/١١٠/٢٢٠/٣٣٠/٤٤٠، ومحاسب ما بيقراش الأرقام دي.
+_ROUND_FACTORS: tuple[float, ...] = (1.0, 1.5, 2.0, 2.5, 5.0)
+
+
+def _round_step(raw: float) -> float:
+    """The smallest round step at or above `raw`, from the allowed ladder."""
     if raw <= 0:
         return 1.0
     magnitude = float(10.0 ** math.floor(math.log10(raw)))
-    # A fine ladder keeps the tallest bar near the top of the plot instead of
-    # leaving half the picture empty above it.
-    for factor in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10):
-        if raw <= factor * magnitude:
-            return factor * magnitude
-    return float(10 * magnitude)
+    for candidate_magnitude in (magnitude, magnitude * 10.0):
+        for factor in _ROUND_FACTORS:
+            step = factor * candidate_magnitude
+            if raw <= step + 1e-12:
+                return step
+    return 10.0 * magnitude
+
+
+def _axis_ticks(tallest: float) -> list[float]:
+    """Tick values whose every label is a round multiple of a round step.
+
+    The top is chosen from the step, not the step from the top: the tick count
+    may be anything from four to six lines, and the choice is the one that
+    leaves the least empty plot above the tallest bar while keeping the labels
+    readable.
+    """
+    if tallest <= 0:
+        return [0.0] * 4
+    best: tuple[tuple[float, int], list[float]] | None = None
+    for intervals in (3, 4, 5):
+        step = _round_step(tallest / intervals)
+        ticks = [round(step * index, 6) for index in range(intervals + 1)]
+        headroom = ticks[-1] - tallest
+        # Least empty space above the bars; on a tie, the axis with more lines.
+        key = (headroom, -intervals)
+        if best is None or key < best[0]:
+            best = (key, ticks)
+    return best[1]
 
 
 def _number_text(value: float) -> str:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from omni.ui import b_theme
@@ -60,7 +61,9 @@ class Card(TokenFrame):
         self.body.setSpacing(self.tokens.space["sm"])
         # جسم الكارت بياخد المساحة الزيادة لما الكارت نفسه مخصّص إنه يتمدد؛
         # من غير كده الجدول جواه بيقعد على ارتفاع محتواه ويسيب فراغ تحته.
-        column.addWidget(self._body_widget, 0 if stretch else 1)
+        # الجسم بياخد المساحة الزيادة عشان الكارت يتمدد؛ الفراغ اللي جوه الجسم
+        # هو اللي بيثبّت المحتوى فوق، مش جسم بارتفاع محتواه.
+        column.addWidget(self._body_widget, 1)
         # الفراغ بيتحط آخر الجسم، والودجات بتتحط قبله: لو اتحط في البداية
         # بيزق المحتوى لتحت ويبان الكارت فاضي من فوق.
         self._top_pinned = stretch
@@ -79,12 +82,19 @@ class Card(TokenFrame):
         self.head_left = QHBoxLayout()
         self.head_left.setContentsMargins(0, 0, 0, 0)
         self.head_left.setSpacing(design.space("1_5"))
-        head.addLayout(self.head_left)
-        head.addStretch(1)
         # العنوان بيتنقل من الجذر للرأس؛ اللي بيتبني على طول الشاشة بيقرا
         # `card.heading` في الحالتين.
         self.heading.setParent(band)
-        head.addWidget(self.heading)
+        # الترتيب بيتبع اتجاه الكارت: في العربي العنوان أول (فيتحط على اليمين)
+        # والأدوات آخر، وفي الإنجليزي العكس. تبديل ثابت كان هيكسر واجهة منهم.
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+            head.addWidget(self.heading)
+            head.addStretch(1)
+            head.addLayout(self.head_left)
+        else:
+            head.addLayout(self.head_left)
+            head.addStretch(1)
+            head.addWidget(self.heading)
         self.header_band = band
         return band
 

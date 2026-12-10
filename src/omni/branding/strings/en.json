@@ -515,5 +515,8 @@
   "shell.home.hint.open": "Open a file",
   "shell.home.hint.import": "Import data",
   "shell.home.search_preview": "Search rows",
-  "shell.home.columns": "Columns"
+  "shell.home.columns": "Columns",
+  "shell.dashboard.edit_mode": "Edit mode",
+  "shell.dashboard.properties": "Properties",
+  "shell.dashboard.no_selection": "Select an element on the dashboard to edit its properties"
 }

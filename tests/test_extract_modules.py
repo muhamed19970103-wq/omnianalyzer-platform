@@ -8,12 +8,15 @@ import pytest
 from omni.extract.layout import (
     column_bands,
     group_lines,
+    reads_right_to_left,
     nearest_line,
     reading_order,
     repeated_texts,
     split_furniture,
 )
 from omni.extract.models import BBox, Block, PageLayout, TableGrid, TextLine, Word
+from omni.extract.engine import reading_order_for_page
+from omni.extract import ExtractOptions, extract_document
 from omni.extract.ocr import OcrError, available_languages, ocr_image, paddle_available
 from omni.extract.tables import (
     detect_page_tables,
@@ -234,3 +237,54 @@ class TestReviewReasons:
         items = build_review_queue([value], threshold=0.9)
         assert items
         assert "arith" in items[0].reason.lower()
+
+
+def test_two_columns_sharing_a_baseline_read_column_by_column() -> None:
+    """A two-column page reads down the left column before the right one."""
+    document = pymupdf.open()
+    page = document.new_page()
+    for index, y in enumerate((100.0, 130.0, 160.0)):
+        page.insert_text((60, y), f"L{index + 1}", fontsize=12)
+        page.insert_text((330, y), f"R{index + 1}", fontsize=12)
+    words = [
+        Word(text=item[4], bbox=BBox(item[0], item[1], item[2], item[3]), page=1, confidence=1.0)
+        for item in page.get_text("words")
+    ]
+    ordered = reading_order(group_lines(words, page.rect.width), page.rect.width)
+    assert [line.text for line in ordered] == ["L1", "L2", "L3", "R1", "R2", "R3"]
+
+
+def test_an_arabic_page_reads_its_right_hand_column_first() -> None:
+    """Arabic runs right to left, so the right column is read first."""
+    words = []
+    for index in range(3):
+        y = 100.0 + index * 30
+        words.append(Word(text="\u064a" + str(index), bbox=BBox(60, y, 70, y + 10), page=1))
+        words.append(Word(text="\u0627" + str(index), bbox=BBox(330, y, 340, y + 10), page=1))
+    lines = group_lines(words, 595.0)
+    ordered = reading_order(lines, 595.0, rtl=reads_right_to_left(lines))
+    assert reads_right_to_left(lines) is True
+    assert [line.bbox.x0 for line in ordered[:3]] == [330, 330, 330]
+
+
+def test_a_two_column_pdf_reads_column_by_column_through_extraction(tmp_path) -> None:
+    """The extraction path itself orders a two-column page column by column."""
+    document = pymupdf.open()
+    page = document.new_page()
+    for index, y in enumerate((100.0, 130.0, 160.0)):
+        page.insert_text((60, y), f"LEFT{index + 1} the left column carries this line", fontsize=11)
+        page.insert_text(
+            (330, y), f"RIGHT{index + 1} the right column carries this line", fontsize=11
+        )
+    path = tmp_path / "two-column.pdf"
+    document.save(path)
+    result = extract_document(path, ExtractOptions(ocr=False))
+    lines = reading_order_for_page(result.pages[0])
+    assert [line.text.split()[0] for line in lines] == [
+        "LEFT1",
+        "LEFT2",
+        "LEFT3",
+        "RIGHT1",
+        "RIGHT2",
+        "RIGHT3",
+    ]

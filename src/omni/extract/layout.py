@@ -16,10 +16,18 @@ from omni.extract.normalize import normalize_text
 
 LINE_TOLERANCE = 2.5
 COLUMN_GAP_RATIO = 0.08
+#: A band whose lines are narrower than this share of the page is a side
+#: strip (page numbers, table cells), not a column of text.
+COLUMN_LINE_SHARE = 0.10
 
 
-def group_lines(words: Iterable[Word]) -> list[TextLine]:
-    """Group words into lines by vertical overlap, then order each line."""
+def group_lines(words: Iterable[Word], page_width: float | None = None) -> list[TextLine]:
+    """Group words into lines by vertical overlap, then order each line.
+
+    ``page_width`` lets a line stop at a column gutter. Two columns set on the
+    same baseline otherwise arrive as one line ("L1 R1"), and no reading order
+    can separate them afterwards because every line spans both columns.
+    """
     buckets: list[list[Word]] = []
     for word in sorted(words, key=lambda item: (item.bbox.y0, item.bbox.x0)):
         centre = (word.bbox.y0 + word.bbox.y1) / 2
@@ -32,8 +40,27 @@ def group_lines(words: Iterable[Word]) -> list[TextLine]:
                 break
         if not placed:
             buckets.append([word])
+    if page_width:
+        buckets = _split_at_the_gutter(buckets, page_width)
     lines = [TextLine.from_words(bucket, bucket[0].page) for bucket in buckets if bucket]
     return sorted(lines, key=lambda line: (round(line.bbox.y0, 1), line.bbox.x0))
+
+
+def _split_at_the_gutter(buckets: list[list[Word]], page_width: float) -> list[list[Word]]:
+    """Cut each line where a gap wide enough to be a column gutter sits in it."""
+    minimum_gap = page_width * COLUMN_GAP_RATIO
+    split: list[list[Word]] = []
+    for bucket in buckets:
+        ordered = sorted(bucket, key=lambda item: item.bbox.x0)
+        current = [ordered[0]]
+        for word in ordered[1:]:
+            if word.bbox.x0 - current[-1].bbox.x1 > minimum_gap:
+                split.append(current)
+                current = [word]
+            else:
+                current.append(word)
+        split.append(current)
+    return split
 
 
 def lines_from_blocks(blocks: Iterable[Block]) -> list[TextLine]:
@@ -66,7 +93,45 @@ def column_bands(lines: list[TextLine], page_width: float) -> list[tuple[float, 
     return [(left, right) for left, right in bands]
 
 
-def reading_order(lines: list[TextLine], page_width: float) -> list[TextLine]:
+def has_real_columns(lines: list[TextLine], page_width: float) -> bool:
+    """Whether a page is set in columns rather than one column plus a side label.
+
+    A table of contents puts its page numbers in a right-hand strip, and a table
+    puts narrow cells there; both look like a second band. A real column carries
+    lines of its own, several of them, each a fair share of the page width.
+    """
+    bands = column_bands(lines, page_width)
+    if len(bands) < 2:
+        return False
+    for left, right in bands:
+        inside = [
+            line
+            for line in lines
+            if left - 1 <= line.bbox.center[0] <= right + 1
+        ]
+        if len(inside) < 3:
+            return False
+        mean_width = sum(line.bbox.x1 - line.bbox.x0 for line in inside) / len(inside)
+        if mean_width < page_width * COLUMN_LINE_SHARE:
+            return False
+    return True
+
+
+def reads_right_to_left(lines: list[TextLine]) -> bool:
+    """Whether the page is mostly Arabic letters, so its columns run right to left."""
+    arabic = latin = 0
+    for line in lines:
+        for char in line.text:
+            if "\u0600" <= char <= "\u06ff":
+                arabic += 1
+            elif char.isascii() and char.isalpha():
+                latin += 1
+    return arabic > latin
+
+
+def reading_order(
+    lines: list[TextLine], page_width: float, *, rtl: bool = False
+) -> list[TextLine]:
     """Order lines column by column, top to bottom inside each column."""
     bands = column_bands(lines, page_width)
     if len(bands) <= 1:
@@ -79,6 +144,13 @@ def reading_order(lines: list[TextLine], page_width: float) -> list[TextLine]:
                 return index
         return len(bands) - 1
 
+    if rtl:
+        # An Arabic page is read from the right-hand column to the left one.
+        width = len(bands) - 1
+        return sorted(
+            lines,
+            key=lambda line: (width - band_of(line), round(line.bbox.y0, 1), line.bbox.x0),
+        )
     return sorted(lines, key=lambda line: (band_of(line), round(line.bbox.y0, 1), line.bbox.x0))
 
 

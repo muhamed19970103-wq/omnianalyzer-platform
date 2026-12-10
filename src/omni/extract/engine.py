@@ -18,7 +18,15 @@ import pymupdf
 from omni.core.exceptions import OmniError
 from omni.extract import documents
 from omni.extract.forms import form_fields
-from omni.extract.layout import group_lines, lines_from_blocks, repeated_texts, split_furniture
+from omni.extract.layout import (
+    group_lines,
+    has_real_columns,
+    lines_from_blocks,
+    reads_right_to_left,
+    reading_order,
+    repeated_texts,
+    split_furniture,
+)
 from omni.extract.models import (
     DocumentReport,
     ExtractedValue,
@@ -158,9 +166,27 @@ def _ocr_page(
         document.close()
 
 
+def reading_order_for_page(layout: PageLayout) -> list[TextLine]:
+    """Every line on one page, in the order a person reads it.
+
+    A digital page keeps the PDF's own line grouping; a scanned page is grouped
+    from its words. Either way the lines are cut at a column gutter first, so a
+    two-column page reads down one column before the next.
+    """
+    if layout.method == "text":
+        lines = lines_from_blocks(layout.blocks) or group_lines(layout.words, layout.width)
+    else:
+        lines = group_lines(layout.words, layout.width)
+    if not has_real_columns(lines, layout.width):
+        return lines
+    return reading_order(lines, layout.width, rtl=reads_right_to_left(lines))
+
+
 def _page_from_words(number: int, words: list[Word], document: pymupdf.Document) -> PageLayout:
     page = document[number]
-    lines = group_lines(words)
+    width = float(page.rect.width)
+    grouped = group_lines(words, width)
+    lines = reading_order(grouped, width, rtl=reads_right_to_left(grouped))
     from omni.extract.models import Block  # noqa: PLC0415 - avoids a cycle at import time
 
     blocks = tuple(
@@ -271,7 +297,7 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
         if layout.method == "text":
             # Digital pages keep the PDF's own line grouping: word-level grouping
             # splits shaped Arabic into fragments, the block view keeps it whole.
-            block_lines = lines_from_blocks(layout.blocks)
+            block_lines = reading_order_for_page(layout)
             if block_lines:
                 content = block_lines
         lines.extend(content)

@@ -108,7 +108,10 @@ def expand_merged(rows: list[list[Any]], ranges: Sequence[str]) -> tuple[list[li
             for col_index in range(col_start, col_end + 1):
                 if row_index == row_start and col_index == col_start:
                     continue
-                if target[col_index] is None:
+                # The readers hand empty cells back as "" and not None, so a
+                # merged range never expanded until both forms counted as empty.
+                cell = target[col_index]
+                if cell is None or (isinstance(cell, str) and not cell.strip()):
                     target[col_index] = value
                     expanded += 1
     return rows, expanded

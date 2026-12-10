@@ -8,8 +8,10 @@ file to a few seconds.
 
 from __future__ import annotations
 
+import re
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 import pymupdf
@@ -28,7 +30,7 @@ from corpus_pdf import (
     build_unruled_table,
 )
 from omni.extract import ExtractOptions, extract_document
-from omni.extract.ocr import available_languages, engine_info, preprocess
+from omni.extract.ocr import available_languages, engine_info, ocr_pdf_page, preprocess
 
 ARABIC_RANGES = (
     ("\u0600", "\u06ff"),  # Arabic
@@ -337,3 +339,73 @@ def test_a_ruled_grid_keeps_the_columns_the_rules_draw(tmp_path: Path) -> None:
     # the three numeric columns still read, in the order the rules put them
     assert [row[0] for row in table.cells[1:]] == ["200.00", "120.00", "40.00"]
     assert [row[2] for row in table.cells[1:]] == ["2", "1", "4"]
+
+
+ARABIC_SOURCE = (
+    Path(__file__).resolve().parent.parent / "docs" / "sources" / "eg-income-tax-law-151-2026-ar.pdf"
+)
+EASTERN_TO_ASCII = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+
+def _numbers(text: str) -> set[str]:
+    """Every number in a page, with Eastern-Arabic digits folded to ASCII."""
+    folded = unicodedata.normalize("NFKC", text).translate(EASTERN_TO_ASCII)
+    return set(re.findall(r"\d+", folded))
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "measured 2026-12-10 on docs/sources/eg-income-tax-law-151-2026-ar.pdf page 4: "
+        "tesseract ara+eng at 300 dpi reads 2 of 12 numbers (0.167) and ara_best reads the "
+        "same, so the numerals are not a model problem; PaddleOCR 3 of 12 at 150 dpi and "
+        "2 of 12 at 200 dpi. Tracked as DF-08 in docs/OPEN-DEFECTS.md. Remove this marker once the numbers are read back."
+    ),
+)
+def test_arabic_page_numbers_read_back() -> None:
+    """Numbers on a real Arabic page survive OCR, not just the words around them."""
+    document = pymupdf.open(ARABIC_SOURCE)
+    page = document[3]
+    truth = _numbers(page.get_text("text"))
+    assert truth, "the source page carries no numbers to compare against"
+    words, report = ocr_pdf_page(page, 4, dpi=300, lang="ara+eng")
+    read = _numbers(" ".join(word.text for word in words))
+    recall = len(truth & read) / len(truth)
+    assert recall >= 0.8, (
+        f"OCR read {len(truth & read)} of {len(truth)} numbers ({recall:.3f}) on page 4; "
+        f"missing {sorted(truth - read)}; engine={report.get('engine')}"
+    )
+
+
+def test_paddle_results_arriving_as_numpy_arrays_are_read(monkeypatch) -> None:
+    """PaddleOCR hands back numpy arrays; reading them must not raise."""
+    import numpy as np
+
+    from omni.extract import ocr as ocr_module
+
+    class StubEngine:
+        """The shape PaddleOCR 3.x actually returns: arrays, not lists."""
+
+        def predict(self, image: object) -> list[dict[str, object]]:
+            return [
+                {
+                    "rec_texts": ["العدد ٦٢٠٢", "٥٢"],
+                    "rec_scores": np.array([0.97, 0.91], dtype="float32"),
+                    "rec_boxes": np.array([[10, 20, 200, 40], [10, 50, 90, 70]], dtype="int32"),
+                }
+            ]
+
+    page = pymupdf.open().new_page()
+    page.insert_text((72, 100), "x", fontsize=12)
+    image = page.get_pixmap(dpi=100, colorspace=pymupdf.csGRAY).tobytes("png")
+
+    monkeypatch.setattr(ocr_module, "paddle_available", lambda: True)
+    monkeypatch.setattr(ocr_module, "_paddle_engine", lambda lang: StubEngine())
+
+    words, statistics = ocr_module.ocr_image_paddle(image, page=1, dpi=150, lang="ara")
+
+    assert [word.text for word in words] == ["العدد ٦٢٠٢", "٥٢"]
+    assert statistics["words"] == 2
+    assert words[0].confidence == pytest.approx(0.97, abs=0.01)
+    # 150 dpi means 72/150 pt per pixel: the box is scaled back to points.
+    assert words[0].bbox.y0 == pytest.approx(20 * 72 / 150, abs=0.01)

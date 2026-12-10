@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 
 import duckdb
@@ -138,11 +139,34 @@ def test_every_bar_carries_its_own_number(screen) -> None:
     assert chart.value_text(99) == ""
 
 
-def test_the_chart_has_a_value_axis_with_gridlines(screen) -> None:
-    """Five steps from zero to a rounded top, and a drawn line for each."""
+def test_every_axis_label_is_a_round_multiple_of_a_round_step(screen) -> None:
+    """خطوة المحور من ١/١٫٥/٢/٢٫٥/٥ × قوة عشرة، وكل علامة مضاعف صحيح منها."""
     chart = screen.chart
+    ladder = (1.0, 1.5, 2.0, 2.5, 5.0)
+    for tallest in (97, 300, 410, 885, 1234, 1_000_000):
+        chart.set_series([("أ", tallest / 2), ("ب", float(tallest))])
+        values = chart.grid_values()
+        assert 4 <= len(values) <= 6, (tallest, values)
+        assert values[0] == 0
+        assert values[-1] >= tallest, (tallest, values)
+        step = values[1]
+        for value in values:
+            ratio = value / step
+            assert abs(ratio - round(ratio)) < 1e-9, (tallest, values)
+        magnitude = 10 ** math.floor(math.log10(step))
+        mantissa = step / magnitude
+        assert any(abs(mantissa - factor) < 1e-9 for factor in ladder), (tallest, step)
+        # The top is chosen from the step, so the plot is not half empty.
+        assert values[-1] <= tallest * 1.35, (tallest, values)
+
+
+def test_the_chart_has_a_value_axis_with_gridlines(screen) -> None:
+    """Steps from zero to a rounded top, and a drawn line for each."""
+    chart = screen.chart
+    # عمود أقصر من السقف، عشان خط السقف ما يتغطاش بالعمود والتست يقيس خط مرسوم.
+    chart.set_series([("أ", 410.0)])
     values = chart.grid_values()
-    assert len(values) == 5
+    assert 4 <= len(values) <= 6
     assert values[0] == 0
     assert values[-1] >= max(value for _label, value in chart.series())
     # A gridline is a row of the grid colour across the plot.
@@ -158,7 +182,8 @@ def test_the_chart_has_a_value_axis_with_gridlines(screen) -> None:
         # The bars cover most of a line, so a tenth of the row is a drawn line.
         if hits > (chart.width() - 120) * 0.1:
             rows += 1
-    assert rows >= 4, f"only {rows} gridline rows were painted"
+    # خط الصفر هو خط القاعدة المرسوم بلون الحد، فالمقاس هنا هو الخطوط اللي فوقه.
+    assert rows >= len(values) - 1, f"only {rows} gridline rows were painted for {values}"
 
 
 def test_the_chart_exports_a_png_and_an_svg(screen, monkeypatch, tmp_path) -> None:

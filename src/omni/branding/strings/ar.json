@@ -515,5 +515,8 @@
   "shell.home.hint.open": "افتح ملفًا",
   "shell.home.hint.import": "استورد بيانات",
   "shell.home.search_preview": "بحث في الصفوف",
-  "shell.home.columns": "أعمدة"
+  "shell.home.columns": "أعمدة",
+  "shell.dashboard.edit_mode": "وضع التحرير",
+  "shell.dashboard.properties": "الخصائص",
+  "shell.dashboard.no_selection": "اختَر عنصرًا من اللوحة عشان تعدّل خصائصه"
 }

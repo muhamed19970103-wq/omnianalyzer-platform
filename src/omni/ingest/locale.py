@@ -69,9 +69,17 @@ EURO: Final[LocaleProfile] = LocaleProfile(
 PROFILES: Final[tuple[LocaleProfile, ...]] = (EN_US, AR_EG, EURO)
 
 
+#: The Arabic decimal and thousands separators. A file written on an Egyptian
+#: system says ١٢٣٤٫٥٦, and no locale profile knows those two code points, so
+#: they are folded to "." and "," before any profile is applied.
+_ARABIC_SEPARATORS: Final[dict[str, str]] = {"\u066b": ".", "\u066c": ","}
+
+
 def clean_numeric_text(text: str) -> str:
-    """Normalise digits and spacing before parsing."""
+    """Normalise digits, the Arabic separators and spacing before parsing."""
     folded = fold_digits(text)
+    for source, target in _ARABIC_SEPARATORS.items():
+        folded = folded.replace(source, target)
     return _SPACES.sub("", folded).strip()
 
 
@@ -100,6 +108,14 @@ def parse_number(text: str | None, profile: LocaleProfile) -> Decimal | None:
         raw = raw[1:]
     elif raw.startswith("+"):
         raw = raw[1:]
+    # A value carrying both separators says which one is the decimal: the
+    # rightmost. When that contradicts the profile the value is refused instead
+    # of guessed, because guessing reads 1.234,56 as 1.23456 — a thousand times
+    # too small and reported with no error at all.
+    if "," in raw and "." in raw:
+        decimal_in_text = "," if raw.rfind(",") > raw.rfind(".") else "."
+        if decimal_in_text != profile.decimal_sep:
+            return None
     if profile.thousands_sep:
         raw = raw.replace(profile.thousands_sep, "")
     if profile.decimal_sep != ".":
