@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from omni import desktop
+from omni import __version__, desktop
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,7 +41,7 @@ def test_version_records_the_startup_line(tmp_path: Path) -> None:
     log = tmp_path / "startup.log"
     finished = _run(["--version"], log)
     assert finished.returncode == 0
-    assert "OmniAnalyzer 0.1.0" in finished.stdout
+    assert f"OmniAnalyzer {__version__}" in finished.stdout
     text = log.read_text(encoding="utf-8")
     assert "OMNI-STARTUP-OK" in text
     assert "OMNI-STARTUP-FAILED" not in text
