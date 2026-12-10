@@ -989,8 +989,14 @@ jobs:
             Write-Host "soffice not on PATH; installing LibreOffice"
             choco install libreoffice-fresh --no-progress -y
             $candidate = Join-Path $env:ProgramFiles "LibreOffice\program"
-            if (Test-Path $candidate) { $env:PATH = "$candidate;$env:PATH" }
-            $env:PATH | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+            # Not GITHUB_PATH: that folder also holds LibreOffice's own python.exe,
+            # and putting it ahead of the interpreter would run the tests on it
+            # ("No module named pytest"). The suite step adds it after resolving
+            # its interpreter.
+            if (Test-Path $candidate) {
+              "SOFFICE_DIR=$candidate" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              $env:PATH = "$candidate;$env:PATH"
+            }
           }
           $soffice = Get-Command soffice -ErrorAction SilentlyContinue
           if ($soffice) {
@@ -1017,6 +1023,11 @@ jobs:
           # files are left out here and run one file per process in the
           # ui-windows job: one hang there costs one file, and this run still
           # reaches its summary line.
+          # LibreOffice ships python.exe beside soffice, so the interpreter is
+          # resolved before that folder joins PATH.
+          $python = (Get-Command python -CommandType Application | Select-Object -First 1).Source
+          if ($env:SOFFICE_DIR) { $env:PATH = "$env:SOFFICE_DIR;$env:PATH" }
+          Write-Host "suite interpreter: $python"
           $uiFiles = @(
             "tests/test_ui_access.py",
             "tests/test_ui_review_screen.py",
@@ -1031,12 +1042,12 @@ jobs:
           if ($env:SUITE_PATHS) { $targets = @($env:SUITE_PATHS -split '\s+' | Where-Object { $_ }) }
           if ($targets.Count -gt 0) {
             Write-Host ("suite targets: " + ($targets -join " "))
-            python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @targets
+            & $python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @targets
           } else {
             $ignore = @()
             foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
             Write-Host ("full suite; the UI and theme files run in the ui-windows job, ignored here: " + ($uiFiles -join " "))
-            python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @ignore
+            & $python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @ignore
           }
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
 
