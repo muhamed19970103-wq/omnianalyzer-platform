@@ -25,6 +25,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
+from matplotlib.colors import LogNorm
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties, fontManager
 from matplotlib.ticker import FuncFormatter, MaxNLocator
@@ -36,6 +37,7 @@ from omni.viz.models import (
     Aggregate,
     Channel,
     ChartSpec,
+    Integrity,
     MarkType,
 )
 from omni.viz.palettes import categorical, check_contrast
@@ -47,7 +49,24 @@ from omni.viz.shaping import (
     shape,
 )
 
-__all__ = ["SUPPORTED_MARKS", "RenderError", "RenderResult", "render"]
+__all__ = [
+    "LARGE_ROW_LIMIT",
+    "LINE_TARGET_POINTS",
+    "SUPPORTED_MARKS",
+    "RenderError",
+    "RenderResult",
+    "render",
+]
+
+#: Above this many rows a scatter is binned and a line is reduced before drawing.
+#: A hundred thousand marks are already a blot at the size a chart is drawn.
+LARGE_ROW_LIMIT = 100_000
+
+#: Points a reduced line keeps (largest-triangle-three-buckets).
+LINE_TARGET_POINTS = 2_000
+
+#: Cells a binned scatter is counted into, across and down.
+DENSITY_BINS = (160, 120)
 
 #: Marks this renderer draws. A mark outside the set is refused by name rather
 #: than drawn as something else.
@@ -299,6 +318,66 @@ def _is_money_column(frame: Any, field: str) -> bool:
     except (KeyError, TypeError, AttributeError):
         return False
     return bool(len(column)) and isinstance(column.iloc[0], Decimal)
+
+
+def _reduce_large(frame: Any, spec: ChartSpec) -> tuple[Any, ChartSpec, str]:
+    """Bin or downsample a table too large to draw point by point, and declare it.
+
+    A scatter becomes counts per cell, a line keeps the points that carry its
+    shape. The returned spec carries the reduction in its integrity block, so the
+    notice on the picture and the caption say how many rows became how many
+    marks. Anything at or under the limit, or not numeric on both axes, comes
+    back untouched. The last value names what was done: "" for nothing, "density"
+    when the frame is now cell counts, "series" when it is a reduced line.
+    """
+    x_ref, y_ref = spec.encoding.get(Channel.X), spec.encoding.get(Channel.Y)
+    if (
+        len(frame) <= LARGE_ROW_LIMIT
+        or x_ref is None
+        or y_ref is None
+        or spec.mark not in (MarkType.POINT, MarkType.LINE, MarkType.AREA)
+    ):
+        return frame, spec, ""
+    columns = [x_ref.field, y_ref.field]
+    if not all(frame[name].dtype.kind in "iuf" for name in columns):
+        return frame, spec, ""
+    source_rows = len(frame)
+    numbers = frame[columns].astype(float)
+    numbers = numbers[np.isfinite(numbers).all(axis=1)]
+    if spec.mark is MarkType.POINT:
+        import duckdb  # noqa: PLC0415 - only a large scatter needs the engine
+
+        from omni.viz.aggregate import bin2d  # noqa: PLC0415
+
+        connection = duckdb.connect()
+        try:
+            numbers = numbers.rename(columns={columns[0]: "px", columns[1]: "py"})
+            connection.register("src", numbers)
+            result = bin2d(connection, "px", "py", bins=DENSITY_BINS, source="src")
+        finally:
+            connection.close()
+        reduced = result.frame.rename(columns={"x": columns[0], "y": columns[1], "n": "count"})
+        downsampling = result.downsampling(len(reduced))
+        downsampling = downsampling.model_copy(update={"source_points": source_rows})
+    else:
+        from omni.viz.aggregate import downsample_series  # noqa: PLC0415
+
+        ordered = numbers.sort_values(columns[0], kind="stable")
+        xs, ys, downsampling = downsample_series(
+            ordered[columns[0]].to_numpy(), ordered[columns[1]].to_numpy(), LINE_TARGET_POINTS
+        )
+        downsampling = downsampling.model_copy(update={"source_points": source_rows})
+        reduced = pd.DataFrame({columns[0]: xs, columns[1]: ys})
+    integrity = Integrity(
+        aggregated=spec.integrity.aggregated,
+        aggregation_labels=list(spec.integrity.aggregation_labels),
+        downsampling=downsampling,
+        plotted_row_count=len(reduced),
+        source_row_count=source_rows,
+        provenance_required=spec.integrity.provenance_required,
+    )
+    mode = "density" if spec.mark is MarkType.POINT else "series"
+    return reduced, spec.model_copy(update={"integrity": integrity}), mode
 
 
 def _aggregate(frame: Any, spec: ChartSpec) -> tuple[Any, list[str]]:
@@ -1047,9 +1126,15 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
     issues = assert_clean(spec, values=numeric_values) if strict else ()
     warnings = tuple(issues)
 
+    frame, spec, reduction = _reduce_large(frame, spec)
     frame, aggregation_labels = _aggregate(frame, spec)
     cap = CategoryCap(drawn=len(frame), total_categories=len(frame))
-    if spec.mark in CAPPED_MARKS and Channel.X in spec.encoding and Channel.Y in spec.encoding:
+    if (
+        spec.mark in CAPPED_MARKS
+        and not reduction
+        and Channel.X in spec.encoding
+        and Channel.Y in spec.encoding
+    ):
         frame, cap = cap_categories(
             frame,
             spec.encoding[Channel.X].field,
@@ -1136,6 +1221,24 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             drawn = _draw_line(axes, x, y, colours, spec, fill=spec.mark is MarkType.AREA)
             drawn_values = [float(value) for value in y]
             category_labels = [str(value) for value in x]
+        elif spec.mark is MarkType.POINT and reduction == "density":
+            x_cells = frame[spec.encoding[Channel.X].field].to_numpy()
+            y_cells = frame[spec.encoding[Channel.Y].field].to_numpy()
+            counts = frame["count"].to_numpy()
+            cloud = axes.scatter(
+                x_cells, y_cells, c=counts, s=14, cmap="viridis", norm=LogNorm(), linewidths=0
+            )
+            # the value axis sits on the right in an RTL chart; the scale goes opposite
+            colorbar = figure.colorbar(
+                cloud,
+                ax=axes,
+                pad=0.02,
+                fraction=0.04,
+                location="left" if spec.theme.direction == "rtl" else "right",
+            )
+            colorbar.set_label(shape("عدد الصفوف في الخلية"), fontproperties=font)
+            drawn = len(x_cells)
+            drawn_values = [float(value) for value in y_cells]
         elif spec.mark is MarkType.POINT:
             x = frame[spec.encoding[Channel.X].field].tolist()
             y = frame[spec.encoding[Channel.Y].field].astype(float).to_numpy()

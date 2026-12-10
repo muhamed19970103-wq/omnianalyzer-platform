@@ -234,6 +234,34 @@ empty.
 
 ---
 
+## DF-14 — A table of millions of rows was drawn point by point, with nothing on the picture
+
+**Where:** `src/omni/viz/render.py`, `render()`; `src/omni/viz/aggregate.py` (`bin2d`, `downsample_series`).
+
+**What it did:** `bin2d` and `downsample_series` existed and had tests, and nothing outside
+`crossfilter.py` called them. `omni chart render`, `api.render_chart` and the designer all end in
+`render()`, which drew every row it was given and wrote the integrity notice only when a spec
+declared a reduction by hand. A ten-million-row scatter went to matplotlib whole.
+
+Measured 2026-12-10 on `c3b1954`, `render()` over a polars frame cut from `/tmp/viz-10m.parquet`
+(one core, `/tmp/render10m.py`): point, 10,000,000 rows, 5.34 s, peak 1,675.7 MiB, no notice;
+line, 4.60 s, peak 1,677.2 MiB, no notice. The peak includes loading the frame.
+
+**Fixed in v0.1.6:** above `LARGE_ROW_LIMIT` (100,000 rows) a scatter is counted into 160 x 120 cells
+and drawn with the count as colour, and a line is reduced to 2,000 points by LTTB. The spec's
+integrity block carries the source and plotted counts, so the notice on the image and the caption read
+«اختزال BIN: 10,000,000 → 10,177 نقطة». After: point 3.30 s, peak 1,285.1 MiB; line 5.09 s, peak
+1,523.0 MiB (the line is slower: a sort and a Python loop). Tests: `tests/test_viz_large_render.py`
+(three of them fail on `c3b1954`).
+
+**Not covered:** Windows (لم يُختبر). Datashader, Plotly and GPU rendering are not used. The designer
+card and the dashboard view reach `render()` too, but no test drives a large table through them.
+A scatter over a categorical or text x is not reduced. Peak memory is dominated by the loaded table.
+
+**Recorded:** 2026-12-10. Target: v0.1.6.
+
+---
+
 ## DF-15 — A reader's raw exception text is printed after the Arabic sentence
 
 **Where:** `src/omni/imports/service.py:830`, `explain_failure`; the same shape at
@@ -259,4 +287,33 @@ own, not a side effect of the OCR work.
 step, with the raw text kept in the error's `context` for a log, and a test that
 pins the user-facing message to Arabic only.
 
+## DF-16 — Four UI tests fail locally and pass in CI: cause not established
+
+**Where:** `tests/test_ui_nav_entries.py` (dashboards, data, import) and
+`tests/test_ui_window.py::test_loading_a_csv_goes_through_columnar_storage_with_a_memory_ceiling`.
+
+**What happens:** on a clean `c3b1954`, one core, Linux, PySide6 6.12.1, `QT_QPA_PLATFORM=offscreen`,
+each file run alone with `python -m pytest <file> -q -p no:cacheprovider`: 3 failed 3 passed and
+1 failed 9 passed. Errors seen: `RuntimeError: ... QMenu already deleted` (nav entries) and
+`IndexError: list index out of range` in `grid.py` `column_label` called from `refresh` (window).
+CI run 48587884002 is green with 5,435 passed.
+
+**Status:** غير مُحقَّق. The cause is not known; the local environment is the likely difference but
+that is a guess. Nothing was changed for it.
+
 **Recorded:** 2026-12-10.
+
+## DF-17 — A numeric x on a scatter or a line is treated as a list of categories
+
+**Where:** `src/omni/viz/render.py`, `render()`: the POINT and LINE/AREA branches draw `np.arange` as x, and
+`CAPPED_MARKS` caps x to the top 30 categories plus «الباقي».
+
+**What it does:** found while writing the DF-14 test. A scatter of 1,000 rows with a numeric x draws
+31 marks and the caption says «top 30 + الباقي». The x axis shows the values as labels, not on a scale:
+the 10M line image has overlapping unreadable tick labels.
+
+**What "fixed" means:** a numeric (or date) x on POINT, LINE and AREA is placed by value on a numeric axis
+and is not capped. Its test arrives with the fix. Not fixed in this patch because it changes how
+existing charts look.
+
+**Recorded:** 2026-12-10. Target: v0.1.6, decision needed.
