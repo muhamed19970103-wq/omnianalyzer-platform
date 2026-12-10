@@ -23,7 +23,7 @@ from typing import Any
 
 import duckdb
 import pytest
-from tests.perf_support import PERF_FACTOR, SORT_FACTOR, record_measurement
+from tests.perf_support import PERF_FACTOR, SORT_CEILING_MS, SORT_FACTOR, record_measurement
 
 from omni.viz.aggregate import bin2d
 
@@ -117,12 +117,17 @@ def test_a_full_sort_over_millions_of_points_is_ordered_and_bounded(connection: 
         sorted_ms,
         rows=ROWS,
         reference_ms=round(reference, 1),
-        budget_ms=round(SORT_FACTOR * reference, 1),
+        budget_ms=round(min(SORT_FACTOR * reference, SORT_CEILING_MS), 1),
+        ceiling_ms=SORT_CEILING_MS,
         machine=MACHINE,
     )
     assert sorted_ms < SORT_FACTOR * reference, (
         f"sort took {sorted_ms:.0f} ms, {sorted_ms / reference:.1f} times one column read "
         f"({reference:.0f} ms)"
+    )
+    assert sorted_ms < SORT_CEILING_MS, (
+        f"sort took {sorted_ms:.0f} ms, past the absolute ceiling of "
+        f"{SORT_CEILING_MS:.0f} ms for {ROWS} rows"
     )
 
 

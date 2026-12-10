@@ -32,10 +32,18 @@ PERF_FACTOR = 10.0
 #: compared against is not, so the two sides do not scale together: the same code
 #: measured 8.1x on the Linux development container (144 ms against 17.7 ms) and
 #: 22.0x on the Windows runner (406 ms against 18.4 ms). Ten would fail on Windows
-#: for a sort that is no slower than it was, so the sort carries its own factor:
-#: above the worst ratio measured and still low enough that doubling the sort cost
-#: trips it.
+#: for a sort that is no slower than it was, so the sort carries its own factor,
+#: above the worst ratio measured.
 SORT_FACTOR = 35.0
+
+#: The ratio alone cannot catch a real regression once it is this wide, so the sort
+#: is held by two gates at once and both must hold: this ceiling in milliseconds is
+#: the one that catches a genuine slowdown on any machine (the two million rows
+#: measured 144 ms on Linux and 406 ms on Windows, so 5 s is roughly twelve times
+#: the worst measurement), and SORT_FACTOR is the one that catches a relative
+#: drift while the reference read moves with the machine. Neither replaces the
+#: other.
+SORT_CEILING_MS = 5000.0
 
 #: Where the recorded numbers live, next to the suite that measured them.
 MEASUREMENTS = Path(__file__).with_name("perf") / "measurements.json"

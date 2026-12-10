@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -71,6 +72,25 @@ def test_the_token_files_carry_every_group() -> None:
 
 def test_no_hardcoded_colour_or_pixel_survives_in_the_ui_package() -> None:
     assert token_lint.find_hardcoded() == []
+
+
+def test_a_pixel_size_in_a_note_is_allowed_and_in_code_is_not(tmp_path: Path) -> None:
+    """A note may quote the numbers the code must not carry. Code may not."""
+    quiet = tmp_path / "quiet.py"
+    quiet.write_text(
+        "# رأس 75px بالعنوان، وحد #e91e63 حوالين الشبكة.\n"
+        "def fit() -> None:\n"
+        '    """الصف ارتفاعه 26px ثابت."""\n'
+        "    return None\n",
+        encoding="utf-8",
+    )
+    loud = tmp_path / "loud.py"
+    loud.write_text(
+        'label.setStyleSheet("padding: 75px")\nCOLOUR = "#e91e63"\n',
+        encoding="utf-8",
+    )
+    assert token_lint.scan(quiet) == []
+    assert [entry.split(":")[0] for entry in token_lint.scan(loud)] == ["loud.py", "loud.py"]
 
 
 def test_the_chart_theme_comes_from_the_same_tokens() -> None:
