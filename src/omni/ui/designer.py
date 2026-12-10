@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
+import numpy as np
 import pandas as pd
 from PySide6.QtCore import QMimeData, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QDrag, QPixmap
@@ -71,6 +72,32 @@ def first_numeric_column(frame: pd.DataFrame) -> str:
         if frame[name].dtype.kind in "ifu":
             return str(name)
     return ""
+
+
+def date_columns(frame: pd.DataFrame) -> list[str]:
+    """The columns whose every value the calendar grid can read as a day.
+
+    The renderer takes a day as ``value[:10]`` parsed as a date, so a column is a
+    date column exactly when every value parses that way. Nothing is inferred from
+    the column's name.
+    """
+    found: list[str] = []
+    for name in frame.columns:
+        values = [str(value) for value in frame[name].tolist()]
+        if not values:
+            continue
+        try:
+            [np.datetime64(value[:10]) for value in values]
+        except (TypeError, ValueError):
+            continue
+        found.append(str(name))
+    return found
+
+
+def first_date_column(frame: pd.DataFrame) -> str:
+    """The first column that holds days, or empty."""
+    found = date_columns(frame)
+    return found[0] if found else ""
 
 
 __all__ = ["MARKS", "ChartEditor", "ChartGallery", "DesignerCanvas", "DesignerPanel"]
@@ -824,8 +851,32 @@ class DesignerPanel(QWidget):
         return None
 
     def _draw_card(self, card: WidgetCard) -> None:
-        """Paint a freshly dropped card."""
+        """Point the editor at what the dropped mark reads, then paint it."""
+        self._fit_editor_to(card)
         self._paint(card)
+
+    def _fit_editor_to(self, card: WidgetCard) -> None:
+        """Move the editor's X to the column the dropped mark reads, when it must.
+
+        A calendar heatmap is the one mark whose X comes from the editor: dates
+        along the top, the measure as the colour. Dropped on a fresh editor, X was
+        the first column whatever it held, so the first paint refused the frame
+        with a warning and the card drew a bar chart until the reader changed the
+        field. The signals are blocked for the same reason as in ``_base_spec``:
+        a field change asks for a repaint, and this runs inside one.
+        """
+        if card.mark is not MarkType.CALENDAR_HEATMAP:
+            return
+        if self.editor.x_field.currentText() in date_columns(self._frame):
+            return
+        column = first_date_column(self._frame)
+        if not column:
+            return
+        was_blocked = self.editor.x_field.blockSignals(True)
+        try:
+            self.editor.x_field.setCurrentText(column)
+        finally:
+            self.editor.x_field.blockSignals(was_blocked)
 
     def _paint(self, card: WidgetCard) -> None:
         """Render one card, and never let a raw error reach the user.
@@ -927,10 +978,27 @@ class DesignerPanel(QWidget):
         )
 
     def _load_card(self, card: WidgetCard) -> None:
-        """Point the editor at the selected card's chart type."""
+        """Point the editor at the selected card: its mark, and the fields it reads.
+
+        Switching the mark asks for a repaint, and on a fresh editor that repaint
+        ran before the fields were fitted: a dropped calendar heatmap painted once
+        against the first column, logged a warning, and drew a bar chart until the
+        reader changed the field. The signals stay blocked here and ``_draw_card``
+        does the one repaint that matters.
+        """
         index = self.editor.mark.findData(card.mark.value)
-        if index >= 0:
+        if index < 0:
+            return
+        was_blocked = self.editor.mark.blockSignals(True)
+        try:
             self.editor.mark.setCurrentIndex(index)
+        finally:
+            self.editor.mark.blockSignals(was_blocked)
+        self._fit_editor_to(card)
+        # الإشارات كانت مقفولة، فمعاينة المحرر كانت بتفضل على الرسم اللي اترسم
+        # وقت بناء اللوحة (مارك تاني خالص) لحد أول تعديل. الرسمة الواحدة دي هي
+        # اللي بتخلي المعاينة تقول نفس اللي الكارت بيقوله.
+        self.editor.refresh()
 
     def _redraw_selected(self) -> None:
         """Repaint the selected card after an edit."""
