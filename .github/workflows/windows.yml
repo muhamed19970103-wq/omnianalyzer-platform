@@ -12,8 +12,10 @@ on:
         default: false
 
 concurrency:
+  # Queue a second run instead of cancelling the one in flight: a dispatch while
+  # the suite was still running used to kill it, and that result is worth keeping.
   group: windows-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
