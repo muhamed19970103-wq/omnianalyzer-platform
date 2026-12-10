@@ -10,6 +10,10 @@ on:
         description: "Also build a one-file Inno Setup installer and a 7z archive of dist/"
         type: boolean
         default: false
+      suite_paths:
+        description: "Optional pytest targets for the suite job (empty runs the whole suite)"
+        type: string
+        default: ""
 
 concurrency:
   # Queue a second run of the same kind instead of cancelling the one in flight:
@@ -41,6 +45,24 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
+      - name: Report the git line-ending config the runner ships with
+        shell: pwsh
+        run: |
+          # The tree records hashes and verbatim text as the bytes of LF files.
+          # A checkout that rewrites them to CRLF changes every one of them, so
+          # this records what the runner had before the override below.
+          Write-Host ("system core.autocrlf=" + (git config --system --get core.autocrlf))
+          Write-Host ("global core.autocrlf=" + (git config --global --get core.autocrlf))
+          Write-Host ("system core.eol=" + (git config --system --get core.eol))
+
+      - name: Turn off CRLF rewriting before the checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          Write-Host ("core.autocrlf=" + (git config --get core.autocrlf))
+          Write-Host ("core.eol=" + (git config --get core.eol))
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -532,8 +554,47 @@ jobs:
     # pytest still going, so the cap sits above the measured time.
     timeout-minutes: 90
     steps:
+      - name: Report the git line-ending config the runner ships with
+        shell: pwsh
+        run: |
+          # The tree records hashes and verbatim text as the bytes of LF files.
+          # A checkout that rewrites them to CRLF changes every one of them, so
+          # this records what the runner had before the override below.
+          Write-Host ("system core.autocrlf=" + (git config --system --get core.autocrlf))
+          Write-Host ("global core.autocrlf=" + (git config --global --get core.autocrlf))
+          Write-Host ("system core.eol=" + (git config --system --get core.eol))
+
+      - name: Turn off CRLF rewriting before the checkout
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          Write-Host ("core.autocrlf=" + (git config --get core.autocrlf))
+          Write-Host ("core.eol=" + (git config --get core.eol))
+
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Measure the line endings in the checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $eol = git ls-files --eol
+          $crlf = ($eol | Select-String -SimpleMatch 'w/crlf').Count
+          $lf = ($eol | Select-String -SimpleMatch 'w/lf').Count
+          $mixed = ($eol | Select-String -SimpleMatch 'w/mixed').Count
+          Write-Host "git ls-files --eol: files=$($eol.Count) w/crlf=$crlf w/lf=$lf w/mixed=$mixed"
+          $eol | Select-String -SimpleMatch 'docs/sources/' | Select-Object -First 4 | ForEach-Object { Write-Host $_.Line }
+          $sample = Get-ChildItem -Path "docs/sources" -Filter *.json -Recurse | Select-Object -First 1
+          if ($sample) {
+            $bytes = [System.IO.File]::ReadAllBytes($sample.FullName)
+            $hex = ($bytes[0..7] | ForEach-Object { $_.ToString('X2') }) -join ' '
+            $cr = 0
+            for ($i = 0; $i -lt $bytes.Length - 1; $i++) { if ($bytes[$i] -eq 13 -and $bytes[$i+1] -eq 10) { $cr++ } }
+            Write-Host "sample $($sample.Name): first bytes $hex, CRLF pairs $cr in $($bytes.Length) bytes"
+          } else {
+            Write-Host "no docs/sources/*.json to sample"
+          }
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -560,9 +621,21 @@ jobs:
 
       - name: Suite (pytest)
         shell: pwsh
+        env:
+          # Passed through the environment, never spliced into the script.
+          SUITE_PATHS: ${{ inputs.suite_paths }}
         run: |
           # -v prints every test as it starts, so the last one to begin is visible
           # even if the job is killed. --timeout kills a hung test after three
           # minutes and reports its name, so one stuck test cannot cost an hour.
-          python -m pytest -v --timeout=180 --timeout-method=thread
+          # A full run measures about an hour, so a dispatch can name the files
+          # it wants instead of paying for all of them.
+          $targets = @()
+          if ($env:SUITE_PATHS) { $targets = @($env:SUITE_PATHS -split '\s+' | Where-Object { $_ }) }
+          if ($targets.Count -gt 0) {
+            Write-Host ("suite targets: " + ($targets -join " "))
+            python -m pytest -v --timeout=180 --timeout-method=thread @targets
+          } else {
+            python -m pytest -v --timeout=180 --timeout-method=thread
+          }
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
