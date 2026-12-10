@@ -9,6 +9,7 @@ table that continues.
 
 from __future__ import annotations
 
+import itertools
 import re
 from typing import Any
 
@@ -235,7 +236,7 @@ RETRY_MIN_ROWS = 3
 LEADER_DOTS_MIN = 4
 LEADER_CELL_SHARE_MAX = 0.05
 #: Four or more consecutive dots is a dotted leader, not text.
-_LEADER = re.compile(r"\.{%d,}" % LEADER_DOTS_MIN)
+_LEADER = re.compile(r"\.{%d,}" % LEADER_DOTS_MIN)  # noqa: UP031 - an f-string would double the regex braces
 
 
 def _page_lines(page: pymupdf.Page) -> dict[float, list]:
@@ -251,7 +252,7 @@ def _page_lines(page: pymupdf.Page) -> dict[float, list]:
 def _line_groups(words: list) -> list[list]:
     """Split one line where the gap is wide enough to be a column boundary."""
     groups: list[list] = [[words[0]]]
-    for previous, word in zip(words, words[1:]):
+    for previous, word in itertools.pairwise(words):
         if word[0] - previous[2] >= CORRIDOR_GAP_MIN:
             groups.append([word])
         else:
@@ -268,7 +269,7 @@ def _measure_columns(page: pymupdf.Page) -> dict[str, float]:
     left: dict[float, set] = {}
     right: dict[float, set] = {}
     for baseline, words in lines.items():
-        for previous, word in zip(words, words[1:]):
+        for previous, word in itertools.pairwise(words):
             if word[0] - previous[2] >= CORRIDOR_GAP_MIN:
                 # A boundary is a column's left edge or the previous column's right
                 # edge: a numeric column is right aligned as often as left aligned.
@@ -370,7 +371,8 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
                     context={"page": number, "reason": type(exc).__name__},
                 ) from exc
             found_tables = [
-                table for table in getattr(retry, "tables", []) if _retry_is_complete(table, measured)
+                table for table in getattr(retry, "tables", [])
+                if _retry_is_complete(table, measured)
             ]
     # Every box the finder reported, so a rule grid that swallows a neighbour can
     # be recognised: `grid_from_rules` reads all the rules crossing the box on its
