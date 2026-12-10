@@ -42,6 +42,7 @@ from omni.storage.budget import MemoryBudget
 from omni.storage.cache import ParsedResultCache
 from omni.storage.catalog import Catalog
 from omni.storage.crypto import EncryptionKey
+from omni.storage.schema import require_unique_columns
 from omni.storage.store import ContentAddressedStore
 from omni.storage.versioning import DatasetVersion, VersionStore
 
@@ -370,6 +371,9 @@ class Project:
         content_hash: str | None = None,
     ) -> DatasetVersion:
         """Commit a table as a new dataset version, journaled around the write."""
+        # A table the version store will refuse must not open a journal entry: the
+        # next open would report an interrupted commit that never happened.
+        require_unique_columns(table, where="a saved table")
         self._journal("commit_begin", dataset_id=dataset_id, rows=table.num_rows)
         version = self.versions.commit(
             dataset_id, table, operation_id=operation_id, content_hash=content_hash

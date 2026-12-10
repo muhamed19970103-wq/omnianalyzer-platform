@@ -605,3 +605,27 @@ class TestDuplicateColumnNames:
         ).fetchall()
         assert [str(value) for value in rows[0]] == ["1", "10.00", "30.00"]
         assert [str(value) for value in rows[1]] == ["2", "20.00", "40.00"]
+
+
+def test_a_refused_commit_does_not_look_like_an_interrupted_one(tmp_path: Path) -> None:
+    """الرفض ما بيسيبش أثر في دفتر المشروع يقول «اتقاطعت كتابة».
+
+    الرفض بيحصل قبل أي كتابة، فلو اتسجل `commit_begin` من غيره، المشروع بيفتح
+    المرة الجاية ويقول للمستخدم إن فيه حفظ اتقطع — وهو ما اتقطعش، اترفض.
+    """
+    root = tmp_path / "proj"
+    project = Project.create(root, "تست")
+    dataset = project.versions.create_dataset("sales")
+    good = pa.table({"doc": pa.array(["a"]), "amount": pa.array([1.5])})
+    project.commit_table(dataset, good)
+    duplicate = good.append_column("amount", pa.array([2.5]))
+    with pytest.raises(DuplicateColumnError):
+        project.commit_table(dataset, duplicate)
+    project.close()
+
+    reopened = Project.open(root)
+    recovery = reopened.info()["recovery"]
+    assert recovery["incomplete_commits"] == 0
+    assert recovery["notes"] == []
+    assert recovery["recovered"] is False
+    reopened.close()

@@ -1,11 +1,11 @@
 {
   "bin2d_two_million_points": {
-    "budget_ms": 644.7,
+    "budget_ms": 421.2,
     "cells": 19200,
-    "elapsed_ms": 99.6,
+    "elapsed_ms": 75.4,
     "machine": "development container (Linux), not Windows",
-    "measured_at": "2026-12-10T12:12:36+00:00",
-    "reference_ms": 64.5,
+    "measured_at": "2026-12-10T14:12:05+00:00",
+    "reference_ms": 42.1,
     "rows": 2000000
   },
   "cell_click_through_ten_million_rows": {
@@ -31,11 +31,11 @@
     "rows": 2000000
   },
   "group_by_two_million_points": {
-    "budget_ms": 86.6,
-    "elapsed_ms": 17.1,
+    "budget_ms": 55.1,
+    "elapsed_ms": 19.7,
     "machine": "development container (Linux), not Windows",
-    "measured_at": "2026-12-10T12:12:35+00:00",
-    "reference_ms": 8.7,
+    "measured_at": "2026-12-10T14:12:05+00:00",
+    "reference_ms": 5.5,
     "rows": 2000000
   }
 }
