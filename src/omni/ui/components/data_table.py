@@ -94,6 +94,8 @@ class Column:
     kind: str = "text"
     align: str = "end"
     decimals: int = 2
+    #: العمود فلوس حتى لو عنوانه اسم مصدر («sales») مش كلمة زي «المبلغ».
+    money: bool = False
 
     def __post_init__(self) -> None:
         """Refuse a kind or an alignment the grid does not draw."""
@@ -133,7 +135,7 @@ def _number_in(column: Column, number: float) -> str:
     قبل كده كل عمود رقمي كان بياخد خانتين، فعمود كثافة 0.003785412 كان بيظهر
     0.00 في الجدول و0.003785 في التقرير.
     """
-    if is_money(column=column.title):
+    if column.money or is_money(column=column.title):
         return format_amount(number, 2)
     return number_text(number, column=column.title)
 
@@ -508,14 +510,18 @@ class _Footer(QWidget):
 
     def show_state(self, first: int, last: int, total: int, page: int, pages: int) -> None:
         """Say which rows are on screen and offer the pages around this one."""
-        self.range.setText(
-            label_text(
-                "components.table.range",
-                first=arabic(str(first)),
-                last=arabic(str(last)),
-                total=arabic(str(total)),
+        if total <= 0:
+            # «عرض ٠ إلى ٠ من ٠» تحت جدول فاضي بتتقري عطل عدّاد، مش «مفيش صفوف».
+            self.range.setText(label_text("components.table.empty"))
+        else:
+            self.range.setText(
+                label_text(
+                    "components.table.range",
+                    first=arabic(str(first)),
+                    last=arabic(str(last)),
+                    total=arabic(str(total)),
+                )
             )
-        )
         self.previous.setEnabled(page > 1)
         self.next.setEnabled(page < pages)
         for button in self.pages:

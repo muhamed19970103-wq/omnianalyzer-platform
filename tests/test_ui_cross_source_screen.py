@@ -17,6 +17,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.branding.catalog import t
 from omni.ui.app import create_app, main_window
+from omni.ui.components.data_table import Column, DataTable
+from omni.ui.components.labels import text as label_text
 from omni.ui.grid import DuckTableModel
 from omni.ui.shell.cross_source_screen import CrossSourceScreen, _readable
 
@@ -119,7 +121,9 @@ def test_the_table_shows_the_states_and_the_difference(window) -> None:
     assert t("shell.cross_source.state.differs") in states
     assert t("shell.cross_source.state.only_right") in states
     difference = rows[0][4]
-    assert difference == "250"
+    # التنسيق كان بيشيل الأصفار («250»)، فالصف الواحد كان فيه «250» و«400.00»
+    # جنب بعض. الشاشة بتكتب فاصلة آلاف ومنزلتين في كل صف: 250.00.
+    assert difference == "250.00"
 
 
 def test_a_clean_comparison_says_so(window) -> None:
@@ -191,8 +195,85 @@ def test_the_accessible_names_tell_the_two_sides_apart(window) -> None:
     assert t("shell.cross_source.right") in right
 
 
-def test_the_headers_use_a_file_name_not_the_raw_table_name() -> None:
-    """اسم الجدول الخام («sales») مبيظهرش للمستخدم، والملف بيظهر باسمه."""
-    assert _readable("sales", 1) == "الجدول 1"
-    assert _readable("src", 2) == "الجدول 2"
+def test_the_headers_use_the_source_name_the_user_knows() -> None:
+    """الترويسة بتقول اسم المصدر زي ما محمد شايفه، والملف باسمه.
+
+    قبل كده كانت بتستبدل الاسم الخام بـ«الجدول 1»/«الجدول 2» — ترقيم من عندنا
+    مش بيقول للمحاسب هو بيبص على أنهي مصدر.
+    """
+    assert _readable("sales", 1) == "sales"
     assert _readable("مبيعات 2026.csv", 1) == "مبيعات 2026.csv"
+    # الاسم الفاضي بس هو اللي بياخد «المصدر الأول»/«المصدر الثاني».
+    assert _readable("", 1) == t("shell.cross_source.columns.source_first")
+    assert _readable("  ", 2) == t("shell.cross_source.columns.source_second")
+
+
+def test_every_amount_is_written_with_two_decimals(window) -> None:
+    """الأرقام على تنسيق واحد: فاصلة آلاف ومنزلتين دايمًا، في كل صف."""
+    screen = _open(window)
+    screen.compare()
+
+    assert screen.comparison() is not None, screen.last_error()
+    rows = {row[0]: row for row in screen._table.rows}
+    # 1000 من الأول، 750 من التاني، والفرق 250: كلهم بنفس الشكل.
+    assert rows["F-1"][2] == "1,000.00"
+    assert rows["F-1"][3] == "750.00"
+    assert rows["F-1"][4] == "250.00"
+    # واللي على الشاشة نفسه: الخلية بتعيد التنسيق من العمود، فلو العمود مش
+    # معروف إنه فلوس بيرجع للأصفار المحذوفة («1000») — الفحص ده على الخلية.
+    model = screen._table.model
+    shown = [model.data(model.index(0, column)) for column in range(len(model.columns))]
+    assert shown[2] == "1,000.00", shown
+    assert shown[3] == "750.00", shown
+    assert shown[4] == "250.00", shown
+
+
+def test_the_header_carries_the_source_name_not_our_own_numbering(window) -> None:
+    """الترويسة بتقول اسم المصدر اللي محمد شايفه، مش «الجدول 1» و«الجدول 2»."""
+    screen = _open(window)
+    screen.compare()
+
+    titles = [column.title for column in screen._table.columns]
+    assert "اكسل" in titles
+    assert "بي دي اف" in titles
+    assert t("shell.cross_source.columns.table", number="1") not in titles
+    # الاسم الفاضي بس هو اللي بياخد «المصدر الأول»/«المصدر الثاني».
+    assert _readable("", 1) == t("shell.cross_source.columns.source_first")
+    assert _readable("", 2) == t("shell.cross_source.columns.source_second")
+
+
+def test_the_warning_column_is_gone_when_no_row_warns(window) -> None:
+    """عمود «تحذير» فاضي في كل الصفوف بياخد مساحة الأرقام، فبيتشال."""
+    screen = _open(window)
+    screen.compare()
+
+    assert screen.comparison() is not None, screen.last_error()
+    comparison = screen.comparison()
+    keys = [column.key for column in screen._table.columns]
+    # العمود موجود لو وفيه تحذير واحد على الأقل، وغايب لو مفيش ولا واحد.
+    if any(row.warnings for row in comparison.rows):
+        assert "warning" in keys
+    else:
+        assert "warning" not in keys
+    with_warning = screen._table_columns("a", "b", "k", warnings=True)
+    assert "warning" in [column.key for column in with_warning]
+    assert "warning" not in [
+        column.key for column in screen._table_columns("a", "b", "k", warnings=False)
+    ]
+
+
+def test_the_mode_choice_does_not_stretch_across_the_card(window) -> None:
+    """«الوضع» اختيار من اتنين: مربع بعرض الكارت بيتقري حقل فاضي كبير."""
+    screen = _open(window)
+
+    assert screen._mode.maximumWidth() <= 240
+
+
+def test_an_empty_grid_says_it_has_no_rows_not_zero_of_zero() -> None:
+    """الفوتر تحت جدول فاضي: «مفيش صفوف»، مش «عرض ٠ إلى ٠ من ٠»."""
+    table = DataTable(columns=[Column("a", "a")])
+    assert table.range_text == label_text("components.table.empty")
+    table.set_rows([{"a": "1"}])
+    assert table.range_text == label_text(
+        "components.table.range", first="١", last="١", total="١"
+    )

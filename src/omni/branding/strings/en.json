@@ -193,6 +193,8 @@
   "shell.cross_source.columns.right": "Second source",
   "shell.cross_source.columns.state": "State",
   "shell.cross_source.columns.table": "Table {number}",
+  "shell.cross_source.columns.source_first": "First source",
+  "shell.cross_source.columns.source_second": "Second source",
   "shell.cross_source.columns.warning": "Warning",
   "shell.cross_source.columns_word.few": "{count} columns not understood",
   "shell.cross_source.columns_word.many": "{count} columns not understood",

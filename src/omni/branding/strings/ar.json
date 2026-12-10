@@ -193,6 +193,8 @@
   "shell.cross_source.columns.right": "المصدر التاني",
   "shell.cross_source.columns.state": "الحالة",
   "shell.cross_source.columns.table": "الجدول {number}",
+  "shell.cross_source.columns.source_first": "المصدر الأول",
+  "shell.cross_source.columns.source_second": "المصدر الثاني",
   "shell.cross_source.columns.warning": "تحذير",
   "shell.cross_source.columns_word.few": "{count} أعمدة مش مفهومة",
   "shell.cross_source.columns_word.many": "{count} عمودًا مش مفهوم",

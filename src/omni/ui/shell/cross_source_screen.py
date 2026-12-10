@@ -101,20 +101,28 @@ _DETAIL_ROWS: Final[int] = 2
 #: أقصى نصيب لوحة التفاصيل من المساحة: الجدول الأساسي بيفضل هو الأكبر.
 _DETAIL_SHARE: Final[float] = 0.45
 
+#: عرض اختيار «الوضع»: على قد «مقارنة مصدرين» مش بعرض الكارت.
+_MODE_WIDTH: Final[int] = 240
+
 #: أقصى عدد مصادر على الشاشة الواحدة، عشان القايمة ما تبقاش سكريول بلا آخر.
 _MAX_LINKED_SOURCES: Final[int] = 4
 
 
 def _readable(name: str, number: int) -> str:
-    """اسم مصدر يقراه المستخدم: اسم الملف لو المصدر ملف، وإلا «الجدول N».
+    """اسم المصدر في ترويسة العمود: الاسم اللي المستخدم شايفه، مش ترقيم من عندنا.
 
-    اسم الجدول الخام في الاستعلام («src»، «sales») مش اسم بيقول حاجة، ومينفعش
-    يظهر في ترويسة القارئ بيبص عليها.
+    «الجدول 1» و«الجدول 2» أسامي بتاعتنا: المحاسب عارف مصدره اسمه `sales` أو
+    `invoice`، والترويسة لازم تقول نفس الاسم عشان يعرف هو بيبص على أنهي ملف.
+    الترقيم بيفضل بس لما الاسم فاضي، ووقتها «المصدر الأول» و«المصدر الثاني».
     """
     text = str(name).strip()
-    if text and "." in text.rsplit("/", 1)[-1]:
+    if text:
         return text
-    return t("shell.cross_source.columns.table", number=str(number))
+    return t(
+        "shell.cross_source.columns.source_first"
+        if number == 1
+        else "shell.cross_source.columns.source_second"
+    )
 
 
 class _LinkedDetail(QTableWidget):
@@ -305,7 +313,14 @@ class CrossSourceScreen(QWidget):
         layout.addWidget(self._card)
         body = QVBoxLayout()
         body.setSpacing(8)
-        body.addWidget(self._mode)
+        # «الوضع» اختيار من اتنين: مربع بعرض الكارت كله كان بيتقري حقل فاضي
+        # كبير، والاختيار نفسه بيتقري في آخره. العرض على قد المحتوى.
+        self._mode.setMaximumWidth(_MODE_WIDTH)
+        mode_row = QHBoxLayout()
+        mode_row.setContentsMargins(0, 0, 0, 0)
+        mode_row.addWidget(self._mode)
+        mode_row.addStretch(1)
+        body.addLayout(mode_row)
         body.addWidget(self._linked_controls)
         linked_buttons = QHBoxLayout()
         linked_buttons.setSpacing(12)
@@ -518,6 +533,7 @@ class CrossSourceScreen(QWidget):
                 _readable(left.label, 1),
                 _readable(right.label, 2),
                 left.key_column or t("shell.cross_source.columns.key"),
+                warnings=any(row.warnings for row in comparison.rows),
             )
         )
         self._table.set_rows(self._rows(comparison))
@@ -922,14 +938,26 @@ class CrossSourceScreen(QWidget):
             )
         return lines
 
-    def _table_columns(self, left: str, right: str, key: str) -> list[Column]:
-        """أعمدة الجدول: الصف، حالته، المصدرين، الفرق، والتحذير."""
-        return [
+    def _table_columns(
+        self, left: str, right: str, key: str, *, warnings: bool = True
+    ) -> list[Column]:
+        """أعمدة الجدول: الصف، حالته، المصدرين، الفرق، والتحذير لما يبقى فيه تحذير.
+
+        عمود فاضي في كل الصفوف بياخد 320 بكسل من عرض الأرقام ومش بيقول حاجة،
+        فبيتشال لما مفيش ولا صف عليه تحذير.
+        """
+        columns = [
             Column("key", key, kind="text", align="start"),
             Column("state", t("shell.cross_source.columns.state"), kind="text", align="start"),
-            Column("left", left, kind="number"),
-            Column("right", right, kind="number"),
-            Column("difference", t("shell.cross_source.columns.difference"), kind="number"),
+            # عنوان العمود بقى اسم المصدر، فمش بيقول إنه فلوس: العمود نفسه بيقول.
+            Column("left", left, kind="number", money=True),
+            Column("right", right, kind="number", money=True),
+            Column(
+                "difference",
+                t("shell.cross_source.columns.difference"),
+                kind="number",
+                money=True,
+            ),
             Column(
                 "where",
                 t("shell.cross_source.columns.where"),
@@ -937,14 +965,18 @@ class CrossSourceScreen(QWidget):
                 align="start",
                 width=220,
             ),
-            Column(
-                "warning",
-                t("shell.cross_source.columns.warning"),
-                kind="text",
-                align="start",
-                width=320,
-            ),
         ]
+        if warnings:
+            columns.append(
+                Column(
+                    "warning",
+                    t("shell.cross_source.columns.warning"),
+                    kind="text",
+                    align="start",
+                    width=320,
+                )
+            )
+        return columns
 
     def _warning_words(self, warnings: tuple[str, ...]) -> str:
         """التحذيرات بجملة عربية، مش أكواد: القارئ مش هيقرا `missing:name`."""
@@ -1010,8 +1042,9 @@ class CrossSourceScreen(QWidget):
 
 
 def _money(value: Decimal) -> str:
-    """الرقم زي ما بيتكتب في الشاشة: من غير أصفار زيادة."""
-    tidy = value.normalize()
-    if tidy == tidy.to_integral_value():
-        return f"{tidy:.0f}"
-    return format(tidy, "f")
+    """الرقم بتنسيق واحد في كل صف: فاصلة آلاف ومنزلتين دايمًا.
+
+    «2500.5» جنب «400.00» بيخلّي العين تقارن أرقام مش على نفس الشكل، والمحاسب
+    بيقارن أرقام. الشاشة بتكتب 2,500.50 · 400.00 · 410.40.
+    """
+    return f"{value:,.2f}"
