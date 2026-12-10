@@ -51,3 +51,25 @@ def test_the_registration_threshold_cites_the_printed_page_it_sits_on() -> None:
     assert item["value"] == "500000"
     assert item["citation"].endswith("page 14 of 43")
     assert item["verified"] is True
+
+
+def test_the_registration_lookback_period_is_a_field() -> None:
+    """The stricter note scan found "خلال 12 شهرًا" sitting in a rule statement."""
+    item = _threshold("registration_lookback_months")
+    assert item["value"] == "12"
+    assert item["source_id"] == "eg-vat-law-67-2016"
+    assert "preceding 12 months" in item["citation"]
+    assert item["verified"] is True
+
+
+def test_the_specific_amount_natural_gas_row_is_recorded_as_an_open_item() -> None:
+    """Law 149/2026 added row 17 at 20 EGP per thousand cubic feet; the pack has no shape for it."""
+    items = [
+        item for item in _pack()["unsourced_items"] if item["item_ar"].startswith("بنود جدول السلع")
+    ]
+    assert len(items) == 1
+    item = items[0]
+    assert "20" in item["reason_ar"]
+    assert "ألف قدم مكعب" in item["reason_ar"]
+    assert "149" in item["reason_ar"]
+    assert item["status"].startswith("مفتوح")

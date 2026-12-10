@@ -72,7 +72,10 @@ class TestShippedPack:
         """What the pack cannot source is declared as untested, not left out."""
         pack = load_pack(PACK)
         statuses = {item["status"] for item in pack.unsourced_items}
-        assert statuses == {"لم يُختبر"}
+        # A gap is either untested or declared open with its reason; never silent.
+        assert all(status == "لم يُختبر" or status.startswith("مفتوح") for status in statuses), (
+            statuses
+        )
         assert any("الخصم والإضافة" in item["item_ar"] for item in pack.unsourced_items)
 
 

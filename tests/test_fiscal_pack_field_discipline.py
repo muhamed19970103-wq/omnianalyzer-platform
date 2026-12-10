@@ -46,7 +46,7 @@ REFERENCE_RUN = re.compile(
     r"(?:المادة|المواد|العدد|بند|رقم|القانون|لسنة|قرار)[\s\u060c,و]*\d[\d\s\u060c,و]*"
 )
 SCALES = {"مليار": Decimal(10) ** 9, "مليون": Decimal(10) ** 6, "ألف": Decimal(10) ** 3}
-NOTE_KEYS = ("note_ar",)
+NOTE_KEYS = ("note_ar", "statement_ar")
 
 
 def _pack(name: str) -> dict[str, Any]:

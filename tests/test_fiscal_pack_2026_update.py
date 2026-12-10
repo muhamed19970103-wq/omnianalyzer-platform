@@ -53,7 +53,7 @@ class TestVatAmendment:
 
     def test_version_is_bumped(self, vat: RulePack) -> None:
         """The amendment is a new version, and the old one stays on disk."""
-        assert vat.version == "2026.2.4"
+        assert vat.version == "2026.2.7"
 
     def test_the_day_before_still_cites_the_2016_law(self, vat: RulePack) -> None:
         """2026-07-28 is the last day of the old text."""
@@ -113,7 +113,7 @@ class TestWithholdingTable:
 
     def test_version_is_bumped(self, wht: RulePack) -> None:
         """The table arrives as a new version, not a silent edit."""
-        assert wht.version == "2026.2.3"
+        assert wht.version == "2026.2.4"
 
     def test_rates_match_the_decree(self, wht_rules: dict[str, WithholdingRule]) -> None:
         """Eight payment types, each with the printed percentage."""

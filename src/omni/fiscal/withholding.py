@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -66,6 +67,8 @@ class WithholdingRule:
     citation: str
     verified: bool = False
     threshold: Decimal | None = None
+    effective_from: date | None = None
+    effective_to: date | None = None
 
     @property
     def status_ar(self) -> str:
@@ -82,6 +85,8 @@ class WithholdingRule:
             "verified": self.verified,
             "status_ar": self.status_ar,
             "threshold": str(self.threshold) if self.threshold is not None else None,
+            "effective_from": self.effective_from.isoformat() if self.effective_from else None,
+            "effective_to": self.effective_to.isoformat() if self.effective_to else None,
         }
 
 
@@ -92,6 +97,24 @@ def _refuse_unknown(kind: str, value: str, known: Iterable[str]) -> None:
         raise WithholdingError(
             f"{kind} {value!r} is not a known type; known types are: {', '.join(allowed)}"
         )
+
+
+def _window(entry: Mapping[str, Any], label: str) -> tuple[date | None, date | None]:
+    """The rule's declared ``from``/``to`` as dates, refused by name when unreadable."""
+    parsed: list[date | None] = []
+    for key in ("from", "to"):
+        raw = entry.get(key)
+        if raw is None:
+            parsed.append(None)
+            continue
+        try:
+            parsed.append(date.fromisoformat(str(raw)))
+        except ValueError as exc:
+            raise WithholdingError(f"{label} has an unreadable {key} date {raw!r}") from exc
+    start, end = parsed
+    if start is not None and end is not None and end < start:
+        raise WithholdingError(f"{label} ends {end} before it starts {start}")
+    return start, end
 
 
 def load_rules(
@@ -122,6 +145,7 @@ def load_rules(
             if entry.get("threshold") is not None
             else None
         )
+        start, end = _window(entry, payment_type)
         rules[payment_type] = WithholdingRule(
             payment_type=payment_type,
             rate=rate,
@@ -129,6 +153,8 @@ def load_rules(
             citation=str(entry.get("citation") or ""),
             verified=bool(entry.get("verified", False)),
             threshold=threshold,
+            effective_from=start,
+            effective_to=end,
         )
     return rules
 
@@ -157,6 +183,7 @@ def load_rates(
             if entry.get("threshold") is not None
             else None
         )
+        start, end = _window(entry, kind)
         rules[kind] = WithholdingRule(
             payment_type=kind,
             rate=as_decimal(entry.get("rate"), field=f"{kind}.rate"),
@@ -164,6 +191,8 @@ def load_rates(
             citation=str(entry.get("citation") or ""),
             verified=bool(entry.get("verified", False)),
             threshold=threshold,
+            effective_from=start,
+            effective_to=end,
         )
     return rules
 
@@ -175,6 +204,7 @@ def compute(
     places: int | None = None,
     law: str | None = None,
     settings: MoneySettings | None = None,
+    on: date | None = None,
 ) -> Decimal:
     """Withholding due on ``amount`` under ``rule``.
 
@@ -182,7 +212,23 @@ def compute(
     is a computed answer, not a missing one. The law and places come from
     ``settings`` unless the caller names them, so withholding rounds like the
     rest of the project instead of always half up.
+
+    ``on`` is the payment date. When the caller gives one and the rule declares
+    a window, a payment outside that window is refused by name: a 2015 payment
+    must not be computed with a rate that only took effect in 2018. Leaving
+    ``on`` out keeps the old behaviour, which is what a caller that already
+    picked the rule by date wants.
     """
+    if on is not None:
+        if rule.effective_from and on < rule.effective_from:
+            raise WithholdingError(
+                f"{rule.payment_type} is not in force on {on}; the rule starts "
+                f"{rule.effective_from}"
+            )
+        if rule.effective_to and on > rule.effective_to:
+            raise WithholdingError(
+                f"{rule.payment_type} is not in force on {on}; the rule ended {rule.effective_to}"
+            )
     cfg = settings or MoneySettings()
     chosen_law = law if law is not None else cfg.law
     chosen_places = places if places is not None else cfg.places
@@ -203,9 +249,10 @@ def check(
     places: int | None = None,
     law: str | None = None,
     settings: MoneySettings | None = None,
+    on: date | None = None,
 ) -> dict[str, Any]:
     """Compare a recorded withholding figure against the computed one."""
-    expected = compute(amount, rule, places=places, law=law, settings=settings)
+    expected = compute(amount, rule, places=places, law=law, settings=settings, on=on)
     actual = as_decimal(recorded, field="recorded")
     tol = as_decimal(tolerance, field="tolerance")
     difference = actual - expected
