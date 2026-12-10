@@ -11,9 +11,9 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
-from typing import Any
+from dataclasses import dataclass, replace
+from decimal import Decimal
+from typing import Any, Final
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
@@ -21,12 +21,41 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from omni.assurance.engine import Finding, Severity, View, run_assurance, summarise
 from omni.assurance.sampling import random_sample
 from omni.branding.catalog import t
+from omni.branding.counts import count_of
+from omni.fiscal.money import as_decimal
+from omni.fiscal.vat_sources import SourceChoice, VatProposal, detect_sources
+from omni.fiscal.vat import INVOICES, LEDGER, RETURN, ThreeWayVat, VatDoc, reconcile_three_way
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
+from omni.ui.components.fields import SelectField
 
-__all__ = ["AssuranceScreen", "view_for"]
+__all__ = ["AssuranceScreen", "VatSource", "view_for"]
+
+#: أسماء الأدوار بالعربي، من الكتالوج — نفس أسماء أعمدة الجدول.
+VAT_ROLE_KEYS: Final[dict[str, str]] = {
+    "ledger": "shell.assurance.vat.columns.ledger",
+    "return": "shell.assurance.vat.columns.filed",
+    "invoices": "shell.assurance.vat.columns.invoices",
+}
+
+
+@dataclass(frozen=True)
+class VatSource:
+    """مصدر واحد من التلاتة: العرض اللي فيه الأرقام، وأعمدة الفترة والضريبة."""
+
+    #: اسم العرض (جدول أو استعلام) اللي بيتقرأ منه.
+    view: str
+    #: عمود الفترة اللي بيتجمّع عليه (`2026-01`، `Q1`، إلخ).
+    period_column: str
+    #: عمود قيمة الضريبة.
+    vat_column: str
+    #: عمود الصافي — اختياري، وما بيأثرش على المطابقة (اللي بتقارن الضريبة).
+    net_column: str | None = None
+    #: عمود الفترة تاريخ كامل؟ بيتجمّع على الشهر، وإلا على قيمته زي ما هي.
+    period_is_date: bool = False
+
 
 #: أسماء الأدوار بالإنجليزي، والأسماء العربية بتجي من الكتالوج (`t`) — نص الشاشة
 #: كله من مكان واحد، ومفيش حرف عربي مكتوب بالإيد في الشاشة.
@@ -165,7 +194,9 @@ class AssuranceScreen(TokenWidget):
         # الأدوات فوق والجدول بياخد الباقي: زرار فوق وسط الشاشة بيضيع.
         self._sample_table = DataTable(
             columns=[
-                Column("index", t("shell.assurance.sample.columns.index"), kind="index", align="center"),
+                Column(
+                    "index", t("shell.assurance.sample.columns.index"), kind="index", align="center"
+                ),
                 Column("row", t("shell.assurance.sample.columns.row"), kind="text", align="center"),
                 Column("key", t("shell.assurance.sample.columns.key"), kind="text", align="start"),
             ],
@@ -181,6 +212,8 @@ class AssuranceScreen(TokenWidget):
         self._card.body.addWidget(self._table, 1)
         self._card.body.addWidget(self._sample_table, 1)
 
+        self._build_vat_card(theme_name)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             self.tokens.space["md"],
@@ -189,6 +222,113 @@ class AssuranceScreen(TokenWidget):
             self.tokens.space["md"],
         )
         layout.addWidget(self._card)
+        layout.addWidget(self._vat_card)
+
+    def _build_vat_card(self, theme_name: str) -> None:
+        """كارت مطابقة ض.ق.م الثلاثية: تلات مصادر، جدول فترات، وزرار «طابق»."""
+        # مطابقة ض.ق.م الثلاثية: `fiscal.vat.reconcile_three_way` كان مكتوب
+        # ومفيش حد بينده عليه. الكارت ده بياخد تلات مصادر (دفاتر، إقرار، فواتير)
+        # ويوري الفرق فترة بفترة، أو يقول «مطابق» لما مفيش فرق.
+        self._vat_sources: tuple[VatSource, VatSource, VatSource] | None = None
+        self._vat_result: ThreeWayVat | None = None
+        self._vat_card = Card(t("shell.assurance.vat.title"), theme_name, self, stretch=False)
+        self._vat_summary = QLabel(t("shell.assurance.vat.empty"), self._vat_card)
+        self._vat_summary.setObjectName("CardSub")
+
+        self._vat_table = DataTable(
+            columns=[
+                Column(
+                    "period",
+                    t("shell.assurance.vat.columns.period"),
+                    kind="text",
+                    align="start",
+                ),
+                Column(
+                    "ledger",
+                    t("shell.assurance.vat.columns.ledger"),
+                    kind="text",
+                    align="end",
+                ),
+                Column(
+                    "filed",
+                    t("shell.assurance.vat.columns.filed"),
+                    kind="text",
+                    align="end",
+                ),
+                Column(
+                    "invoices",
+                    t("shell.assurance.vat.columns.invoices"),
+                    kind="text",
+                    align="end",
+                ),
+                Column(
+                    "difference",
+                    t("shell.assurance.vat.columns.difference"),
+                    kind="text",
+                    align="end",
+                ),
+                # كلمة مش شارة: `kind="status"` بيرسم شارات التطبيق المعروفة بس،
+                # وأي حالة تانية بتطلع خانة فاضية — «مطابق» و«فرق» مش منهم.
+                Column(
+                    "state",
+                    t("shell.assurance.vat.columns.state"),
+                    kind="text",
+                    align="center",
+                ),
+            ],
+            rows=[],
+            mode=theme_name,
+            page_size=50,
+            parent=self._vat_card,
+        )
+        self._vat_table.setObjectName("AssuranceVatTable")
+        self._vat_table.setVisible(False)
+
+        # سطر بيقول اختار إيه بالاسم، وتلات قوائم يغيّر منها. من غير شاشة
+        # جديدة: القرار جوه الكارت اللي بيعرض نتيجته.
+        self._vat_choice = QLabel(t("shell.assurance.vat.empty"), self._vat_card)
+        self._vat_choice.setObjectName("CardSub")
+        self._vat_choice.setWordWrap(True)
+        self._vat_proposal: VatProposal | None = None
+        #: الأدوار الناقصة من آخر قراءة للقوائم — الرسالة بتفضل تقولها بالاسم.
+        self._vat_missing: list[str] = []
+        self._vat_choices: dict[str, SelectField] = {}
+        self._vat_candidates: dict[str, dict[str, SourceChoice]] = {}
+        self._vat_selects = QWidget(self._vat_card)
+        selects_row = QHBoxLayout(self._vat_selects)
+        selects_row.setContentsMargins(0, 0, 0, 0)
+        selects_row.setSpacing(self.tokens.space["sm"])
+        for role in ("ledger", "return", "invoices"):
+            field = SelectField(
+                t(VAT_ROLE_KEYS[role]),
+                [t("shell.assurance.vat.none")],
+                theme_name,
+                parent=self._vat_selects,
+            )
+            field.setObjectName(f"AssuranceVatSelect_{role}")
+            field.combo.currentIndexChanged.connect(self._apply_vat_choices)
+            self._vat_choices[role] = field
+            selects_row.addWidget(field, 1)
+
+        self._vat_run = Button(t("shell.assurance.vat.run"), "secondary", parent=self._vat_card)
+        self._vat_run.setObjectName("AssuranceVatRun")
+        # قبل ما تتحط المصادر التلاتة، الزرار ما بيعملش حاجة — و«مطابق» على
+        # مصدر ناقص أسوأ من زرار مقفول.
+        self._vat_run.setEnabled(False)
+        self._vat_run.clicked.connect(self.run_vat_three_way)
+
+        vat_tools = QWidget(self._vat_card)
+        vat_row = QHBoxLayout(vat_tools)
+        vat_row.setContentsMargins(0, 0, 0, 0)
+        vat_row.setSpacing(self.tokens.space["sm"])
+        vat_row.addWidget(self._vat_summary)
+        vat_row.addStretch(1)
+        vat_row.addWidget(self._vat_run)
+
+        self._vat_card.body.addWidget(vat_tools, 0)
+        self._vat_card.body.addWidget(self._vat_selects, 0)
+        self._vat_card.body.addWidget(self._vat_choice, 0)
+        self._vat_card.body.addWidget(self._vat_table, 1)
 
     def has_run(self) -> bool:
         """Has a scan run against the table that is open now?
@@ -227,6 +367,8 @@ class AssuranceScreen(TokenWidget):
         self._findings = []
         self._rules_run = 0
         self._fill()
+        # المشروع بيتفتح على جدوله، والمصادر التلاتة بتتكتشف من جداوله كلها.
+        self.detect_vat_sources()
         return 0
 
     def sample_indexes(self) -> tuple[int, ...]:
@@ -365,3 +507,208 @@ class AssuranceScreen(TokenWidget):
                 }
             )
         self._table.set_rows(rows)
+
+    # ------------------------------------------------------------------ ض.ق.م
+    def set_vat_sources(self, ledger: VatSource, filed: VatSource, invoices: VatSource) -> None:
+        """حدّد المصادر التلاتة من برّه الاكتشاف (اختبار، أو نداء مباشر)."""
+        self._vat_sources = (ledger, filed, invoices)
+        self._vat_run.setEnabled(True)
+        self._vat_summary.setText(t("shell.assurance.vat.ready"))
+
+    def detect_vat_sources(self) -> VatProposal | None:
+        """اكتشف المصادر من جداول المشروع، واملأ القوائم والسطر بالأسماء."""
+        if self._source is None:
+            return None
+        connection, _ = self._source
+        try:
+            proposal = detect_sources(connection, exclude=(ALIAS_VIEW,))
+        except Exception:
+            proposal = None
+        self._vat_proposal = proposal
+        self._fill_vat_choices(proposal)
+        return proposal
+
+    def _fill_vat_choices(self, proposal: VatProposal | None) -> None:
+        """املأ تلات القوائم بالمرشحين، وحدّد المختار، وقل اللي ناقص بالاسم."""
+        self._vat_candidates = {role: {} for role in VAT_ROLE_KEYS}
+        for role in VAT_ROLE_KEYS:
+            field = self._vat_choices[role]
+            field.combo.blockSignals(True)
+            field.combo.clear()
+            field.combo.addItem(t("shell.assurance.vat.none"))
+            chosen = proposal.choice(role) if proposal is not None else None
+            if proposal is not None:
+                for candidate in proposal.candidates_for(role):
+                    label = candidate.label()
+                    self._vat_candidates[role][label] = candidate
+                    field.combo.addItem(label)
+            if chosen is not None:
+                index = field.combo.findText(chosen.label())
+                field.combo.setCurrentIndex(max(index, 0))
+            field.combo.blockSignals(False)
+        self._apply_vat_choices()
+
+    def _vat_not_ready(self, missing: list[str] | None = None) -> str:
+        """نص «مش جاهزة»: بيسمّي الناقص لو الاكتشاف شغّل، وإلا بيطلب الاختيار."""
+        if missing is None:
+            missing = self._vat_missing
+        if not missing:
+            return t("shell.assurance.vat.empty")
+        separator = t("shell.assurance.vat.list_separator")
+        return t("shell.assurance.vat.incomplete", roles=separator.join(missing))
+
+    def _apply_vat_choices(self) -> None:
+        """اقرا القوائم التلاتة: كمّل المصادر لو التلاتة متحددين، وإلا اقفل الزرار."""
+        picked: list[VatSource] = []
+        lines: list[str] = []
+        missing: list[str] = []
+        for role, key in VAT_ROLE_KEYS.items():
+            label = self._vat_choices[role].value
+            choice = self._vat_candidates.get(role, {}).get(label)
+            if choice is None:
+                missing.append(t(key))
+                reason = (
+                    self._vat_proposal.problem(role)
+                    if self._vat_proposal is not None
+                    else "missing"
+                )
+                lines.append(
+                    t(
+                        "shell.assurance.vat.ambiguous"
+                        if reason == "ambiguous"
+                        else "shell.assurance.vat.missing",
+                        role=t(key),
+                    )
+                )
+                continue
+            picked.append(
+                VatSource(
+                    view=choice.table,
+                    period_column=choice.period_column,
+                    vat_column=choice.vat_column,
+                    period_is_date=choice.period_is_date,
+                )
+            )
+            lines.append(
+                t(
+                    "shell.assurance.vat.pick",
+                    role=t(key),
+                    table=choice.table,
+                    column=choice.vat_column,
+                )
+            )
+        self._vat_choice.setText(" · ".join(lines))
+        self._vat_missing = list(missing)
+        if missing:
+            # مصدر ناقص = مفيش مطابقة. الزرار مقفول والنتيجة القديمة بتتشال.
+            self._vat_sources = None
+            self._vat_result = None
+            self._vat_table.set_rows([])
+            self._vat_table.setVisible(False)
+            self._vat_run.setEnabled(False)
+            self._vat_summary.setText(self._vat_not_ready(missing))
+            return
+        self._vat_sources = (picked[0], picked[1], picked[2])
+        self._vat_run.setEnabled(True)
+        if self._vat_result is None:
+            self._vat_summary.setText(t("shell.assurance.vat.ready"))
+
+    def vat_docs(self, source: VatSource) -> list[VatDoc]:
+        """اقرأ مصدر واحد كـ`VatDoc` لكل فترة: مجموع الضريبة وعدد الصفوف."""
+        if self._source is None:
+            return []
+        connection, _ = self._source
+        # الأسماء جاية من `VatSource` اللي بيعملها البرنامج، مش نص محمد.
+        net = f'SUM("{source.net_column}")' if source.net_column else "0"
+        # عمود تاريخ بيتجمّع على الشهر: مطابقة يوم بيوم مش مطابقة ض.ق.م.
+        period = (
+            f"strftime(\"{source.period_column}\", '%Y-%m')"
+            if source.period_is_date
+            else f'"{source.period_column}"'
+        )
+        query = (
+            f'SELECT {period}, SUM("{source.vat_column}"), {net}, COUNT(*) '  # noqa: S608
+            f'FROM "{source.view}" GROUP BY 1 ORDER BY 1'
+        )
+        docs: list[VatDoc] = []
+        for row in connection.execute(query).fetchall():
+            if row[0] is None:
+                continue
+            docs.append(
+                VatDoc(
+                    period=str(row[0]),
+                    net=as_decimal(str(row[2] if row[2] is not None else 0)),
+                    vat=as_decimal(str(row[1] if row[1] is not None else 0)),
+                    count=int(row[3]),
+                )
+            )
+        return docs
+
+    def run_vat_three_way(self) -> ThreeWayVat | None:
+        """طابق التلات مصادر، واملأ الجدول، وأرجع النتيجة."""
+        if self._vat_sources is None:
+            # «اختار المصادر» مشكلة تانية غير «مفيش جدول إقرار»: الرسالة لازم
+            # تفضل اللي بتقول الناقص بالاسم، مش ترجع لنص البداية.
+            self._vat_summary.setText(self._vat_not_ready())
+            return None
+        ledger, filed, invoices = self._vat_sources
+        try:
+            result = reconcile_three_way(
+                self.vat_docs(ledger), self.vat_docs(filed), self.vat_docs(invoices)
+            )
+        except Exception:
+            # مطابقة ما اشتغلتش غير لما تقول إنها ما اشتغلتش — «مطابق» هنا كذبة.
+            self._vat_result = None
+            self._vat_table.setVisible(False)
+            self._vat_summary.setText(t("shell.assurance.vat.failed"))
+            return None
+        self._vat_result = result
+        self._fill_vat(result)
+        return result
+
+    def _fill_vat(self, result: ThreeWayVat) -> None:
+        """اكتب حصيلة المطابقة وجدول الفترات."""
+        if result.is_reconciled:
+            self._vat_summary.setText(
+                t(
+                    "shell.assurance.vat.clean",
+                    periods=count_of(len(result.periods), "shell.assurance.vat.periods"),
+                )
+            )
+        else:
+            # العدد بعدد الفترات اللي فيها فرق، مش بعدد أزواج المصادر: فترة
+            # واحدة بتخالف فيها الدفاتر مصدرين بتطلع زوجين، واللي بيهم محمد فترة.
+            differing = sum(1 for period in result.periods if not period.agrees)
+            self._vat_summary.setText(
+                t(
+                    "shell.assurance.vat.mismatches",
+                    differs=count_of(differing, "shell.assurance.vat.periods"),
+                    periods=count_of(len(result.periods), "shell.assurance.vat.periods"),
+                )
+            )
+        rows: list[dict[str, Any]] = []
+        for period in result.periods:
+            # الفرق = أكبر فرق بين أي مصدرين، مش مجموع الفروق: لما الدفاتر
+            # تخالف الإقرار والفواتير في نفس الوقت، الفرق واحد بيتحسب مرتين.
+            difference = max(
+                (
+                    abs(mismatch.difference)
+                    for mismatch in result.mismatches
+                    if mismatch.period == period.period
+                ),
+                default=Decimal("0"),
+            )
+            rows.append(
+                {
+                    "period": period.period,
+                    "ledger": f"{period.totals.get(LEDGER, Decimal('0')):,.2f}",
+                    "filed": f"{period.totals.get(RETURN, Decimal('0')):,.2f}",
+                    "invoices": f"{period.totals.get(INVOICES, Decimal('0')):,.2f}",
+                    "difference": f"{difference:,.2f}",
+                    "state": t("shell.assurance.vat.ok")
+                    if period.agrees
+                    else t("shell.assurance.vat.diff"),
+                }
+            )
+        self._vat_table.set_rows(rows)
+        self._vat_table.setVisible(bool(rows))
