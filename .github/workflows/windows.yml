@@ -117,6 +117,22 @@ jobs:
           python -c "import PyInstaller, PySide6, numpy, pandas; print('pyinstaller', PyInstaller.__version__); print('PySide6', PySide6.__version__); print('numpy', numpy.__version__); print('pandas', pandas.__version__)"
           if ($LASTEXITCODE -ne 0) { throw "the pinned build set does not import" }
 
+      - name: Stamp the tree with the commit it was built from
+        shell: pwsh
+        run: |
+          # COMMIT is generated, never written by hand: an archive that names the
+          # wrong commit cannot be matched to the build it came from.
+          python scripts/commit_stamp.py --write
+          if ($LASTEXITCODE -ne 0) { throw "could not write COMMIT from git rev-parse HEAD" }
+
+      - name: The stamp names the commit this run built
+        shell: pwsh
+        run: |
+          # A stamp written from anything other than the commit that was checked
+          # out is worse than no stamp, so the run stops here instead of shipping it.
+          python scripts/commit_stamp.py --check
+          if ($LASTEXITCODE -ne 0) { throw "COMMIT does not name the commit this run built" }
+
       - name: Vendor the OCR engine (tesseract + ara/eng/osd)
         shell: pwsh
         run: |

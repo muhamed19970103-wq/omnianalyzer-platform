@@ -14,3 +14,4 @@ rust/target/
 
 rust/omni_dedup/target/
 .coverage
+COMMIT
