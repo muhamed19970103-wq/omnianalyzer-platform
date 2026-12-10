@@ -353,3 +353,44 @@ def test_the_second_key_reaches_the_engine_from_the_screen() -> None:
         assert "inv + customer" in titles
     finally:
         win.close()
+
+
+def test_the_declared_amount_shows_the_gap_and_the_rows_behind_it() -> None:
+    """«المعلن قصاد الدفتر»: الفرق الأول، وبعده الصفوف اللي بتكوّنه."""
+    connection = duckdb.connect()
+    for name in ("sales", "invoice"):
+        connection.execute(f'CREATE TABLE "{name}" ("inv" VARCHAR, "amount" DOUBLE)')
+    for inv, amount in (("F-1", 1000.0), ("F-2", 2000.0), ("F-3", 400.0), ("F-4", 900.0)):
+        connection.execute('INSERT INTO "sales" VALUES (?, ?)', [inv, amount])
+    for inv, amount in (("F-1", 900.0), ("F-2", 2000.0), ("F-3", 400.0), ("F-5", 100.0)):
+        connection.execute('INSERT INTO "invoice" VALUES (?, ?)', [inv, amount])
+    win = main_window(DuckTableModel(connection, "sales"), dataset_label="s", with_shell=True)
+    try:
+        win.shell.ribbon.button("cross_source").click()
+        screen = win.shell.cross_source
+        screen.set_mode("compare")
+        for field, value in (
+            (screen._left, "sales"), (screen._right, "invoice"),
+            (screen._left_amount, "amount"), (screen._right_amount, "amount"),
+            (screen._left_key, "inv"), (screen._right_key, "inv"),
+        ):
+            field.combo.setCurrentText(value)
+        screen.compare()
+
+        screen._declared.edit.setText("5,000")
+
+        line = screen._declared_line.text()
+        # إجمالي sales = 4,300.00، فالمعلن 5,000.00 يبقى الفرق 700.00.
+        assert "5,000.00" in line
+        assert "4,300.00" in line
+        assert "700.00" in line
+        assert screen._declared_line.isVisibleTo(screen)
+        gap = screen._gap.text()
+        for fragment in ("F-4", "+900.00", "F-5", "-100.00", "F-1", "+100.00"):
+            assert fragment in gap
+
+        # رقم مش مفهوم بيقول كده بدل ما يفضي السطر في صمت.
+        screen._declared.edit.setText("مش رقم")
+        assert screen._declared.error.text() == t("shell.cross_source.declared_unreadable")
+    finally:
+        win.close()

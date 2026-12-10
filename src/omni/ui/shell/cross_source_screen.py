@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni.analysis.cross_source.amounts import parse_amount
 from omni.analysis.cross_source.compare import (
     STATUS_DIFFERS,
     STATUS_ONLY_LEFT,
@@ -42,6 +43,7 @@ from omni.analysis.cross_source.compare import (
     SourceComparison,
     SourceSpec,
     compare_sources,
+    gap_lines,
 )
 from omni.analysis.cross_source.linked import (
     FIELD_ORDER,
@@ -60,7 +62,7 @@ from omni.branding.counts import arabic_digits, count_of
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
-from omni.ui.components.fields import SelectField
+from omni.ui.components.fields import Field, SelectField
 
 logger = logging.getLogger(__name__)
 
@@ -90,8 +92,9 @@ _MODE_COMPARE: Final[str] = "compare"
 #: نص واجهة، فمش بتتكتب هنا.
 _PAGE_COLUMNS: Final[tuple[str, ...]] = PAGE_COLUMNS
 
-#: أقل ارتفاع يفضل للجدول الأساسي لما اللوحة بتتظبط على صفوف كاملة.
-_MIN_TABLE_HEIGHT: Final[int] = 100
+#: أقل ارتفاع يفضل للجدول الأساسي. 72 بيسيب سطرين ظاهرين على 1366×785 مع
+#: كل الخانات والسطور التانية؛ الشبكة بتكبر لوحدها لما النافذة تكبر.
+_MIN_TABLE_HEIGHT: Final[int] = 72
 
 #: أقل عدد صفوف كاملة بتعرضها لوحة التفاصيل قبل السكرول.
 _DETAIL_ROWS: Final[int] = 2
@@ -110,6 +113,12 @@ _COMPARE_FIELD_WIDTH: Final[int] = 84
 
 #: المسافة بين خانات سطر المقارنة.
 _FIELD_SPACING: Final[int] = 6
+
+#: عرض خانة «المعلن قصاد الدفتر».
+_DECLARED_WIDTH: Final[int] = 220
+
+#: كام صف من اللي بيكوّنوا الفرق يتكتبوا بالاسم.
+_GAP_SHOWN: Final[int] = 3
 
 #: أقصى عدد مصادر على الشاشة الواحدة، عشان القايمة ما تبقاش سكريول بلا آخر.
 _MAX_LINKED_SOURCES: Final[int] = 4
@@ -272,14 +281,17 @@ class CrossSourceScreen(QWidget):
 
         first_row = QHBoxLayout()
         first_row.setSpacing(_FIELD_SPACING)
-        # المفتاح التاني جنب المفتاح الأساسي لنفس المصدر، في نفس السطر: سطر
-        # زيادة بياخد صف من الجدول، والمستخدم مش محتاج يشوفه من غير ما يطلبه.
-        for field in (self._left, self._left_amount, self._left_key, self._left_key2):
-            field.setMaximumWidth(_COMPARE_FIELD_WIDTH)
-            first_row.addWidget(field)
-        for field in (self._right, self._right_amount, self._right_key, self._right_key2):
-            field.setMaximumWidth(_COMPARE_FIELD_WIDTH)
-            first_row.addWidget(field)
+        # تلات مجموعات لكل مصدر: المصدر، المبلغ، والمفاتيح (خانتين تحت عنوان
+        # واحد). العنوان بكلمة واحدة، فمافيش ليب يلف سطرين وياخد 29 بكسل.
+        for source, amount, key, second in (
+            (self._left, self._left_amount, self._left_key, self._left_key2),
+            (self._right, self._right_amount, self._right_key, self._right_key2),
+        ):
+            for field in (source, amount):
+                field.setMaximumWidth(_COMPARE_FIELD_WIDTH)
+            first_row.addWidget(source)
+            first_row.addWidget(amount)
+            first_row.addWidget(self._keys_group(key, second))
         first_row.addWidget(self._run)
         controls = QVBoxLayout()
         controls.setSpacing(8)
@@ -336,16 +348,27 @@ class CrossSourceScreen(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._card)
         body = QVBoxLayout()
-        body.setSpacing(8)
+        body.setSpacing(6)
         # «الوضع» اختيار من اتنين: مربع بعرض الكارت كله كان بيتقري حقل فاضي
         # كبير، والاختيار نفسه بيتقري في آخره. العرض على قد المحتوى.
         # مش أضيق من أطول اختيار في اللغة الحالية، عشان النص مايتقصّش.
         self._mode.setMinimumWidth(self._mode.sizeHint().width())
         self._mode.setMaximumWidth(max(_MODE_WIDTH, self._mode.sizeHint().width()))
+        # «المعلن قصاد الدفتر» جنب «الوضع» في نفس السطر: الفراغ الأفقي اللي في
+        # الشاشة بيتشغل، ومافيش سطر جديد بياكل من الجدول.
+        self._declared = Field(
+            t("shell.cross_source.declared"),
+            t("shell.cross_source.declared_hint"),
+            theme_name,
+            self._card,
+        )
+        self._declared.setMaximumWidth(_DECLARED_WIDTH)
+        self._declared.edit.textChanged.connect(self._update_declared)
         mode_row = QHBoxLayout()
         mode_row.setContentsMargins(0, 0, 0, 0)
         mode_row.addWidget(self._mode)
         mode_row.addStretch(1)
+        mode_row.addWidget(self._declared)
         body.addLayout(mode_row)
         body.addWidget(self._linked_controls)
         linked_buttons = QHBoxLayout()
@@ -382,10 +405,25 @@ class CrossSourceScreen(QWidget):
         body.addWidget(self._unmapped)
         # الفرق الكلي الأول، وبعده الصفوف اللي بتكوّنه: المحاسب بيبدأ من الرقم
         # اللي بيسأله عنه، مش من أول صف في الجدول.
+        # «المعلن قصاد الدفتر»: المحاسب عنده رقم معلن (إقرار) ورقم من الدفتر،
+        # وأول حاجة بيسألها هي الفرق. الخانة والسطر في نفس الصف مع الإجماليات:
+        # سطر لوحدها كان بياكل 50 بكسل من الجدول.
+        declared_row = QHBoxLayout()
+        declared_row.setSpacing(12)
+        self._declared_line = QLabel("", self._card)
+        self._declared_line.setObjectName("CardSub")
+        self._declared_line.hide()
         self._totals = QLabel("", self._card)
         self._totals.setObjectName("CardTitle")
         self._totals.hide()
-        body.addWidget(self._totals)
+        declared_row.addWidget(self._totals, 1)
+        declared_row.addWidget(self._declared_line, 1)
+        body.addLayout(declared_row)
+        # الصفوف اللي بتكوّن الفرق: أكبر تلاتة، والباقي بعدد.
+        self._gap = QLabel("", self._card)
+        self._gap.setObjectName("CardSub")
+        self._gap.hide()
+        body.addWidget(self._gap)
         body.addWidget(self._table, 1)
         # اتجاه الفرق لازم يتقال: «الفرق» لوحده مش بيقول مين ناقص مين.
         self._note = QLabel(t("shell.cross_source.note"), self._card)
@@ -535,6 +573,29 @@ class CrossSourceScreen(QWidget):
             kind=SourceKind.DATABASE,
         )
 
+    def _keys_group(self, *fields: SelectField) -> QWidget:
+        """عنوان واحد «المفاتيح» فوق خانتين: المفتاح الأساسي والتاني جنبه.
+
+        «مفتاح ٢» غامضة: مفتاح تاني لمين؟ الخانتين تحت عنوان واحد بيقولوا نفسهم
+        إن المفتاح مركّب، والليبل القصير بيرجّع سطر المقارنة لسطر واحد.
+        """
+        box = QWidget(self._card)
+        column = QVBoxLayout(box)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        head = QLabel(t("shell.cross_source.keys"), box)
+        head.setObjectName("fieldLabel")
+        column.addWidget(head)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        for field in fields:
+            field.label.hide()
+            field.setMaximumWidth(_COMPARE_FIELD_WIDTH)
+            row.addWidget(field)
+        column.addLayout(row)
+        return box
+
     def _ready(self) -> bool:
         """هل الاختيارات حقيقية؟ «— اختر —» مش اختيار، فالزرار بيقفل عليها."""
         chosen = (
@@ -587,6 +648,7 @@ class CrossSourceScreen(QWidget):
         )
         self._table.set_rows(self._rows(comparison))
         self._show_totals(comparison)
+        self._update_declared()
         self._note.show()
         return comparison
 
@@ -1002,6 +1064,63 @@ class CrossSourceScreen(QWidget):
         self._totals.setText(self._totals_text(comparison))
         self._totals.show()
 
+    def _declared_amount(self) -> Decimal | None:
+        """المبلغ اللي المستخدم كتبه، أو None لو الخانة فاضية أو مش رقم."""
+        text = self._declared.text.strip()
+        if not text:
+            return None
+        try:
+            return parse_amount(text).amount
+        except Exception:
+            return None
+
+    def _update_declared(self, *_args: Any) -> None:
+        """اكتب الفرق بين المعلن وإجمالي المصدر الأول، والصفوف اللي بتفسّره."""
+        comparison = self._comparison
+        declared = self._declared_amount()
+        if comparison is None or declared is None:
+            self._declared_line.hide()
+            self._gap.hide()
+            if comparison is not None and self._declared.text.strip():
+                self._declared.set_error(t("shell.cross_source.declared_unreadable"))
+            else:
+                self._declared.set_error("")
+            return
+        self._declared.set_error("")
+        totals = comparison.totals
+        difference = declared - totals.left
+        self._declared_line.setText(
+            t(
+                "shell.cross_source.declared_line",
+                declared=_money(declared),
+                source=_readable(comparison.left.label, 1),
+                ledger=_money(totals.left),
+                difference=_money(difference),
+            )
+        )
+        self._declared_line.show()
+        self._show_gap(comparison)
+
+    def _show_gap(self, comparison: SourceComparison) -> None:
+        """أكبر تلات صفوف بتكوّن الفرق، والباقي بعدد — الفرق جاي منين."""
+        lines = gap_lines(comparison)
+        if not lines:
+            self._gap.hide()
+            return
+        shown = [
+            t(
+                "shell.cross_source.gap_line",
+                row=line.key,
+                amount=_signed(line.contribution),
+            )
+            for line in lines[:_GAP_SHOWN]
+        ]
+        text = t("shell.cross_source.gap_head", lines=" · ".join(shown))
+        if len(lines) > _GAP_SHOWN:
+            text = f"{text} {t('shell.cross_source.gap_more', count=str(len(lines) - _GAP_SHOWN))}"
+        self._gap.setText(text)
+        self._gap.show()
+
     def _show_unmapped(self, comparison: SourceComparison) -> None:
         """اكتب سطر الأعمدة المش مفهومة، وخلّيه مختفي لو مفيش حاجة تتقال."""
         lines = self._unmapped_lines(comparison)
@@ -1140,6 +1259,11 @@ class CrossSourceScreen(QWidget):
                 }
             )
         return rows
+
+
+def _signed(value: Decimal) -> str:
+    """مبلغ بإشارته: +500.00 زوّد الفرق، -120.00 نقّصه."""
+    return f"{'+' if value > 0 else '-'}{_money(abs(value))}"
 
 
 def _money(value: Decimal) -> str:
