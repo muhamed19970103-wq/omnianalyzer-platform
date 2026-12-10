@@ -116,7 +116,8 @@ def _page_css(dashboard: Dashboard) -> str:
     table {{ border-collapse: collapse; width: 100%; font-size: 0.8rem; }}
     caption {{ text-align: start; font-weight: 600; padding-bottom: 0.3rem; }}
     th, td {{ border: 1px solid {foreground}33; padding: 0.25rem 0.4rem; text-align: start; }}
-    svg {{ max-width: 100%; height: auto; }}
+    svg {{ width: 100%; max-width: 100%; height: auto; display: block;
+           margin-inline: auto; }}
     """
 
 
@@ -174,7 +175,10 @@ def export_dashboard_html(
             f'<section class="widget" id="{html_module.escape(widget.widget_id)}" '
             f'style="grid-column: span {max(3, _span(dashboard, widget.widget_id))}">'
         )
-        parts.append(f"<h2>{html_module.escape(title_text)}</h2>")
+        # الجدول بياخد عنوانه من `<caption>` جوّاه، فـ`<h2>` تاني كان بيطلع
+        # السطر مرتين فوق بعض في الملف المصدَّر.
+        if widget.kind is not WidgetKind.TABLE:
+            parts.append(f"<h2>{html_module.escape(title_text)}</h2>")
         if widget.kind is WidgetKind.CHART and widget.spec is not None:
             rows = widget_frames.get(widget.widget_id)
             if rows is not None:

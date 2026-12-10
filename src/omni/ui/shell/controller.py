@@ -49,6 +49,7 @@ from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
 from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
+from omni.ui.shell.dashboard_export import export_html
 from omni.ui.shell.failures import explain
 from omni.ui.shell.home import HomeScreen
 from omni.ui.shell.import_screen import ImportScreen
@@ -72,6 +73,25 @@ __all__ = ["Shell"]
 
 #: Under this many seconds the elapsed figure keeps two decimals: "0.0" reads as unmeasured.
 TENTH_DECIMAL_BELOW_S = 10.0
+
+
+def ask_dashboard_format(parent: Any) -> str | None:
+    """اسأل عن صيغة اللوحة. PowerPoint معروض ومعلَّم إنه لسه، مش مخفي."""
+    html_word = t("shell.dashboard_export.html")
+    pptx_word = t("shell.dashboard_export.pptx") + " — " + t("shell.dashboard_export.pptx_soon")
+    dialog = QInputDialog(parent)
+    dialog.setWindowTitle(t("shell.controller.dashboard_title"))
+    dialog.setLabelText(t("shell.controller.dashboard_pick"))
+    dialog.setComboBoxItems([html_word, pptx_word])
+    dialog.setComboBoxEditable(False)
+    dialog.setOkButtonText(t("shell.controller.dashboard_ok"))
+    dialog.setCancelButtonText(t("shell.controller.dashboard_cancel"))
+    if not dialog.exec():
+        return None
+    chosen = str(dialog.textValue())
+    if chosen == html_word:
+        return chosen
+    return None
 
 
 def ask_template(parent: Any, titles: list[str]) -> str | None:
@@ -359,6 +379,11 @@ class Shell(QObject):
             t("shell.ribbon.cross_source"),
             t("shell.ribbon.cross_source_tip"),
         )
+        table.add_button(
+            "dashboard_export",
+            t("shell.ribbon.dashboard_export"),
+            t("shell.ribbon.dashboard_export_tip"),
+        )
         move = ribbon.add_group("data", t("shell.ribbon.move"))
         move.add_button("top", t("shell.ribbon.first_row"), t("shell.ribbon.first_row_tip"))
         move.add_button("bottom", t("shell.ribbon.last_row"), t("shell.ribbon.bottom_tip"))
@@ -532,6 +557,7 @@ class Shell(QObject):
             "notices": self._show_left_column,
             "export": self.export_table,
             "export_report": self.export_report,
+            "dashboard_export": self.export_dashboard,
             "cross_source": self.open_cross_source,
             "home_screen": lambda: self.show_tab(self.home),
             "templates_screen": lambda: self.show_tab(getattr(self, "templates", None)),
@@ -715,6 +741,40 @@ class Shell(QObject):
             t("shell.controller.report_exported", name=written.name)
         )
         self.notify(t("shell.controller.report_exported", name=written.name), "success")
+        return written
+
+    def export_dashboard(self) -> Path | None:
+        """صدّر اللوحة كملف HTML واحد من نفس أرقام الشاشة.
+
+        الصيغة بتتسأل الأول زي نوع التقرير. PowerPoint لسه مش مطروح: بيتعرض في
+        القايمة ومعلَّم إنه لسه، عشان محدش يدوّر عليه ويستنتج إنه اتنسى.
+        """
+        window = cast(Any, self.window)
+        screen = getattr(self, "dashboard", None)
+        if screen is None:
+            return None
+        chosen = ask_dashboard_format(self.window)
+        if not chosen:
+            return None
+        label = str(getattr(window, "_dataset_label", "") or t("shell.controller.dataset_fallback"))
+        stamp = datetime.now().astimezone().strftime("%Y-%m-%d")
+        suggested = str(Path.home() / f"{label} - {stamp}.html")
+        chosen_path, _selected = QFileDialog.getSaveFileName(
+            self.window,
+            t("shell.controller.dashboard_save"),
+            suggested,
+            t("shell.controller.dashboard_filters"),
+        )
+        if not chosen_path:
+            return None
+        target = Path(chosen_path).with_suffix(".html")
+        try:
+            written = export_html(screen, target)
+        except Exception as error:
+            self.notify(t("shell.controller.dashboard_failed", reason=str(error)), "danger")
+            return None
+        window.statusBar().showMessage(t("shell.controller.dashboard_saved", name=written.name))
+        self.notify(t("shell.controller.dashboard_saved", name=written.name), "success")
         return written
 
     def _focus_filter(self, grid: Any) -> bool:
