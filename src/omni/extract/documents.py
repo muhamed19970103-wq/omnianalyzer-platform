@@ -25,6 +25,7 @@ from omni.extract.normalize import (
     fold_digits,
     normalize_text,
     parse_amount,
+    parse_date_as_written,
     parse_date_iso,
     reversed_arabic_amount,
     similarity,
@@ -253,6 +254,10 @@ _CONTRADICTIONS: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
 _UNSETTLED: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
     "unsettled_amounts", default=None
 )
+#: Dates read from a year that cannot be written that way round: (field, written, read).
+_REVERSED_DATES: ContextVar[list[tuple[str, str, str]] | None] = ContextVar(
+    "reversed_dates", default=None
+)
 
 #: Three fraction digits or more cannot be an amount.
 _IMPOSSIBLE_PLACES: Final[int] = 3
@@ -345,7 +350,16 @@ def _coerce(field: str, raw: str, *, reversed_order: bool = False) -> str | None
     if not raw:
         return None
     if field in DATE_FIELDS:
-        return parse_date_iso(raw)
+        read_date = parse_date_iso(raw)
+        as_written = parse_date_as_written(raw)
+        if read_date is not None and read_date != as_written:
+            # The written year was impossible, so the date was read from the
+            # mirror. The value is kept and the reader is told, because a date in
+            # 6202 is worse than a date someone checks.
+            bucket = _REVERSED_DATES.get()
+            if bucket is not None:
+                bucket.append((field, as_written or "", read_date))
+        return read_date
     if field in AMOUNT_FIELDS:
         tokens = AMOUNT_TOKEN.findall(fold_digits(raw))
         if not tokens:
@@ -539,6 +553,7 @@ def extract_fields(
     orientation = document_orientation([line.text for line in lines])
     token = _ORIENTATION.set(orientation)
     unsettled_token = _UNSETTLED.set([])
+    _REVERSED_DATES.set([])
     contradictions_token = _CONTRADICTIONS.set([])
     values: list[ExtractedValue] = []
     for field in wanted:
@@ -575,6 +590,32 @@ def extract_fields(
                 ),
             )
         )
+    reversed_dates = dict.fromkeys(_REVERSED_DATES.get() or ())
+    if reversed_dates:
+        annotated: list[ExtractedValue] = []
+        for value in values:
+            match = next(
+                (
+                    item
+                    for item in reversed_dates
+                    if item[0] == value.field and value.value == item[2]
+                ),
+                None,
+            )
+            if match is None:
+                annotated.append(value)
+                continue
+            annotated.append(
+                replace(
+                    value,
+                    confidence=0.0,
+                    note=(
+                        f"{value.note}; read from visual order: written {match[1]}, "
+                        f"read {match[2]}"
+                    ).lstrip("; "),
+                )
+            )
+        values = annotated
     # One entry per amount, not one per label attempt that met it.
     for field, written, mirrored in dict.fromkeys(_UNSETTLED.get() or ()):
         values.append(

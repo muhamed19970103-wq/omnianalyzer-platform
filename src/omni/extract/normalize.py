@@ -183,6 +183,10 @@ def format_amount(value: Decimal, *, places: int = 2) -> str:
     return f"{quantised:.{places}f}"
 
 
+#: A year outside this range cannot date a document. It is the signature of
+#: digits laid out in visual order, where 2026 arrives from the file as 6202.
+PLAUSIBLE_YEARS: Final[tuple[int, int]] = (1900, 2100)
+
 _DATE_PATTERNS: Final[tuple[tuple[str, str], ...]] = (
     ("%Y-%m-%d", r"(\d{4})-(\d{1,2})-(\d{1,2})"),
     ("%Y/%m/%d", r"(\d{4})/(\d{1,2})/(\d{1,2})"),
@@ -192,17 +196,59 @@ _DATE_PATTERNS: Final[tuple[tuple[str, str], ...]] = (
 )
 
 
-def parse_date_iso(text: str | None) -> str | None:
+def parse_date_iso(text: str | None, *, allow_reversal: bool = True) -> str | None:
     """Read a date and return ``YYYY-MM-DD``, or ``None``.
 
     Day-first is assumed for the ambiguous ``03/04/2026`` shape because the
     documents this runs on are Egyptian; a year-first date is never ambiguous.
+
+    A year outside ``PLAUSIBLE_YEARS`` is not a date a document can carry: it is
+    what a visual-order file looks like, where 2026 arrives as 6202. The mirror
+    is read and returned only when it is plausible; when neither reading gives a
+    year a document could have, the answer is ``None``, never a date in 6202.
     """
     if text is None:
         return None
     raw = normalize_text(str(text)).strip()
     # Some extractors put spaces around the separators ("2026 / 01 / 02").
     raw = re.sub(r"\s*([-/.])\s*", r"\1", raw)
+    written = _read_date_token(raw)
+    if written is None:
+        return None
+    if _plausible_year(written):
+        return written
+    if not allow_reversal:
+        return None
+    # A year no document can carry is evidence about the order of its digits, and
+    # nothing else: the mirror of 6202 is 2026, while the day and the month were
+    # written the right way round and stay where they are. Only the year moves.
+    mirrored = _read_date_token(_mirror_the_year(raw))
+    if mirrored is None or not _plausible_year(mirrored):
+        return None
+    return mirrored
+
+
+def _mirror_the_year(raw: str) -> str:
+    """``raw`` with the four-digit year's digits reversed, and nothing else."""
+    return re.sub(r"\d{4}", lambda match: match.group(0)[::-1], raw)
+
+
+def parse_date_as_written(text: str | None) -> str | None:
+    """The date exactly as the file writes it, even when its year is impossible.
+
+    ``parse_date_iso`` decides an order; this one reports the reading that order
+    was chosen against, so a reviewer can see ``6202-10-13`` beside the
+    ``2026-10-13`` that was used.
+    """
+    if text is None:
+        return None
+    raw = normalize_text(str(text)).strip()
+    raw = re.sub(r"\s*([-/.])\s*", r"\1", raw)
+    return _read_date_token(raw)
+
+
+def _read_date_token(raw: str) -> str | None:
+    """The date ``raw`` writes as ``YYYY-MM-DD``, with no opinion about the year."""
     match = re.search(r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}", raw)
     if match is None:
         return None
@@ -220,6 +266,11 @@ def parse_date_iso(text: str | None) -> str | None:
             return None
         return f"{year:04d}-{month:02d}-{day:02d}"
     return None
+
+
+def _plausible_year(iso: str) -> bool:
+    """Whether ``iso`` carries a year a document can actually be dated."""
+    return PLAUSIBLE_YEARS[0] <= int(iso[:4]) <= PLAUSIBLE_YEARS[1]
 
 
 def reversed_arabic_amount(text: str | None) -> Decimal | None:

@@ -137,6 +137,74 @@ would accept, the `xfail` marker is removed, and this entry goes with it.
 
 **Recorded:** 2026-12-10.
 
+**2026-12-11 — where the failure actually is.** Measured on
+`docs/sources/eg-income-tax-law-151-2026-ar.pdf`, pages 4-7, with the numeric runs
+taken from each page's own text layer (distinct runs, folded to ASCII, exact match
+after folding). Reproduce with
+`python scripts/measure_arabic_numerals.py docs/sources/eg-income-tax-law-151-2026-ar.pdf 4 7`.
+
+| page | runs | tesseract 300 dpi | PaddleOCR 200 dpi | line crops 400 dpi | line crops + reversal | order decided / invariant / undetermined |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 | 11 | 1 | 2 | 2 | 7 | 1 / 2 / 8 |
+| 5 | 7 | 1 | 0 | 1 | 3 | 1 / 1 / 5 |
+| 6 | 14 | 4 | 6 | 4 | 8 | 1 / 4 / 9 |
+| 7 | 15 | 3 | 4 | 3 | 6 | 1 / 3 / 11 |
+| **total** | **47** | **9** | **12** | **10** | **24** | **4 / 10 / 33** |
+
+The last column is an **upper bound, not a result**: it counts a run as read when
+either order matches. Of the 47 runs, the page decides the order for 4 (a year
+whose mirror is the only plausible year, or a mark placement only one order can
+parse), 10 are single characters where the order cannot matter, and **33 are
+undetermined** — a bare one- or two-digit run whose mirror is an equally
+plausible number. Reversing those is a guess wearing a measurement, so this
+repository does not reverse them: they stay exactly as written and are flagged
+for review, and their recall stays where it is.
+
+**What the engine can do is not the problem.** On a clean synthetic render
+(Noto Naskh, 90 px) `arabic_PP-OCRv5_mobile_rec` reads `١٢٣٤٥٦` exactly at
+confidence 0.985; tesseract's Arabic model returns `١١1١01`, `١01` or `Yk TV`
+depending on the image, with and without a digit whitelist, at psm 6, 7, 8 and
+13, at 2x and 3x scale, and through the English model. On the real page the
+digits are lost in detection rather than recognition, and what does come back is
+mostly the run reversed (`82` -> `28`, `6202` -> `2026`).
+
+**The order also reached the dates.** The same visual order made `١٣/١٠/٦٢٠٢`
+read as the year 6202 and handed over as a date at confidence 0.05. A year
+outside 1900-2100 is now evidence about the order rather than a year: only the
+four digits of the year are mirrored, the value is kept at confidence 0 with a
+note naming both readings, and a year impossible both ways returns no date at
+all (`tests/test_extract_visual_dates.py`).
+
+**2026-12-11 — the number pass was tried, and it does not help.** One bounded
+attempt, same script and same four pages: take the words the full-page pass
+produced, widen every word that carries a digit to its line, re-read that window
+alone at 3x, and decide each number's order from the number itself (single
+character: order cannot matter; a mark placement only one order can parse; a year
+whose mirror is the only plausible year; everything else left as read and
+flagged).
+
+| page | runs | PaddleOCR full page | number pass |
+| --- | --- | --- | --- |
+| 4 | 11 | 2 | 2 |
+| 5 | 7 | 0 | 0 |
+| 6 | 14 | 6 | 4 |
+| 7 | 15 | 4 | 4 |
+| **total** | **47** | **12** | **10** |
+
+It is not worse because of the reading — it is worse because it starts from the
+same detection. A number the page pass never detected has no window to re-read,
+and re-reading some windows loses numbers the full page had read. **Detection is
+the bottleneck, not recognition**, so any fix has to come from a detector that
+finds numeric regions on its own; that is a different piece of work and it is not
+done. The code was not kept: a pass that measures below the path it would replace
+has no business in the tree.
+
+**Status: still open.** A dedicated number pass (detect the numeric regions, read
+each one alone, decide the order from the page's own evidence, flag the rest) is
+the shape of the fix; it is not implemented. Until a real page reads at a rate a
+person would accept, this entry stays, and the recall it records is 12 of 47 runs
+for the current PaddleOCR path on these four pages.
+
 ---
 
 ## DF-08a — Desktop PDF import preview reads only the PDF text layer
