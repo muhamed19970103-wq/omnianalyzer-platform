@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +54,8 @@ SCANNED_PAGE_CODE = "OMNI-EXT-101"
 OCR_SKIPPED_CODE = "OMNI-EXT-102"
 HASH_MOVED_CODE = "OMNI-EXT-103"
 OCR_FAILED_CODE = "OMNI-EXT-046"
+OCR_NUMBERS_UNVERIFIED_CODE = "OMNI-EXT-104"
+NUMERIC_FIELDS = documents.AMOUNT_FIELDS | documents.DATE_FIELDS | documents.REFERENCE_FIELDS
 
 
 class ExtractError(OmniError):
@@ -254,6 +256,7 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
     ocr_pages = 0
     form_values: list[Any] = []
     ocr_confidences: dict[int, float] = {}
+    ocr_page_numbers: set[int] = set()
     page_total = document.page_count
     limit = min(page_total, settings.max_pages) if settings.max_pages else page_total
     try:
@@ -325,6 +328,22 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
                 pages.append(layout)
                 continue
             ocr_pages += 1
+            ocr_page_numbers.add(number)
+            # The score cannot tell us about digits that never made it into a box.
+            issues.append(
+                {
+                    "code": OCR_NUMBERS_UNVERIFIED_CODE,
+                    "severity": "warning",
+                    "message_ar": (
+                        "قد يحتوي OCR على أرقام خاطئة أو مفقودة. راجع أرقام الصفحة في الأصل."
+                    ),
+                    "message_en": (
+                        "OCR may have misread or omitted numbers. "
+                        "Check the numbers on this page against the original."
+                    ),
+                    "context": {"page": number},
+                }
+            )
             if stats:
                 ocr_confidences[number] = float(stats.get("mean_confidence") or 0.0)
             ocr_layout = _page_from_words(number, words, document)
@@ -395,7 +414,25 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
     if recovery is not None:
         arithmetic.insert(0, recovery)
 
-    review = build_review_queue(values, threshold=settings.review_threshold)
+    # Agreement between OCR values is not independent verification. Use page
+    # provenance so a digital field in a mixed document is not treated as OCR.
+    unverified_numbers = frozenset(
+        (value.field, value.page)
+        for value in values
+        if value.page in ocr_page_numbers
+        and value.field in NUMERIC_FIELDS
+        and value.method != "form-field"
+        and value.value is not None
+    )
+    values = [
+        replace(value, validated=None)
+        if (value.field, value.page) in unverified_numbers and value.validated is True
+        else value
+        for value in values
+    ]
+    review = build_review_queue(
+        values, threshold=settings.review_threshold, unverified_numbers=unverified_numbers
+    )
 
     hash_after = file_sha256(source)
     if hash_before and hash_after != hash_before:

@@ -14,7 +14,10 @@ MISSING_CONFIDENCE = 0.0
 
 
 def build_review_queue(
-    values: list[ExtractedValue], *, threshold: float = DEFAULT_THRESHOLD
+    values: list[ExtractedValue],
+    *,
+    threshold: float = DEFAULT_THRESHOLD,
+    unverified_numbers: frozenset[tuple[str, int | None]] = frozenset(),
 ) -> list[ReviewItem]:
     """Everything a human should confirm before the numbers are used."""
     queue: list[ReviewItem] = []
@@ -45,17 +48,22 @@ def build_review_queue(
             )
             continue
         if value.confidence < threshold:
-            queue.append(
-                ReviewItem(
-                    field=value.field,
-                    reason="low_confidence",
-                    confidence=value.confidence,
-                    page=value.page,
-                    bbox=value.bbox,
-                    candidates=(value.value,),
-                    value=value.value,
-                )
+            reason = "low_confidence"
+        elif (value.field, value.page) in unverified_numbers:
+            reason = "ocr_number_unverified"
+        else:
+            continue
+        queue.append(
+            ReviewItem(
+                field=value.field,
+                reason=reason,
+                confidence=value.confidence,
+                page=value.page,
+                bbox=value.bbox,
+                candidates=(value.value,),
+                value=value.value,
             )
+        )
     return queue
 
 

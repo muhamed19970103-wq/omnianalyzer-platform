@@ -395,10 +395,10 @@ def _preview_text(request: ImportRequest, limit: int) -> ImportPreview:
     # A value like 1,234.50 written without quotes splits on the comma, so the row
     # arrives with more cells than the header has. Saying so is the whole point:
     # guessing that «1» and «234.50» are one amount would be inventing a number.
-    for position, row in enumerate(data, start=1):
-        if len(row) != len(columns):
+    for position, data_row in enumerate(data, start=1):
+        if len(data_row) != len(columns):
             notes.append(
-                f"الصف {position} فيه {len(row)} خلية والهيدر {len(columns)} — غالبًا قيمة "
+                f"الصف {position} فيه {len(data_row)} خلية والهيدر {len(columns)} — غالبًا قيمة "
                 f"فيها فاصلة آلاف مش مقتبسة (زي 1,234.50) اتقسمت لعمودين. "
                 f"صحّح الملف أو اقتبس القيمة."
             )
@@ -567,6 +567,26 @@ def _preview_parquet(request: ImportRequest, limit: int) -> ImportPreview:
     )
 
 
+#: The text-layer column is read by a person, so it is spelled in Arabic: a raw
+#: ``True``/``False`` in the grid is the program's type showing through.
+PDF_TEXT_LAYER_PRESENT = "نعم"
+PDF_TEXT_LAYER_MISSING = "لا"
+
+
+def _text_layer_cell(present: bool) -> str:
+    """The text-layer flag as the screen and the loaded table spell it."""
+    return PDF_TEXT_LAYER_PRESENT if present else PDF_TEXT_LAYER_MISSING
+
+
+def _pdf_table_rows(rows: list[list[Any]]) -> list[list[Any]]:
+    """The page rows with the text-layer flag written as Arabic.
+
+    One mapping for the preview and for the table the import creates: two
+    spellings of the same column is how a screen and a report start to disagree.
+    """
+    return [[*row[:2], _text_layer_cell(bool(row[2]))] for row in rows]
+
+
 def _pdf_rows(path: Path, limit: int | None) -> tuple[list[list[Any]], int]:
     """Pages of a PDF as (page number, text) through the Phase 4 extractor."""
     document = open_document(path)
@@ -588,11 +608,17 @@ def _preview_pdf(request: ImportRequest, limit: int) -> ImportPreview:
     """Preview the first pages of a PDF and say how many pages it has."""
     rows, pages = _pdf_rows(request.path, limit)
     notes = ["طبقة نص: " + ("موجودة" if any(row[2] for row in rows) else "غير موجودة (يحتاج OCR)")]
+    unread = ", ".join(str(row[0]) for row in rows if not row[2])
+    if unread:
+        notes.append(
+            f"صفحات بلا طبقة نص كافية: {unread}. المعاينة لا تشغّل OCR للـPDF، "
+            "فممكن أرقام ما تظهرش. راجع الأرقام في الملف الأصلي."
+        )
     return ImportPreview(
         kind="pdf",
         source=request.path.name,
         columns=("الصفحة", "النص", "طبقة نص"),
-        rows=tuple(tuple(row) for row in rows),
+        rows=tuple(tuple(row) for row in _pdf_table_rows(rows)),
         row_count=pages,
         notes=tuple(notes),
     )
@@ -881,6 +907,9 @@ def preview(request: ImportRequest, limit: int = PREVIEW_ROWS) -> ImportPreview:
 
 
 OCR_IMAGE_NOTE: Final[str] = "من OCR — يحتاج تحقق"
+OCR_IMAGE_NUMBERS_NOTE: Final[str] = (
+    "ممكن OCR يقرأ أرقام غلط أو يفوّت أرقام خالص. راجع كل الأرقام في الصورة الأصلية."
+)
 
 
 def _image_lines(path: Path, limit: int | None = None) -> list[list[Any]]:
@@ -934,7 +963,7 @@ def _preview_image(request: ImportRequest, limit: int) -> ImportPreview:
         columns=("السطر", "النص", OCR_IMAGE_NOTE),
         rows=tuple(tuple(row) for row in rows),
         row_count=len(rows),
-        notes=(OCR_IMAGE_NOTE,),
+        notes=(OCR_IMAGE_NOTE, OCR_IMAGE_NUMBERS_NOTE),
     )
 
 
@@ -1413,7 +1442,7 @@ def _execute_rows(request: ImportRequest, connection: duckdb.DuckDBPyConnection,
     """Load a document, record set, message or SQLite table built from rows."""
     if kind == "pdf":
         rows, _pages = _pdf_rows(request.path, None)
-        table = _table_from_rows(("الصفحة", "النص", "طبقة نص"), rows)
+        table = _table_from_rows(("الصفحة", "النص", "طبقة نص"), _pdf_table_rows(rows))
     elif kind in {"docx", "pptx"}:
         table = _table_from_rows(("الترتيب", "النص"), _document_rows(request.path, None))
     elif kind == "xml":

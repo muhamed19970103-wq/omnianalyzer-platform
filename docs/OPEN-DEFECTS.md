@@ -69,8 +69,37 @@ the words come back mostly intact and the numbers do not.
 | PaddleOCR | 200 | — | 2 / 12 (0.167) |
 | PaddleOCR | 300 | killed, out of memory on a 2 GB box | — |
 
-Three engines and three resolutions land on the same wall, so this is not a
-model setting that is one flag away.
+**v0.1.6 recheck:** same public PDF, page 4, same 12 distinct numeric runs
+from the PDF text layer. Recall measures exact matches after digit folding,
+not whether OCR attempted to read a number.
+
+| variant | dpi | number recall |
+| --- | --- | --- |
+| Tesseract `ara+eng`, default preprocessing | 300 | 1 / 12 (0.083) |
+| Tesseract `ara` only, default preprocessing | 300 | 1 / 12 (0.083) |
+| Either language, plus number-box retry, `psm 7` or `8` and Eastern-Arabic digit whitelist | 300 | 1 / 12 (0.083) in each trial |
+| Either language, only deskew disabled (default applied 0°) | 300 | 1 / 12 (0.083) |
+| Either language, only denoise disabled, or both disabled | 300 | 2 / 12 (0.167) |
+| PaddleOCR | 300 | No result; process killed (exit 137) on a ~2 GiB Linux host |
+| PaddleOCR | 200 | 2 / 12 (0.167); mean recognition confidence 0.9266; inference 12.94 s |
+| PaddleOCR | 150 | 3 / 12 (0.250); mean recognition confidence 0.9286; inference 10.56 s |
+
+Tesseract first pass: `psm 6`, `tessdata_fast` Arabic, OpenCV headless 5.1.0;
+Tesseract retry: 2× crops with white margin, keeping the original when a crop
+returned no digits. Turning off denoise also increased spurious distinct
+numbers (7 to 9 with `ara+eng`), so defaults were not changed. The cause of the
+difference from the earlier baseline was not verified.
+
+PaddleOCR 3.8.0, PaddlePaddle 3.3.1, PaddleX 3.8.0: CPU, `PP-OCRv5_mobile_det`
+and `arabic_PP-OCRv5_mobile_rec`, orientation/unwarping/MKLDNN disabled. This is
+a local benchmark, not a packaging change. The packaged 2.x extra and Windows
+were not tested in this recheck.
+
+**v0.1.6 safeguard:** the extraction report warns on every OCR page that
+numbers may be wrong or missing, even if confidence is high. Numeric fields
+from OCR go to review; expected but missing fields stay missing, with no
+replacement guessed. The image import screen warns even when no lines are
+recognized. This protects the reader; it does not improve OCR accuracy.
 
 **The test:** `tests/test_extract_pipeline.py::test_arabic_page_numbers_read_back`
 carries `xfail(strict=True)` with these numbers in its reason and names this
@@ -80,6 +109,22 @@ entry. The measurement stays visible and a regression still turns the run red.
 would accept, the `xfail` marker is removed, and this entry goes with it.
 
 **Recorded:** 2026-12-10.
+
+---
+
+## DF-08a — Desktop PDF import preview reads only the PDF text layer
+
+**Where:** `src/omni/imports/service.py`, `_pdf_rows` and `_preview_pdf`.
+
+**What it does:** PDF import preview reads existing text; it does not invoke
+the isolated scanned-PDF OCR extraction path. The preview now calls out each
+shown page with insufficient text and warns that numbers may be missing. It
+still does not read the text in page images. Loading PDFs through the same
+reader also does not add OCR results.
+
+**What "fixed" means:** a separately approved desktop OCR flow for scanned
+PDF pages, with clear review warnings and measured resource limits. Do not
+assume an empty preview means there are no numbers on the page.
 
 ---
 
@@ -162,26 +207,29 @@ empty.
 
 ---
 
-## ACC-01 — Part-period depreciation is not defined, so the engine refuses it
+## DF-15 — A reader's raw exception text is printed after the Arabic sentence
 
-**Where:** `config/packs/accounting-eg-2026.json` (`open_questions_ar`) and
-`src/omni/fiscal/depreciation.py` (`depreciate` takes one full tax period).
+**Where:** `src/omni/imports/service.py:830`, `explain_failure`; the same shape at
+`src/omni/imports/service.py:914` for an image the OCR stack refuses.
 
-**What it does:** article 25 of Income Tax Law 91 of 2005 says each rate applies
-"for each tax period". The stored text (the Ministry of Finance English
-translation) has no rule for an asset held part of a period, so the pack has no
-time-apportioned figure and the engine offers no part-period call. A user with a
-mid-year purchase or disposal gets no computed number, not a guessed one.
+**What it does:** the Arabic sentence is correct, and then the exception's own
+`str()` is appended after «التفصيل:», together with the `key='value'` context the
+code passes for logging. Measured 2026-12-10 on files written for the purpose:
 
-**What "fixed" means:** an official text (the Arabic law or the executive
-regulations, neither stored) states the part-period rule; it is stored with its
-hash, added to the pack as a dated field with its source, and a test computes a
-mid-year asset against that text. Until then the item stays «لم يُختبر».
+| file | message the screen shows |
+| --- | --- |
+| an `.xlsx` holding bytes that are not a zip | Arabic sentence, then `التفصيل: File is not a zip file (kind='xlsx', reason='BadZipFile')` |
+| a `.pdf` path that does not exist | Arabic sentence, then `التفصيل: [OMNI-EXT-011] the file does not exist (path='/tmp/probe/df14-missing.pdf') (kind='pdf', reason='PdfError')` |
 
-**Also not tested (same entry):** the article 25-27 figures are tested against
-arithmetic on the pack's own rates. The stored law gives no worked examples
-(checked 2026-12-10: no example in articles 23-27), so there is no reference
-asset from the text to test against; every result on a real client's assets is
-«لم يُختبر».
+The reader is given English parser text, an internal error code, the full path
+again, and the Python class name of the failure. The sentence before it already
+says what to try, so the tail adds nothing a person can act on.
 
-**Recorded:** 2026-12-10. Target: v0.1.6.
+**Not fixed in v0.1.6:** recorded by request so the change is a decision of its
+own, not a side effect of the OCR work.
+
+**What "fixed" means:** one Arabic sentence naming the likely cause and the next
+step, with the raw text kept in the error's `context` for a log, and a test that
+pins the user-facing message to Arabic only.
+
+**Recorded:** 2026-12-10.

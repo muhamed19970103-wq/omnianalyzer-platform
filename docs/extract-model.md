@@ -93,6 +93,10 @@ person reviewing, and the field keeps its own unread value.
 
 Anything under the confidence threshold, anything that failed its arithmetic, and
 any value that is missing go to the review queue with the reason written out.
+OCR-derived numeric fields also require review even when confidence is high
+(`ocr_number_unverified`). A page-level `OMNI-EXT-104` warning covers numeric
+content that OCR could omit entirely, including digits outside expected fields.
+Arithmetic agreement is not verification against the source.
 
 ## 7. Determinism
 
@@ -111,6 +115,7 @@ path, and the report serialises to plain JSON in a stable key order.
 | `OMNI-EXT-040` .. `045` | worker isolation: start, crash, timeout, no message |
 | `OMNI-EXT-046` | one page could not be read; it is flagged for review |
 | `OMNI-EXT-101` .. `103` | scanned page, OCR skipped, source hash moved |
+| `OMNI-EXT-104` | OCR may have misread or omitted numbers; compare with the original page |
 
 ## 9. What this box measured, and what it could not
 
