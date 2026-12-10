@@ -328,6 +328,13 @@ class DateReading:
 
 
 def _build(year: int, month: int, day: int) -> date | None:
+    if 0 <= year < 100:
+        # A two-digit year in a client export means 2026, never the year 26. Read
+        # literally, "3/12/26" came back as 0026-12-03: a value, a clean trace, and
+        # a date no business file means. The window is the POSIX one: 00-68 is
+        # 2000-2068 and 69-99 is 1969-1999, so the reading is predictable and the
+        # same in every tool that reads the same file.
+        year += 2000 if year <= 68 else 1900
     try:
         return date(year, month, day)
     except ValueError:

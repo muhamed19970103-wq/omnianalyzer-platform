@@ -17,7 +17,7 @@ import hashlib
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from defusedxml import ElementTree
 
@@ -274,7 +274,7 @@ def _word_comments(archive: zipfile.ZipFile, anchored: dict[str, str]) -> tuple[
 def read_docx(path: Path) -> DocumentOutline:
     """Read a Word document in a child process, so a bomb stops there."""
     try:
-        return isolate.run("read_docx", (Path(path),))
+        return cast("DocumentOutline", isolate.run("read_docx", (Path(path),)))
     except isolate.IsolationError as error:
         raise ReaderError(
             f"the document reader stopped without a result: {error}",

@@ -97,67 +97,67 @@ def _decimal(value: Any) -> Decimal:
         return Decimal("0")
 
 
-def _prices_text(prices: set[Decimal]) -> str:
-    """The ordered prices as one readable phrase."""
-    return " or ".join(str(price) for price in sorted(prices))
-
-
-def _receipt_side(
-    po: str, item: str, ordered: Decimal, received: Decimal, tolerance: Decimal
-) -> list[Mismatch]:
-    """What the goods receipt disagrees with, if anything.
-
-    ``ordered`` is every line of this item on the order added up, because one item
-    is often ordered twice on the same purchase order, at two prices or for two
-    delivery dates. Comparing the receipt with only the last of those lines
-    reported a correct delivery as an over-receipt.
-    """
+def _receipt_side(order: PoLine, received: Decimal, tolerance: Decimal) -> list[Mismatch]:
+    """What the goods receipt disagrees with, if anything."""
     if received == 0:
         return [
-            Mismatch("no_receipt", po, item, f"no goods receipt for an order of {ordered}"),
+            Mismatch(
+                "no_receipt",
+                order.po,
+                order.item,
+                f"no goods receipt for an order of {order.quantity}",
+            )
         ]
-    if received > ordered * (_ONE + tolerance):
+    if received > order.quantity * (_ONE + tolerance):
         return [
-            Mismatch("over_receipt", po, item, f"received {received} against {ordered} ordered"),
+            Mismatch(
+                "over_receipt",
+                order.po,
+                order.item,
+                f"received {received} against {order.quantity} ordered",
+            )
         ]
     return []
 
 
 def _invoice_side(
-    po: str,
-    item: str,
-    prices: set[Decimal],
-    lines: list[InvoiceLine],
-    *,
-    received: Decimal,
-    tolerance: Decimal,
+    order: PoLine, received: Decimal, lines: list[InvoiceLine], tolerance: Decimal
 ) -> list[Mismatch]:
     """What the invoice disagrees with, if anything."""
     if not lines:
         if received:
-            return [Mismatch("no_invoice", po, item, f"received {received} and never invoiced")]
+            return [
+                Mismatch(
+                    "no_invoice",
+                    order.po,
+                    order.item,
+                    f"received {received} and never invoiced",
+                )
+            ]
         return []
     out: list[Mismatch] = []
     invoiced = sum((_decimal(line.quantity) for line in lines), Decimal("0"))
     if received and invoiced > received:
         out.append(
-            Mismatch("over_invoiced", po, item, f"invoiced {invoiced} against {received} received")
+            Mismatch(
+                "over_invoiced",
+                order.po,
+                order.item,
+                f"invoiced {invoiced} against {received} received",
+            )
         )
     for line in lines:
         price = _decimal(line.unit_price)
-        # The item may be ordered at more than one price on the same order, so a
-        # line is wrong only when its price matches none of them.
-        if any(abs(price - ordered) <= ordered * tolerance for ordered in prices):
-            continue
-        out.append(
-            Mismatch(
-                "price_mismatch",
-                po,
-                item,
-                f"invoice {line.document or '(no document)'} prices at {price} "
-                f"against {_prices_text(prices)} ordered",
+        if abs(price - order.unit_price) > order.unit_price * tolerance:
+            out.append(
+                Mismatch(
+                    "price_mismatch",
+                    order.po,
+                    order.item,
+                    f"invoice {line.document or '(no document)'} prices at {price} "
+                    f"against {order.unit_price} ordered",
+                )
             )
-        )
     return out
 
 
@@ -170,9 +170,7 @@ def match(
     quantity_tolerance: Decimal = DEFAULT_QUANTITY_TOLERANCE,
 ) -> MatchReport:
     """Match the three documents on the purchase-order line."""
-    ordered: dict[tuple[str, str], list[PoLine]] = {}
-    for line in orders:
-        ordered.setdefault(_key(line.po, line.item), []).append(line)
+    ordered = {_key(line.po, line.item): line for line in orders}
     received: dict[tuple[str, str], Decimal] = {}
     for receipt in receipts:
         key = _key(receipt.po, receipt.item)
@@ -183,19 +181,14 @@ def match(
 
     found: list[Mismatch] = []
     matched = 0
-    for key, order_lines in ordered.items():
-        po, item = key
-        quantity_ordered = sum((line.quantity for line in order_lines), Decimal("0"))
-        prices = {line.unit_price for line in order_lines}
+    for key, order in ordered.items():
         quantity_in = received.get(key, Decimal("0"))
         lines = invoiced.get(key, [])
         before = len(found)
-        found += _receipt_side(po, item, quantity_ordered, quantity_in, quantity_tolerance)
-        found += _invoice_side(
-            po, item, prices, lines, received=quantity_in, tolerance=price_tolerance
-        )
+        found += _receipt_side(order, quantity_in, quantity_tolerance)
+        found += _invoice_side(order, quantity_in, lines, price_tolerance)
         if len(found) == before:
-            matched += len(order_lines)
+            matched += 1
     for key, lines in invoiced.items():
         if key in ordered:
             continue

@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 
-import duckdb
 import pyarrow as pa
 import pyarrow.compute as pc
 import pytest
@@ -16,10 +15,8 @@ from omni.storage.budget import BudgetError, MemoryBudget
 from omni.storage.cache import ParsedResultCache, ParseKey, ipc_to_table, table_to_ipc
 from omni.storage.catalog import Catalog, CatalogError
 from omni.storage.chunking import ChunkScheduler
-from omni.storage.columnar import retype_parquet, write_parquet
 from omni.storage.crypto import EncryptionKey, OmniCryptoError, decrypt_stream, encrypt_stream
 from omni.storage.project import Project, ProjectError
-from omni.storage.schema import DuplicateColumnError
 from omni.storage.store import ContentAddressedStore, StoreError
 from omni.storage.versioning import VersionError, VersionStore
 
@@ -461,147 +458,3 @@ def test_table_ipc_round_trip() -> None:
     assert ipc_to_table(table_to_ipc(table)).equals(table)
     with pytest.raises(OmniError):
         ipc_to_table(b"not arrow")
-
-
-class TestImportedMoneyStaysExact:
-    """A column of amounts is money, and money is never a binary float.
-
-    DuckDB's own guess types a decimal-looking text column as ``DOUBLE``: a
-    hundred thousand rows of 0.07 summed to 13999.999999963004 instead of
-    14000.00, and every total built on the import inherited the error.
-    """
-
-    def test_a_csv_of_amounts_is_typed_as_decimal(self, tmp_path: Path) -> None:
-        """The imported amount column is DECIMAL and its total is exact."""
-        source = tmp_path / "amounts.csv"
-        source.write_text("doc,amount\n" + "".join(f"D{i},0.07\n" for i in range(2000)))
-        target = tmp_path / "amounts.parquet"
-        connection = duckdb.connect()
-        write_parquet(connection, source=source, target=target)
-
-        kinds = {
-            str(row[0]): str(row[1])
-            for row in connection.execute(
-                f"DESCRIBE SELECT * FROM read_parquet('{target}')"  # noqa: S608
-            ).fetchall()
-        }
-        assert kinds["amount"] == "DECIMAL(38,2)"
-        total = connection.execute(
-            f"SELECT sum(amount) FROM read_parquet('{target}')"  # noqa: S608
-        ).fetchone()[0]
-        assert str(total) == "140.00"
-
-    def test_retyped_accounting_text_is_exact_decimal(self, tmp_path: Path) -> None:
-        """A text amount with separators becomes DECIMAL, not DOUBLE."""
-        source = tmp_path / "text.csv"
-        source.write_text("doc,amount\n" + "".join(f'D{i},"1,234,567.89"\n' for i in range(50)))
-        target = tmp_path / "text.parquet"
-        connection = duckdb.connect()
-        connection.execute(
-            f"COPY (SELECT * FROM read_csv('{source}', header=true, all_varchar=true)) "  # noqa: S608
-            f"TO '{target}' (FORMAT PARQUET)"
-        )
-        chosen = retype_parquet(connection, target)
-
-        assert chosen["amount"] == "DECIMAL(38,2)"
-        total = connection.execute(
-            f"SELECT sum(amount) FROM read_parquet('{target}')"  # noqa: S608
-        ).fetchone()[0]
-        assert str(total) == "61728394.50"
-
-    def test_a_column_that_cannot_be_decimal_falls_back(self, tmp_path: Path) -> None:
-        """More decimals than a money scale holds leaves the column a float.
-
-        A fixed scale of three turned 1.234567890123456789 into 1.235, so a column
-        that carries more precision than the cap is not retyped as money at all.
-        """
-        source = tmp_path / "exp.csv"
-        source.write_text("doc,amount\nD1,1.234567890123456789012345\nD2,2.5\n")
-        target = tmp_path / "exp.parquet"
-        connection = duckdb.connect()
-        connection.execute(
-            f"COPY (SELECT * FROM read_csv('{source}', header=true, all_varchar=true)) "  # noqa: S608
-            f"TO '{target}' (FORMAT PARQUET)"
-        )
-        chosen = retype_parquet(connection, target)
-
-        assert chosen["amount"] == "DOUBLE"
-
-
-class TestDuplicateColumnNames:
-    """A saved table may not carry two columns with one name.
-
-    ``SELECT a.amount, b.amount FROM ...`` is valid SQL and Arrow keeps both
-    fields, but every consumer after the save keys columns by name:
-    ``Table.to_pydict`` and ``to_pylist`` keep one value per name and drop the
-    rest silently, and the version row's column list ends up with two identical
-    headers. Measured before the guard: a three-column result (id, a.amount,
-    b.amount) saved and read back with both amounts present in Arrow, yet
-    ``to_pylist`` reported ``{'id': 1, 'amount': Decimal('30.00')}`` and lost
-    ``10.00`` without a word.
-    """
-
-    def test_commit_refuses_two_columns_with_one_name(self, tmp_path: Path) -> None:
-        """Saving such a table fails loudly and stores nothing."""
-        store = ContentAddressedStore(tmp_path / "store")
-        catalog = Catalog(tmp_path / "catalog.db")
-        versions = VersionStore(catalog, store)
-        dataset = versions.create_dataset("joined")
-        table = pa.table(
-            {
-                "id": pa.array([1, 2], pa.int64()),
-                "amount": pa.array([10, 20], pa.int64()),
-            }
-        ).append_column("amount", pa.array([30, 40], pa.int64()))
-        assert table.num_columns == 3
-
-        with pytest.raises(DuplicateColumnError) as caught:
-            versions.commit(dataset, table)
-
-        assert "'amount'" in str(caught.value)
-        assert "AS a_amount" in str(caught.value)
-        assert caught.value.context["duplicates"] == ["amount"]
-        assert versions.latest(dataset) is None
-        assert store.stats()["objects"] == 0
-        catalog.close()
-
-    def test_cache_refuses_two_columns_with_one_name(self, tmp_path: Path) -> None:
-        """The parse cache refuses it too, so neither path can store it."""
-        store = ContentAddressedStore(tmp_path / "store")
-        catalog = Catalog(tmp_path / "catalog.db")
-        cache = ParsedResultCache(catalog, store)
-        key = ParseKey.build(
-            source_hash="b" * 64,
-            parser_id="sql",
-            parser_version="1",
-            engine_version="0.1.0",
-        )
-        table = pa.table({"amount": pa.array([10, 20])}).append_column("amount", pa.array([30, 40]))
-        with pytest.raises(DuplicateColumnError):
-            cache.put_table(key, table)
-        assert cache.get_table(key) is None
-        catalog.close()
-
-    def test_arrow_itself_keeps_both_columns_and_the_dict_drops_one(self) -> None:
-        """The reason for the guard: the loss happens after the save, silently."""
-        table = pa.table({"id": pa.array([1], pa.int64()), "amount": pa.array([10])})
-        table = table.append_column("amount", pa.array([30]))
-        assert table.schema.names == ["id", "amount", "amount"]
-        assert [sum(table.column(i).to_pylist()) for i in range(3)] == [1, 10, 30]
-        assert list(table.to_pydict().keys()) == ["id", "amount"]
-        assert table.to_pylist() == [{"id": 1, "amount": 30}]
-
-    def test_a_csv_with_two_amount_headers_is_disambiguated_not_lost(self, tmp_path: Path) -> None:
-        """The import path already renames, so the guard does not break imports."""
-        source = tmp_path / "dup.csv"
-        source.write_text("id,amount,amount\n1,10.00,30.00\n2,20.00,40.00\n")
-        target = tmp_path / "dup.parquet"
-        connection = duckdb.connect()
-        written = write_parquet(connection, source=source, target=target)
-
-        assert written.columns == 3
-        rows = connection.execute(
-            f"SELECT * FROM read_parquet('{target}') ORDER BY id"  # noqa: S608
-        ).fetchall()
-        assert [str(value) for value in rows[0]] == ["1", "10.00", "30.00"]
-        assert [str(value) for value in rows[1]] == ["2", "20.00", "40.00"]

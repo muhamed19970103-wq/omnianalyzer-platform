@@ -48,8 +48,6 @@ class TableDiff:
     removed: tuple[str, ...] = ()
     changed: tuple[RowChange, ...] = ()
     unchanged: int = 0
-    #: Keys that appear more than once on either side, so the key is not unique.
-    duplicate_keys: tuple[str, ...] = ()
 
     @property
     def total_changes(self) -> int:
@@ -63,7 +61,6 @@ class TableDiff:
             "removed": list(self.removed),
             "changed": [change.to_dict() for change in self.changed],
             "unchanged": self.unchanged,
-            "duplicate_keys": list(self.duplicate_keys),
             "total_changes": self.total_changes,
         }
 
@@ -90,103 +87,31 @@ def digest(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _grouped(rows: Sequence[Mapping[str, Any]], key: str) -> dict[str, list[Mapping[str, Any]]]:
-    """Rows by key, keeping every row when a key repeats.
-
-    A keyed diff over a dictionary dropped the earlier rows of a repeated key, so a
-    ledger that holds the same document number twice compared only its last row and
-    reported the table as unchanged.
-    """
-    grouped: dict[str, list[Mapping[str, Any]]] = {}
-    for row in rows:
-        grouped.setdefault(str(row[key]), []).append(row)
-    return grouped
-
-
-def _fingerprint(row: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
-    """A row's content, comparable across versions and independent of field order."""
-    return tuple(sorted((name, repr(value)) for name, value in row.items()))
-
-
-def _pair_rows(
-    old_rows: list[Mapping[str, Any]], new_rows: list[Mapping[str, Any]]
-) -> tuple[int, list[tuple[Mapping[str, Any], Mapping[str, Any]]], int, int]:
-    """Pair identical rows first, then pair what is left, and count the surplus.
-
-    Returns the number of identical pairs, the pairs left to compare field by
-    field, and how many rows were left over on each side.
-    """
-    remaining_new = list(new_rows)
-    remaining_old: list[Mapping[str, Any]] = []
-    identical = 0
-    for row in old_rows:
-        fingerprint = _fingerprint(row)
-        match = next(
-            (
-                index
-                for index, other in enumerate(remaining_new)
-                if _fingerprint(other) == fingerprint
-            ),
-            None,
-        )
-        if match is None:
-            remaining_old.append(row)
-            continue
-        remaining_new.pop(match)
-        identical += 1
-    pairs = list(zip(remaining_old, remaining_new, strict=False))
-    paired = len(pairs)
-    return identical, pairs, len(remaining_old) - paired, len(remaining_new) - paired
-
-
 def diff_rows(
     before: Sequence[Mapping[str, Any]],
     after: Sequence[Mapping[str, Any]],
     *,
     key: str,
 ) -> TableDiff:
-    """Compare two versions of a table by key, naming every changed field.
-
-    A key that repeats is compared row by row rather than collapsed: the rows are
-    matched on content first, the rest are paired in order and reported as changes,
-    and anything left over is an addition or a removal. Keys that are not unique are
-    named in ``duplicate_keys`` so a caller can tell that the key alone does not
-    identify a row.
-    """
-    old = _grouped(before, key)
-    new = _grouped(after, key)
-    added: list[str] = []
-    removed: list[str] = []
+    """Compare two versions of a table by key, naming every changed field."""
+    old = {str(row[key]): row for row in before}
+    new = {str(row[key]): row for row in after}
+    added = tuple(sorted(set(new) - set(old)))
+    removed = tuple(sorted(set(old) - set(new)))
     changed: list[RowChange] = []
     unchanged = 0
-    duplicates: list[str] = []
-    for identifier in sorted(set(old) | set(new)):
-        old_rows = old.get(identifier, [])
-        new_rows = new.get(identifier, [])
-        if len(old_rows) > 1 or len(new_rows) > 1:
-            duplicates.append(identifier)
-        identical, pairs, missing, extra = _pair_rows(old_rows, new_rows)
-        unchanged += identical
-        for old_row, new_row in pairs:
-            fields = set(old_row) | set(new_row)
-            changes = tuple(
-                FieldChange(name, old_row.get(name), new_row.get(name))
-                for name in sorted(fields)
-                if name != key and old_row.get(name) != new_row.get(name)
-            )
-            if changes:
-                changed.append(RowChange(identifier, changes))
-            else:
-                unchanged += 1
-        removed.extend([identifier] * missing)
-        added.extend([identifier] * extra)
-    return TableDiff(
-        added=tuple(sorted(added)),
-        removed=tuple(sorted(removed)),
-        changed=tuple(changed),
-        unchanged=unchanged,
-        duplicate_keys=tuple(duplicates),
-    )
+    for identifier in sorted(set(old) & set(new)):
+        fields = set(old[identifier]) | set(new[identifier])
+        changes = tuple(
+            FieldChange(name, old[identifier].get(name), new[identifier].get(name))
+            for name in sorted(fields)
+            if name != key and old[identifier].get(name) != new[identifier].get(name)
+        )
+        if changes:
+            changed.append(RowChange(identifier, changes))
+        else:
+            unchanged += 1
+    return TableDiff(added=added, removed=removed, changed=tuple(changed), unchanged=unchanged)
 
 
 def diff_text(before: str, after: str) -> TextDiff:

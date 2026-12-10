@@ -22,7 +22,6 @@ from pyarrow import ipc
 from omni.core.exceptions import OmniError
 from omni.core.ids import canonical_json, sha256_hex
 from omni.storage.catalog import Catalog, utc_now
-from omni.storage.schema import require_unique_columns
 from omni.storage.store import ContentAddressedStore
 
 DEFAULT_TTL_SECONDS: Final[int] = 7 * 24 * 3600
@@ -237,7 +236,6 @@ class ParsedResultCache:
         self, key: ParseKey, table: pa.Table, *, meta: Mapping[str, Any] | None = None
     ) -> str:
         """Store an Arrow table under ``key``."""
-        require_unique_columns(table, where="a cached table")
         return self.put_bytes(key, table_to_ipc(table), meta=meta)
 
     # ---- invalidation -------------------------------------------------

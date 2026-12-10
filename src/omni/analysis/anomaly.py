@@ -30,32 +30,6 @@ MIN_FENCE_POINTS = 4
 
 
 @dataclass(frozen=True, slots=True)
-class Detection:
-    """One detector's outcome: what it flagged, and whether it could measure at all.
-
-    ``measurable`` is the difference between "nothing here is unusual" and "this
-    column has no scale to judge by". A constant column, or one where more than half
-    the values are identical, cannot support a z-score or a modified z-score, and a
-    reviewer reading "no anomalies" from that is being reassured by a measurement
-    that never happened.
-    """
-
-    method: Method
-    flags: tuple[Anomaly, ...] = ()
-    measurable: bool = True
-    reason: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        """A JSON-ready view."""
-        return {
-            "method": self.method,
-            "measurable": self.measurable,
-            "reason": self.reason,
-            "flags": [flag.to_dict() for flag in self.flags],
-        }
-
-
-@dataclass(frozen=True, slots=True)
 class Anomaly:
     """One flagged observation and the number that flagged it."""
 
@@ -102,45 +76,18 @@ def z_score_flags(values: Sequence[float], *, limit: float = Z_LIMIT) -> tuple[A
     return tuple(out)
 
 
-def mad_scale(values: Sequence[float]) -> tuple[float, float]:
-    """The median and the median absolute deviation the modified z-score divides by."""
+def modified_z_flags(
+    values: Sequence[float], *, limit: float = MODIFIED_Z_LIMIT
+) -> tuple[Anomaly, ...]:
+    """Flag values by the median absolute deviation, which a single outlier cannot move."""
     series = [float(value) for value in values]
     if len(series) < MIN_Z_POINTS:
         raise ValueError("a modified z-score needs at least three observations")
     median = quantile(series, 0.5)
-    mad = quantile([abs(value - median) for value in series], 0.5)
-    return median, mad
-
-
-def modified_z_detection(values: Sequence[float], *, limit: float = MODIFIED_Z_LIMIT) -> Detection:
-    """The modified z-score with the reason it could not measure, when it could not.
-
-    When the median absolute deviation is zero more than half the values sit on the
-    median, so the score has no denominator. Returning nothing then reads as "this
-    column is clean", which is a claim nobody made; instead every value that differs
-    from the median is listed, and the detection says the scale was degenerate.
-    """
-    series = [float(value) for value in values]
-    median, mad = mad_scale(series)
+    deviations = [abs(value - median) for value in series]
+    mad = quantile(deviations, 0.5)
     if mad == 0:
-        different = [
-            Anomaly(
-                index,
-                value,
-                "modified_z_score",
-                abs(value - median),
-                f"value {value:g} differs from the median {median:g}; the median absolute "
-                f"deviation is zero because more than half the values are identical, so the "
-                f"modified z-score cannot be computed and every value off the median is listed",
-            )
-            for index, value in enumerate(series)
-            if value != median
-        ]
-        reason = (
-            f"the median absolute deviation is zero: more than half of the {len(series)} values "
-            f"equal the median {median:g}, so a modified z-score cannot be computed"
-        )
-        return Detection("modified_z_score", tuple(different), False, reason)
+        return ()
     out = []
     for index, value in enumerate(series):
         score = 0.6745 * (value - median) / mad
@@ -155,18 +102,7 @@ def modified_z_detection(values: Sequence[float], *, limit: float = MODIFIED_Z_L
                     f"against median {median:g}",
                 )
             )
-    return Detection("modified_z_score", tuple(out), True, "")
-
-
-def modified_z_flags(
-    values: Sequence[float], *, limit: float = MODIFIED_Z_LIMIT
-) -> tuple[Anomaly, ...]:
-    """Flag values by the median absolute deviation, which a single outlier cannot move.
-
-    A column with no deviation to divide by is not clean: the flags it returns are
-    every value off the median, and :func:`modified_z_detection` carries the reason.
-    """
-    return modified_z_detection(values, limit=limit).flags
+    return tuple(out)
 
 
 def iqr_flags(
@@ -197,69 +133,23 @@ def iqr_flags(
     return tuple(out)
 
 
-def detect_all(
-    values: Sequence[float],
-    *,
-    methods: Sequence[Method] = ("z_score", "modified_z_score", "iqr_fence"),
-) -> tuple[Detection, ...]:
-    """Run the requested detectors, each with whether it could measure at all."""
-    out: list[Detection] = []
-    for method in methods:
-        if method == "z_score":
-            out.append(_z_score_detection(values))
-        elif method == "modified_z_score":
-            out.append(modified_z_detection(values))
-        elif method == "iqr_fence":
-            out.append(_iqr_detection(values))
-        else:
-            raise ValueError(f"unknown method {method!r}")
-    return tuple(out)
-
-
-def _z_score_detection(values: Sequence[float]) -> Detection:
-    """The z-score detector with the degenerate-spread reason attached."""
-    series = [float(value) for value in values]
-    flags = z_score_flags(series)
-    if stdev(series) == 0:
-        return Detection(
-            "z_score",
-            flags,
-            False,
-            f"every one of the {len(series)} values is identical, so there is no spread to "
-            f"measure a distance in",
-        )
-    return Detection("z_score", flags, True, "")
-
-
-def _iqr_detection(values: Sequence[float]) -> Detection:
-    """The fence detector with the degenerate-spread reason attached."""
-    series = [float(value) for value in values]
-    flags = iqr_flags(series)
-    spread = quantile(series, 0.75) - quantile(series, 0.25)
-    if spread == 0:
-        return Detection(
-            "iqr_fence",
-            flags,
-            False,
-            "the interquartile range is zero, so the fences sit on the quartiles and any "
-            "value off them is listed rather than scored",
-        )
-    return Detection("iqr_fence", flags, True, "")
-
-
 def detect(
     values: Sequence[float],
     *,
     methods: Sequence[Method] = ("z_score", "modified_z_score", "iqr_fence"),
 ) -> tuple[Anomaly, ...]:
-    """Run the requested detectors and merge their findings by index.
-
-    Use :func:`detect_all` when the caller needs to tell a clean column from one no
-    detector could measure.
-    """
+    """Run the requested detectors and merge their findings by index."""
     found: dict[int, Anomaly] = {}
-    for detection in detect_all(values, methods=methods):
-        for anomaly in detection.flags:
+    for method in methods:
+        if method == "z_score":
+            results = z_score_flags(values)
+        elif method == "modified_z_score":
+            results = modified_z_flags(values)
+        elif method == "iqr_fence":
+            results = iqr_flags(values)
+        else:
+            raise ValueError(f"unknown method {method!r}")
+        for anomaly in results:
             found.setdefault(anomaly.index, anomaly)
     return tuple(found[index] for index in sorted(found))
 
@@ -272,18 +162,15 @@ def measure_detection(
     results: dict[str, Any] = {"planted": len(planted_indices), "by_method": {}}
     for method in ("z_score", "modified_z_score", "iqr_fence"):
         try:
-            detection = detect_all(values, methods=(method,))[0]
+            flags = detect(values, methods=(method,))
         except ValueError as error:
             results["by_method"][method] = {"detected": 0, "rate": 0.0, "note": str(error)}
             continue
-        flags = detection.flags
         caught = {anomaly.index for anomaly in flags} & planted_indices
         results["by_method"][method] = {
             "detected": len(caught),
             "rate": round(len(caught) / len(planted_indices), 4) if planted_indices else 0.0,
             "false_positives": len({a.index for a in flags} - planted_indices),
-            "measurable": detection.measurable,
-            "note": detection.reason,
         }
     merged = {anomaly.index for anomaly in detect(values)} & planted_indices
     results["merged"] = {

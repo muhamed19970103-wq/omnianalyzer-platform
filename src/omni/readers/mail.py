@@ -19,7 +19,7 @@ from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from omni.core.exceptions import OmniError
 from omni.readers import isolate
@@ -195,7 +195,10 @@ def _nested_messages(
                     # 56 KB mail holding a 40 MB member used to peak at 486 MB.
                     problem = expansion_problem(archive.getinfo(name))
                     if problem is not None:
-                        return (), (f"a member of the zip attachment is refused: {problem}",)
+                        # The note is the second half of the pair and it is a string:
+                        # a stray comma here made it a one-item tuple, so the reader
+                        # handed the caller ``('...',)`` where a sentence was promised.
+                        return (), f"a member of the zip attachment is refused: {problem}"
                     budget.spend()
                     nested.append(_parse_eml_bytes(archive.read(name), depth + 1, budget))
         except zipfile.BadZipFile:
@@ -264,7 +267,7 @@ def _parse_eml_bytes(payload: bytes, depth: int, budget: _Budget) -> MailMessage
 def read_eml(path: Path) -> MailMessage:
     """Read one `.eml` file in a child process, so a bomb stops there."""
     try:
-        return isolate.run("read_eml", (Path(path),))
+        return cast("MailMessage", isolate.run("read_eml", (Path(path),)))
     except isolate.IsolationError as error:
         raise MailError(
             f"the mail reader stopped without a result: {error}",

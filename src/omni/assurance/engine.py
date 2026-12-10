@@ -28,7 +28,6 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any, Final
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from omni.assurance.benford import benford_test
 from omni.assurance.holidays import (
@@ -73,8 +72,6 @@ DAYS_IN_WEEK: Final = 7
 
 #: Amounts that are exact multiples of this are the round numbers fraud hides in.
 ROUND_AMOUNT_STEP: Final = Decimal("1000")
-#: The smallest base that still means "a round number" rather than "any number".
-MIN_ROUND_BASE: Final = 10
 
 #: A band just under an approval limit, as a share of that limit.
 APPROVAL_BAND: Final = Decimal("0.05")
@@ -82,9 +79,6 @@ APPROVAL_BAND: Final = Decimal("0.05")
 #: How many amounts the digit test reads before it stops. A distribution test needs
 #: the population, not a page of it, so the cap is high but finite.
 BENFORD_SAMPLE: Final = 200_000
-
-#: The p-value the chi-square has to fall below before a band verdict is reported.
-BENFORD_REJECTS_BELOW: Final = 0.05
 
 #: A first-digit distribution this far from Benford's is worth a reviewer's look.
 #: "marginal" is included: on a real ledger, marginal is where the questions start.
@@ -192,14 +186,8 @@ class View:
     #: The hours a business posts in. Declared, not hidden in the rule.
     workday_start: int = 8
     workday_end: int = 18
-    #: The zone those hours are stated in, for a posting timestamp that carries an
-    #: offset. Without it the clock is read in the session's zone, which for a
-    #: server session is UTC and not the client's business day.
-    workday_tz: str | None = None
     #: How few uses make an account rare.
     rare_account_uses: int = 3
-    #: The round base the round-amount check measures against, and says it measured.
-    round_base: int = 1000
     group_column: str | None = None
     total_column: str | None = None
     detail_column: str | None = None
@@ -261,8 +249,7 @@ def _rows(connection: Any, sql: str, params: dict[str, Any] | None = None) -> li
         return list(connection.execute(sql, params or {}).fetchall())
     except Exception as error:
         raise OmniValueError(
-            "تعذّر تنفيذ الفحص على الجدول المفتوح. راجع أسماء الأعمدة في إعدادات الفحص. "
-            f"(السبب: {error})"
+            "تعذّر تنفيذ الفحص على الجدول المفتوح. راجع أسماء الأعمدة في إعدادات الفحص."
         ) from error
 
 
@@ -312,8 +299,7 @@ def _rule_reversed_dates(connection: Any, view: View, _context: Context) -> list
     )
     row = _identifier(view.row_column) if view.row_column else "NULL"
     sql = (
-        f"SELECT {row} AS r, {_fetchable(connection, view, view.document_date_column or '')} AS d, "  # noqa: S608
-        f"{_fetchable(connection, view, view.posting_date_column or '')} AS p "
+        f"SELECT {row} AS r, {document} AS d, {posting} AS p "  # noqa: S608
         f"FROM {_identifier(view.name)} "
         f"WHERE {document} IS NOT NULL AND {posting} IS NOT NULL AND {posting} < {document} "
         f"ORDER BY {posting} LIMIT {MAX_FINDINGS_PER_RULE}"
@@ -371,25 +357,6 @@ def _rule_negative_amounts(connection: Any, view: View, _context: Context) -> li
     return findings
 
 
-#: How a duplicate-key column reads in the finding, so the auditor knows what matched.
-KEY_ROLE_LABELS: tuple[tuple[str, str], ...] = (
-    ("رقم المستند", "document_column"),
-    ("الحساب", "account_column"),
-    ("المبلغ", "amount_column"),
-    ("المبلغ", "debit_column"),
-    ("التاريخ", "document_date_column"),
-)
-
-
-def _key_description(view: View) -> str:
-    """The roles that make up the duplicate key, in the order the label uses them."""
-    roles = []
-    for label, attribute in KEY_ROLE_LABELS:
-        if getattr(view, attribute, None) and label not in roles:
-            roles.append(label)
-    return " + ".join(roles)
-
-
 def _rule_duplicate_entries(connection: Any, view: View, _context: Context) -> list[Finding]:
     """The same posting recorded more than once."""
     key_columns = [
@@ -404,8 +371,7 @@ def _rule_duplicate_entries(connection: Any, view: View, _context: Context) -> l
     ]
     if len(key_columns) < MIN_DUPLICATE_KEY_COLUMNS:
         return []
-    key_description = _key_description(view)
-    named = ", ".join(_fetchable(connection, view, column) for column in key_columns)
+    named = ", ".join(_identifier(column) for column in key_columns)
     sql = (
         f"SELECT {named}, count(*) AS n FROM {_identifier(view.name)} "  # noqa: S608
         f"GROUP BY {', '.join(str(position) for position in range(1, len(key_columns) + 1))} "
@@ -422,7 +388,6 @@ def _rule_duplicate_entries(connection: Any, view: View, _context: Context) -> l
                 title_ar="حركة مكرَّرة",
                 detail_ar=(
                     f"الحركة ({label}) مسجَّلة {int(count)} مرات. "
-                    f"المفتاح اللي اتطابق: {key_description}. "
                     "التكرار بيضخّم الرصيد مرتين وبيحتاج مراجعة أو إلغاء."
                 ),
                 reference=Reference(column=key_columns[0], key=str(key[0])),
@@ -447,19 +412,14 @@ def _rule_sequence_gaps(connection: Any, view: View, _context: Context) -> list[
     sql = (
         f"WITH numbered AS (SELECT try_cast({sequence} AS BIGINT) AS n "  # noqa: S608
         f"FROM {_identifier(view.name)} WHERE try_cast({sequence} AS BIGINT) IS NOT NULL) "
-        f"SELECT min(n), max(n), count(DISTINCT n) FILTER (WHERE n >= {start}), "
-        f"count(DISTINCT n) FILTER (WHERE n < {start}) FROM numbered"
+        f"SELECT min(n), max(n), count(DISTINCT n) FROM numbered"
     )
     rows = _rows(connection, sql)
     if not rows or rows[0][0] is None:
         return []
-    lowest, highest, present, below_start = (int(value) for value in rows[0])
+    lowest, highest, present = (int(value) for value in rows[0])
     if highest < start:
         return []
-    # Only numbers at or after the declared start are the series being checked. A
-    # count over the whole column let documents numbered below the start pay for
-    # missing ones above it, and a run of 1 to 50 under a series that starts at 100
-    # hid 49 missing numbers completely.
     missing = (highest - start + 1) - present
     if missing <= 0:
         return []
@@ -476,9 +436,6 @@ def _rule_sequence_gaps(connection: Any, view: View, _context: Context) -> list[
         absent = [int(row[0]) for row in _rows(connection, gap_sql)]
         tail = "…" if missing > GAP_SAMPLE else ""
         spelled = f": {', '.join(str(number) for number in absent[:GAP_SAMPLE])}{tail}"
-    older = (
-        f" وفيه {below_start} رقم أقدم من {start} خارج المدى اللي بيتقاس." if below_start else ""
-    )
     return [
         Finding(
             rule_id="SEQUENCE_GAP",
@@ -487,7 +444,7 @@ def _rule_sequence_gaps(connection: Any, view: View, _context: Context) -> list[
             detail_ar=(
                 f"العمود «{view.sequence_column}» ترقيمه المفروض يبدأ من {start}، "
                 f"وأقل رقم موجود {lowest} وأعلى رقم {highest}، "
-                f"وفيه {missing} رقم ناقص{spelled}.{older}"
+                f"وفيه {missing} رقم ناقص{spelled}."
             ),
             reference=Reference(column=view.sequence_column, key=str(absent[0]) if absent else ""),
         )
@@ -503,14 +460,10 @@ def _rule_total_mismatch(connection: Any, view: View, _context: Context) -> list
         _identifier(view.total_column),
         _identifier(view.detail_column),
     )
-    # A group whose stated total is written with more than one value is a finding of
-    # its own, reported by _rule_total_conflict. Comparing one of those values here
-    # would be a silent choice between them, so those groups are left to that rule.
     sql = (
         f"SELECT {group} AS g, max({total}) AS t, sum({detail}) AS s "  # noqa: S608
         f"FROM {_identifier(view.name)} GROUP BY 1 "
-        f"HAVING count(DISTINCT {total}) = 1 "
-        f"AND abs(max({total}) - sum({detail})) >= 0.01 "
+        f"HAVING abs(max({total}) - sum({detail})) >= 0.01 "
         f"ORDER BY 1 LIMIT {MAX_FINDINGS_PER_RULE}"
     )
     return [
@@ -531,40 +484,6 @@ def _rule_total_mismatch(connection: Any, view: View, _context: Context) -> list
         )
         for group_name, stated, summed in _rows(connection, sql)
     ]
-
-
-def _rule_total_conflict(connection: Any, view: View, _context: Context) -> list[Finding]:
-    """One group whose stated total is written with more than one value."""
-    if not (view.group_column and view.total_column and view.detail_column):
-        return []
-    group, total = _identifier(view.group_column), _identifier(view.total_column)
-    sql = (
-        f"SELECT {group} AS g, count(DISTINCT {total}) AS kinds, "  # noqa: S608
-        f"min({total}) AS low, max({total}) AS high, count(*) AS rows "
-        f"FROM {_identifier(view.name)} GROUP BY 1 "
-        f"HAVING count(DISTINCT {total}) > 1 ORDER BY 1 LIMIT {MAX_FINDINGS_PER_RULE}"
-    )
-    findings = []
-    for name, kinds, low, high, rows in _rows(connection, sql):
-        findings.append(
-            Finding(
-                rule_id="TOTAL_CONFLICT",
-                severity=Severity.ERROR,
-                title_ar="المجموع المعلن بأكتر من قيمة",
-                detail_ar=(
-                    f"«{_text(name)}»: العمود «{view.total_column}» فيه {int(kinds)} قيمة "
-                    f"مختلفة للمجموع المعلن على {int(rows)} صف، من {_amount_text(low)} "
-                    f"إلى {_amount_text(high)}. المجموع الواحد لازم يتكتب بقيمة واحدة، "
-                    "والاختلاف نفسه هو اللي بيتحاسب، مش أي واحدة منهم."
-                ),
-                reference=Reference(
-                    column=view.total_column,
-                    amount=f"{_money(high) - _money(low):.2f}",
-                    key=str(name),
-                ),
-            )
-        )
-    return findings
 
 
 def _rule_missing_document(connection: Any, view: View, _context: Context) -> list[Finding]:
@@ -641,8 +560,7 @@ def _rule_late_posting(connection: Any, view: View, _context: Context) -> list[F
     document = _identifier(view.document_date_column)
     posting = _identifier(view.posting_date_column)
     sql = (
-        f"SELECT {row} AS r, {_fetchable(connection, view, view.document_date_column or '')} AS d, "  # noqa: S608
-        f"{_fetchable(connection, view, view.posting_date_column or '')} AS p "
+        f"SELECT {row} AS r, {document} AS d, {posting} AS p "  # noqa: S608
         f"FROM {_identifier(view.name)} "
         f"WHERE {document} IS NOT NULL AND {posting} IS NOT NULL "
         f"AND CAST({posting} AS DATE) - CAST({document} AS DATE) > {LATE_POSTING_DAYS} "
@@ -739,9 +657,7 @@ def _rule_round_amounts(connection: Any, view: View, _context: Context) -> list[
     if not column:
         return []
     amount = _identifier(column)
-    if view.round_base < MIN_ROUND_BASE:
-        raise OmniValueError(f"round_base must be at least {MIN_ROUND_BASE}, got {view.round_base}")
-    step = Decimal(view.round_base)
+    step = ROUND_AMOUNT_STEP
     sql = (
         f"SELECT count(*) AS n, sum({amount}) AS v FROM {_identifier(view.name)} "  # noqa: S608
         f"WHERE {amount} IS NOT NULL AND {amount} <> 0 "
@@ -757,8 +673,7 @@ def _rule_round_amounts(connection: Any, view: View, _context: Context) -> list[
             severity=Severity.WARNING,
             title_ar="مبالغ مدوّرة بالكامل",
             detail_ar=(
-                f"{int(count)} حركة بمبالغ من مضاعفات {view.round_base} بالظبط "
-                f"(الأساس اللي اتقاس بيه: {view.round_base})، "
+                f"{int(count)} حركة بمبالغ من مضاعفات {_amount_text(step)} بالظبط، "
                 f"بمجموع {_amount_text(total)}. المبالغ المدوّرة بتخفي تفاصيل مش موجودة."
             ),
             reference=Reference(column=column, amount=f"{_money(total):.2f}"),
@@ -767,14 +682,7 @@ def _rule_round_amounts(connection: Any, view: View, _context: Context) -> list[
 
 
 def _rule_threshold_clustering(connection: Any, view: View, _context: Context) -> list[Finding]:
-    """Amounts bunched just under an approval limit.
-
-    The rule runs only when the view declares an approval limit, and the band under
-    it is a fixed share (``APPROVAL_BAND``). That band is not calibrated against
-    real ledgers, because none were available: a real book needs its own band, so
-    the finding says which band it used and that the choice is uncalibrated rather
-    than presenting it as a measured threshold.
-    """
+    """Amounts bunched just under an approval limit."""
     column = view.amount_column or view.debit_column
     if not (column and view.approval_limit):
         return []
@@ -797,9 +705,7 @@ def _rule_threshold_clustering(connection: Any, view: View, _context: Context) -
             detail_ar=(
                 f"{int(count)} حركة بين {_amount_text(floor)} و{_amount_text(limit)}، "
                 f"بمجموع {_amount_text(total)}. التكدّس تحت الحد مباشرةً "
-                "غالبًا تقسيم مقصود لحركة واحدة كبيرة. "
-                f"عرض النطاق {APPROVAL_BAND:.0%} من الحد، ومعايرته على دفاتر حقيقية لسه "
-                "متعملتش — اعتبره سؤال للمراجع مش حد محسوب."
+                "غالبًا تقسيم مقصود لحركة واحدة كبيرة."
             ),
             reference=Reference(column=column, amount=f"{_money(total):.2f}"),
         )
@@ -904,12 +810,6 @@ def _rule_benford(connection: Any, view: View, _context: Context) -> list[Findin
     report = benford_test(values)
     if not report.usable or report.conformity not in BENFORD_SUSPECT:
         return []
-    # Two signals, not one. The deviation bands are fixed widths calibrated on large
-    # samples, so on a few hundred amounts a conforming column can land in a band
-    # while the chi-square does not reject at 5%; the screen stays quiet then, and
-    # the report keeps the note that says why.
-    if report.p_value >= BENFORD_REJECTS_BELOW:
-        return []
     return [
         Finding(
             rule_id="BENFORD_DEVIATION",
@@ -988,97 +888,6 @@ def _rule_out_of_order(connection: Any, view: View, _context: Context) -> list[F
     ]
 
 
-def _checked_zone(name: str | None) -> str | None:
-    """A declared workday zone, refused if it is not a real zone or holds a quote."""
-    if name is None:
-        return None
-    try:
-        ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError) as error:
-        raise OmniValueError(f"workday_tz is not a known timezone: {name!r}") from error
-    if "'" in name or "\\" in name:
-        raise OmniValueError(f"workday_tz holds a quote: {name!r}")
-    return name
-
-
-def _session_zone(connection: Any) -> str | None:
-    """The connection's current timezone, so a rule can put it back."""
-    try:
-        rows = connection.execute("SELECT current_setting('TimeZone')").fetchall()
-    except Exception:
-        return None
-    return str(rows[0][0]) if rows else None
-
-
-def _rows_in_zone(connection: Any, sql: str, zone: str | None) -> list[tuple]:
-    """Run a query with the session clock set to the declared zone, then restore it.
-
-    ``CAST(timestamp AS TIME)`` cannot convert a column that carries an offset, so
-    the rule failed outright on a table whose posting column is a timestamp with
-    time zone, which is what a database hands over. ``hour()`` reads both types, and
-    it reads them in the session's zone, so the zone is set for this query alone.
-    """
-    if zone is None:
-        return _rows(connection, sql)
-    previous = _session_zone(connection)
-    try:
-        connection.execute(f"SET TimeZone = '{zone}'")
-        return _rows(connection, sql)
-    finally:
-        if previous is not None:
-            connection.execute(f"SET TimeZone = '{previous}'")
-
-
-def _column_type(connection: Any, table: str, column: str) -> str | None:
-    """The declared type of one column, or ``None`` when the table cannot be described."""
-    try:
-        rows = connection.execute(f"DESCRIBE {_identifier(table)}").fetchall()
-    except Exception:
-        return None
-    for row in rows:
-        if str(row[0]).lower() == column.lower():
-            return str(row[1]).upper()
-    return None
-
-
-def _fetchable(connection: Any, view: View, column: str) -> str:
-    """A column expression whose value Python can read back.
-
-    DuckDB cannot hand a timestamp with time zone to Python without ``pytz``, which
-    the app does not ship, so such a column is read as text. The value is kept; the
-    dependency is not added.
-    """
-    expression = _identifier(column)
-    declared = _column_type(connection, view.name, column)
-    if declared is not None and "TIME ZONE" in declared:
-        return f"CAST({expression} AS VARCHAR)"
-    return expression
-
-
-def _posting_value(connection: Any, view: View) -> str:
-    """The posting column as an expression the time functions accept.
-
-    A posting column is a timestamp with time zone in a database, a time in a
-    spreadsheet export, and text in a CSV. ``hour()`` reads the first two and not
-    text, and ``CAST(... AS TIME)`` reads text and a time but cannot convert a
-    timestamp that carries an offset, so the expression is chosen from the type.
-    """
-    posting = _identifier(view.posting_time_column or "")
-    declared = _column_type(connection, view.name, view.posting_time_column or "")
-    if declared is not None and "TIMESTAMP" in declared:
-        return posting
-    return f"CAST({posting} AS TIME)"
-
-
-def _posting_text(connection: Any, view: View) -> str:
-    """The posting clock as text, so the finding can show what it read."""
-    posting = _identifier(view.posting_time_column or "")
-    declared = _column_type(connection, view.name, view.posting_time_column or "")
-    if declared is not None and "TIMESTAMP" in declared:
-        return f"strftime({posting}, '%H:%M:%S')"
-    return f"CAST(CAST({posting} AS TIME) AS VARCHAR)"
-
-
 def _rule_off_hours_posting(connection: Any, view: View, _context: Context) -> list[Finding]:
     """A movement posted outside the declared business hours."""
     if not view.posting_time_column:
@@ -1089,22 +898,18 @@ def _rule_off_hours_posting(connection: Any, view: View, _context: Context) -> l
             f"workday hours must satisfy 0 <= start < end <= 24, got "
             f"{view.workday_start} to {view.workday_end}"
         )
-    clock = f"hour({_posting_value(connection, view)})"
     row = _identifier(view.row_column) if view.row_column else "NULL"
-    # The posting column itself is never selected: a timestamp with time zone cannot
-    # be handed back to Python without pytz, so asking for it made the whole rule
-    # fail on the column type a database actually produces.
     sql = (
-        f"SELECT {row} AS r, {clock} AS h, {_posting_text(connection, view)} AS t "  # noqa: S608
-        f"FROM {_identifier(view.name)} "
+        f"SELECT {row} AS r, {posting} AS t FROM {_identifier(view.name)} "  # noqa: S608
         f"WHERE {posting} IS NOT NULL AND ("
-        f"{clock} < {view.workday_start} OR {clock} >= {view.workday_end}) "
+        f"hour(CAST({posting} AS TIME)) < {view.workday_start} "
+        f"OR hour(CAST({posting} AS TIME)) >= {view.workday_end}) "
         f"ORDER BY {row} LIMIT {MAX_FINDINGS_PER_RULE}"
     )
-    late = _rows_in_zone(connection, sql, _checked_zone(view.workday_tz))
+    late = list(_rows(connection, sql))
     if not late:
         return []
-    first_row, _first_hour, first_time = late[0]
+    first_row, first_time = late[0]
     return [
         Finding(
             rule_id="OFF_HOURS_POSTING",
@@ -1237,7 +1042,6 @@ RULES: Final[tuple[tuple[str, Callable[[Any, View, Context], list[Finding]]], ..
     ("UNBALANCED_ENTRY", _rule_unbalanced),
     ("SINGLE_SIDED_ENTRY", _rule_single_sided),
     ("TOTAL_MISMATCH", _rule_total_mismatch),
-    ("TOTAL_CONFLICT", _rule_total_conflict),
     ("MISSING_DOCUMENT", _rule_missing_document),
     ("REVERSED_DATE", _rule_reversed_dates),
     ("LATE_POSTING", _rule_late_posting),

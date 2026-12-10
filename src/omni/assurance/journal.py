@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, tzinfo
+from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -24,10 +24,6 @@ MAX_POSTING_LAG_DAYS = 3
 ENTRY_SIDES = 2
 #: An account used fewer times than this in the whole ledger is rare.
 RARE_ACCOUNT_USES = 3
-#: A reversal is a later line that undoes an earlier one within this many days.
-REVERSAL_WINDOW_DAYS = 7
-#: A split needs at least two lines under the limit to add up to it.
-MIN_SPLIT_LINES = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,9 +65,6 @@ class JournalReport:
     findings: tuple[Finding, ...] = field(default_factory=tuple)
     entries: int = 0
     lines: int = 0
-    #: The round base the round-amount test actually measured against, so the report
-    #: header can say "multiples of 1,000" instead of leaving the reader to guess.
-    round_base: int | None = None
 
     def by_code(self) -> dict[str, int]:
         """How many entries each rule flagged."""
@@ -82,7 +75,6 @@ class JournalReport:
         return {
             "entries": self.entries,
             "lines": self.lines,
-            "round_base": self.round_base,
             "counts": self.by_code(),
             "findings": [finding.to_dict() for finding in self.findings],
         }
@@ -124,31 +116,18 @@ def single_sided(entries: list[Entry]) -> list[Finding]:
             sides[entry.entry_id].add("debit")
         if entry.credit:
             sides[entry.entry_id].add("credit")
-    out = []
-    for entry_id, side in sides.items():
-        if len(side) >= ENTRY_SIDES:
-            continue
-        # A line of zero on both sides carries no side at all. Reading
-        # ``sorted(side)[0]`` on that empty set raised IndexError, so a ledger
-        # with one zero-amount memo line could not be tested at all.
-        reason = (
-            f"only a {sorted(side)[0]} line is present"
-            if side
-            else "neither side carries an amount: no debit and no credit line"
-        )
-        out.append(Finding("single_sided", entry_id, reason))
-    return out
+    return [
+        Finding("single_sided", entry_id, f"only a {sorted(side)[0]} line is present")
+        for entry_id, side in sides.items()
+        if len(side) < ENTRY_SIDES
+    ]
 
 
 def round_amounts(entries: list[Entry], *, base: int = 1000) -> list[Finding]:
     """Lines whose amount is an exact multiple of a round base."""
     step = Decimal(base)
     return [
-        Finding(
-            "round_amount",
-            entry.entry_id,
-            f"amount {entry.amount} is a multiple of {base}, the round base measured",
-        )
+        Finding("round_amount", entry.entry_id, f"amount {entry.amount} is a multiple of {base}")
         for entry in entries
         if entry.amount and entry.amount % step == 0
     ]
@@ -170,30 +149,11 @@ def weekend_postings(
     ]
 
 
-def _business_clock(posted_at: datetime, business_tz: tzinfo | None) -> time:
-    """The wall clock of a posting, read in the timezone business hours are stated in.
-
-    A posting stamped ``17:00+00:00`` is 19:00 in Cairo. Reading ``.time()`` off it
-    gives 17:00, which is inside business hours, so a late posting looked on time
-    and an early one looked late. A naive timestamp is taken as already local,
-    which is what an export without an offset means.
-    """
-    if posted_at.tzinfo is None:
-        return posted_at.time()
-    zone = business_tz if business_tz is not None else datetime.now().astimezone().tzinfo
-    return posted_at.astimezone(zone).time()
-
-
-def after_hours(entries: list[Entry], *, business_tz: tzinfo | None = None) -> list[Finding]:
-    """Entries posted outside business hours, read in the declared timezone.
-
-    ``business_tz`` is the zone the business hours are stated in. When it is not
-    given, the machine's local zone is used for a timestamp that carries an offset,
-    because that is the clock the hours were written against.
-    """
+def after_hours(entries: list[Entry]) -> list[Finding]:
+    """Entries posted outside business hours."""
     out = []
     for entry in entries:
-        posted = _business_clock(entry.posted_at, business_tz)
+        posted = entry.posted_at.time()
         if posted < BUSINESS_START or posted >= BUSINESS_END:
             out.append(
                 Finding(
@@ -233,117 +193,21 @@ def rare_accounts(entries: list[Entry], *, minimum: int = RARE_ACCOUNT_USES) -> 
     ]
 
 
-def reversals(entries: list[Entry], *, window_days: int = REVERSAL_WINDOW_DAYS) -> list[Finding]:
-    """A later line that exactly undoes an earlier one on the same account.
-
-    A reversal is not an error by itself; a reversal nobody can pair with its
-    original, or one that lands near a period end, is what an auditor reads first.
-    The finding names both lines, so the pair can be checked rather than guessed.
-    """
-    if window_days < 0:
-        raise ValueError("window_days cannot be negative")
-    ordered = sorted(entries, key=lambda entry: (entry.entry_date, entry.entry_id))
-    standing: dict[tuple[str, Decimal], tuple[Entry, str]] = {}
-    out: list[Finding] = []
-    for entry in ordered:
-        amount = entry.amount
-        if amount == 0:
-            continue
-        side = "debit" if entry.debit else "credit"
-        key = (entry.account, amount)
-        original = standing.get(key)
-        if original is None:
-            standing[key] = (entry, side)
-            continue
-        original_entry, original_side = original
-        lag = (entry.entry_date - original_entry.entry_date).days
-        # The two lines of one entry are the two sides of the same posting, not a
-        # reversal of it: an entry that debits and credits the same account would
-        # otherwise pair with itself and every such entry became a finding.
-        if (
-            original_entry.entry_id != entry.entry_id
-            and original_side != side
-            and 0 <= lag <= window_days
-        ):
-            out.append(
-                Finding(
-                    "reversal",
-                    entry.entry_id,
-                    f"{amount} on account {entry.account} undoes entry "
-                    f"{original_entry.entry_id} of {original_entry.entry_date.isoformat()}, "
-                    f"{lag} day(s) later",
-                )
-            )
-            del standing[key]
-    return out
-
-
-def split_entries(entries: list[Entry], *, threshold: Decimal) -> list[Finding]:
-    """Lines that each sit under an approval limit but together pass it.
-
-    The shape is a payment split across lines on one account by one user on one
-    day, where every line is below the limit that would have needed a second
-    signature. Splits spread over several days are not caught here, and the
-    finding says what it measured so a reviewer knows that.
-    """
-    limit = Decimal(str(threshold))
-    if limit <= 0:
-        raise ValueError("threshold must be positive")
-    groups: dict[tuple[str, str, date], list[Entry]] = {}
-    for entry in entries:
-        if entry.amount <= 0 or entry.amount >= limit:
-            continue
-        groups.setdefault((entry.account, entry.user, entry.entry_date), []).append(entry)
-    out: list[Finding] = []
-    for (account, user, day), members in sorted(groups.items()):
-        if len(members) < MIN_SPLIT_LINES:
-            continue
-        total = sum((member.amount for member in members), Decimal("0"))
-        if total < limit:
-            continue
-        out.append(
-            Finding(
-                "split_transaction",
-                members[0].entry_id,
-                f"{len(members)} lines on account {account} by {user or 'an unnamed user'} "
-                f"on {day.isoformat()} each under {limit} and together {total}, "
-                f"which passes the limit",
-            )
-        )
-    return out
-
-
 def run_journal_tests(
     entries: list[Entry],
     *,
     round_base: int = 1000,
     weekend: tuple[int, ...] = DEFAULT_WEEKEND,
     rare_minimum: int = RARE_ACCOUNT_USES,
-    reversal_window_days: int = REVERSAL_WINDOW_DAYS,
-    approval_limit: Decimal | None = None,
-    business_tz: tzinfo | None = None,
 ) -> JournalReport:
-    """Run every journal test and collect the findings.
-
-    ``approval_limit`` turns on the split-transaction test; without a declared
-    limit there is no line to split a payment under, so the test does not run and
-    says nothing rather than guessing one.
-    """
+    """Run every journal test and collect the findings."""
     findings: list[Finding] = []
     findings += unbalanced(entries)
     findings += single_sided(entries)
     findings += round_amounts(entries, base=round_base)
     findings += weekend_postings(entries, weekend=weekend)
-    findings += after_hours(entries, business_tz=business_tz)
+    findings += after_hours(entries)
     findings += backdated(entries)
     findings += rare_accounts(entries, minimum=rare_minimum)
-    findings += reversals(entries, window_days=reversal_window_days)
-    if approval_limit is not None:
-        findings += split_entries(entries, threshold=approval_limit)
     entry_ids = {entry.entry_id for entry in entries}
-    return JournalReport(
-        findings=tuple(findings),
-        entries=len(entry_ids),
-        lines=len(entries),
-        round_base=round_base,
-    )
+    return JournalReport(findings=tuple(findings), entries=len(entry_ids), lines=len(entries))

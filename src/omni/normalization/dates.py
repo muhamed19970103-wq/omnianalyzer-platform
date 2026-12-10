@@ -98,6 +98,22 @@ def _shape(text: str) -> str:
     return "none"
 
 
+def _ambiguous_date_sentence(original: str, candidates: tuple[date, ...]) -> str:
+    """The refusal with both dates written out, and the two ways to settle it.
+
+    ``message_ar`` for OMNI-NRM-014 says the date reads two ways and no policy was
+    declared, and stops there. A user holding a client file written ``03/12/2026``
+    is left to work out which two days are meant and what to change, so the
+    sentence names them, the same way the number caveat names both readings.
+    """
+    written = " و".join(item.isoformat() for item in candidates[:2])
+    return (
+        f"التاريخ «{original}» ملتبس: بيتقرا {written}. "
+        "حدّد ترتيب اليوم والشهر للمشروع (يوم أولًا أو شهر أولًا)، "
+        "أو اكتب الشهر بالاسم زي «٣ ديسمبر ٢٠٢٦»."
+    )
+
+
 def read_date(
     value: str | None,
     *,
@@ -133,7 +149,7 @@ def read_date(
             candidates=reading.candidates,
             ambiguous=True,
             code="OMNI-NRM-014",
-            reason_ar=message_ar("OMNI-NRM-014"),
+            reason_ar=_ambiguous_date_sentence(original, reading.candidates),
         )
     rule_id = {"iso": "N-DT-01", "named": "N-DT-02", "numeric": "N-DT-03"}.get(shape)
     if reading.value is None:

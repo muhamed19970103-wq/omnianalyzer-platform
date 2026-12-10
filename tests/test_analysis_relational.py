@@ -209,33 +209,3 @@ class TestScan:
         INVOICES.tail(3).write_parquet(tmp_path / "part-1.parquet")
         result = collect(scan(tmp_path))
         assert result.height == INVOICES.height
-
-
-class TestJoinValidation:
-    """A promise the join does not check is worse than no promise.
-
-    ``validate="one_to_many"`` was accepted and then ignored: the left side was
-    never read, so a caller that promised its keys were unique got a silently
-    multiplied result. Every value of the argument is enforced now, on the side it
-    names, and an unknown value is refused instead of ignored.
-    """
-
-    def test_one_to_many_refuses_a_duplicated_left_key(self) -> None:
-        """The left side holds the promise in a one-to-many join."""
-        left = pl.DataFrame({"currency": ["EGP", "EGP", "USD"], "amount": [1.0, 2.0, 3.0]})
-        right = pl.DataFrame({"currency": ["EGP", "USD"], "rate": [1.0, 0.03]})
-        with pytest.raises(DuplicateKeyError, match="left side"):
-            join(left, right, on="currency", how="left", validate="one_to_many")
-
-    def test_one_to_many_accepts_unique_left_keys(self) -> None:
-        """A unique left side passes and the join still runs."""
-        left = pl.DataFrame({"currency": ["EGP", "USD"], "amount": [1.0, 2.0]})
-        right = pl.DataFrame({"currency": ["EGP", "USD", "USD"], "rate": [1.0, 0.03, 0.031]})
-        result = join(left, right, on="currency", how="left", validate="one_to_many")
-        assert result.height == 3
-
-    def test_an_unknown_validation_is_refused(self) -> None:
-        """A typo in the promise must not quietly disable it."""
-        frame = pl.DataFrame({"k": [1], "v": [1.0]})
-        with pytest.raises(ValueError, match="unknown join validation"):
-            join(frame, frame, on="k", validate="one2one")

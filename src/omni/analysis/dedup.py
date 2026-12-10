@@ -32,12 +32,6 @@ else:
 #: Below this Jaro score the Winkler prefix bonus is not applied, as in the
 #: original definition; above it, a shared prefix raises the score.
 _WINKLER_BONUS_FLOOR = 0.7
-#: How many pairwise comparisons the pure-Python scoring path will make before it
-#: refuses. The cost of a pair is two short strings, so five million comparisons is
-#: a few seconds; a hundred million is not a wait a user can sit through, and a
-#: frozen window is worse than a message that names the size.
-MAX_COMPARISONS = 5_000_000
-
 #: A score at or above this is reported as near-identical text.
 _NEAR_IDENTICAL = 0.99
 #: A score at or above this is reported as similar text.
@@ -162,10 +156,6 @@ class Match:
         }
 
 
-class TooManyComparisonsError(ValueError):
-    """A comparison the scoring path refuses to start, with the size that caused it."""
-
-
 @dataclass(frozen=True, slots=True)
 class DuplicateReport:
     """Exact groups, fuzzy matches and the clusters they form."""
@@ -175,9 +165,6 @@ class DuplicateReport:
     matches: tuple[Match, ...] = ()
     clusters: tuple[tuple[int, ...], ...] = ()
     backend: Backend = "python"
-    #: How many pairs were actually compared, and whether a blocking prefix was used.
-    comparisons: int = 0
-    block_prefix: int | None = None
 
     @property
     def exact_pairs(self) -> int:
@@ -193,8 +180,6 @@ class DuplicateReport:
             "exact_pairs": self.exact_pairs,
             "matches": [match.to_dict() for match in self.matches],
             "clusters": [list(cluster) for cluster in self.clusters],
-            "comparisons": self.comparisons,
-            "block_prefix": self.block_prefix,
         }
 
 
@@ -222,96 +207,28 @@ def _reasons(left: str, right: str, score: float) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _pair_count(size: int) -> int:
-    """How many distinct pairs a full comparison of ``size`` values holds."""
-    return size * (size - 1) // 2
-
-
-def _refuse_if_too_large(size: int, block_prefix: int | None) -> None:
-    """Refuse a comparison too large to finish, naming the size and the way forward."""
-    if block_prefix is not None:
-        return
-    pairs = _pair_count(size)
-    if pairs <= MAX_COMPARISONS:
-        return
-    raise TooManyComparisonsError(
-        f"{size} values need {pairs} pairwise comparisons, above the {MAX_COMPARISONS} "
-        f"the Python scoring path will make; pass block_prefix to compare only values that "
-        f"share their first characters, or install the compiled omni_dedup extension"
-    )
-
-
-def _python_pairs(
-    folded: Sequence[str],
-    *,
-    threshold: float,
-    same_length_only: bool,
-    block_prefix: int | None,
-    max_comparisons: int,
-) -> list[tuple[int, int, float]]:
-    """Score pairs in Python, inside the declared work cap and blocking prefix."""
-    _refuse_if_too_large(len(folded), block_prefix)
-    if block_prefix is None:
-        groups = [list(range(len(folded)))]
-    else:
-        buckets: dict[str, list[int]] = {}
-        for index, value in enumerate(folded):
-            buckets.setdefault(value[:block_prefix], []).append(index)
-        groups = list(buckets.values())
-    out: list[tuple[int, int, float]] = []
-    compared = 0
-    for group in groups:
-        if compared + _pair_count(len(group)) > max_comparisons:
-            raise TooManyComparisonsError(
-                f"the comparison needs more than {max_comparisons} pairs; "
-                f"a shorter block_prefix keeps the work bounded"
-            )
-        for position, left in enumerate(group):
-            for right in group[position + 1 :]:
-                compared += 1
-                if same_length_only and len(folded[left]) != len(folded[right]):
-                    continue
-                score = jaro_winkler(folded[left], folded[right])
-                if score >= threshold:
-                    out.append((left, right, score))
-    return out
-
-
 def fuzzy_matches(
     values: Sequence[str],
     *,
     threshold: float = 0.9,
     same_length_only: bool = False,
     use_rust_pairs: bool = True,
-    block_prefix: int | None = None,
-    max_comparisons: int = MAX_COMPARISONS,
 ) -> tuple[Match, ...]:
-    """Every pair of distinct indices whose folded values score at or above the threshold.
-
-    ``block_prefix`` compares only values whose folded text shares its first
-    ``block_prefix`` characters. That is what makes a large column finish: it also
-    drops pairs that differ in their opening characters, so the recall it gives up is
-    the caller's declared choice, not a silent one. Above ``max_comparisons`` pairs
-    the Python path refuses with :class:`TooManyComparisonsError` rather than freezing.
-    """
+    """Every pair of distinct indices whose folded values score at or above the threshold."""
     if not 0.0 < threshold <= 1.0:
         raise ValueError("threshold must be in (0, 1]")
-    if block_prefix is not None and block_prefix < 1:
-        raise ValueError("block_prefix must be at least one character")
     folded = [fold(value) for value in values]
     candidates: list[tuple[int, int, float]] = []
     if use_rust_pairs and _rust is not None:
         candidates.extend(_rust.pairs_within(folded, threshold))
     else:
-        candidates.extend(
-            _python_pairs(
-                folded,
-                threshold=threshold,
-                same_length_only=same_length_only,
-                block_prefix=block_prefix,
-                max_comparisons=max_comparisons,
-            )
-        )
+        for left in range(len(folded)):
+            for right in range(left + 1, len(folded)):
+                if same_length_only and len(folded[left]) != len(folded[right]):
+                    continue
+                score = jaro_winkler(folded[left], folded[right])
+                if score >= threshold:
+                    candidates.append((left, right, score))
     candidates.sort(key=lambda item: (-item[2], item[0], item[1]))
     return tuple(
         Match(
@@ -348,44 +265,14 @@ def clusters(size: int, matches: Iterable[Match]) -> tuple[tuple[int, ...], ...]
 
 
 def find_duplicates(
-    values: Sequence[str],
-    *,
-    threshold: float = 0.9,
-    use_rust_pairs: bool = True,
-    block_prefix: int | None = None,
-    max_comparisons: int = MAX_COMPARISONS,
+    values: Sequence[str], *, threshold: float = 0.9, use_rust_pairs: bool = True
 ) -> DuplicateReport:
-    """Exact groups, fuzzy matches and clusters over one column of values.
-
-    ``comparisons`` on the report is the number of pairs the scoring actually
-    looked at, so the cost of the answer is visible beside it.
-    """
-    matches = fuzzy_matches(
-        values,
-        threshold=threshold,
-        use_rust_pairs=use_rust_pairs,
-        block_prefix=block_prefix,
-        max_comparisons=max_comparisons,
-    )
+    """Exact groups, fuzzy matches and clusters over one column of values."""
+    matches = fuzzy_matches(values, threshold=threshold, use_rust_pairs=use_rust_pairs)
     return DuplicateReport(
         values=len(values),
         exact_groups=exact_groups(values),
         matches=matches,
         clusters=clusters(len(values), matches),
         backend=backend(),
-        comparisons=(
-            _pair_count(len(values))
-            if block_prefix is None
-            else _blocked_pairs(values, block_prefix)
-        ),
-        block_prefix=block_prefix,
     )
-
-
-def _blocked_pairs(values: Sequence[str], block_prefix: int) -> int:
-    """How many pairs a blocking prefix actually compares."""
-    buckets: dict[str, int] = {}
-    for value in values:
-        key = fold(value)[:block_prefix]
-        buckets[key] = buckets.get(key, 0) + 1
-    return sum(_pair_count(size) for size in buckets.values())

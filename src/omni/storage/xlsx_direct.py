@@ -92,16 +92,6 @@ def _column_letters(count: int) -> list[str]:
     return letters
 
 
-def _plain(value: float | Decimal) -> str:
-    """A number as plain decimal notation, which is what a cell value may be.
-
-    ``repr`` of a float and ``str`` of a Decimal both fall back to exponent
-    notation past a certain size: 1e+20, 1.5e-07, 1.23E+3. A cell value is a
-    decimal string, so the same number is written out in full instead.
-    """
-    return format(Decimal(repr(value)) if isinstance(value, float) else value, "f")
-
-
 def _cell(ref: str, value: Any) -> str:
     """One data cell, empty string when nothing should be written."""
     kind = type(value)
@@ -114,11 +104,11 @@ def _cell(ref: str, value: Any) -> str:
     if kind is Decimal:
         if not value.is_finite():
             return f'<c r="{ref}" t="e"><v>#NUM!</v></c>'
-        return f'<c r="{ref}" s="{_STYLE_NUMBER}"><v>{_plain(value)}</v></c>'
+        return f'<c r="{ref}" s="{_STYLE_NUMBER}"><v>{value}</v></c>'
     if kind is float:
         if value != value or value in (float("inf"), float("-inf")):
             return f'<c r="{ref}" t="e"><v>#NUM!</v></c>'
-        return f'<c r="{ref}" s="{_STYLE_NUMBER}"><v>{_plain(value)}</v></c>'
+        return f'<c r="{ref}" s="{_STYLE_NUMBER}"><v>{value!r}</v></c>'
     if kind is bool:
         return f'<c r="{ref}" t="b"><v>{int(value)}</v></c>'
     if kind is date:
@@ -131,10 +121,10 @@ def _cell(ref: str, value: Any) -> str:
             return _inline(ref, naive.isoformat(sep=" "))
         seconds = naive.hour * 3600 + naive.minute * 60 + naive.second + naive.microsecond / 1e6
         serial = (naive.date() - _EPOCH).days + seconds / _DAY
-        return f'<c r="{ref}" s="{_STYLE_DATETIME}"><v>{_plain(serial)}</v></c>'
+        return f'<c r="{ref}" s="{_STYLE_DATETIME}"><v>{serial!r}</v></c>'
     if kind is dtime:
         seconds = value.hour * 3600 + value.minute * 60 + value.second + value.microsecond / 1e6
-        return f'<c r="{ref}" s="{_STYLE_DATETIME}"><v>{_plain(seconds / _DAY)}</v></c>'
+        return f'<c r="{ref}" s="{_STYLE_DATETIME}"><v>{seconds / _DAY!r}</v></c>'
     text = str(value)
     return _inline(ref, text) if text else ""
 
