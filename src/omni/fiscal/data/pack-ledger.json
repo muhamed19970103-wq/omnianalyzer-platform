@@ -189,6 +189,14 @@
   "sha256": "4862e5de617dfc46eda94e03d3d31b85609d191cf5e60091aeac2786bb0ac4d6",
   "effective_from": "2017-07-01",
   "effective_to": null,
+  "superseded_by": "2026.2.8"
+ },
+ {
+  "pack_id": "eg-vat",
+  "version": "2026.2.8",
+  "sha256": "fdf2ca5dca4e5df9399d08cc1dbeb01dd562d60704332ede1dc29f0e112face9",
+  "effective_from": "2017-07-01",
+  "effective_to": null,
   "superseded_by": null
  }
 ]

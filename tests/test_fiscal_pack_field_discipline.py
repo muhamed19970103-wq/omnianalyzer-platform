@@ -199,3 +199,58 @@ def test_the_scanner_ignores_a_bare_reference_number() -> None:
 def test_the_scanner_reads_a_percentage_and_a_scale_word() -> None:
     assert Decimal("0.2") in [n for n, _ in _note_numbers("20% من الأسهم")]
     assert Decimal(10) ** 9 * 10 in [n for n, _ in _note_numbers("10 مليار جنيه")]
+
+
+def _threshold_value(pack: dict[str, Any], kind: str) -> Decimal:
+    for entry in pack["thresholds"]:
+        if entry["kind"] == kind:
+            return Decimal(str(entry["value"]))
+    raise AssertionError(f"no threshold {kind}")
+
+
+def _all_prose(pack: dict[str, Any]) -> str:
+    return " ".join(_notes(pack))
+
+
+#: Every duration written out in words must be backed by a field of the same
+#: value. The phrase is checked against the pack's prose, and the field against
+#: the number the phrase says, so neither side can drift alone.
+BACKED_DURATIONS: tuple[tuple[str, str, Decimal, str], ...] = (
+    ("eg-vat", "الاثني عشر شهرًا", Decimal(12), "registration_lookback_months"),
+    ("eg-vat", "ثلاثين يومًا", Decimal(30), "registration_filing_days"),
+    ("eg-vat", "ثلاث سنوات", Decimal(3), "suspension_max_total_years"),
+    ("eg-vat", "السنوات الخمس", Decimal(5), "suspension_disposal_ban_years"),
+    ("eg-income", "ثلاث سنوات", Decimal(3), "ipo_incentive_years"),
+    ("eg-income", "ستين يومًا", Decimal(60), "real_estate_payment_days"),
+)
+
+
+@pytest.mark.parametrize(("name", "phrase", "expected", "kind"), BACKED_DURATIONS)
+def test_a_duration_written_in_words_is_backed_by_a_field(
+    name: str, phrase: str, expected: Decimal, kind: str
+) -> None:
+    pack = _pack(name)
+    assert phrase in _all_prose(pack), f"{name} no longer says {phrase!r}"
+    assert _threshold_value(pack, kind) == expected
+
+
+def test_the_one_year_suspension_is_backed_by_its_field() -> None:
+    pack = _pack("eg-vat")
+    assert "لمدة سنة" in _all_prose(pack)
+    assert _threshold_value(pack, "suspension_years") == Decimal(1)
+
+
+def test_the_ten_million_presumptive_ceiling_is_backed_by_a_band() -> None:
+    pack = _pack("eg-income")
+    assert "عشرة ملايين" in _all_prose(pack)
+    tops = [
+        Decimal(str(band.get("max_inclusive") or band.get("max_exclusive")))
+        for band in pack["presumptive"]["turnover_bands"]
+    ]
+    assert max(tops) == Decimal(10) ** 7
+
+
+def test_the_ten_pound_rounding_step_is_a_field() -> None:
+    pack = _pack("eg-income-91")
+    assert "عشرة جنيهات" in _all_prose(pack)
+    assert Decimal(str(pack["natural_person"]["rounding_step_egp"])) == Decimal(10)

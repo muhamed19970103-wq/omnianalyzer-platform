@@ -47,6 +47,16 @@ from omni.fiscal.ratios import (
 )
 from omni.fiscal.recompute import Recompute, recompute_tax
 from omni.fiscal.risk import RiskReport, RiskRule, score
+from omni.fiscal.specific import (
+    SpecificError,
+    SpecificRate,
+    load_repealed_rows,
+    load_specific_rates,
+    vat_on,
+)
+from omni.fiscal.specific import (
+    charge as charge_specific,
+)
 from omni.fiscal.variance import VarianceError, standard_cost_variance, variance_report
 from omni.fiscal.vat import Mismatch, ThreeWayVat, VatDoc, reconcile_three_way
 from omni.fiscal.withholding import WithholdingRule
@@ -79,6 +89,8 @@ __all__ = [
     "RiskReport",
     "RiskRule",
     "RoundingLaw",
+    "SpecificError",
+    "SpecificRate",
     "StatementLine",
     "ThreeWayVat",
     "TrialBalance",
@@ -88,6 +100,7 @@ __all__ = [
     "analyse_gl",
     "as_decimal",
     "build_trial_balance",
+    "charge_specific",
     "check_withholding",
     "classify",
     "compute_ratios",
@@ -97,6 +110,8 @@ __all__ = [
     "horizontal_analysis",
     "load_classification_rules",
     "load_pack",
+    "load_repealed_rows",
+    "load_specific_rates",
     "load_withholding_rules",
     "map_accounts",
     "money",
@@ -112,5 +127,6 @@ __all__ = [
     "sum_money",
     "validate_invoice",
     "variance_report",
+    "vat_on",
     "vertical_analysis",
 ]
