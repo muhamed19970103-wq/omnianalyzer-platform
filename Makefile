@@ -12,10 +12,15 @@ lint:
 types:
 	$(PY) -m mypy
 
-test:
+# test and cov install first on purpose. The suite compares our numbers against
+# scipy, statsmodels and scikit-learn, and it draws its own PDF fixtures with
+# reportlab and pillow. All of them are declared in the dev extra, but a target
+# that only runs pytest leaves a fresh clone with eight collection errors instead
+# of a verdict, which is what happened to the first person to build from nothing.
+test: install
 	$(PY) -m pytest -q
 
-cov:
+cov: install
 	$(PY) -m pytest -q --cov=omni --cov-report=term-missing
 
 schemas:
