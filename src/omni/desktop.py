@@ -130,17 +130,88 @@ def startup_log_path() -> Path | None:
     return Path(base) / "OmniAnalyzer" / "startup.log"
 
 
+#: Where the log goes when the primary location cannot be written. Set once, so
+#: every later line lands in the same file as the line that explains the move.
+_FALLBACK_LOG: Path | None = None
+
+
+def fallback_log_path() -> Path:
+    """A log location that does not depend on the user profile being writable."""
+    return Path(tempfile.gettempdir()) / "OmniAnalyzer" / "startup.log"
+
+
+def _append(path: Path, line: str) -> None:
+    """Write one line, creating the directory; raises ``OSError`` when it cannot."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(f"{line}\n")
+
+
 def log_startup(line: str) -> None:
-    """Append one line to the startup log; never let logging stop the app."""
-    path = startup_log_path()
+    """Append one line to the startup log, and never fail silently.
+
+    A windowed build has no console: this file is the only evidence that the
+    program started. Swallowing the write error left a packaged build that ran,
+    exited with 0 and wrote nothing at all - no window, no message, no reason.
+    So the write is retried in the temporary directory, the move is recorded in
+    both the file and stderr, and only a total failure gives up - loudly.
+    """
+    global _FALLBACK_LOG
+    path = _FALLBACK_LOG or startup_log_path()
+    note = ""
     if path is None:
-        return
+        path = fallback_log_path()
+        note = (
+            "OMNI-STARTUP-LOG-FALLBACK no log directory is known "
+            "(LOCALAPPDATA and XDG_STATE_HOME are both unset)"
+        )
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(f"{line}\n")
-    except OSError:
+        _append(path, line)
+        if note:
+            _append(path, note)
         return
+    except OSError as error:
+        primary = path
+        failure = error
+    _FALLBACK_LOG = fallback_log_path()
+    try:
+        _append(_FALLBACK_LOG, f"OMNI-STARTUP-LOG-FALLBACK {primary}: {failure}")
+        _append(_FALLBACK_LOG, line)
+    except OSError as second:
+        try:
+            print(
+                f"OMNI-STARTUP-LOG-FAILED {primary}: {failure} / {_FALLBACK_LOG}: {second}",
+                file=sys.stderr,
+                flush=True,
+            )
+        except Exception:  # a build with no streams at all has nowhere left to write
+            return
+
+
+def log_target_report() -> dict[str, Any]:
+    """Whether the startup log can be written, and where, without writing a line.
+
+    The packaged gate asks this first: a build that cannot write its log looks
+    exactly like a build that never started, and the two need different fixes.
+    """
+    path = _FALLBACK_LOG or startup_log_path() or fallback_log_path()
+    parent = path.parent
+    writable = False
+    problem = ""
+    try:
+        parent.mkdir(parents=True, exist_ok=True)
+        writable = os.access(parent, os.W_OK)
+        if not writable:
+            problem = f"{parent} is not writable"
+    except OSError as error:
+        problem = f"{parent}: {error}"
+    return {
+        "path": str(path),
+        "parent": str(parent),
+        "parent_writable": writable,
+        "exists": path.exists(),
+        "problem": problem,
+    }
 
 
 def _install_excepthook() -> None:
@@ -366,6 +437,20 @@ def main(argv: list[str] | None = None) -> int:
     # starts a window or a second app instead of the job it was given. The OCR
     # path spawns that way, so without this line a built app loops or dies there.
     multiprocessing.freeze_support()
+    # Before the log, before the window, before any import that can fail: one
+    # line on stderr. A windowed build has no console, but a build that dies
+    # before this line and one that dies after it are different bugs, and this
+    # is the only marker that tells them apart without a debugger.
+    try:
+        target = log_target_report()
+        print(
+            f"OMNI-STARTUP-ENTER pid={os.getpid()} log={target['path']} "
+            f"writable={target['parent_writable']}",
+            file=sys.stderr,
+            flush=True,
+        )
+    except Exception:  # reporting must never be the thing that stops the app
+        pass
     tokens = list(sys.argv[1:] if argv is None else argv)
     if "--ocr-check" in tokens:
         return report_ocr()

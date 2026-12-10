@@ -300,60 +300,61 @@ jobs:
       - name: Open the real window from the built exe
         shell: pwsh
         run: |
-          # An exit code is not evidence that a window appeared: a build that
-          # starts, draws nothing and returns 0 passes an exit-code test, and the
-          # complaint that started this work was exactly "I press and nothing
-          # opens". The exe records how far it got in
-          # %LOCALAPPDATA%\OmniAnalyzer\startup.log, so the window title line
-          # being there and the failure line not being there is the evidence.
+          # The shipped build is windowed, so `& $exe` returns before the app has
+          # written anything and its exit code proves nothing. Every run here is
+          # started with Start-Process and waited on, and the evidence is the
+          # startup log the app writes plus the facts line it prints.
+          $ErrorActionPreference = "Stop"
           $exe = $env:EXE_PATH
           if (-not $exe) { throw "EXE_PATH is empty: the build step produced no exe" }
-          # The default place the app records its own progress. It writes there
-          # only if it can create the folder, and a silent OSError there would be
-          # the user's "nothing opens" all over again, so the folder is created
-          # and probed here first and its contents are listed afterwards.
           $default = Join-Path $env:LOCALAPPDATA "OmniAnalyzer"
           New-Item -ItemType Directory -Force -Path $default | Out-Null
           Set-Content -Path (Join-Path $default "writable-probe.txt") -Value "written by the runner" -Encoding utf8
           if (-not (Test-Path (Join-Path $default "writable-probe.txt"))) { throw "the runner cannot write to $default" }
           Write-Host ("the app data folder is writable: {0}" -f $default)
-          $log = Join-Path (Get-Location) "gate-logs/startup-probe.log"
-          "a,b`n1,2`n3,4" | Set-Content -Path "smoke.csv" -Encoding utf8
-          python -c "import pandas as pd; pd.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]}).to_excel('smoke.xlsx', index=False)"
+          $logs = Join-Path $env:GITHUB_WORKSPACE "gate-logs"
+          New-Item -ItemType Directory -Force -Path $logs | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP "smoke"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          $csv = Join-Path $work "smoke.csv"
+          [IO.File]::WriteAllText($csv, "a,b`r`n1,2`r`n3,4`r`n", (New-Object System.Text.UTF8Encoding($false)))
+          $xlsx = Join-Path $work "smoke.xlsx"
+          python -c "import pandas as pd; pd.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]}).to_excel(r'$xlsx', index=False)"
           if ($LASTEXITCODE -ne 0) { throw "could not write the xlsx fixture" }
           $cases = @(
-            @{ Label = "window only"; Args = @("--check") },
-            @{ Label = "csv then window"; Args = @("--file", "smoke.csv", "--check") },
-            @{ Label = "xlsx then window"; Args = @("--file", "smoke.xlsx", "--check") }
+            @{ Label = "window-only"; Args = @("--check") },
+            @{ Label = "csv-then-window"; Args = @("--file", $csv, "--check") },
+            @{ Label = "xlsx-then-window"; Args = @("--file", $xlsx, "--check") }
           )
           foreach ($case in $cases) {
-            if (Test-Path $log) { Remove-Item $log -Force }
-            # Ask for the log by path, the way tests/test_startup_log.py does, so
-            # this step reports what the exe reached instead of depending on a
-            # default location that a failing write would hide. The default
-            # location is listed afterwards as evidence either way.
+            $out = Join-Path $work ("{0}.out.txt" -f $case.Label)
+            $err = Join-Path $work ("{0}.err.txt" -f $case.Label)
+            $log = Join-Path $work ("{0}.startup.log" -f $case.Label)
+            Remove-Item $out, $err, $log -ErrorAction SilentlyContinue
             $env:OMNI_STARTUP_LOG = $log
             $exeArgs = $case.Args
-            $out = & $exe @exeArgs 2>&1
-            $code = $LASTEXITCODE
-            Write-Host ("--- {0}: exit={1}" -f $case.Label, $code)
-            $out | ForEach-Object { Write-Host $_ }
-            if ($code -ne 0) { throw ("{0}: the exe exited {1}" -f $case.Label, $code) }
+            $proc = Start-Process -FilePath $exe -ArgumentList $exeArgs -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+            if (-not $proc.WaitForExit(180 * 1000)) {
+              try { $proc.Kill() } catch { }
+              throw ("{0}: the exe did not return within 180 seconds" -f $case.Label)
+            }
+            Write-Host ("--- {0}: exit={1}" -f $case.Label, $proc.ExitCode)
+            foreach ($path in @($err, $out)) {
+              if (Test-Path $path) { Get-Content $path -Encoding UTF8 | ForEach-Object { if ($_) { Write-Host ("  " + $_) } } }
+            }
+            if ($proc.ExitCode -ne 0) { throw ("{0}: the exe exited {1}" -f $case.Label, $proc.ExitCode) }
             if (-not (Test-Path $log)) { throw ("{0}: the exe wrote no startup log to {1}" -f $case.Label, $log) }
-            $text = Get-Content $log -Raw
+            $text = Get-Content $log -Raw -Encoding UTF8
+            Write-Host ("  startup log {0}:" -f $log)
+            ($text -split "`n") | ForEach-Object { if ($_) { Write-Host ("    " + $_) } }
             if ($text -notmatch "OMNI-STARTUP-OK") { throw ("{0}: the startup log has no OMNI-STARTUP-OK" -f $case.Label) }
             if ($text -match "OMNI-STARTUP-FAILED") { throw ("{0}: the startup log records a failure:`n{1}" -f $case.Label, $text) }
             if ($text -notmatch "window-title=\S+") { throw ("{0}: no window-title line, so no window was built" -f $case.Label) }
+            Copy-Item $log (Join-Path $logs ("startup-{0}.log" -f $case.Label)) -Force
             Write-Host ("{0}: window built and recorded" -f $case.Label)
           }
           Write-Host ("--- what the default folder holds afterwards ({0}):" -f $default)
           Get-ChildItem -Path $default -Force -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  " + $_.Name + " " + $_.Length) }
-          if (Test-Path (Join-Path $default "startup.log")) {
-            Write-Host "--- the default startup.log the exe wrote:"
-            Get-Content (Join-Path $default "startup.log") | ForEach-Object { Write-Host ("  " + $_) }
-          } else {
-            Write-Host "--- the exe wrote no default startup.log (it honoured OMNI_STARTUP_LOG instead)"
-          }
 
       - name: Create a project in the real user folder and open it again
         shell: pwsh

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QSettings
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontInfo, QPalette
 from PySide6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QWidget
 
 from omni.ui.components.qss import component_stylesheet
@@ -33,14 +33,19 @@ __all__ = [
     "apply",
     "chrome_qss",
     "current_mode",
+    "font_fallbacks",
     "font_files",
     "mode_name_ar",
     "palette",
     "qss",
+    "sheet_families",
     "register_fonts",
     "set_mode",
     "toggle",
+    "profile_line",
+    "switch_profile",
     "tokens",
+    "without_font_families",
 ]
 
 THEME_DIR = Path(__file__).with_name("assets") / "theme"
@@ -129,7 +134,7 @@ def _missing_families(sheet: str) -> list[str]:
     return [name for name in _families_named_in(sheet) if name not in available]
 
 
-def _restyle(app: QApplication, mode: str) -> float:
+def _restyle(app: QApplication, mode: str, profile: dict[str, Any] | None = None) -> float:
     """Tell every live widget the mode changed, without a full repolish each time.
 
     ``app.setStyleSheet`` already repolishes the whole tree once, so the loop
@@ -146,6 +151,10 @@ def _restyle(app: QApplication, mode: str) -> float:
     """
     timing = timing_enabled()
     slowest: list[tuple[float, str]] = []
+    theme_seconds = 0.0
+    polish_seconds = 0.0
+    repaint_seconds = 0.0
+    polished = 0
     started = time.perf_counter()
     for widget in app.allWidgets():
         if mode == "dark" and widget.styleSheet():
@@ -160,13 +169,25 @@ def _restyle(app: QApplication, mode: str) -> float:
             except Exception as error:  # a widget mid-teardown is not a reason to stop
                 _LOGGER.warning("could not restyle %s: %s", type(widget).__name__, error)
                 continue
+            spent = time.perf_counter() - began
+            theme_seconds += spent
             if timing:
-                slowest.append((time.perf_counter() - began, type(widget).__name__))
+                slowest.append((spent, type(widget).__name__))
         if widget.styleSheet():
+            began = time.perf_counter()
             widget.style().unpolish(widget)
             widget.style().polish(widget)
+            polish_seconds += time.perf_counter() - began
+            polished += 1
+        began = time.perf_counter()
         repaint(widget)
+        repaint_seconds += time.perf_counter() - began
     total = time.perf_counter() - started
+    if profile is not None:
+        profile["restyle_set_theme_s"] = theme_seconds
+        profile["restyle_polish_s"] = polish_seconds
+        profile["restyle_repaint_s"] = repaint_seconds
+        profile["restyle_polished"] = polished
     if timing:
         worst = sorted(slowest, reverse=True)[:10]
         detail = ", ".join(f"{name}={seconds * 1000:.0f}ms" for seconds, name in worst)
@@ -174,7 +195,14 @@ def _restyle(app: QApplication, mode: str) -> float:
     return total
 
 
-def _report(mode: str, sheet: str, sheet_seconds: float, palette_seconds: float, loop_seconds: float) -> None:
+def _report(
+    mode: str,
+    sheet: str,
+    sheet_seconds: float,
+    palette_seconds: float,
+    loop_seconds: float,
+    profile: dict[str, Any] | None = None,
+) -> None:
     """One line with everything the freeze could have come from."""
     app = QApplication.instance()
     widgets = len(app.allWidgets()) if app is not None else 0
@@ -193,6 +221,113 @@ def _report(mode: str, sheet: str, sheet_seconds: float, palette_seconds: float,
         len(named),
         named,
         missing or "none",
+    )
+    if profile is not None:
+        _LOGGER.warning(
+            "theme %s inside the loop: set_theme %.0f ms, polish %.0f ms over %d widgets, "
+            "repaint %.0f ms; font database %.0f ms over %d families, lookups %d, unresolved %d",
+            mode,
+            profile.get("restyle_set_theme_s", 0.0) * 1000,
+            profile.get("restyle_polish_s", 0.0) * 1000,
+            profile.get("restyle_polished", 0),
+            profile.get("restyle_repaint_s", 0.0) * 1000,
+            profile.get("font_database_s", 0.0) * 1000,
+            profile.get("font_families", 0),
+            profile.get("font_lookups", 0),
+            profile.get("font_unresolved", 0),
+        )
+
+
+def sheet_families(sheet: str) -> list[str]:
+    """Every font family the sheet names, in the order it names them."""
+    return _families_named_in(sheet)
+
+
+def font_fallbacks(sheet: str) -> dict[str, str]:
+    """What Qt actually resolves each family the sheet names to.
+
+    A name that resolves to a different family is a substitution: Qt looked for
+    the requested face, did not find it, and picked another. Every widget that
+    carries such a name pays that lookup again on each restyle, which is one of
+    the two ways a sheet becomes expensive on a machine that ships other fonts.
+    """
+    resolved: dict[str, str] = {}
+    for name in _families_named_in(sheet):
+        info = QFontInfo(QFont(name))
+        resolved[name] = str(info.family())
+    return resolved
+
+
+def without_font_families(sheet: str) -> str:
+    """The same sheet with every ``font-family`` declaration removed.
+
+    Measuring the switch with this sheet and without it separates the two
+    possible causes: a sheet that is expensive to parse and cascade, or a sheet
+    whose font names cost a failed lookup on every widget.
+    """
+    return re.sub(r"font-family\s*:[^;}]*;?", "", sheet)
+
+
+def switch_profile(app: QApplication, mode: str, *, screen: str | None = None) -> dict[str, Any]:
+    """Switch to ``mode`` and report what each phase cost, plus the live counts.
+
+    One switch answers three questions that a single number cannot: how much of
+    the time is ``setStyleSheet`` itself, how much is the per-widget loop (and
+    inside it, ``set_theme`` against ``polish`` against repaint), and how much
+    the font database costs. The counts beside it say whether the cost grew
+    because there are more objects or because the same objects got slower.
+    """
+    profile: dict[str, Any] = {}
+    started = time.perf_counter()
+    if screen is None:
+        apply(app, mode, profile=profile)
+    else:
+        apply_design(app, mode, screen, profile=profile)
+    profile["total_s"] = time.perf_counter() - started
+
+    began = time.perf_counter()
+    families = QFontDatabase.families()
+    profile["font_database_s"] = time.perf_counter() - began
+    profile["font_families"] = len(families)
+
+    began = time.perf_counter()
+    lookups = 0
+    unresolved = 0
+    for name in _families_named_in(str(app.styleSheet())):
+        info = QFontInfo(QFont(name))
+        lookups += 1
+        if not info.exactMatch():
+            unresolved += 1
+    profile["font_lookup_s"] = time.perf_counter() - began
+    profile["font_lookups"] = lookups
+    profile["font_unresolved"] = unresolved
+
+    widgets = app.allWidgets()
+    profile["widgets"] = len(widgets)
+    profile["top_level_windows"] = len(app.topLevelWidgets())
+    profile["styles"] = len({id(widget.style()) for widget in widgets if widget.style() is not None})
+    profile["effects"] = sum(1 for widget in widgets if widget.graphicsEffect() is not None)
+    return profile
+
+
+def profile_line(mode: str, profile: dict[str, Any]) -> str:
+    """One readable line, so the number can be read out without a decoder."""
+    return (
+        f"theme {mode}: total {profile.get('total_s', 0.0) * 1000:.0f} ms | "
+        f"setStyleSheet {profile.get('sheet_s', 0.0) * 1000:.0f} ms | "
+        f"palette+font {profile.get('palette_s', 0.0) * 1000:.0f} ms | "
+        f"loop {profile.get('restyle_s', 0.0) * 1000:.0f} ms "
+        f"(set_theme {profile.get('restyle_set_theme_s', 0.0) * 1000:.0f} ms, "
+        f"polish {profile.get('restyle_polish_s', 0.0) * 1000:.0f} ms over "
+        f"{profile.get('restyle_polished', 0)} widgets, "
+        f"repaint {profile.get('restyle_repaint_s', 0.0) * 1000:.0f} ms) | "
+        f"font db {profile.get('font_database_s', 0.0) * 1000:.0f} ms for "
+        f"{profile.get('font_families', 0)} families, "
+        f"{profile.get('font_lookups', 0)} lookups / "
+        f"{profile.get('font_unresolved', 0)} unresolved "
+        f"{profile.get('font_lookup_s', 0.0) * 1000:.0f} ms | "
+        f"widgets {profile.get('widgets', 0)}, windows {profile.get('top_level_windows', 0)}, "
+        f"styles {profile.get('styles', 0)}, effects {profile.get('effects', 0)}"
     )
 
 
@@ -270,7 +405,13 @@ QLineEdit#SearchBox {{ background: {colours["bg_sidebar_deep"]}; color: {ink};
 """
 
 
-def apply_design(app: QApplication, mode: str = "light", screen: str = "dashboards") -> str:
+def apply_design(
+    app: QApplication,
+    mode: str = "light",
+    screen: str = "dashboards",
+    *,
+    profile: dict[str, Any] | None = None,
+) -> str:
     """Paint the app from the design sheet alone, with no second colour source."""
     _check(mode)
     register_fonts()
@@ -288,13 +429,17 @@ def apply_design(app: QApplication, mode: str = "light", screen: str = "dashboar
     # The design sheet is a colour source too: a widget that draws itself from
     # the tokens has to hear the new mode, and current_mode() has to answer it.
     app.setProperty("theme_mode", mode)
-    loop = _restyle(app, mode)
+    loop = _restyle(app, mode, profile)
+    if profile is not None:
+        profile["sheet_s"] = painted - began
+        profile["palette_s"] = paletted - painted
+        profile["restyle_s"] = loop
     if timing_enabled():
-        _report(mode, sheet, painted - began, paletted - painted, loop)
+        _report(mode, sheet, painted - began, paletted - painted, loop, profile)
     return sheet
 
 
-def apply(app: QApplication, mode: str = "light") -> str:
+def apply(app: QApplication, mode: str = "light", *, profile: dict[str, Any] | None = None) -> str:
     """Paint the whole application in one mode, and remember the choice."""
     _check(mode)
     register_fonts()
@@ -313,9 +458,13 @@ def apply(app: QApplication, mode: str = "light") -> str:
     app.setPalette(palette(mode))
     app.setFont(QFont(str(tokens()["typography"]["family"]["primary"])))
     paletted = time.perf_counter()
-    loop = _restyle(app, mode)
+    loop = _restyle(app, mode, profile)
+    if profile is not None:
+        profile["sheet_s"] = painted - began
+        profile["palette_s"] = paletted - painted
+        profile["restyle_s"] = loop
     if timing_enabled():
-        _report(mode, sheet, painted - began, paletted - painted, loop)
+        _report(mode, sheet, painted - began, paletted - painted, loop, profile)
     app.setProperty("theme_mode", mode)
     QSettings(_SETTINGS_ORGANISATION, _SETTINGS_APPLICATION).setValue(_THEME_KEY, mode)
     return mode

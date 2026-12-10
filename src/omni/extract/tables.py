@@ -20,6 +20,12 @@ from omni.extract.normalize import normalize_text
 MIN_RULE_COUNT = 4
 MIN_CELLS_FOR_CONFIDENCE = 4
 
+#: Two rule coordinates closer than this are the same rule, not two rules.
+RULE_TOLERANCE = 1.5
+#: A rule only shapes the grid when it spans this share of the table's box. A
+#: short underline under one cell is decoration, not a column boundary.
+RULE_SPAN_SHARE = 0.6
+
 
 class TableDetectionError(OmniError):
     """Raised when table detection fails on a page."""
@@ -56,6 +62,125 @@ def _rule_count(page: pymupdf.Page, box: BBox) -> int:
     return count
 
 
+def _axis_rules(page: pymupdf.Page, box: BBox) -> tuple[list[float], list[float]]:
+    """The x of every vertical rule and the y of every horizontal one around the box.
+
+    A rule is included when it crosses the box on the other axis and is long
+    enough to bound a grid: it must cover ``RULE_SPAN_SHARE`` of the grid it
+    belongs to. The second pass uses the grid the first pass found as its
+    measure, so a rule inside a cell (an underline, the frame of a nested table)
+    stays out while a boundary just outside the box still counts.
+    """
+    vertical: list[tuple[float, float, float]] = []  # (x, y0, y1)
+    horizontal: list[tuple[float, float, float]] = []  # (y, x0, x1)
+
+    def crosses(a0: float, a1: float, b0: float, b1: float) -> bool:
+        return min(a1, b1) - max(a0, b0) > 0
+
+    def add_vertical(x: float, y0: float, y1: float) -> None:
+        low, high = min(y0, y1), max(y0, y1)
+        if crosses(low, high, box.y0, box.y1):
+            vertical.append((x, low, high))
+
+    def add_horizontal(y: float, x0: float, x1: float) -> None:
+        low, high = min(x0, x1), max(x0, x1)
+        if crosses(low, high, box.x0, box.x1):
+            horizontal.append((y, low, high))
+
+    try:
+        drawings = page.get_drawings()
+    except Exception:
+        return [], []
+    for drawing in drawings:
+        for item in drawing.get("items", []):
+            kind = item[0]
+            if kind == "l":
+                start, end = item[1], item[2]
+                if abs(start.x - end.x) <= 0.5:
+                    add_vertical(start.x, start.y, end.y)
+                elif abs(start.y - end.y) <= 0.5:
+                    add_horizontal(start.y, start.x, end.x)
+            elif kind == "re":
+                rect = item[1]
+                add_vertical(rect.x0, rect.y0, rect.y1)
+                add_vertical(rect.x1, rect.y0, rect.y1)
+                add_horizontal(rect.y0, rect.x0, rect.x1)
+                add_horizontal(rect.y1, rect.x0, rect.x1)
+
+    if not vertical or not horizontal:
+        return [], []
+    # First pass: how far the rules reach, so the span test measures the grid
+    # itself rather than the box the finder happened to return.
+    rough_height = max(high for _, _, high in vertical) - min(low for _, low, _ in vertical)
+    rough_width = max(high for _, _, high in horizontal) - min(low for _, low, _ in horizontal)
+    min_vertical_span = rough_height * RULE_SPAN_SHARE
+    min_horizontal_span = rough_width * RULE_SPAN_SHARE
+    return (
+        [x for x, low, high in vertical if high - low >= min_vertical_span],
+        [y for y, low, high in horizontal if high - low >= min_horizontal_span],
+    )
+
+
+def _cluster(values: list[float]) -> list[float]:
+    """Collapse coordinates that describe the same rule into one coordinate."""
+    if not values:
+        return []
+    ordered = sorted(values)
+    groups: list[list[float]] = [[ordered[0]]]
+    for value in ordered[1:]:
+        if value - groups[-1][-1] <= RULE_TOLERANCE:
+            groups[-1].append(value)
+        else:
+            groups.append([value])
+    return [sum(group) / len(group) for group in groups]
+
+
+def _band_index(bounds: list[float], value: float) -> int | None:
+    """Which band a coordinate falls in, or None when it is outside the grid."""
+    for index in range(len(bounds) - 1):
+        if bounds[index] <= value <= bounds[index + 1]:
+            return index
+    return None
+
+
+def grid_from_rules(page: pymupdf.Page, box: BBox) -> tuple[list[list[str]], BBox] | None:
+    """Rebuild a ruled table's grid from the rules themselves, then fill it with words.
+
+    The finder in front of this reads the grid off the text it can see: a column
+    or a row whose text did not survive extraction is dropped, and the grid
+    comes back narrower or shorter than the rules that drew it. That is how a
+    table drawn with a face that has no glyphs for its cells loses a column.
+    The rules are still on the page, so the grid is taken from them and the
+    words are placed by geometry instead of by what the finder could read.
+
+    Returns None when the box does not carry at least two rules on each axis.
+    """
+    vertical, horizontal = _axis_rules(page, box)
+    xs = _cluster(vertical)
+    ys = _cluster(horizontal)
+    if len(xs) < 2 or len(ys) < 2:
+        return None
+    grid_box = BBox(xs[0], ys[0], xs[-1], ys[-1])
+    cells = [["" for _ in range(len(xs) - 1)] for _ in range(len(ys) - 1)]
+    try:
+        words = page.get_text("words")
+    except Exception:
+        words = []
+    for word in words:
+        x0, y0, x1, y1, text = word[0], word[1], word[2], word[3], word[4]
+        if not str(text).strip():
+            continue
+        column = _band_index(xs, (x0 + x1) / 2)
+        row = _band_index(ys, (y0 + y1) / 2)
+        if column is None or row is None:
+            continue
+        existing = cells[row][column]
+        cells[row][column] = f"{existing} {text}".strip() if existing else str(text)
+    if not any(any(cell for cell in row) for row in cells):
+        return None
+    return [[_clean_cell(cell) for cell in row] for row in cells], grid_box
+
+
 def _confidence(cells: list[list[str]], ruled: bool) -> float:
     filled = sum(1 for row in cells for cell in row if cell.strip())
     total = sum(len(row) for row in cells) or 1
@@ -85,6 +210,18 @@ def detect_page_tables(page: pymupdf.Page, number: int) -> list[TableGrid]:
             continue
         box = BBox.from_seq((found.bbox[0], found.bbox[1], found.bbox[2], found.bbox[3]))
         ruled = _rule_count(page, box) >= MIN_RULE_COUNT
+        if ruled:
+            # The rules drew the grid; the finder only reports what its text
+            # showed it. Keep the finder's grid unless the rules describe one
+            # with more rows or columns than it returned.
+            from_rules = grid_from_rules(page, box)
+            if from_rules is not None:
+                rule_cells, rule_box = from_rules
+                if len(rule_cells) > len(cells) or len(rule_cells[0]) > max(
+                    (len(row) for row in cells), default=0
+                ):
+                    cells = rule_cells
+                    box = box.union(rule_box)
         header_names: list[str] = []
         header = getattr(found, "header", None)
         if header is not None:

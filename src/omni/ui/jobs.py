@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+import shiboken6
 from PySide6.QtCore import QObject, Signal
 
 __all__ = ["JobCancelledError", "TaskRunner"]
@@ -33,6 +34,24 @@ class TaskRunner(QObject):
         self.result: Any = None
         self.error: str | None = None
 
+    def _emit(self, signal: Signal, *arguments: Any) -> None:
+        """Emit unless the C++ object behind this runner is already gone.
+
+        A runner parented to a window dies with that window. ``WA_DeleteOnClose``
+        makes that happen while a job is still running, and a signal emitted on a
+        deleted object raises ``RuntimeError: Signal source has been deleted``
+        inside the worker thread - which on Windows swallowed the dialog that
+        tells the user why the file did not open, and left the thread alive to
+        poison the next test. A runner whose owner is gone has nobody left to
+        tell, so the report is dropped instead of raising.
+        """
+        try:
+            if not shiboken6.isValid(self):
+                return
+            signal.emit(*arguments)
+        except RuntimeError:
+            return
+
     def is_running(self) -> bool:
         """Whether a job is on its way."""
         return self._thread is not None and self._thread.is_alive()
@@ -47,10 +66,10 @@ class TaskRunner(QObject):
         self._cancel.clear()
         self.result = None
         self.error = None
-        self.started.emit()
+        self._emit(self.started)
 
         def report(percent: int) -> None:
-            self.progress.emit(max(0, min(100, int(percent))))
+            self._emit(self.progress, max(0, min(100, int(percent))))
 
         def should_cancel() -> bool:
             return self._cancel.is_set()
@@ -59,16 +78,16 @@ class TaskRunner(QObject):
             try:
                 value = work(report, should_cancel)
             except JobCancelledError:
-                self.cancelled.emit()
+                self._emit(self.cancelled)
             except Exception as error:
                 self.error = f"{type(error).__name__}: {error}"
-                self.failed.emit(self.error)
+                self._emit(self.failed, self.error)
             else:
                 if self._cancel.is_set():
-                    self.cancelled.emit()
+                    self._emit(self.cancelled)
                 else:
                     self.result = value
-                    self.finished.emit(value)
+                    self._emit(self.finished, value)
 
         self._thread = threading.Thread(target=body, name="omni-task", daemon=True)
         self._thread.start()

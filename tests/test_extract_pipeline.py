@@ -182,38 +182,56 @@ def test_preprocess_reports_what_it_did() -> None:
     assert "denoise" in report
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "مقاييس الخط: جدول بنود الفاتورة بيتقرا مع DejaVu Sans ومش بيتقرا مع "
-        "IBM Plex Sans اللي البرنامج بيشيّله. العيب مفتوح ومقاس، والعلامة دي "
-        "بتشيلها أول ما الكشف يبقى معتمد على الهندسة مش على عرض الحروف."
-    ),
-)
 def test_the_invoice_items_are_found_with_the_face_the_build_ships(tmp_path: Path) -> None:
-    """الفاتورة اللي مرسومة بخط البرنامج لازم تطلع نفس الحقول ونفس الجدول.
+    """الفاتورة المرسومة بخط البرنامج العربي لازم تطلع نفس الحقول ونفس الجدول.
 
-    الفاتورة العربية في الـcorpus مرسومة بـDejaVu Sans (خط النظام). محمد مش
-    هيستورد ملفات مرسومة بالخط ده: هو هيستورد فواتير شركات بخطوط مختلفة، والنسخة
-    اللي بيتسلّمها بتحمل IBM Plex Sans. مقاس هنا: نفس الفاتورة بالخطين بتطلع نفس
-    الحقول، لكن مع Plex **جدول البنود مش بيتلاقى** فـ`items_sum_to_subtotal`
-    ما بيتضافش أصلاً.
+    الفاتورة العربية في الـcorpus مرسومة بـDejaVu Sans (خط النظام). النسخة اللي
+    بتتسلّم بتحمل IBM Plex Sans Arabic للعربي، فلازم نفس الفاتورة بالخط ده تطلع
+    نفس الحقول وتقفل نفس الحساب. الخط بيتسجّل باسمه الخاص وبيتبعت للبيلدر
+    بالاسم: تسجيل اسم متسجّل قبل كده مش بيستبدله، فالاختبار القديم كان بيرسم
+    بـDejaVu وهو فاكر إنه بيرسم بـPlex.
     """
     from reportlab.pdfbase import pdfmetrics  # noqa: PLC0415 - the registry is global
     from reportlab.pdfbase.ttfonts import TTFont  # noqa: PLC0415
 
     import corpus_pdf  # noqa: PLC0415
 
-    shipped = str(corpus_pdf.FONT_DIR / "IBMPlexSans-Regular.ttf")
-    original = corpus_pdf.LATIN_FONT_PATH
-    pdfmetrics.registerFont(TTFont("DejaVu", shipped))
-    try:
-        document = build_invoice_arabic(tmp_path / "invoice_ar_plex.pdf")
-    finally:
-        pdfmetrics.registerFont(TTFont("DejaVu", original))
+    shipped = str(corpus_pdf.FONT_DIR / "IBMPlexSansArabic-Regular.ttf")
+    pdfmetrics.registerFont(TTFont("ShippedArabic", shipped))
+    path = tmp_path / "invoice_ar_shipped.pdf"
+    build_invoice_arabic(path, latin_font="ShippedArabic")
 
-    result = extract_document(document, ExtractOptions(ocr=False))
+    result = extract_document(path, ExtractOptions(ocr=False))
     fields = _fields(result)
     assert fields["total"] == "410.40"
+    assert fields["subtotal"] == "360.00"
     checks = {check["check"]: check["passed"] for check in result.report.arithmetic}
     assert checks["items_sum_to_subtotal"] is True
+
+
+def test_a_ruled_grid_keeps_the_columns_the_rules_draw(tmp_path: Path) -> None:
+    """الجدول المسطّر لازم يحافظ على أعمدته حتى لو عمود منه من غير نص.
+
+    لو الخط مفيهوش الحروف العربية، خلايا العمود بتتطلع فاضية من الملف نفسه.
+    كاشف PyMuPDF بيقرا الشبكة من النص اللي شايفه، فبيرجّع ٣×٣ ويضيّع العمود
+    الرابع (البيان) وصف العنوان، رغم إن الخطوط المرسومة ٤×٤. القاعدة: الخطوط
+    المرسومة هي اللي بتحدد الشبكة، والنص بيتملا جواها.
+    """
+    from reportlab.pdfbase import pdfmetrics  # noqa: PLC0415 - the registry is global
+    from reportlab.pdfbase.ttfonts import TTFont  # noqa: PLC0415
+
+    import corpus_pdf  # noqa: PLC0415
+
+    latin = str(corpus_pdf.FONT_DIR / "IBMPlexSans-Regular.ttf")
+    pdfmetrics.registerFont(TTFont("ShippedLatin", latin))
+    path = tmp_path / "invoice_ar_latin_face.pdf"
+    build_invoice_arabic(path, latin_font="ShippedLatin")
+
+    result = extract_document(path, ExtractOptions(ocr=False))
+    assert len(result.report.tables) == 1
+    table = result.report.tables[0]
+    assert table.ruled is True
+    assert (table.rows, table.columns) == (4, 4)
+    # the three numeric columns still read, in the order the rules put them
+    assert [row[0] for row in table.cells[1:]] == ["200.00", "120.00", "40.00"]
+    assert [row[2] for row in table.cells[1:]] == ["2", "1", "4"]

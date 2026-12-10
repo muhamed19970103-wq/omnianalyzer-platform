@@ -16,7 +16,36 @@ import multiprocessing
 import os
 import sys
 
-from omni.core.frozen import (  # the distributor the shipped build used
+
+def _announce_entry() -> None:
+    """Say on stderr that this process reached the entry point, before anything else.
+
+    A frozen build runs this module first, and everything it imports can fail:
+    a missing DLL, a hidden import PyInstaller did not see, a broken environment.
+    A build that dies before this line and one that dies after it are different
+    bugs, and without the line both look the same - a process that exits 0 and
+    writes nothing. Only the standard library is touched here, on purpose.
+    """
+    try:
+        target = (
+            os.environ.get("OMNI_STARTUP_LOG")
+            or os.environ.get("LOCALAPPDATA")
+            or os.environ.get("XDG_STATE_HOME")
+            or "(none: the temporary directory will be used)"
+        )
+        print(
+            f"OMNI-STARTUP-ENTER pid={os.getpid()} log={target} argv={sys.argv[1:]}",
+            file=sys.stderr,
+            flush=True,
+        )
+    except Exception:  # a build with no streams at all still has to keep going
+        return
+
+
+_announce_entry()
+
+from omni.core.frozen import (  # noqa: E402 - the marker above must run first
+    PARSER_WORKER_FLAG,
     PARSER_WORKER_FLAG,
     PARSER_WORKER_MODULE,
     PLUGIN_WORKER_FLAG,

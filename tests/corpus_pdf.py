@@ -124,15 +124,21 @@ def _html_lines(path: Path, rect: tuple[float, float, float, float], html: str) 
     document.close()
 
 
-def build_invoice_arabic(path: Path) -> dict[str, Any]:
-    """An Arabic RTL invoice: shaped label lines plus a ruled items table."""
+def build_invoice_arabic(path: Path, *, latin_font: str = "DejaVu") -> dict[str, Any]:
+    """An Arabic RTL invoice: shaped label lines plus a ruled items table.
+
+    ``latin_font`` names the registered face the table is drawn with. A caller
+    that wants the face the build ships registers it under its own name and
+    passes that name: re-registering an existing name does not replace it, so
+    renaming a font the module already registered would draw the old face.
+    """
     _register_fonts()
     sheet = canvas.Canvas(str(path), pagesize=A4)
     height = A4[1]
     rows = [["القيمة", "سعر الوحدة", "الكمية", "البيان"]]
     for description, quantity, price, amount in INVOICE_ITEMS:
         rows.append([amount, price, quantity, shaped(description)])
-    _draw(sheet, _table(rows, widths=[90, 90, 60, 180]), 40, height - 250)
+    _draw(sheet, _table(rows, widths=[90, 90, 60, 180], font=latin_font), 40, height - 250)
     sheet.showPage()
     sheet.save()
     _html_lines(

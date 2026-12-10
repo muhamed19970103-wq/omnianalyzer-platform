@@ -1,44 +1,63 @@
-sha: 3e59b970169d2ee8932c8c05fffbc47344cde184
-short: 3e59b97
-tree: e93fdefc754684338bf0ec6a5dd54861fee0da54
-oneline: 3e59b97 test(ui): a window a fixture keeps for the whole module is shown, not swept
-cut_at: 2026-12-10T04:37:14Z
+sha: 0d8be1093179585c816bd4cec2cc6136e58f491f
+short: 0d8be10
+tree: 507d3e0077a2c8da5451301878876d4ecc26950b
+oneline: 0d8be10 fix(launcher): announce the entry point before any omni import
+cut_at: 2026-12-10T05:05:39Z
 
-# --- ما تم قياسه على لينكس، على هذه الشجرة بالضبط ---
-measured: full suite on 3e59b97 (Linux, QT_QPA_PLATFORM=offscreen, 275/275 chunks complete):
-  total 4402 - passed 4373 - failed 0 - error 0 - skipped 28 - xfailed 1
-measured: the 28 skips are all tests/test_connectors_integration (no DB server exported:
-  OMNI_DB_POSTGRES_DSN / OMNI_DB_SQLSERVER_DSN / OMNI_DB_ORACLE_DSN); the file documents this
-  in its own header and skips the same way on 51ebe81 - they are not coverage hidden here.
-measured: the 1 xfail is strict, by name:
-  tests.test_extract_pipeline::test_the_invoice_items_are_found_with_the_face_the_build_ships
-  the extractor does not find the invoice line-item table when the Latin face is IBM Plex Sans
-  (DejaVu Sans works). strict=True, so it turns into a failure the day it starts passing.
-  This is an open product defect, not a passing feature.
-measured: token_lint.find_hardcoded() == []
-measured: theme switch over 689 widgets: setStyleSheet 165/227 ms + restyle loop 53/54 ms,
-  missing families: none (before: IBM Plex Sans Arabic was never registered with Qt)
-measured: window accumulation, same test both ways:
-  without the fix 0.478 s -> 3.403 s and 0 -> 4086 live widgets;
-  with the fix 0.401-0.405 s flat, widgets flat
-measured: 6 interface files in one process: 47 passed in 98.81 s (before the fix the same
-  selection did not finish in 118 s)
+# --- six commits, each with the command that measured it ---
+batch: d4d2783 · 654c458 · f2573c2 · d2752c4 · f400db5 · 0d8be10
 
-delta: صفر في اللون والحجم والمسافة ونصف القطر.
-  In the .qss sheets and the token files only font family names changed: 49 lines removed,
-  49 added, and the two sides are identical after blanking the family names.
-  Inter -> IBM Plex Sans, Noto Sans Arabic -> IBM Plex Sans Arabic.
-  The theme digest moved because the generated sheet carries those names; the contrast
-  numbers did not move.
+measured: d4d2783 (drawn rules decide the grid)
+  before: the ruled-grid test fails assert (3, 3) == (4, 4)
+  after: 4x4, numeric columns read 200.00/120.00/40.00 and 2/1/4
+  test_extract_pipeline.py -> 14 passed (was 12 passed + 1 xfailed, marker removed)
+  112 passed in 23.34s over test_extract_pipeline, test_extract_modules,
+  test_extract_fuzz, test_ui_components_table, test_imports, test_ingest_corpus,
+  test_samples, test_reporting_golden
+  regression: 8 built corpus files and 3 real Arabic law PDFs unchanged
+measured: 654c458 (theme timing profile + scripts/theme_timing.py)
+  Linux, offscreen, 5 windows in one process: total 223/225/229/268/234 ms,
+  setStyleSheet 167/167/171/187/177 ms, loop 54/55/56/80/56 ms, widgets 689 flat,
+  windows 20 flat, styles 23/16/23/15/23, effects 7 flat
+measured: d2752c4 (font family and fallback probes)
+  Linux, one window open, 22889-char sheet: setStyleSheet 30.8 ms as it ships
+  against 30.0 ms with every font-family removed; Cairo, Tajawal and
+  IBM Plex Sans Arabic all resolve to themselves, 1647 families available
+measured: f2573c2 (TaskRunner emit guard)
+  the new test fails on the old code with exactly the Windows message:
+  AssertionError: the worker thread raised: [RuntimeError('Signal source has been
+  deleted')] - and passes with it
+  test_ui_home_wiring + test_ui_load_offthread + the new test -> 16 passed in 45.65s
+measured: f400db5 (startup log never silent)
+  new tests: a primary path whose parent is a file writes to the fallback with
+  OMNI-STARTUP-LOG-FALLBACK in it; log_target_report reports parent_writable
+  without creating the file -> 2 passed in 1.90s
+  test_desktop + the new file -> 10 passed in 4.79s
+measured: 0d8be10 (entry marker before any omni import)
+  importing omni.launcher prints
+  OMNI-STARTUP-ENTER pid=1030 log=(none: the temporary directory will be used) argv=[]
+  pytest -k "launcher or frozen or startup" -> 41 passed, 4365 deselected in 27.61s
 
-# --- ما لم يُختبر على ويندوز ---
-not_tested_on_windows: the freeze fix itself. The cause found here is accumulation across
-  windows in one process (46 tests in 5 processes 89.17 s vs one process 332.32 s, setup
-  growing 0.27 s -> 6.66 s). It is NOT fully fixed: the accumulation test bounds the 10th
-  window to <= 1.5x the 2nd, which is a bound, not a proof that nothing accumulates.
-not_tested_on_windows: the job object memory cap, the icacls permission check, the
-  spawn-path shim, and the 8 registry failures (KeyError 'probe_returns', OMNI-IO-003 .brk x3)
-  that 00c53ac and b166ff0 are meant to fix - those two commits are in this tree, but the
-  Windows run that would confirm them has not happened.
-not_tested_on_windows: the font-metric finding (the face the build ships changes which tables
-  the extractor finds) was measured on Linux only.
+delta: no colour, size, spacing or radius changed anywhere in this batch.
+  The .qss and token files are untouched by these six commits.
+  No table that already read correctly changes shape: the rule grid is used only
+  when it has more rows AND more columns than the finder's answer AND its
+  non-empty values are exactly the finder's.
+
+# --- what is not tested on Windows ---
+not_tested_on_windows: the drawn-rules grid (d4d2783) is measured on Linux only.
+  It is the reason the Arabic invoice tests fail on Windows - the corpus is drawn
+  with IBM Plex Sans there, a face with no Arabic glyphs, so the description
+  column and the header row carry no text at all - but that has not been run.
+not_tested_on_windows: the theme switch breakdown. scripts/theme_timing.py
+  --windows 5 has not been run there; the 2.7 s figure is the parent's measurement,
+  and where that time goes inside the switch is still unknown.
+not_tested_on_windows: the startup log fallback to the temporary folder, and
+  whether OMNI-STARTUP-ENTER appears at all in the packaged build.
+known_open: a page carrying two ruled tables still has each table report both
+  tables' cells. The fix is written and measured (it separates them) but it also
+  changed 2 tables in real Arabic law PDFs (rows 23->17 cols 7->9; rows 21->15
+  cols 7->11) and that is not explained yet, so it is not in this batch.
+known_open: the error dialog for a failed load does not appear when the window is
+  closed mid-load. f2573c2 stops the crash and the poisoned thread; it does not
+  restore the dialog.
