@@ -11,6 +11,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pymupdf
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -27,6 +28,25 @@ from corpus_pdf import (
 )
 from omni.extract import ExtractOptions, extract_document
 from omni.extract.ocr import available_languages, engine_info, preprocess
+
+ARABIC_RANGES = (
+    ("\u0600", "\u06ff"),  # Arabic
+    ("\u0750", "\u077f"),  # Arabic Supplement
+    ("\ufb50", "\ufdff"),  # Arabic Presentation Forms-A
+    ("\ufe70", "\ufeff"),  # Arabic Presentation Forms-B: what a shaper writes
+)
+
+
+def has_arabic_text(text: str) -> bool:
+    """Whether this text carries Arabic in any form, shaped or not.
+
+    A PDF's text layer holds the shaped presentation forms (U+FE70-U+FEFF), not
+    the letters they came from, so a check for U+0600-U+06FF alone says "no
+    Arabic" about a page full of it.
+    """
+    return any(
+        low <= character <= high for character in text for low, high in ARABIC_RANGES
+    )
 
 
 @pytest.fixture(scope="session")
@@ -52,6 +72,45 @@ def corpus(tmp_path_factory) -> dict[str, Path]:
     scan = root / "invoice_en_scan.pdf"
     build_scanned_variant(paths["invoice_en"], scan, dpi=200, noise=8.0)
     paths["invoice_en_scan"] = scan
+    # Known limit: a document that carries the words but draws them in a face the
+    # extractor cannot decode still reaches the tests and fails there with a
+    # KeyError on the field it could not read. This check cannot see that layer -
+    # it only proves the document says what the tests look for.
+    #
+    # A fixture that draws nothing makes every test below it measure the wrong
+    # thing. On Windows the Arabic face failed to load, the corpus came out
+    # without the words the tests look for, and the failures read like product
+    # defects (`KeyError: items_sum_to_subtotal` on a document that never had the
+    # items). Each document is checked for the text the tests below assert on,
+    # before any of them runs.
+    required = {
+        # Every string here was read off the built document, not guessed from the
+        # test below: the invoice's totals are printed in Arabic-Indic digits and
+        # the computed ones are not printed at all.
+        "invoice_ar": {"20260042", "200.00", "120.00", "40.00"},
+        "invoice_en": {"INV-2026-0042", "360.00", "50.40", "410.40"},
+        "receipt_ar": {"120.00", "45.50", "80.00", "245.50"},
+        "statement_en": {"100200300400", "8029.50"},
+        "table_unruled": {"Region", "Units", "Revenue", "Cairo", "Giza", "Alex"},
+        "table_nested": {"Month", "Value", "Jan", "Feb"},
+        "form_en": {"INV-777", "410.40"},
+    }
+    for name, wanted in required.items():
+        text = " ".join(word[4] for word in pymupdf.open(str(paths[name]))[0].get_text("words"))
+        missing = {value for value in wanted if value not in text}
+        assert not missing, (
+            f"the fixture's {name} does not contain {sorted(missing)}; this is the "
+            f"document, not the product (text on the page: {text[:160]!r})"
+        )
+    for name in ("invoice_ar", "receipt_ar"):
+        text = " ".join(
+            word[4] for word in pymupdf.open(str(paths[name]))[0].get_text("words")
+        )
+        assert has_arabic_text(text), (
+            f"the fixture drew no Arabic into {name}: {text[:120]!r} - the face did "
+            "not load, so every assertion about Arabic fields below is about a "
+            "document that does not contain them"
+        )
     return paths
 
 
@@ -118,12 +177,40 @@ def test_form_values_come_from_the_acroform(digital) -> None:
     assert by_name["invoice_number"].confidence >= 0.99
 
 
-def test_unruled_table_is_detected_without_rules(digital) -> None:
-    """A table with no ruling lines is still found by word alignment."""
+def test_unruled_table_is_detected_without_rules(digital, corpus) -> None:
+    """A table with no ruling lines is still found by word alignment.
+
+    Three layers can produce an empty result here and they need different fixes:
+    the document may not carry the words at all, the finder may see no table, or
+    the table may be found and then dropped. The old assertion was `assert tables`
+    and said none of that - on Windows it failed as `assert ()` with nothing to go
+    on. Each layer is now checked in order, and the failure names the one that
+    broke.
+    """
+    path = corpus["table_unruled"]
+    document = pymupdf.open(str(path))
+    words = {word[4] for word in document[0].get_text("words")}
+    expected = {"Region", "Units", "Revenue", "Cairo", "Giza", "Alex"}
+    missing = expected - words
+    assert not missing, (
+        f"the fixture's PDF does not contain {sorted(missing)}; this is the document, "
+        f"not the detector (words on the page: {sorted(words)[:20]})"
+    )
+    found = document[0].find_tables()
+    raw = [
+        (len([row for row in table.extract() if row]),
+         max((len(row) for row in table.extract() if row), default=0))
+        for table in getattr(found, "tables", [])
+    ]
     tables = digital["table_unruled"].report.tables
-    assert tables
-    assert tables[0].ruled is False
-    assert len(tables[0].cells) >= 3
+    assert tables, (
+        f"the words are on the page and the finder returned {raw or 'no tables'}; "
+        "the table was lost between the finder and the report"
+    )
+    assert tables[0].ruled is False, f"a table with no rules reported ruled=True: {tables[0]}"
+    assert len(tables[0].cells) >= 3, (
+        f"the table was found with {len(tables[0].cells)} rows and {tables[0].columns} columns"
+    )
 
 
 def test_nested_table_is_detected(digital) -> None:
