@@ -1,7 +1,7 @@
 {
  "schema_version": "1.0",
  "pack_id": "eg-vat",
- "version": "2026.2.3",
+ "version": "2026.2.4",
  "jurisdiction": "EG",
  "title_ar": "حزمة ضريبة القيمة المضافة المصرية",
  "title_en": "Egyptian VAT pack",
@@ -186,6 +186,46 @@
    "source_id": "eg-vat-law-67-2016",
    "citation": "ARTICLE (16), page 14 of 43",
    "note_ar": "حد التسجيل: 500,000 جنيه إجمالي مبيعات السلع والخدمات الخاضعة والمعفاة في الاثني عشر شهرًا السابقة، والتقديم خلال ثلاثين يومًا. والنص يقول إن الحد يجوز تعديله بقرار وزاري، ولم يُفحص أي قرار لاحق.",
+   "verified": true
+  },
+  {
+   "kind": "registration_filing_days",
+   "value": "30",
+   "from": "2016-09-07",
+   "to": null,
+   "source_id": "eg-vat-law-67-2016",
+   "citation": "ARTICLE (16), page 14 of 43: \"shall apply to ETA to register ... within thirty (30) days\"",
+   "note_ar": "مدة تقديم طلب التسجيل من تاريخ بلوغ حد المبيعات، بالأيام.",
+   "verified": true
+  },
+  {
+   "kind": "suspension_years",
+   "value": "1",
+   "from": "2026-07-29",
+   "to": null,
+   "source_id": "eg-vat-law-149-2026",
+   "citation": "المادة 28 مكررًا (النص المستبدل): «وذلك لمدة سنة من تاريخ الإفراج عنها أو الشراء من السوق المحلية»",
+   "note_ar": "مدة تعليق الضريبة على الآلات والمعدات والأجهزة الطبية، بالسنوات، من تاريخ الإفراج أو الشراء.",
+   "verified": true
+  },
+  {
+   "kind": "suspension_max_total_years",
+   "value": "3",
+   "from": "2026-07-29",
+   "to": null,
+   "source_id": "eg-vat-law-149-2026",
+   "citation": "المادة 28 مكررًا: «ويجوز ... مد هذه المدة لمدة أو مدد أخرى بما لا يجاوز مجموعها ثلاث سنوات كحد أقصى»",
+   "note_ar": "الحد الأقصى لمجموع مدد التعليق بعد المد، بالسنوات.",
+   "verified": true
+  },
+  {
+   "kind": "suspension_disposal_ban_years",
+   "value": "5",
+   "from": "2026-07-29",
+   "to": null,
+   "source_id": "eg-vat-law-149-2026",
+   "citation": "المادة 28 مكررًا: «يحظر على المنتج الصناعى التصرف فيها فى غير الأغراض التي أعفيت من أجلها خلال السنوات الخمس التالية للإعفاء»",
+   "note_ar": "مدة حظر التصرف بعد الإعفاء، بالسنوات، قبل إخطار المصلحة وسداد المستحق.",
    "verified": true
   }
  ]

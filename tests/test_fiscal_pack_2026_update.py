@@ -53,7 +53,7 @@ class TestVatAmendment:
 
     def test_version_is_bumped(self, vat: RulePack) -> None:
         """The amendment is a new version, and the old one stays on disk."""
-        assert vat.version == "2026.2.3"
+        assert vat.version == "2026.2.4"
 
     def test_the_day_before_still_cites_the_2016_law(self, vat: RulePack) -> None:
         """2026-07-28 is the last day of the old text."""
@@ -208,7 +208,7 @@ def test_the_verification_release_changed_no_number() -> None:
     """
     root = Path(__file__).resolve().parents[1]
     old = json.loads((root / "config/packs/eg-vat-2026.2.2.json").read_text(encoding="utf-8"))
-    new = json.loads((root / "config/packs/eg-vat-2026.json").read_text(encoding="utf-8"))
+    new = json.loads((root / "config/packs/eg-vat-2026.2.3.json").read_text(encoding="utf-8"))
     assert (old["version"], new["version"]) == ("2026.2.2", "2026.2.3")
     assert new["rates"] == old["rates"]
     assert new["rules"] == old["rules"]

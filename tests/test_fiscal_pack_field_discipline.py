@@ -29,9 +29,18 @@ PACKS = {
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-#: A number introduced by one of these words is a reference, not a figure:
-#: an article number, a gazette issue, a decree number or a year of a law.
+#: A number introduced by one of these words may be a reference rather than a
+#: figure: an article number, a gazette issue, a decree number or a year.
+#:
+#: The exemption is deliberately narrow. It only applies to a bare integer right
+#: after the word: no decimal point, no percent sign, no scale word (مليار /
+#: مليون / ألف) and no currency word after it. So "الحد 300 جنيه طبقًا للمادة 59"
+#: still checks 300, while "المادة 59" and "العدد 32" do not. What it cannot tell
+#: apart is an article number that is also meant as a figure in the same phrase,
+#: such as "المادة 300 جنيه"; reading that needs the sentence parsed, which this
+#: test does not do on purpose.
 REFERENCE_WORDS = ("المادة", "مادة", "العدد", "بند", "رقم", "القانون", "لسنة", "قرار", "المواد")
+CURRENCY_WORDS = ("جنيه", "جنيها", "جنيهًا")
 #: A whole run of references, so "المواد 42 و43 و52" leaves nothing behind.
 REFERENCE_RUN = re.compile(
     r"(?:المادة|المواد|العدد|بند|رقم|القانون|لسنة|قرار)[\s\u060c,و]*\d[\d\s\u060c,و]*"
@@ -85,14 +94,17 @@ def _note_numbers(text: str) -> list[tuple[Decimal, str]]:
         except InvalidOperation:  # pragma: no cover - the regex only matches digits
             continue
         before = normalized[: match.start()].rstrip().split()
-        if before and before[-1].endswith(REFERENCE_WORDS):
+        tail = normalized[match.end() : match.end() + 12].lstrip()
+        percent = tail.startswith(("%", "٪"))
+        scaled = any(tail.startswith(word) for word in SCALES)
+        money = any(tail.startswith(word) for word in CURRENCY_WORDS)
+        bare_integer = "." not in raw and not percent and not scaled and not money
+        if before and before[-1].endswith(REFERENCE_WORDS) and bare_integer:
             continue
-        if "." not in raw and Decimal(1900) <= number <= Decimal(2100):
+        if bare_integer and Decimal(1900) <= number <= Decimal(2100):
             continue
-        tail = normalized[match.end() : match.end() + 12]
-        percent = tail.lstrip().startswith(("%", "٪"))
         for word, scale in SCALES.items():
-            if tail.lstrip().startswith(word):
+            if tail.startswith(word):
                 number *= scale
                 break
         out.append((number, match.group(0)))
@@ -170,3 +182,20 @@ def test_the_bad_debt_check_still_applies_the_one_percent_cap() -> None:
     assert within["total_within_cap"] is True
     over = bad_debt_check(["6000", "6000"], debtors_balance="1000000")
     assert over["total_within_cap"] is False
+
+
+def test_the_scanner_keeps_a_figure_next_to_an_article_reference() -> None:
+    """A figure next to an article reference is still checked; the article number is not."""
+    numbers = [number for number, _ in _note_numbers("الحد 300 جنيه طبقًا للمادة 59")]
+    assert Decimal(300) in numbers
+    assert Decimal(59) not in numbers
+
+
+def test_the_scanner_ignores_a_bare_reference_number() -> None:
+    assert _note_numbers("المادة 59 من القانون") == []
+    assert _note_numbers("العدد 32 مكرر") == []
+
+
+def test_the_scanner_reads_a_percentage_and_a_scale_word() -> None:
+    assert Decimal("0.2") in [n for n, _ in _note_numbers("20% من الأسهم")]
+    assert Decimal(10) ** 9 * 10 in [n for n, _ in _note_numbers("10 مليار جنيه")]
