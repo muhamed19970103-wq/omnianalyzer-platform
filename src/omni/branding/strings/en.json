@@ -231,6 +231,7 @@
   "shell.cross_source.mode.linked": "One linked record",
   "shell.cross_source.no_key": "No key",
   "shell.cross_source.note": "Difference = first source − second source",
+  "shell.cross_source.page_columns": "الصفحة,صفحة,page,page number",
   "shell.cross_source.pick": "Pick two sources and an amount column in each.",
   "shell.cross_source.pick_one": "- Choose -",
   "shell.cross_source.right": "Second source",

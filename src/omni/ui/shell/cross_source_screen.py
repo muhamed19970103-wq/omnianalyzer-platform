@@ -86,7 +86,13 @@ _MODE_LINKED: Final[str] = "linked"
 _MODE_COMPARE: Final[str] = "compare"
 
 #: أسماء أعمدة بتقول مكان الصف في المصدر الأصلي: صفحة PDF أو رقم صف الشيت.
-_PAGE_COLUMNS: Final[tuple[str, ...]] = ("الصفحة", "صفحة", "page", "page number")
+#: دي أسماء أعمدة في ملفات المستخدم، مش نص بيتعرض، وعشان كده القيمة واحدة في
+#: الكتالوجين: المطابقة بتحصل على اللي في الملف نفسه.
+_PAGE_COLUMNS: Final[tuple[str, ...]] = tuple(
+    part.strip()
+    for part in t("shell.cross_source.page_columns").split(",")
+    if part.strip()
+)
 
 #: أقل ارتفاع يفضل للجدول الأساسي لما اللوحة بتتظبط على صفوف كاملة.
 _MIN_TABLE_HEIGHT: Final[int] = 100

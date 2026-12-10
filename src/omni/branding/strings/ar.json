@@ -231,6 +231,7 @@
   "shell.cross_source.mode.linked": "سجل واحد مترابط",
   "shell.cross_source.no_key": "بدون مفتاح",
   "shell.cross_source.note": "الفرق = المصدر الأول − المصدر التاني",
+  "shell.cross_source.page_columns": "الصفحة,صفحة,page,page number",
   "shell.cross_source.pick": "اختار مصدرين وعمود مبلغ في الاتنين.",
   "shell.cross_source.pick_one": "— اختر —",
   "shell.cross_source.right": "المصدر التاني",
