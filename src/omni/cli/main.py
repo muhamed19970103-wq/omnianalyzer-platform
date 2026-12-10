@@ -28,7 +28,7 @@ from omni.oplog.engine import Engine, OperationLog, Pipeline, Step
 from omni.provenance.models import Actor, ActorKind
 
 if TYPE_CHECKING:
-    from omni.licensing import TrustedKeys
+    from omni.licensing import RevocationCheck, TrustedKeys
 
 app = typer.Typer(add_completion=False, help="OmniAnalyzer command line")
 
@@ -363,7 +363,7 @@ def project_commit_csv(
     # later compared: the Arrow payload. The CSV's own hash was recorded here,
     # and the report compares the stored bytes against it, so every report build
     # failed with a mismatch that could never match.
-    from omni.storage.versioning import table_to_ipc  # noqa: PLC0415
+    from omni.storage.cache import table_to_ipc  # noqa: PLC0415
 
     stored_hash = hashlib.sha256(table_to_ipc(loaded.table)).hexdigest()
     version = project.commit_table(
@@ -414,14 +414,51 @@ def _trusted_keys(keys_dir: Path | None) -> TrustedKeys:
     return TrustedKeys.from_directory(default) if default.is_dir() else TrustedKeys.empty()
 
 
-def _gate_licence(licence: Path | None, keys_dir: Path | None, feature_name: str) -> None:
+def _revocation_check(path: Path | None, keys_dir: Path | None) -> RevocationCheck | None:
+    """The revocation list the caller passed, verified; ``None`` when none was passed.
+
+    Reading the list is not the same as honouring it: a list that fails its own
+    signature carries no revocations, and this function says so out loud instead of
+    quietly revoking a paying customer.
+    """
+    if path is None:
+        return None
+    from omni.licensing import read_revocation_file  # noqa: PLC0415
+
+    return read_revocation_file(path, _trusted_keys(keys_dir))
+
+
+def _announce_revocation(check: RevocationCheck | None) -> None:
+    """Say on stderr where the list stands, without changing the command's answer."""
+    if check is None:
+        return
+    from omni.licensing import RevocationState  # noqa: PLC0415
+
+    if check.state is RevocationState.VALID:
+        return
+    if check.state is RevocationState.STALE:
+        typer.echo(f"revocation list is stale: {check.message_ar}", err=True)
+        return
+    typer.echo(f"revocation list ignored ({check.state.value}): {check.message_ar}", err=True)
+
+
+def _gate_licence(
+    licence: Path | None,
+    keys_dir: Path | None,
+    feature_name: str,
+    revocation: Path | None = None,
+) -> None:
     """Refuse the command when a licence was passed and it does not grant the feature."""
     if licence is None:
         return
     from omni.licensing import Enforcer, Feature, FeatureNotLicensedError  # noqa: PLC0415
 
+    listed = _revocation_check(revocation, keys_dir)
+    _announce_revocation(listed)
     try:
-        Enforcer.from_file(licence, _trusted_keys(keys_dir)).require(Feature(feature_name))
+        Enforcer.from_file(licence, _trusted_keys(keys_dir), revocation=listed).require(
+            Feature(feature_name)
+        )
     except FeatureNotLicensedError as refusal:
         typer.echo(refusal.message, err=True)
         raise typer.Exit(code=2) from refusal
@@ -431,6 +468,9 @@ def _gate_licence(licence: Path | None, keys_dir: Path | None, feature_name: str
 def licence_check(
     file: Path = typer.Option(..., "--file", help="ملف الترخيص"),
     keys_dir: Path | None = typer.Option(None, "--keys-dir", help="مجلد المفاتيح العامة"),
+    revocation: Path | None = typer.Option(
+        None, "--revocation", help="قائمة إلغاء موقّعة: ترخيص أو مفتاح ملغى بيترفض"
+    ),
     today: str = typer.Option("", "--today", help="احسب كأن النهارده التاريخ ده (YYYY-MM-DD)"),
 ) -> None:
     """Verify a licence offline and print where this installation stands."""
@@ -439,7 +479,9 @@ def licence_check(
     from omni.licensing import read_licence_file  # noqa: PLC0415
 
     moment = day.fromisoformat(today) if today else None
-    check = read_licence_file(file, _trusted_keys(keys_dir), now=moment)
+    listed = _revocation_check(revocation, keys_dir)
+    _announce_revocation(listed)
+    check = read_licence_file(file, _trusted_keys(keys_dir), now=moment, revocation=listed)
     typer.echo(json.dumps(check.to_dict(), ensure_ascii=False, indent=2))
     if not check.usable:
         raise typer.Exit(code=2)
@@ -564,9 +606,12 @@ def analyze_profile(
         None, "--licence", help="ملف ترخيص موقّع لازم يسمح بالتحليل"
     ),
     keys_dir: Path | None = typer.Option(None, "--keys-dir", help="مجلد المفاتيح العامة"),
+    revocation: Path | None = typer.Option(
+        None, "--revocation", help="قائمة إلغاء موقّعة تمنع ترخيصًا ملغيًا"
+    ),
 ) -> None:
     """Print a profile of every column in a CSV, as JSON."""
-    _gate_licence(licence, keys_dir, "profile")
+    _gate_licence(licence, keys_dir, "profile", revocation)
 
     import polars as pl  # noqa: PLC0415
 
@@ -589,13 +634,16 @@ def chart_render(  # noqa: PLR0917 - the arguments are the parts of one chart
     fmt: str = typer.Option("png", "--format", help="png أو svg"),
     licence: Path | None = typer.Option(None, "--licence", help="ملف ترخيص موقّع لازم يسمح بالرسم"),
     keys_dir: Path | None = typer.Option(None, "--keys-dir", help="مجلد المفاتيح العامة"),
+    revocation: Path | None = typer.Option(
+        None, "--revocation", help="قائمة إلغاء موقّعة تمنع ترخيصًا ملغيًا"
+    ),
 ) -> None:
     """Draw one chart from a CSV and write it to a file.
 
     The chart is a normal ``ChartSpec``: the CSV's own digest goes into the spec,
     so the picture can be traced back to the exact bytes it was drawn from.
     """
-    _gate_licence(licence, keys_dir, "chart")
+    _gate_licence(licence, keys_dir, "chart", revocation)
 
     import polars as pl  # noqa: PLC0415
 
