@@ -75,6 +75,9 @@ LAYERS: dict[str, int] = {
     "batch": 10,  # batch: runs the api over many files
     "service": 10,  # service: answers HTTP calls by calling the api
     # layer 11 - the desktop interface and the notebook front end: they paint, they own no storage.
+    # assistant turns a command into the steps the operation log would run, shows them for
+    # review, and stops: it paints nothing, executes nothing and makes no network call.
+    "assistant": 11,  # assistant: a command into operation-log steps, shown for review only
     "notebook": 11,  # notebook: shapes what api and batch produced for a notebook front end
     "ui": 11,  # ui: draws what the layers below computed; calls assurance and analysis directly
 }
