@@ -14,6 +14,8 @@ it. The chips above the chart say what is narrowing and take it back.
 
 from __future__ import annotations
 
+import re
+
 import hashlib
 from pathlib import Path
 from typing import Any
@@ -84,6 +86,9 @@ def template_marks() -> dict[str, str]:
 
 
 #: How many categories a bar chart shows before the rest are folded into «أخرى».
+#: تاريخ ISO كنص: `2026-01-05` أو `2026-01-05 10:30` أو `2026-01-05T10:30`.
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?")
+
 MAX_BARS = 12
 
 
@@ -837,7 +842,12 @@ class DashboardScreen(QWidget):
         return bars
 
     def _dimension_is_temporal(self) -> bool:
-        """True when the dimension is a date or a timestamp column."""
+        """True when the dimension is a date or a timestamp column.
+
+        عمود نصي قيمه كلها تواريخ ISO هو عمود تاريخ متنكّر: ملفات CSV وExcel
+        بتوصل كنص، وكانت بتترتب بالمبلغ — يعني محور «حسب التاريخ» بيرسم اتجاه
+        مش موجود. النوع هو أول دليل، والقيم هي الدليل التاني.
+        """
         if self._model is None or not self._dimension:
             return False
         try:
@@ -846,8 +856,23 @@ class DashboardScreen(QWidget):
             return False
         for row in described:
             if str(row[0]) == self._dimension:
-                return str(row[1]).upper().startswith(("DATE", "TIMESTAMP"))
+                if str(row[1]).upper().startswith(("DATE", "TIMESTAMP")):
+                    return True
+                return self._dimension_holds_dates()
         return False
+
+    def _dimension_holds_dates(self) -> bool:
+        """A text column whose values are all ISO dates reads as a date column."""
+        try:
+            rows = self._model.query(
+                f"SELECT DISTINCT CAST({_ident(self._dimension)} AS VARCHAR) AS value "
+                f"FROM {self._model.source} "
+                f"WHERE {_ident(self._dimension)} IS NOT NULL LIMIT 50"
+            )
+        except Exception:  # a column nothing can read keeps the ranking order
+            return False
+        values = [str(row[0]).strip() for row in rows if row[0] is not None]
+        return bool(values) and all(_ISO_DATE.fullmatch(value) for value in values)
 
     def _rest_total(
         self, shown: list[str], where: str, params: list[Any], expression: str, label: str
