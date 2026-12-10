@@ -100,7 +100,9 @@ def test_every_button_is_wired_to_the_command_line(window) -> None:
         ribbon.command.connect(window.shell._on_ribbon_command)
     # 23: the dashboard button joined the ribbon in 88177f6, when the first
     # dashboard screen landed; this guard was left at the 22 it had before.
-    assert len(fired) == 23
+    # 24: export_report joined the table group beside the Excel export in the
+    # report-export round, so the guard counts it too.
+    assert len(fired) == 24
 
 
 def test_the_theme_button_changes_the_mode(window) -> None:
