@@ -389,8 +389,13 @@ class DashboardScreen(QWidget):
         self.export_png_button.setObjectName("dashExportPng")
         self.export_svg_button = QPushButton(t("shell.dashboard.export_svg"), self)
         self.export_svg_button.setObjectName("dashExportSvg")
+        # أدوات الرأس بارتفاع الرأس نفسه: زر 30px في شريط 28px كان بيعبر خط الكارت
+        # ويرسم فوق جسمه، يعني عنصر بيغطّي عنصر.
+        tool_height = int(b_theme.tokens()["metrics"]["card_header_h"]) - 4
         for button in (self.export_png_button, self.export_svg_button):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setFixedHeight(tool_height)
+            button.setProperty("compact", True)
         # The button's own checked flag is not a path, so it is dropped here.
         self.export_png_button.clicked.connect(lambda _checked=False: self.export_png())
         self.export_svg_button.clicked.connect(lambda _checked=False: self.export_svg())
