@@ -334,6 +334,10 @@ class KpiCard(ThemedFrame):
         self.setStyleSheet("\n".join(rules))
 
 
+#: عدد خانات كارت المؤشر في الصف حسب الكتالوج (الحد الأقصى المسموح).
+_STRIP_SLOTS = 5
+
+
 class KpiStrip(ThemedWidget):
     """The band of indicator cards that sits above every screen."""
 
@@ -370,6 +374,15 @@ class KpiStrip(ThemedWidget):
             widget.setParent(None)
             widget.deleteLater()
         self._cards.clear()
+        while self._layout.count():
+            item = self._layout.takeAt(0)
+            if item is not None and item.spacerItem() is not None:
+                del item
+        # عرض الكارت في الكتالوج = (مساحة المحتوى − 40) ÷ 5، فالكارت مايتمدّدش
+        # لما يبقى لوحده: خمس خانات في الصف، والخانات الفاضية بتفضل خلفية الشريط
+        # مش كارت عريض فاضي.
+        for _ in range(max(0, _STRIP_SLOTS - len(cards))):
+            self._layout.addStretch(1)
         for measure in cards:
             widget = KpiCard(
                 measure.title,

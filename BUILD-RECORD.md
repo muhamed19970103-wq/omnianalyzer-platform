@@ -82,6 +82,18 @@ fixed:
     the annotation has existed. `make test` is not a type gate; `ruff check` and
     `mypy` are, and neither was part of the build. The lint gate now runs green on
     its own commit, which is the only reason this was ever found.
+  - a version row could record a hash that describes its source file instead of the
+    bytes stored for it; the report then hashed the stored file, compared it with
+    the row and refused a healthy project. The row is held at write time now:
+    `commit` refuses a `content_hash` that is not the stored object's own key
+    (`OMNI-STORE-067`), and old rows are repaired by `repair_content_hashes`, which
+    reads the stored bytes first, so a corrupt object fails before any row is
+    touched. `report build` repairs before it reads, and the CLI prints every
+    repaired row with its dataset, version number and both hashes, because a silent
+    edit to a stored record is not allowed. The lesson generalises to every hash
+    path in the tree, the oplog and the audit log included: a hash column must
+    describe the bytes that are stored, never the bytes that were read, and a check
+    that compares one against the other has to say which of the two it trusts.
 not_tested_on_windows:
   nothing in this file is Linux-only any more. What is still unmeasured on Windows
   is what the run does not touch: a real desktop session (the gates build windows

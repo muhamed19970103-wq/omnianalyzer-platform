@@ -111,6 +111,16 @@ def build_from_version(
 
     require_export()
     project = Project.open(Path(project_root))
+    # صف نسخة قديم ممكن يكون مسجّل هاش المصدر بدل هاش البايتات المخزّنة، والتقرير
+    # بيكتب الهاش ده جانب الملف. التصحيح بيتأكد إن البايتات سليمة قبل ما يلمس
+    # الصف، وبيتنفّذ قبل القراءة عشان التقرير يطلع بهاش حقيقي.
+    try:
+        repaired = project.versions.repair_content_hashes()
+    except Exception as exc:
+        raise ReportError(
+            "سجل النسخة بيسجّل هاش غير هاش بايتاته، والبايتات نفسها مش سليمة في "
+            f"المخزن، فالتقرير بيقف بدل ما يبني على بيانات مش مؤكدة: {exc}"
+        ) from exc
     chosen = _version(project, dataset_id, version)
     frame = pl.from_arrow(project.versions.materialise(chosen))
     if not isinstance(frame, pl.DataFrame):
@@ -179,6 +189,7 @@ def build_from_version(
         "source_bytes": exported.stat().st_size,
         "numbers": sum(1 for _ in report.numbers()),
         "sources": [item.to_dict() for item in report.sources()],
+        "repaired_versions": [list(item) for item in repaired],
     }
 
 

@@ -320,6 +320,11 @@ class Shell(QObject):
 
         self.ribbon = self._install_ribbon()
         self._add_data_card_tools()
+        # رقم واحد للصفوف: بطاقة «الصفوف المحمّلة» بتتبع الفلتر زي شريط الحالة
+        # وزي سطر المدى، وإلا بيفضل على ١٤٨ والفلتر شايل ١٩.
+        filter_row = getattr(getattr(self.window, "grid", None), "filter_row", None)
+        if filter_row is not None:
+            filter_row.filter_changed.connect(lambda *_: self.update_kpis())
         if tabs is not None:
             # The ribbon carries the tabs now, and two strips of tabs on one
             # screen printed the same words twice. The tabs themselves stay: the
@@ -1307,12 +1312,12 @@ class Shell(QObject):
             self.home.show_empty(rows == 0)
             columns, preview, numeric = self._home_preview(model)
             self.home.set_preview(columns, preview, numeric)
-        cards = [
-            Kpi(t("shell.kpi.rows_loaded"), rows),
-            # Nothing counts quality notes here yet, and a typed 0 read as a
-            # computed zero. None makes the card say «—» until a screen counts.
-            Kpi(t("shell.kpi.quality_notes"), None, tone="accent"),
-        ]
+        cards = [Kpi(t("shell.kpi.rows_loaded"), rows)]
+        # كارت «ملاحظات الجودة» بيظهر بعدد محسوب أو مايظهرش خالص: كارت فاضي
+        # بشرطة بيتقري فراغ، والقاعدة إن القسم اللي مالوش بيانات بيتشال.
+        notes = getattr(self, "assurance", None)
+        if notes is not None and notes.has_run():
+            cards.append(Kpi(t("shell.kpi.quality_notes"), len(notes.findings()), tone="accent"))
         # زمن المعالجة بيظهر لما يكون مقاس؛ «لم يُقس» في كل شاشة ضجيج مش معلومة.
         if isinstance(self.load_state.get("elapsed_ms"), (int, float)):
             cards.append(Kpi(t("shell.kpi.elapsed"), self._elapsed_text()))

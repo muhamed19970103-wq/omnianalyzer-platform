@@ -535,6 +535,13 @@ def report_build(  # noqa: PLR0917 - the arguments are the parts of one report
         title_en=title_en,
         profession=profession,
     )
+    # تعديل صامت على سجل مخزّن ممنوع: أي صف اتصلح هاشه بيتقال هنا بالاسم.
+    for dataset_id, number, before, after in built.get("repaired_versions", []):
+        typer.echo(
+            f"صحّحت سجل النسخة {number} من «{dataset_id}»: كان مسجّل {before[:16]}… "
+            f"وبقى {after[:16]}… (بايتات المخزن اتأكدت سليمة قبل التصحيح)",
+            err=True,
+        )
     typer.echo(json.dumps(built, ensure_ascii=False, indent=2))
 
 

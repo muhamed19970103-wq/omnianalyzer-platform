@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -43,6 +43,7 @@ from omni.storage.budget import manager_for
 from omni.trust import Confidence
 from omni.ui import b_theme
 from omni.ui.components.cards import Card
+from omni.ui.components.labels import text as label_text
 from omni.ui.designer import DesignerPanel
 from omni.ui.grid import DuckTableModel, VirtualGrid
 from omni.ui.inspector import highlight_pixmap
@@ -106,6 +107,12 @@ class MainWindow(QMainWindow):
         # وحد وظل وحواف 10px حوالين الشبكة (كان الجدول ملزوق في التاب).
         self.data_card = Card(dataset_label, theme_name, header=True, stretch=False)
         self.data_card.add(self.grid)
+        # سطر المدى تحت الشبكة: «عرض ١ إلى ١٨ من ١٤٨». صف الإجمالي جوه الشبكة،
+        # والمدى هنا، فمفيش رقمين لنفس الحاجة في مكانين.
+        self.range_label = QLabel(self.data_card)
+        self.range_label.setObjectName("cardRange")
+        self.range_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.data_card.add(self.range_label)
         self.tabs.addTab(self.data_card, "البيانات")
         self.pipeline: PipelinePanel | None = None
         if graph is not None:
@@ -269,10 +276,52 @@ class MainWindow(QMainWindow):
             index += 1
         return f"{base}_{index}"
 
+    def _refresh_status(self, *_args: Any) -> None:
+        """Put the current row count back on the status bar."""
+        self.statusBar().showMessage(self.status_text())
+        self._refresh_range_label()
+
+    def visible_row_range(self) -> tuple[int, int]:
+        """أول وآخر صف ظاهر على الشاشة، بترقيم يبدأ من ١."""
+        rows = self._model.rowCount()
+        if rows == 0:
+            return 0, 0
+        view = self.grid
+        first = view.rowAt(0)
+        last = view.rowAt(view.viewport().height() - 1)
+        first = 0 if first < 0 else first
+        last = rows - 1 if last < 0 else last
+        return first + 1, min(last + 1, rows)
+
+    def _refresh_range_label(self, *_args: Any) -> None:
+        """اكتب مدى الصفوف الظاهرة تحت الشبكة."""
+        # الشبكة على تبويب تاني مقفول: `rowAt` بترجع -1 لكل صف، والمدى كان
+        # هيقول «عرض ١ إلى ١٤٨» وهو مش معروض. السطر بيفضى بدل ما يكدب.
+        if not self.grid.isVisible():
+            self.range_label.setText("")
+            return
+        first, last = self.visible_row_range()
+        total = self._model.rowCount()
+        if total == 0:
+            self.range_label.setText("")
+            return
+        self.range_label.setText(
+            label_text("components.table.range").format(first=first, last=last, total=total)
+        )
+
+    def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802 - Qt API
+        """Keep the range line honest when the grid changes size."""
+        if event.type() == QEvent.Type.Resize and watched is self.grid.viewport():
+            self._refresh_range_label()
+        return super().eventFilter(watched, event)
+
     def status_text(self) -> str:
         """What the status bar says about the dataset."""
+        # عدد واحد للصفوف: اللي بعد الفلترة. الكارت في التبويب هو اللي بيقول
+        # المدى الظاهر، فالشريط مايكرّرش المدى ويقول الإجمالي بس.
+        filtered = " بعد الفلترة" if getattr(self._model, "filters", {}) else ""
         return (
-            f"{self._model.rowCount():,} صفًا • {self._model.columnCount()} عمودًا"
+            f"{self._model.rowCount():,} صفًا{filtered} • {self._model.columnCount()} عمودًا"
             f" • آخر جلب صفحة {self._model.last_fetch_ms:.1f} مللي"
         )
 
@@ -553,6 +602,18 @@ class MainWindow(QMainWindow):
     def _wire(self) -> None:
         """Selecting a cell fills the source viewer."""
         self.grid.selectionModel().currentChanged.connect(self._on_cell_changed)
+        # شريط الحالة بيقول عدد الصفوف اللي بعد الفلترة، فلازم يتحدّث مع كل
+        # فلتر ومع كل إعادة تحميل؛ الرقم اللي بيفضل على قيمة قديمة أسوأ من
+        # إنه ما يبقاش موجود.
+        filter_row = getattr(self.grid, "filter_row", None)
+        if filter_row is not None:
+            filter_row.filter_changed.connect(self._refresh_status)
+        self._model.modelReset.connect(self._refresh_status)
+        self.grid.verticalScrollBar().valueChanged.connect(self._refresh_range_label)
+        # الشبكة بتتغيّر حجمها مع النافذة ومع فتح اللوحات، وعدد الصفوف الظاهرة
+        # بيتغيّر معاها، فالسطر بيتحدّث على كل تغيير حجم.
+        self.grid.viewport().installEventFilter(self)
+        self._refresh_range_label()
         if self.designer is not None:
             self.designer.source_highlighted.connect(self.show_highlight)
 

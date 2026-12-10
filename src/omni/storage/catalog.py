@@ -241,6 +241,22 @@ class Catalog:
         ).fetchone()
         return dict(row) if row is not None else None
 
+    def all_versions(self) -> list[VersionRow]:
+        """كل صفوف النسخ في كل البيانات، الأقدم الأول."""
+        rows = self._conn.execute(
+            "SELECT * FROM dataset_versions ORDER BY dataset_id, version"
+        ).fetchall()
+        return [self._version(row) for row in rows]
+
+    def set_content_hash(self, dataset_id: str, version: int, content_hash: str) -> bool:
+        """صحّح هاش صف نسخة قائم، وأرجع هل الصف كان موجودًا."""
+        with self.transaction() as conn:
+            cursor = conn.execute(
+                "UPDATE dataset_versions SET content_hash = ? WHERE dataset_id = ? AND version = ?",
+                (content_hash, dataset_id, version),
+            )
+            return bool(cursor.rowcount)
+
     def add_version(
         self,
         dataset_id: str,

@@ -232,7 +232,21 @@ def test_the_shell_fills_the_kpis_from_the_open_dataset() -> None:
     assert not any("المرحّلة" in title for title in titles), titles
     # كارتين، مش تلاتة: البطاقة التالتة كانت بتقول «القيود المرحّلة» وهي بتعد
     # أعمدة، واتشالت بقرار. اللي فاضل بيقيس حاجة موجودة فعلًا.
-    assert titles == [t("shell.kpi.rows_loaded"), t("shell.kpi.quality_notes")], titles
+    # كارت «ملاحظات الفحص» مابيظهرش قبل ما الفحص يجري: كارت بشرطة لوحده
+    # بيتقري فراغ، والقاعدة إن اللي مالوش بيانات بيتشال بدل ما يتطبع «—».
+    assert titles == [t("shell.kpi.rows_loaded")], titles
+
+
+def test_the_quality_notes_card_appears_only_with_a_real_count() -> None:
+    window = _window()
+    shell = window.shell
+    # الشاشة بتمشي على الجدول المفتوح، والفحص بيتنفّذ عليه فعلًا.
+    shell.assurance.set_source(window.grid.model().connection, window.grid.model().source)
+    shell.assurance.run_scan()
+    shell.update_kpis()
+    cards = {card.title.text(): card for card in shell.kpi.cards}
+    assert t("shell.kpi.quality_notes") in cards
+    assert cards[t("shell.kpi.quality_notes")].value_text == str(len(shell.assurance.findings()))
 
 
 def test_the_window_still_holds_its_parts_after_two_switches() -> None:

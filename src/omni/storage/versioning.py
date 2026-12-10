@@ -119,10 +119,23 @@ class VersionStore:
             encrypted=entry.encrypted,
             key_id=entry.key_id,
         )
+        # الهاش المسجّل لازم يوصف البايتات المخزّنة نفسها: تقرير النسخة بيكتب
+        # الهاش ده جانب الملف، والقارئ بيهشّ الملف ويقارن. هاش المصدر (CSV مثلًا)
+        # أو هاش جدول بترميز تاني بيتسجل هنا وبعدين مايطابقش الملف أبدًا.
+        if content_hash is not None and content_hash.lower() != entry.key:
+            raise VersionError(
+                "content_hash must describe the bytes that are stored for the version",
+                code="OMNI-STORE-067",
+                context={
+                    "dataset_id": dataset_id,
+                    "content_hash": content_hash,
+                    "stored": entry.key,
+                },
+            )
         latest = self.catalog.latest_version(dataset_id)
         version = self.catalog.add_version(
             dataset_id,
-            content_hash=content_hash or entry.key,
+            content_hash=entry.key,
             object_key=entry.key,
             rows=table.num_rows,
             columns=_columns_of(table),
@@ -154,6 +167,23 @@ class VersionStore:
     def history(self, dataset_id: str) -> list[DatasetVersion]:
         """Every version, oldest first."""
         return [DatasetVersion.from_row(row) for row in self.catalog.history(dataset_id)]
+
+    def repair_content_hashes(self) -> list[tuple[str, int, str, str]]:
+        """اجعل كل صف نسخة يقول هاش البايتات اللي هو فعلاً بيشاور عليها.
+
+        صف قديم اتكتب بهاش المصدر (CSV) مش هاش الـArrow المخزّن كان بيخلّي كل
+        بناء تقرير يفشل على مشروع سليم. التصحيح بيتأكد الأول إن البايتات نفسها
+        سليمة: المخزن معنون بالمحتوى وبيتحقق من الهاش وهو بيقرأ، فأي تلف بيرمي
+        قبل ما الصف يتلمس. بيرجع الصفوف اللي اتصلحت.
+        """
+        repaired: list[tuple[str, int, str, str]] = []
+        for row in self.catalog.all_versions():
+            if row.content_hash.lower() == row.object_key.lower():
+                continue
+            self.store.get_bytes(row.object_key)  # يرمي لو البايتات مش مطابقة
+            self.catalog.set_content_hash(row.dataset_id, row.version, row.object_key)
+            repaired.append((row.dataset_id, row.version, row.content_hash, row.object_key))
+        return repaired
 
     def diff(self, dataset_id: str, left: int, right: int) -> dict[str, Any]:
         """Compare two versions by hash, row count and schema."""
