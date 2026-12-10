@@ -558,5 +558,6 @@
   "shell.project.ready": "Ready",
   "shell.project.rows": "{count} rows",
   "shell.project.columns": "{count} columns",
-  "shell.controller.project_toolbar": "Project bar"
+  "shell.controller.project_toolbar": "Project bar",
+  "shell.assurance.rules.title": "Rule evaluation results"
 }

@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any, Final
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from omni.assurance.engine import Finding, Severity, View, run_assurance, summarise
 from omni.assurance.sampling import random_sample
@@ -30,6 +30,7 @@ from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import SelectField
+from omni.ui.rules_panel import RulesPanel
 
 __all__ = ["AssuranceScreen", "VatSource", "view_for"]
 
@@ -125,6 +126,10 @@ def _in_readers_words(finding: Any, aliases: dict[str, str]) -> Any:
     return replace(finding, detail_ar=text)
 
 
+#: أطول ارتفاع لحاوية نتايج القواعد جوه كارت الفحص. اللي أطول منها بيتسكرول.
+RULES_MAX_HEIGHT = 240
+
+
 class AssuranceScreen(TokenWidget):
     """نتائج محرك الضمان على الجدول المفتوح، في كارت وجدول من نظام التصميم."""
 
@@ -208,8 +213,22 @@ class AssuranceScreen(TokenWidget):
         self._sample_table.setVisible(False)
 
         # الأدوات فوق والجدول بياخد الباقي: زرار فوق وسط الشاشة بيضيع.
+        # نتايج تقييم القواعد بتتحط جوه كارت الفحص نفسه، تحت النتايج وفوق جدول
+        # العينة: كارت تالت كان بياخد مساحة من كارت ض.ق.م على الشاشات القصيرة
+        # (عنوانه بيتقصّ). الحاوية بتسكرول جواها بس، عشان الحزمة الطويلة ما
+        # تبلعش الشاشة كلها.
+        self.rules = RulesPanel(theme_name, self._card)
+        self.rules_host = QScrollArea(self._card)
+        self.rules_host.setObjectName("rulesHost")
+        self.rules_host.setWidgetResizable(True)
+        self.rules_host.setWidget(self.rules)
+        self.rules_host.setVisible(False)
+        # الحاوية بتاخد قدّ السطور بالظبط، وبسقف لما الحزمة تطول.
+        self.rules.height_needed.connect(self._fit_rules_host)
+
         self._card.body.addWidget(tools, 0)
         self._card.body.addWidget(self._table, 1)
+        self._card.body.addWidget(self.rules_host, 0)
         self._card.body.addWidget(self._sample_table, 1)
 
         self._build_vat_card(theme_name)
@@ -223,6 +242,23 @@ class AssuranceScreen(TokenWidget):
         )
         layout.addWidget(self._card)
         layout.addWidget(self._vat_card)
+
+    def show_rules(self, evaluation: Any) -> int:
+        """اعرض نتائج تقييم القواعد لسجل واحد، وارجّع عدد النتايج اللي اتعرضت.
+
+        الوسم على كل نتيجة قاعدة لم تُراجع بييجي من المحرك
+        (`RuleOutcome.approval_flag`)، والشاشة مش بتحسبه.
+        """
+        count = self.rules.show_evaluation(evaluation)
+        self._fit_rules_host(self.rules.minimumHeight())
+        self.rules_host.setVisible(True)
+        return count
+
+    def _fit_rules_host(self, needed: int = 0) -> None:
+        """الحاوية على قد سطور اللوحة، وبسقف: اللي أطول منه بيتسكرول جواها."""
+        if not needed:
+            needed = self.rules.minimumHeight() or self.rules.sizeHint().height()
+        self.rules_host.setFixedHeight(min(max(needed, 0), RULES_MAX_HEIGHT))
 
     def _build_vat_card(self, theme_name: str) -> None:
         """كارت مطابقة ض.ق.م الثلاثية: تلات مصادر، جدول فترات، وزرار «طابق»."""

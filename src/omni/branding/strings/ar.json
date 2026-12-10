@@ -558,5 +558,6 @@
   "shell.project.ready": "جاهز",
   "shell.project.rows": "{count} صف",
   "shell.project.columns": "{count} عمود",
-  "shell.controller.project_toolbar": "شريط المشروع"
+  "shell.controller.project_toolbar": "شريط المشروع",
+  "shell.assurance.rules.title": "نتائج تقييم القواعد"
 }
