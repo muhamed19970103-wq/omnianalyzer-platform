@@ -605,8 +605,60 @@ jobs:
           Write-Host ("archive ratio: " + [math]::Round(100 * $archiveBytes / $distBytes, 1) + "% of dist")
           Write-Host ("installer ratio: " + [math]::Round(100 * $setup.Length / $distBytes, 1) + "% of dist")
 
-      - name: Upload the one-file installer and the archive
+      - name: Install the built setup and open the installed copy
         if: ${{ inputs.package_installer }}
+        shell: pwsh
+        run: |
+          # The complaint this answers is "I press it and nothing opens", which is
+          # about the installed copy, not about dist\OmniAnalyzer.exe. So the
+          # Setup is installed here, the installed copy is asked for its version,
+          # and the uninstaller is made to remove it again.
+          $ErrorActionPreference = "Stop"
+          $setup = Get-ChildItem -Path (Join-Path (Get-Location) "installer") -Filter "*.exe" |
+            Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $setup) { throw "there is no installer to install" }
+          Write-Host ("installing {0} ({1} bytes)" -f $setup.Name, $setup.Length)
+
+          $installLog = Join-Path $env:RUNNER_TEMP "install.log"
+          $proc = Start-Process -FilePath $setup.FullName -PassThru -Wait -ArgumentList @(
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", ("/LOG=" + $installLog))
+          Write-Host ("installer exit={0}" -f $proc.ExitCode)
+          if ($proc.ExitCode -ne 0) { throw ("the installer exited {0}" -f $proc.ExitCode) }
+
+          # PrivilegesRequired=lowest makes {autopf} the per-user Programs folder,
+          # not the machine one. Both are probed so the answer is a measurement.
+          $roots = @(
+            (Join-Path $env:LOCALAPPDATA "Programs\OmniAnalyzer"),
+            (Join-Path $env:ProgramFiles "OmniAnalyzer")
+          )
+          $app = $roots | Where-Object { Test-Path (Join-Path $_ "OmniAnalyzer.exe") } | Select-Object -First 1
+          if (-not $app) { throw ("the installer left no OmniAnalyzer.exe in: " + ($roots -join ", ")) }
+          Write-Host ("installed to: {0}" -f $app)
+          $files = Get-ChildItem -Path $app -Recurse -File
+          Write-Host ("installed files: {0} | installed bytes: {1}" -f $files.Count, (($files | Measure-Object -Property Length -Sum).Sum))
+
+          $exe = Join-Path $app "OmniAnalyzer.exe"
+          $out = Join-Path $env:RUNNER_TEMP "installed-version.out"
+          $err = Join-Path $env:RUNNER_TEMP "installed-version.err"
+          Remove-Item $out, $err -ErrorAction SilentlyContinue
+          $proc = Start-Process -FilePath $exe -ArgumentList "--version" -NoNewWindow -PassThru -Wait -RedirectStandardOutput $out -RedirectStandardError $err
+          $text = ((Get-Content $out -Raw -ErrorAction SilentlyContinue) + (Get-Content $err -Raw -ErrorAction SilentlyContinue))
+          if (-not $text) { $text = "" }
+          Write-Host ("installed --version exit={0}" -f $proc.ExitCode)
+          Write-Host ("installed --version said: " + $text.Trim())
+          if ($text -notmatch "OmniAnalyzer 0\.1\.0") { throw "the installed copy did not answer --version with its version" }
+
+          $uninstall = Get-ChildItem -Path $app -Filter "unins*.exe" | Select-Object -First 1
+          if (-not $uninstall) { throw "the installer left no uninstaller, so it cannot be removed" }
+          $proc = Start-Process -FilePath $uninstall.FullName -PassThru -Wait -ArgumentList @(
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
+          Write-Host ("uninstaller exit={0}" -f $proc.ExitCode)
+          Start-Sleep -Seconds 8
+          if (Test-Path $exe) { throw ("the uninstaller left {0} behind" -f $exe) }
+          Write-Host "the installed copy answered and the uninstaller removed it"
+
+      - name: Upload the one-file installer and the archive
+        if: ${{ success() && inputs.package_installer }}
         uses: actions/upload-artifact@v4
         with:
           name: omnianalyzer-windows-installer

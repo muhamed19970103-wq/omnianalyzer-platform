@@ -56,7 +56,16 @@ ARABIC_FONT_NAME = "NotoArabic"
 LATIN_FONT_PATH = next(
     (path for path in LATIN_CANDIDATES if Path(path).is_file()), LATIN_CANDIDATES[-1]
 )
-ARABIC_CSS = f"@font-face {{font-family: ar; src: url({ARABIC_FONT_PATH});}}"
+#: MuPDF reads the CSS as text, so a Windows path's backslashes are escape
+#: sequences there: "\a" is a character, not a separator, and Windows measured
+#: "cannot locate font 'D:aomnianalyzer-platform...'" with the Arabic missing
+#: from the page. A quoted URL with forward slashes is the CSS spelling and the
+#: same string on every platform.
+def css_url(path: str) -> str:
+    return '"' + Path(path).as_posix() + '"'
+
+
+ARABIC_CSS = f"@font-face {{font-family: ar; src: url({css_url(ARABIC_FONT_PATH)});}}"
 
 ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩"
 
