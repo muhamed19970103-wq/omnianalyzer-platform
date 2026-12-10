@@ -317,3 +317,32 @@ and is not capped. Its test arrives with the fix. Not fixed in this patch becaus
 existing charts look.
 
 **Recorded:** 2026-12-10. Target: v0.1.6, decision needed.
+
+
+---
+
+## DF-18 — Every dashboards screen keeps about 2.7 MB after it is closed
+
+**Where:** `src/omni/ui/views/dashboards.py` (`DashboardsScreen`).
+
+**What it does:** measured on a 2 GB Linux box with `QT_QPA_PLATFORM=offscreen`, one process,
+`QApplication.processEvents()` plus `gc.collect()` after every close:
+
+| 200 cycles of create → show → close → deleteLater | RSS after 50 | RSS after 200 | delta |
+| --- | --- | --- | --- |
+| `DashboardsScreen(None, "light", None)` | 520.4 MB | 1054.9 MB | **+534.5 MB** |
+| `Card("عنوان تجريبي", "light")` | 1057.8 MB | 1066.1 MB | +8.4 MB |
+
+The screen's cost does not level off: 150 more cycles cost another 534 MB, about 2.7 MB per
+screen. The card does level off (+42 KB each). So the growth is in the screen's own model and
+handles, not in Qt's widget bookkeeping.
+
+**Why it matters:** the reader keeps the window open for hours and moves between screens.
+Separately, this is the likeliest cause of DF-16: the four UI tests that fail locally and pass in
+CI ran in a process that had already built many screens, and the full local suite was killed by the
+OOM killer at 98% (`anon-rss:1842064kB` on a 2 GB box, `dmesg`).
+
+**What "fixed" means:** the same 200-cycle measurement grows by less than 10 MB, and a test holds
+that ceiling (200 screens, RSS delta asserted). The fix and its test land together.
+
+**Recorded:** 2026-12-10. Target: v0.1.6, decision needed.
