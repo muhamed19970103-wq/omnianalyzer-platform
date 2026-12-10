@@ -50,10 +50,14 @@ jobs:
         run: |
           # The tree records hashes and verbatim text as the bytes of LF files.
           # A checkout that rewrites them to CRLF changes every one of them, so
-          # this records what the runner had before the override below.
-          Write-Host ("system core.autocrlf=" + (git config --system --get core.autocrlf))
-          Write-Host ("global core.autocrlf=" + (git config --global --get core.autocrlf))
-          Write-Host ("system core.eol=" + (git config --system --get core.eol))
+          # this records what the runner had before the override below. git
+          # config exits 1 for a key that is not set, so each read is guarded.
+          foreach ($pair in @(@("--system", "core.autocrlf"), @("--global", "core.autocrlf"), @("--system", "core.eol"), @("--global", "core.eol"))) {
+            $value = git config $pair[0] --get $pair[1] 2>$null
+            if (-not $value) { $value = "<unset>" }
+            Write-Host ("{0} {1}={2}" -f $pair[0], $pair[1], $value)
+          }
+          exit 0
 
       - name: Turn off CRLF rewriting before the checkout
         shell: pwsh
@@ -62,6 +66,7 @@ jobs:
           git config --global core.eol lf
           Write-Host ("core.autocrlf=" + (git config --get core.autocrlf))
           Write-Host ("core.eol=" + (git config --get core.eol))
+          exit 0
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -559,10 +564,14 @@ jobs:
         run: |
           # The tree records hashes and verbatim text as the bytes of LF files.
           # A checkout that rewrites them to CRLF changes every one of them, so
-          # this records what the runner had before the override below.
-          Write-Host ("system core.autocrlf=" + (git config --system --get core.autocrlf))
-          Write-Host ("global core.autocrlf=" + (git config --global --get core.autocrlf))
-          Write-Host ("system core.eol=" + (git config --system --get core.eol))
+          # this records what the runner had before the override below. git
+          # config exits 1 for a key that is not set, so each read is guarded.
+          foreach ($pair in @(@("--system", "core.autocrlf"), @("--global", "core.autocrlf"), @("--system", "core.eol"), @("--global", "core.eol"))) {
+            $value = git config $pair[0] --get $pair[1] 2>$null
+            if (-not $value) { $value = "<unset>" }
+            Write-Host ("{0} {1}={2}" -f $pair[0], $pair[1], $value)
+          }
+          exit 0
 
       - name: Turn off CRLF rewriting before the checkout
         shell: pwsh
@@ -571,6 +580,7 @@ jobs:
           git config --global core.eol lf
           Write-Host ("core.autocrlf=" + (git config --get core.autocrlf))
           Write-Host ("core.eol=" + (git config --get core.eol))
+          exit 0
 
       - name: Checkout
         uses: actions/checkout@v4
