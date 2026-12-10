@@ -492,6 +492,13 @@ class DashboardScreen(QWidget):
         self.property_title = QLabel(t("shell.dashboard.properties"), panel)
         self.property_title.setObjectName("cardTitle")
         column.addWidget(self.property_title)
+        self.property_title_caption = QLabel(t("shell.dashboard.card_title"), panel)
+        self.property_title_caption.setObjectName("muted")
+        column.addWidget(self.property_title_caption)
+        self.property_title_field = QLineEdit(panel)
+        self.property_title_field.setObjectName("dashPropertyTitleField")
+        self.property_title_field.textEdited.connect(self._rename_selected)
+        column.addWidget(self.property_title_field)
         self.property_value = QLabel("", panel)
         self.property_value.setObjectName("kpiValue")
         self.property_value.setVisible(False)
@@ -519,10 +526,32 @@ class DashboardScreen(QWidget):
         if 0 <= index < len(self.cards):
             card = self.cards[index]
             self.property_title.setText(card.title.text())
+            self.property_title_field.setText(card.title.text())
             self.property_value.setText(card.value.text())
             self.property_value.setVisible(True)
             self.property_hint.setVisible(False)
         self.property_panel.setVisible(self._edit)
+
+    def _rename_selected(self, text: str) -> str:
+        """The panel's title field renames the card it is showing.
+
+        The field is the card's own title, so typing in it is the edit: the card
+        header and the panel say the same thing the moment the reader types. With
+        no card selected there is nothing to rename and the field does nothing.
+        """
+        if self._selected is None:
+            return ""
+        index = (
+            self.element_frames.index(self._selected)
+            if self._selected in self.element_frames
+            else -1
+        )
+        if not 0 <= index < len(self.cards):
+            return ""
+        cleaned = " ".join(str(text).split()) or self.cards[index].title.text()
+        self.cards[index].title.setText(cleaned)
+        self.property_title.setText(cleaned)
+        return cleaned
 
     def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802 - Qt API
         """A press selects the element it landed on, but only while editing."""

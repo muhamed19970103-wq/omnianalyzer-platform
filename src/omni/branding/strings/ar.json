@@ -552,5 +552,6 @@
   "shell.dashboard.bookmark_applied": "رجع العرض «{name}»",
   "shell.dashboard.bookmark_deleted": "اتشال العرض «{name}»",
   "shell.dashboard.bookmark_missing": "مفيش عرض بالاسم «{name}»",
-  "shell.dashboard.bookmark_needs_name": "اكتب اسم للعرض الأول"
+  "shell.dashboard.bookmark_needs_name": "اكتب اسم للعرض الأول",
+  "shell.dashboard.card_title": "عنوان الكارت"
 }
