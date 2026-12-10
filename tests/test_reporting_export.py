@@ -147,7 +147,12 @@ def test_docx_carries_the_numbers_and_their_sources(report, tmp_path: Path) -> N
     path = word.to_docx(report, tmp_path / "r.docx")
     document = Document(path)
     text = "\n".join(p.text for p in document.paragraphs)
-    cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    cells = [
+        cell.text.translate(str.maketrans("", "", "\u2066\u2069"))
+        for table in document.tables
+        for row in table.rows
+        for cell in row.cells
+    ]
     # الرقم في العرض بيتقصّر لست خانات عشرية مع حذف الأصفار الزايدة (قرار محمد).
     assert "0.003785" in cells
     # المعادلة مش بتتطبع كصيغة في ورقة العميل: القيمة مكانها، والقاعدة حاشية

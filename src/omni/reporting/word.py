@@ -634,7 +634,10 @@ def _draw_grid(  # noqa: PLR0917 - a table needs its caption, its columns and it
                 continue
             if prepared.numbers[index][column]:
                 _no_wrap(cell)
-                run = paragraph.add_run(values[column])
+                # الرقم جزيرة LTR: من غير LRI/PDI، الفاصلة العشرية بتطلع في سياق
+                # عربي كأنها حرف مستقل فبيبقى «100 . 00»، والقوسين في السالب
+                # بيتقلبوا. الاتنين بيخلّوا المحاسب يقرا رقم غلط.
+                run = paragraph.add_run(f"\u2066{values[column]}\u2069")
                 run.font.name = "Consolas"
                 run.font.size = size
                 _set_rtl(run, arabic=False)
@@ -793,7 +796,7 @@ def _table_of_contents(
         page_cell.width = Cm(2.5)
         page_paragraph = page_cell.paragraphs[0]
         page_paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        number = page_paragraph.add_run(str(page))
+        number = page_paragraph.add_run(f"\u2066{page}\u2069")
         number.font.name = "Consolas"
         number.font.size = BODY_SIZE
         _set_rtl(number, arabic=False)

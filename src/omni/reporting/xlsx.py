@@ -23,6 +23,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from omni.branding.money import is_money
 from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
+from omni.reporting.numbers import report_number
 
 __all__ = ["to_xlsx"]
 
@@ -67,12 +68,28 @@ def _sheet_name(workbook: Workbook, caption: str, lang: str) -> str:
 
 
 def _number_format(cell: NumberCell) -> str:
-    """How Excel should show this figure: money to the piastre, a count as a count."""
+    """How Excel should show this figure: the same digits the printed page shows.
+
+    الورق هو المرجع. الرقم اللي بيتطبع بخانتين عشريتين لازم يظهر في إكسل بخانتين
+    برضه: `General` كان بيسيب الرقم على شكل float، فإكسل يشيل فواصل الآلاف ويقص
+    الخانات — 333,374.17 على الورق و333374.2 في الملف، و22.50 مقابل 22.5. رقمين
+    لنفس القيمة في نسختين من نفس التقرير مش رقمين، ده غلط.
+    """
     if is_money(cell.unit, cell.note_ar):
         return MONEY_FORMAT
-    if cell.value == cell.value.to_integral_value():
-        return COUNT_FORMAT
-    return "General"
+    printed = report_number(cell.value, cell.unit, cell.note_ar).strip("()")
+    decimals = len(printed.partition(".")[2])
+    return f"#,##0.{'0' * decimals}" if decimals else COUNT_FORMAT
+
+
+def _fit_columns(worksheet: Worksheet, widths: dict[int, int]) -> None:
+    """Column widths from the widest text the reader will see.
+
+    إكسل بيطبع `###` بدل الرقم لو العمود أضيق من نصه. رقم صح مش مقروء مش
+    «شكل وحش»: القارئ مش شايف الرقم خالص، وده أسوأ من رقم غلط باين.
+    """
+    for column, length in widths.items():
+        worksheet.column_dimensions[get_column_letter(column)].width = min(max(length + 2, 10), 60)
 
 
 def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int:
@@ -81,8 +98,10 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
     worksheet.cell(row=row, column=1, value=caption).font = Font(bold=True)
     row += 1
     headers = table.headers_ar if lang == "ar" else table.headers_en
+    widths: dict[int, int] = {}
     for column, name in enumerate(headers, start=1):
         worksheet.cell(row=row, column=column, value=name).font = Font(bold=True)
+        widths[column] = len(name)
     # The exact-value and source columns come after this table's own width, so a
     # five-column table no longer overwrites them and they no longer overwrite it.
     exact_column = len(headers) + EXACT_GAP
@@ -92,6 +111,7 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
     header_row = row
     row += 1
     addresses: dict[str, str] = {}
+    written: dict[str, object] = {}
     for cells in table.rows:
         for column, cell in enumerate(cells, start=1):
             if isinstance(cell, NumberCell):
@@ -99,6 +119,10 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
                 target.value = float(cell.value)
                 target.number_format = _number_format(cell)
                 addresses[cell.label_ar] = target.coordinate
+                written[cell.label_ar] = cell.value
+                printed = report_number(cell.value, cell.unit, cell.note_ar)
+                widths[column] = max(widths.get(column, 0), len(printed))
+                widths[exact_column] = max(widths.get(exact_column, 0), len(str(cell.value)))
                 worksheet.cell(row=row, column=exact_column, value=str(cell.value))
                 source = worksheet.cell(row=row, column=source_column, value=cell.ref.source_id)
                 source.hyperlink = cell.ref.href()
@@ -112,16 +136,21 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
                     expression = expression.replace("{" + name + "}", addresses[name])
                 target = worksheet.cell(row=row, column=column, value="=" + expression)
                 target.font = Font(italic=True)
+                printed = report_number(cell.value_from(written), cell.unit, cell.note_ar)  # type: ignore[arg-type]
+                widths[column] = max(widths.get(column, 0), len(printed))
                 worksheet.cell(row=row, column=exact_column, value=cell.expression)
                 source = worksheet.cell(row=row, column=source_column, value=cell.ref.source_id)
                 source.hyperlink = cell.ref.href()
+                widths[source_column] = max(widths.get(source_column, 0), len(cell.ref.source_id))
             else:
                 worksheet.cell(row=row, column=column, value=str(cell))
+                widths[column] = max(widths.get(column, 0), len(str(cell)))
         row += 1
     # The reader who wants to work on the numbers gets the header row frozen and
     # a filter over the table: without them every scroll loses the column names.
     worksheet.freeze_panes = f"A{header_row + 1}"
     worksheet.auto_filter.ref = f"A{header_row}:{get_column_letter(source_column)}{row - 1}"
+    _fit_columns(worksheet, widths)
     return row + 1
 
 

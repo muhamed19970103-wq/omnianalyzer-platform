@@ -53,6 +53,21 @@ from omni.viz.models import ChartSpec
 
 SOURCE = Path("docs/sources/nist-sp811-2008.pdf")
 
+#: علامتا جزيرة اليسار-لليمين اللي التصدير بيلف بيهم كل رقم (RP-54). المقارنة
+#: بتشيلهم، لأن اللي بنقيسه هو الرقم نفسه مش علامات الاتجاه حواليه.
+MARKS = str.maketrans("", "", "\u2066\u2069")
+
+
+def _plain(document: Document) -> list[str]:
+    """نص خلايا جداول الملف، من غير علامات الجزيرة."""
+    return [
+        cell.text.translate(MARKS)
+        for table in document.tables
+        for row in table.rows
+        for cell in row.cells
+    ]
+
+
 #: A 1x1 PNG: a chart that has been drawn, without needing a drawing library.
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
@@ -155,7 +170,7 @@ def test_rp03_the_word_formula_names_the_column_the_figure_is_in(
 ) -> None:
     path = word.to_docx(_money_report(ref), tmp_path / "r.docx", lang="ar")
     document = Document(str(path))
-    cells = [cell.text for row in document.tables[0].rows for cell in row.cells]
+    cells = [cell.text.translate(MARKS) for row in document.tables[0].rows for cell in row.cells]
     # The reader gets the number the formula comes to...
     assert "1,750.50" in cells
     assert not any(cell.startswith("=") for cell in cells)
@@ -1103,9 +1118,7 @@ def test_rp34_a_negative_money_figure_prints_in_parentheses(
 ) -> None:
     report = _negative_report(ref)
     docx = word.to_docx(report, tmp_path / "negative.docx", lang="ar")
-    cells = [
-        cell.text for table in Document(docx).tables for row in table.rows for cell in row.cells
-    ]
+    cells = _plain(Document(docx))
     assert "(1,250.00)" in cells, cells
     assert not any("-1,250.00" in text for text in cells), cells
     page = html.to_html(report, lang="ar")
@@ -1133,7 +1146,7 @@ def test_rp35_the_parentheses_of_a_negative_are_not_mirrored_in_the_pdf(
     path = pdf.to_pdf(_negative_report(ref), tmp_path / "negative.pdf", lang="ar")
     page = pymupdf.open(path)[0]
     spans = [
-        span["text"]
+        span["text"].translate(MARKS)
         for block in page.get_text("dict")["blocks"]
         for line in block.get("lines", [])
         for span in line["spans"]
@@ -1668,7 +1681,138 @@ def test_rp53_a_number_that_is_not_money_shows_two_decimals_unless_it_loses_more
     assert "5.333333" not in page
     assert "7,500.00" in page
     document = Document(str(word.to_docx(report, tmp_path / "n.docx", lang="ar")))
-    cells = [cell.text for grid in document.tables for row in grid.rows for cell in row.cells]
+    cells = _plain(document)
     assert "5.33" in cells
     assert not any("5.333333" in cell for cell in cells)
     assert "7,500.00" in cells
+
+
+# --- RP-54: a figure in an Arabic table printed as «100 . 00» ----------------
+
+
+#: الأرقام اللي علامة عشرية واحدة بتضربها: فواصل آلاف، سالب، كسر صغير، مليون،
+#: عدد صحيح بلا كسور، ورقم مش فلوس.
+HARD_CASES = (
+    (Decimal("1234.56"), "جنيه", "1,234.56"),
+    (Decimal("-500.00"), "جنيه", "(500.00)"),
+    (Decimal("0.05"), "جنيه", "0.05"),
+    (Decimal("1000000.00"), "جنيه", "1,000,000.00"),
+    (Decimal("100"), "", "100"),
+    (Decimal("22.5"), "", "22.50"),
+)
+
+#: علامة بداية ونهاية جزيرة من اليسار لليمين: الرقم بينهم مش بيتفكك.
+LRI, PDI = "\u2066", "\u2069"
+
+
+def _one_figure_report(ref: ProvenanceRef, value: Decimal, unit: str) -> engine.Report:  # type: ignore[valid-type]
+    figure = engine.number("قيمة", "value", lambda: value, unit=unit, ref=ref)
+    table = engine.table("جدول", "table", ["القيمة"], ["Value"], [[figure]])
+    return engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+
+
+@pytest.mark.parametrize(("value", "unit", "printed"), HARD_CASES)
+def test_rp54_a_word_figure_is_one_island_the_dot_cannot_split(
+    ref: ProvenanceRef, tmp_path: Path, value: Decimal, unit: str, printed: str
+) -> None:
+    """The figure reaches Word as an LTR island, so the decimal point stays put.
+
+    بدون الجزيرة، وورد في فقرة عربية بيسيب مسافة حوالين النقطة: «100 . 00».
+    """
+    path = word.to_docx(_one_figure_report(ref, value, unit), tmp_path / "r.docx", lang="ar")
+    document = Document(str(path))
+    cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    assert f"{LRI}{printed}{PDI}" in cells
+
+
+def test_rp54_no_bare_number_is_left_in_the_word_document(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """كل رقم في الملف جزيرة — الخلية، والفهرس، ورقم الصفحة في التذييل."""
+    path = word.to_docx(_money_report(ref), tmp_path / "r.docx", lang="ar")
+    texts = [node.text or "" for node in Document(str(path)).element.body.iter(qn("w:t"))]
+    bare = [
+        text
+        for text in texts
+        if text
+        and re.fullmatch(r"[\d.,()%\-]+", text)
+        and not (text.startswith(LRI) and text.endswith(PDI))
+    ]
+    assert bare == []
+
+
+def _hard_case_report(ref: ProvenanceRef) -> engine.Report:  # type: ignore[valid-type]
+    """الأرقام الستة في جدول واحد، بالترتيب اللي بنقارن بيه."""
+    rows = [
+        [
+            f"بند {index}",
+            engine.number(
+                f"بند {index}", f"item {index}", lambda value=value: value, unit=unit, ref=ref
+            ),
+        ]
+        for index, (value, unit, _shown) in enumerate(HARD_CASES, start=1)
+    ]
+    table = engine.table("جدول", "table", ["البند", "القيمة"], ["Item", "Value"], rows)
+    return engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("قسم", "section", [table])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp54_the_pdf_keeps_the_word_order_and_the_islands(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """الأرقام بتوصل الـPDF بنفس ترتيبها في الوورد، والجزيرة معاها.
+
+    الاختبار ده نصّي مش بصري: بيقارن ترتيب الأرقام في `document.xml` بترتيبها في
+    نص الـPDF بعد التحويل. لو التحويل لخبط الترتيب أو فكّ الجزيرة، بيمسكها.
+    """
+    import pymupdf  # noqa: PLC0415
+
+    report = _hard_case_report(ref)
+    document = Document(str(word.to_docx(report, tmp_path / "h.docx", lang="ar")))
+    in_word = [text for text in _plain(document) if re.fullmatch(r"[\d.,()%\-]+", text)]
+    assert in_word == [shown for _value, _unit, shown in HARD_CASES]
+
+    converted = pdf.to_pdf(report, tmp_path / "h.pdf", lang="ar")
+    page_text = "".join(page.get_text() for page in pymupdf.open(converted))
+    assert [value for value in in_word if value in page_text] == in_word
+
+
+# --- RP-55: the workbook showed a different figure from the printed page -----
+
+
+@pytest.mark.parametrize(("value", "unit", "printed"), HARD_CASES)
+def test_rp55_the_workbook_shows_the_decimals_the_printed_page_shows(
+    ref: ProvenanceRef, tmp_path: Path, value: Decimal, unit: str, printed: str
+) -> None:
+    """Excel's format for a figure carries the decimals the paper prints.
+
+    `General` كان بيسيب 333,374.17 على الورق و333374.2 في الملف، و22.50 مقابل 22.5.
+    """
+    path = xlsx.to_xlsx(_one_figure_report(ref, value, unit), tmp_path / "r.xlsx", lang="ar")
+    sheet = load_workbook(path).active
+    numbers_written = [
+        cell
+        for row in sheet.iter_rows()
+        for cell in row
+        if isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool)
+    ]
+    assert len(numbers_written) == 1
+    shown = numbers_written[0].number_format.split(";")[0].partition(".")[2].count("0")
+    assert shown == len(printed.strip("()").partition(".")[2])
+    # والعمود واسع كفاية: إكسل بيطبع `###` بدل الرقم لو ضاق، والقارئ مش شايف حاجة.
+    column = numbers_written[0].column_letter
+    assert sheet.column_dimensions[column].width >= len(printed) + 2

@@ -26,6 +26,10 @@ from omni.reporting.templates import PROFESSIONS
 
 TABLE = "مبيعات"
 
+#: علامتا جزيرة اليسار-لليمين اللي التصدير بيلف بيهم كل رقم (RP-54)؛ المقارنة
+#: بتشيلهم، لأن اللي بنقيسه هو الرقم مش علامات الاتجاه حواليه.
+MARKS = str.maketrans("", "", "\u2066\u2069")
+
 
 def _connection() -> duckdb.DuckDBPyConnection:
     """جدول فيه نص عربي، مفتاح بديل، عمودين مبالغ، وعمود فاضي."""
@@ -62,7 +66,12 @@ def test_every_template_exports_a_word_file_with_the_right_numbers(
     # الصفحات اللي بعدها.
     assert headings[0] == template.title_ar
     assert template.title_ar in document.sections[0].header.paragraphs[0].text
-    cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    cells = [
+        cell.text.translate(MARKS)
+        for table in document.tables
+        for row in table.rows
+        for cell in row.cells
+    ]
     assert "المبلغ · المجموع" in cells
     # المجموع 100+200+300+400+500 = 1500، والأقل 100، والأكبر 500.
     # عمود المبلغ فلوس، فالصيغة بخانتين (قرار محمد: أي وحدة عملة = خانتين).
@@ -182,7 +191,12 @@ def test_the_vat_section_carries_the_reconciliation_numbers(tmp_path: Path) -> N
     record = tmp_path / "تقرير-vat.json"
     assert record.exists()
     document = docx.Document(str(written))
-    cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    cells = [
+        cell.text.translate(MARKS)
+        for table in document.tables
+        for row in table.rows
+        for cell in row.cells
+    ]
     assert "2026-01" in cells
     assert "2026-02" in cells
     # أرقام قسم ض.ق.م بتتنسّق في القسم نفسه، مش بصيغة الفلوس دي.
