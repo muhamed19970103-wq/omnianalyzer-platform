@@ -1169,6 +1169,7 @@ class Shell(QObject):
         dashboard = getattr(self, "dashboard", None)
         filters = dashboard.active_filters() if dashboard is not None else {}
         chart = dashboard.chart_state() if dashboard is not None else {}
+        bookmarks = dashboard.bookmarks_state() if dashboard is not None else []
         return ProjectFile(
             source=source,
             source_hash=file_sha256(source) if source and Path(source).is_file() else "",
@@ -1177,6 +1178,7 @@ class Shell(QObject):
             decisions=decisions,
             filters={str(key): str(value) for key, value in filters.items()},
             chart={str(key): str(value) for key, value in chart.items()},
+            bookmarks=list(bookmarks),
         )
 
     def save_project(self, path: str | Path | None = None) -> Path | None:
@@ -1272,6 +1274,9 @@ class Shell(QObject):
         dashboard = getattr(self, "dashboard", None)
         if dashboard is None:
             return 0
+        # العروض بتتحمّل قبل الحالة: القايمة اللي القارئ بيختار منها بتتحدد من
+        # الملف، والحالة اللي فوقها هي اللي كانت مفتوحة آخر مرة.
+        dashboard.set_bookmarks(list(project.bookmarks))
         return dashboard.restore_state(filters=project.filters, chart=project.chart)
 
     def _show_saved_decisions(self, project: ProjectFile) -> None:
@@ -1538,6 +1543,13 @@ class Shell(QObject):
         window = getattr(self, "window", None)
         if model is not None and window is not None and hasattr(window, "dataset_counts"):
             rows, columns = window.dataset_counts()
+            # ملف جديد اتحمّل ولسه ماوصلش للنافذة: أرقامه هو اللي تتكتب، وإلا
+            # الشريحة بتفضل تقول أرقام الملف القديم لحد ما النافذة تبدّل.
+            if facts and "rows" in facts and int(facts["rows"]) != rows:
+                rows = int(facts["rows"])
+                named = facts.get("columns")
+                if isinstance(named, (list, tuple)):
+                    columns = len(named)
         else:
             rows = int(facts["rows"]) if facts and "rows" in facts else 0
             columns = len(getattr(model, "columns", []) or []) if model is not None else 0
