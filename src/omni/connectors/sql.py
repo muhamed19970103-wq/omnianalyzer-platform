@@ -40,6 +40,7 @@ from omni.connectors.dbapi import (
     coerce_value,
     fit_decimal,
     infer_from_value,
+    refuse_repeated_column_names,
 )
 
 # Every statement below is valid for the probe table, so a refusal can only come
@@ -239,6 +240,7 @@ class SqliteConnector:
         try:
             cursor = self.connection.execute(query)
             names = [str(description[0]) for description in cursor.description or ()]
+            refuse_repeated_column_names(names)
         except sqlite3.Error as exc:
             raise _read_error("the statement was refused", self.path, exc) from exc
         pinned: dict[int, LogicalType] = {}

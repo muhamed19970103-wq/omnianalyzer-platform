@@ -46,10 +46,16 @@ class TestTheAmountUnderTheLine:
     """What the evidence does with an amount once the line is judged."""
 
     def test_a_logical_line_keeps_the_written_reading(self) -> None:
-        """410.40 written correctly stays 410.40 on a logical line."""
+        """410.40 written correctly stays 410.40 on a logical line.
+
+        The other reading of ``٠٤.٠١٤`` is 4.014, not 4014: a leading zero inside a
+        thousands group is not a valid grouping, so the dot is the decimal mark
+        there (NV-01, measured ١٠ ديسمبر ٢٠٢٦). This assertion used to pin the
+        reader's old guess instead of the value the evidence decides between.
+        """
         reading = orient_amount("٤١٠.٤٠", line="الإجمالي:")
         assert reading.value == Decimal("410.40")
-        assert reading.alternative == Decimal("4014")
+        assert reading.alternative == Decimal("4.014")
 
     def test_a_visual_line_takes_the_mirror(self) -> None:
         """٠٤.٠١٤ on a line whose words are mirrored is 410.40."""

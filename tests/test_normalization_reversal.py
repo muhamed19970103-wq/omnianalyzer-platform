@@ -83,10 +83,15 @@ class TestWhatItSays:
     """The reading has to be explainable to the person whose amount it is."""
 
     def test_the_reversal_explains_itself_in_arabic(self) -> None:
-        """Both readings are named in the sentence, not only the winner."""
+        """Both readings are named in the sentence, not only the winner.
+
+        The written side of ``٠٤.٠١٤`` reads 4.014, not 4014: the leading zero makes
+        the mark a decimal one (NV-01). The test was pinning the intermediate
+        reading, and the intermediate reading was the wrong guess.
+        """
         reading = read_reversed_arabic("٠٤.٠١٤")
         explanation = reading.explain_ar()
-        assert "4014" in explanation
+        assert "4.014" in explanation
         assert "410.40" in explanation
 
     def test_the_rule_has_a_source_and_a_read_date(self) -> None:
@@ -102,7 +107,8 @@ class TestWhatItSays:
         payload = read_reversed_arabic("٠٤.٠١٤").to_dict()
         assert payload["value"] == "410.40"
         assert payload["reversed"] is True
-        assert payload["written"]["value"] == "4014"
+        # 4.014, not 4014: the leading zero rules out a thousands grouping (NV-01).
+        assert payload["written"]["value"] == "4.014"
         assert payload["mirrored"]["value"] == "410.40"
 
 

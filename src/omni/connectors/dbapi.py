@@ -181,6 +181,38 @@ class DriverSpec:
         return ", ".join(self.placeholder(index) for index in range(count))
 
 
+#: The taxonomy code of a result that names two columns the same way.
+REPEATED_COLUMN_CODE: Final[str] = "OMNI-CON-066"
+
+
+def refuse_repeated_column_names(names: Sequence[str]) -> None:
+    """Refuse a result that names two columns the same way.
+
+    Measured ١٠ ديسمبر ٢٠٢٦: a query over a join returns ``id, amount, amount``, the
+    write succeeds, and the step that turns the batch into a mapping keeps only the
+    last ``amount`` - the first column's money is gone and nothing said so. The
+    connector hands out the batch, so the connector refuses it here, naming the
+    columns and telling the user how to alias them. Renaming them here was tried
+    and rejected: it silently changes the names the user wrote.
+    """
+    repeated = sorted({name for name in names if list(names).count(name) > 1})
+    if not repeated:
+        return
+    example = ", ".join(f"{name} AS {name}_1, {name} AS {name}_2" for name in repeated)
+    raise ConnectorError(
+        "الاستعلام بيرجّع عمودين أو أكتر بنفس الاسم: "
+        + "، ".join(f"«{name}»" for name in repeated)
+        + ". النتيجة بتتحوّل لجدول، والجدول مش بيقبل عمودين بنفس الاسم — واحد منهم بيضيع. "
+        f"سمّي كل واحد باسم مختلف في الاستعلام نفسه، زي: SELECT {example}",
+        code=REPEATED_COLUMN_CODE,
+        context={
+            "duplicate_columns": repeated,
+            "columns": list(names),
+            "suggestion": [f"{name} AS {name}_1" for name in repeated],
+        },
+    )
+
+
 def quote_identifier(name: str, quote: str = '"') -> str:
     """Quote one identifier (or ``schema.table``) for the engine.
 
@@ -1054,6 +1086,7 @@ class DbapiConnector:
             if not description:
                 return
             names = [str(entry[0]) for entry in description]
+            refuse_repeated_column_names(names)
             logicals = [self.dialect.types.resolve(self._meta(entry)) for entry in description]
             while True:
                 rows = cursor.fetchmany(size)

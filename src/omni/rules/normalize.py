@@ -100,6 +100,49 @@ CURRENCY_ALIASES = {
     "درهم": "AED",
     "gbp": "GBP",
     "£": "GBP",
+    "د.ك": "KWD",
+    "kd": "KWD",
+    "kwd": "KWD",
+    "ديناركويتي": "KWD",
+    "د.ب": "BHD",
+    "bhd": "BHD",
+    "ديناربحريني": "BHD",
+    "د.أ": "JOD",
+    "jod": "JOD",
+    "ديناراردني": "JOD",
+    "د.ت": "TND",
+    "tnd": "TND",
+    "دينارتونسي": "TND",
+    "د.ج": "DZD",
+    "dzd": "DZD",
+    "دينارجزائري": "DZD",
+    "د.م": "MAD",
+    "mad": "MAD",
+    "درهممغربي": "MAD",
+    "د.ل": "LYD",
+    "lyd": "LYD",
+    "دينارليبي": "LYD",
+    "د.ا": "IQD",
+    "iqd": "IQD",
+    "دينارعراقي": "IQD",
+    "ر.ق": "QAR",
+    "qar": "QAR",
+    "ريالقطري": "QAR",
+    "ر.ع": "OMR",
+    "omr": "OMR",
+    "ريالعماني": "OMR",
+    "ر.ي": "YER",
+    "yer": "YER",
+    "رياليمني": "YER",
+    "ل.س": "SYP",
+    "syp": "SYP",
+    "ليرةسورية": "SYP",
+    "lbp": "LBP",
+    "ليرةلبنانية": "LBP",
+    "sdg": "SDG",
+    "جنيهسوداني": "SDG",
+    "درهماماراتي": "AED",
+    "ريالقطري ": "QAR",
 }
 
 ARABIC_MONTHS = {
@@ -353,10 +396,18 @@ def parse_date_text(text: str, *, day_first: bool | None = None) -> DateReading:
 
 
 def normalize_currency(value: str) -> str:
-    """Map a currency symbol or name to its ISO 4217 code."""
+    """Map a currency symbol or name to its ISO 4217 code.
+
+    The written form is looked up before the folded one, because folding erases a
+    distinction money depends on: ``د.إ`` (dirham) and ``د.أ`` (dinar) both fold to
+    ``د.ا``, so a folded-only lookup lost the dirham altogether and could not tell
+    the two apart.
+    """
+    raw = value.strip().lower().replace(" ", "")
     key = fold(value).strip().lower().replace(" ", "")
-    if key in CURRENCY_ALIASES:
-        return CURRENCY_ALIASES[key]
+    for candidate in (raw, key):
+        if candidate in CURRENCY_ALIASES:
+            return CURRENCY_ALIASES[candidate]
     upper = key.upper()
     if len(upper) == 3 and upper.isalpha():
         return upper

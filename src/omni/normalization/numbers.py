@@ -63,6 +63,46 @@ CURRENCY_TOKENS: Final[tuple[str, ...]] = (
     "ج.م",
     "ر.س",
     "د.إ",
+    "د.ك",
+    "د.ب",
+    "د.أ",
+    "د.ت",
+    "د.ج",
+    "د.م",
+    "د.ل",
+    "ر.ق",
+    "ر.ع",
+    "ر.ي",
+    "ل.س",
+    "دينار بحريني",
+    "دينار أردني",
+    "دينار عراقي",
+    "دينار ليبي",
+    "دينار تونسي",
+    "دينار جزائري",
+    "ريال قطري",
+    "ريال عماني",
+    "ريال يمني",
+    "درهم إماراتي",
+    "درهم مغربي",
+    "جنيه سوداني",
+    "ليرة سورية",
+    "ليرة لبنانية",
+    "KD",
+    "KWD",
+    "BHD",
+    "JOD",
+    "QAR",
+    "OMR",
+    "TND",
+    "DZD",
+    "MAD",
+    "IQD",
+    "LYD",
+    "YER",
+    "SYP",
+    "LBP",
+    "SDG",
     "EGP",
     "USD",
     "EUR",
@@ -79,10 +119,15 @@ CURRENCY_TOKENS: Final[tuple[str, ...]] = (
 PERCENT_MARKS: Final[tuple[str, ...]] = ("%", "٪", "percent", "pct", "بالمئة", "في المئة")
 MINUS_SIGNS: Final[tuple[str, ...]] = ("-", "\u2212", "\u2013", "\u2014")
 GROUP_MARKS: Final[str] = " '\u00a0\u202f"
-#: One dot and exactly three digits: European thousands ("1.234") or English
-#: decimals ("1.234"). A comma with three digits is not flagged: in the Arabic
-#: sources this platform reads, the comma is the thousands separator.
-AMBIGUOUS: Final[re.Pattern[str]] = re.compile(r"^\d{1,3}\.\d{3}$")
+#: The code a reading carries when its separator could be thousands or decimal.
+#: ``ambiguous_thousands_separator`` in the report and in the trace.
+AMBIGUOUS_SEPARATOR_CODE: Final[str] = "OMNI-NRM-018"
+#: One digit, one mark, three digits: "1.234" reads as 1234 or as 1.234, and
+#: "1,234" the same way. Only a known decimal mark settles it, and a reading with
+#: a declared hint carries no caveat at all. "12,345" and "12.345" are not in the
+#: pattern: 12.345 as a decimal is not a number any market writes, so the
+#: thousands reading is the decisive one there (owner's decision, ١٠ ديسمبر ٢٠٢٦).
+AMBIGUOUS: Final[re.Pattern[str]] = re.compile(r"^\d[.,]\d{3}$")
 _CURRENCY_PATTERN: Final[re.Pattern[str]] = re.compile(
     "|".join(re.escape(token) for token in CURRENCY_TOKENS), re.IGNORECASE
 )
@@ -232,8 +277,23 @@ def decimal_mark(cleaned: str, *, decimal_hint: str | None = None) -> str | None
     digits_after = len(cleaned) - cleaned.rfind(separator) - 1
     if digits_after == 0:
         return None
-    readable = digits_after <= MAX_DECIMAL_PLACES or digits_after > AMBIGUOUS_TAIL_DIGITS
-    return separator if readable else None
+    # Three digits after a lone mark is the ambiguous case, and it is a thousands
+    # mark only when what stands before it could be a thousands group at all.
+    # "1234.567" and "0.125" were read as 1234567 and 125: a thousandfold error on
+    # a rate, with nothing in the reading to say so. No one writes 1234.567 for a
+    # million, or 0.125 for a hundred and twenty five.
+    ambiguous = digits_after <= MAX_DECIMAL_PLACES or digits_after > AMBIGUOUS_TAIL_DIGITS
+    before = cleaned[: cleaned.rfind(separator)]
+    return separator if ambiguous or not _group_shaped(before) else None
+
+
+def _group_shaped(digits: str) -> bool:
+    """True when ``digits`` could be the integer side of a thousands grouping."""
+    if not digits or not _DIGITS.match(digits) or digits == "0":
+        return False
+    if len(digits) > GROUP_SIZE:
+        return False
+    return not (len(digits) > 1 and digits.startswith("0"))
 
 
 def grouping_is_broken(cleaned: str, *, decimal_hint: str | None = None) -> bool:
@@ -322,6 +382,29 @@ def _caveat(
     return code, "" if code is None else message_ar(code)
 
 
+def _alternative_reading(cleaned: str, parsed: Decimal) -> Decimal | None:
+    """The other reading of an ambiguous number, or ``None`` when there is none."""
+    for hint in (".", ","):
+        other = parse_decimal(cleaned, decimal_hint=hint)
+        if other is not None and other != parsed:
+            return other
+    return None
+
+
+def _ambiguous_sentence(original: str, parsed: Decimal, alternative: Decimal) -> str:
+    """The caveat with both readings written out.
+
+    A caveat that only says "this could read two ways" leaves the user to do the
+    arithmetic on their own money. The owner asked for the two values in the
+    message, and for the sentence to say what to change.
+    """
+    return (
+        f"«{original}» بتتقرا {parsed} وبتتقرا {alternative}: فاصل واحد وبعده ٣ أرقام، "
+        "فالشكل يصلح آلاف ويصلح علامة عشرية. راجع إعداد الفاصلة العشرية للمشروع، "
+        "أو اكتب القيمة بشكل يوضّح الفاصل."
+    )
+
+
 def read_number(value: str | None, *, decimal_hint: str | None = None) -> NumberReading:
     """Read one written number, recording every decision that shaped it."""
     original = "" if value is None else str(value)
@@ -383,11 +466,7 @@ def read_number(value: str | None, *, decimal_hint: str | None = None) -> Number
             note_ar=note_ar,
         )
 
-    alternative = None
-    if ambiguous:
-        other = parse_decimal(cleaned_text, decimal_hint=".")
-        if other is not None and other != parsed:
-            alternative = other
+    alternative = _alternative_reading(cleaned_text, parsed) if ambiguous else None
 
     note_code, note_ar = _caveat(
         cleaned=cleaned_text,
@@ -398,6 +477,8 @@ def read_number(value: str | None, *, decimal_hint: str | None = None) -> Number
         currency_token=currency_token,
         currency_code=currency_code,
     )
+    if note_code == AMBIGUOUS_SEPARATOR_CODE and alternative is not None:
+        note_ar = _ambiguous_sentence(original, parsed, alternative)
 
     return NumberReading(
         original=original,

@@ -134,11 +134,13 @@ def test_cd02_a_column_name_from_an_earlier_statement_does_not_type_the_next() -
     assert second.column("amount").to_pylist() == [Decimal("12.50")]
 
 
-def test_cd02_two_columns_of_one_statement_may_share_a_name(tmp_path: Path) -> None:
-    """CD-02: the pin is keyed by position, so a repeated name is two columns.
+def test_cd02_two_columns_of_one_statement_keep_their_own_types(tmp_path: Path) -> None:
+    """CD-02: the pin is keyed by position, so each column keeps its own type.
 
-    A result may name two columns the same way (``SELECT id, name AS id``), and a
-    pin keyed by name gives the second column the first column's type.
+    A pin keyed by name gave the second column the first column's type. The
+    same-name query this test used to run is now refused outright by CD-18, because
+    a result with two columns of one name cannot be written down without losing
+    one of them.
     """
     connector = SqliteConnector(
         _database(
@@ -146,7 +148,7 @@ def test_cd02_two_columns_of_one_statement_may_share_a_name(tmp_path: Path) -> N
             "CREATE TABLE t (id INTEGER, name TEXT);\nINSERT INTO t VALUES (1, 'a'), (2, 'b');\n",
         )
     )
-    batch = next(iter(connector.batches("SELECT id, name AS id FROM t")))
+    batch = next(iter(connector.batches("SELECT id, name FROM t")))
     assert batch.column(0).to_pylist() == [1, 2]
     assert batch.column(1).to_pylist() == ["a", "b"]
 
@@ -660,3 +662,63 @@ def test_cd17_a_date_in_arabic_indic_digits_reads() -> None:
         )
         == "2026-12-12"
     )
+
+
+# ---- CD-18 ----------------------------------------------------------------
+
+
+def test_cd18_a_result_with_two_columns_of_one_name_is_refused_by_name(
+    tmp_path: Path,
+) -> None:
+    """CD-18: two columns under one name were handed out, and one was lost later.
+
+    Measured by the storage owner on ١٠ ديسمبر ٢٠٢٦: a join returns
+    ``id, amount, amount``, the write succeeds, and the step that turns the batch
+    into a mapping keeps only the last ``amount``. The first column's money is gone
+    and the row still reads "done". The connector hands out the batch, so the
+    refusal belongs here, with the columns named and the alias written out.
+    """
+    connector = SqliteConnector(
+        _database(
+            tmp_path,
+            "CREATE TABLE t (id INTEGER, amount NUMERIC);\nINSERT INTO t VALUES (1, 10.00);\n",
+        )
+    )
+    with pytest.raises(ConnectorError) as caught:
+        list(connector.batches("SELECT id, amount, amount FROM t"))
+    assert caught.value.code == "OMNI-CON-066"
+    assert caught.value.context["duplicate_columns"] == ["amount"]
+    assert "amount AS amount_1" in str(caught.value)
+
+
+def test_cd18_two_aliased_columns_pass_with_both_values(tmp_path: Path) -> None:
+    """CD-18: the way out works, and each column keeps its own value."""
+    connector = SqliteConnector(
+        _database(
+            tmp_path,
+            "CREATE TABLE a (id INTEGER, amount NUMERIC);\n"
+            "CREATE TABLE b (id INTEGER, amount NUMERIC);\n"
+            "INSERT INTO a VALUES (1, 10.00);\nINSERT INTO b VALUES (1, 30.00);\n",
+        )
+    )
+    batch = next(
+        iter(
+            connector.batches(
+                "SELECT a.id, a.amount AS a_amount, b.amount AS b_amount FROM a JOIN b ON a.id = b.id"
+            )
+        )
+    )
+    assert batch.schema.names == ["id", "a_amount", "b_amount"]
+    assert batch.column(1).to_pylist() == [Decimal("10")]
+    assert batch.column(2).to_pylist() == [Decimal("30")]
+
+
+def test_cd18_the_server_connector_refuses_it_too() -> None:
+    """CD-18: the DB-API connector is the same boundary, so it refuses the same way."""
+    connector, _driver, _server = build(
+        "postgres",
+        tables=one_table("postgres", FakeColumn("amount", "1700", ["10.00"])),
+    )
+    with pytest.raises(ConnectorError) as caught:
+        list(connector.batches("SELECT amount, amount FROM t"))
+    assert caught.value.code == "OMNI-CON-066"

@@ -125,14 +125,21 @@ def _fraction_digits(cleaned: str) -> int:
     return len(cleaned) - last - 1
 
 
-def read_reversed_arabic(value: str) -> ReversalReading:
+def read_reversed_arabic(value: str, *, decimal_mark: str = ".") -> ReversalReading:
     """Read a value that may be laid out in visual order, and say which reading won.
 
     A value with no Arabic-Indic digit is never reversed: a Latin number is not
     laid out by an Arabic shaping pass, and reversing it would be an invention.
+
+    ``decimal_mark`` is the project's own decimal separator, passed to both
+    readings. This module already knows the text is reversed and counts the places
+    literally, so it has no business letting the reader guess which mark is the
+    decimal one: a guessed mark reads ``04.014`` as 4014 and then reverses it into
+    a number that never existed. With the mark declared, ``04.014`` reads 4.014 and
+    the mirror 410.40, which is what the evidence decides between.
     """
     original = "" if value is None else str(value)
-    written = read_number(original)
+    written = read_number(original, decimal_hint=decimal_mark)
     builder = TraceBuilder(original)
     cleaned = _readable(original)
     if not cleaned or not has_arabic_indic_digits(original):
@@ -159,7 +166,7 @@ def read_reversed_arabic(value: str) -> ReversalReading:
         )
 
     builder.apply(RULE_ID, lambda _text: mirror_text)
-    mirrored = read_number(mirror_text)
+    mirrored = read_number(mirror_text, decimal_hint=decimal_mark)
     written_fraction = _fraction_digits(cleaned)
     mirrored_fraction = _fraction_digits(mirror_text)
 

@@ -138,3 +138,107 @@ class TestRefusals:
     def test_a_read_value_explains_the_rules_that_shaped_it(self) -> None:
         """The explanation names the separators rule that changed the text."""
         assert "N-NUM-01" in read_number("1,234.56").explain_ar()
+
+
+class TestNV01:
+    """NV-01: a three-digit tail that cannot be a thousands group was one anyway.
+
+    Measured on ``022c128``: ``read_number("1234.567").value`` was ``1234567`` and
+    ``read_number("0.125").value`` was ``125``, both with no caveat at all. The
+    three-digit tail rule treated every mark as a thousands mark without asking
+    whether what stood before it could be a thousands group: a four-digit integer
+    part cannot be one, and no one writes ``0.125`` for a hundred and twenty five.
+    On a Kuwaiti or Bahraini amount (three decimal places) that is a thousandfold
+    money error, silently.
+    """
+
+    @pytest.mark.parametrize(
+        ("written", "expected"),
+        [
+            ("1234.567", "1234.567"),
+            ("0.125", "0.125"),
+            ("1234,567", "1234.567"),
+            ("0,125", "0.125"),
+        ],
+    )
+    def test_nv01_a_three_digit_tail_that_cannot_be_a_group_is_decimal(
+        self, written: str, expected: str
+    ) -> None:
+        """NV-01: the value, not a caveat, has to be the one that was written."""
+        assert read_number(written).value == Decimal(expected)
+
+    @pytest.mark.parametrize(("written", "expected"), [("1.234", "1234"), ("12,345", "12345")])
+    def test_nv01_a_real_thousands_group_still_reads_as_thousands(
+        self, written: str, expected: str
+    ) -> None:
+        """NV-01: the value, not a caveat, has to be the one that was written."""
+        assert read_number(written).value == Decimal(expected)
+
+
+class TestNV02:
+    """NV-02: the ambiguity caveat covered the dot only, and named no values.
+
+    Measured on ``022c128``: ``read_number("1.234")`` carried ``OMNI-NRM-018`` but
+    ``read_number("1,234")`` carried nothing, although both read two ways, and the
+    sentence never said which two numbers were meant. A caveat the user has to do
+    arithmetic to understand is not a caveat.
+    """
+
+    @pytest.mark.parametrize("written", ["1.234", "1,234"])
+    def test_nv02_both_shapes_of_the_ambiguous_number_carry_the_caveat(self, written: str) -> None:
+        """NV-02: one mark and three digits after it is ambiguous whichever mark it is."""
+        reading = read_number(written)
+        assert reading.note_code == "OMNI-NRM-018"
+        assert reading.alternative == Decimal("1.234")
+        assert "1234" in reading.note_ar
+        assert "1.234" in reading.note_ar
+
+    @pytest.mark.parametrize(
+        "written", ["12,345", "12.345", "123,456", "1,234.56", "1.234,56", "1234"]
+    )
+    def test_nv02_a_decisive_number_carries_no_caveat(self, written: str) -> None:
+        """NV-02: the caveat is a signal, so a number that reads one way stays silent."""
+        assert read_number(written).note_code is None
+
+    @pytest.mark.parametrize(("written", "hint"), [("1,234", "."), ("1.234", ",")])
+    def test_nv02_a_declared_decimal_mark_settles_it_silently(
+        self, written: str, hint: str
+    ) -> None:
+        """NV-02: the project's own decimal mark removes the doubt and the sentence."""
+        reading = read_number(written, decimal_hint=hint)
+        assert reading.value == Decimal("1234")
+        assert reading.note_code is None
+        assert reading.alternative is None
+
+
+class TestNV03:
+    """NV-03: a Gulf or Levant currency word was not a currency at all.
+
+    Measured on ``022c128``: ``read_number("1.234 د.ك")`` returned no value at all,
+    and ``د.إ`` could never resolve because the lookup folded it to ``د.ا`` first,
+    the same form ``د.أ`` folds to. A tool sold in Egypt and the Gulf that does not
+    know the Kuwaiti dinar is not finished.
+    """
+
+    @pytest.mark.parametrize(
+        ("written", "code"),
+        [
+            ("د.ك", "KWD"),
+            ("KD", "KWD"),
+            ("د.ب", "BHD"),
+            ("د.أ", "JOD"),
+            ("د.إ", "AED"),
+            ("ر.ق", "QAR"),
+            ("ر.ع", "OMR"),
+            ("ر.ي", "YER"),
+            ("د.ت", "TND"),
+            ("د.ج", "DZD"),
+            ("د.م", "MAD"),
+            ("د.ل", "LYD"),
+            ("ل.س", "SYP"),
+            ("دينار كويتي", "KWD"),
+        ],
+    )
+    def test_nv03_the_region_currencies_are_read(self, written: str, code: str) -> None:
+        """NV-03: every currency of the region resolves to its ISO code."""
+        assert read_number(f"1.234 {written}").currency == code

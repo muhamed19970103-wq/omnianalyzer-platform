@@ -222,7 +222,11 @@ def _mirror_text(amount: str) -> str:
 
 
 def orient_amount(
-    amount: str, *, line: str = "", lexicon: frozenset[str] | None = None
+    amount: str,
+    *,
+    line: str = "",
+    lexicon: frozenset[str] | None = None,
+    decimal_mark: str = ".",
 ) -> OrientedAmount:
     """Read an amount under the word evidence of the line it was written on.
 
@@ -230,10 +234,10 @@ def orient_amount(
     words to judge. When the two disagree, or neither is there, the amount is
     marked as needing confirmation and both readings are returned.
     """
-    written = read_number(amount)
+    written = read_number(amount, decimal_hint=decimal_mark)
     mirror_text = _mirror_text(amount)
     flipped = mirror_text and mirror_text != normalize_digits(amount)
-    mirrored = read_number(mirror_text) if flipped else None
+    mirrored = read_number(mirror_text, decimal_hint=decimal_mark) if flipped else None
     orientation = read_orientation(line, lexicon)
     if not has_arabic_indic_digits(amount) or mirrored is None:
         return OrientedAmount(
