@@ -1,5 +1,8 @@
 # Dashboards screen — coverage
 
+> أسماء التصميم في شاشة الداشبورد بس. تغطية الماركات الـ28 (فين بتظهر
+> وإيه اللي مش موصول) في `docs/chart-coverage.md`.
+
 Measured against `src/omni/ui/assets/theme/screens/dashboards-light.qss`
 (27 object names; the dark sheet carries the same set). "Wired" means the name
 exists as an `objectName` or property in `src/omni`.
