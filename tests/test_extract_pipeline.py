@@ -9,6 +9,7 @@ file to a few seconds.
 from __future__ import annotations
 
 import sys
+import tempfile
 from pathlib import Path
 
 import pymupdf
@@ -189,7 +190,19 @@ def test_unruled_table_is_detected_without_rules(digital, corpus) -> None:
     """
     path = corpus["table_unruled"]
     document = pymupdf.open(str(path))
-    words = {word[4] for word in document[0].get_text("words")}
+    page = document[0]
+    # The platform report. A failure here has to say which platform saw what, or
+    # the next round is another guess: the PyMuPDF build decides how tables are
+    # found, the page's own text decides whether there was anything to find, and
+    # the file itself is what the report is about.
+    copy = Path(tempfile.gettempdir()) / "omni-table-unruled.pdf"
+    copy.write_bytes(path.read_bytes())
+    print(f"\nplatform: {sys.platform} python {sys.version.split()[0]}")
+    print(f"pymupdf: {getattr(pymupdf, 'version', ('?',))}")
+    print(f"mupdf: {getattr(pymupdf, 'mupdf_version', '?')}")
+    print(f"document: {copy} ({copy.stat().st_size} bytes)")
+    print(f"first 300 characters of the page text: {page.get_text()[:300]!r}")
+    words = {word[4] for word in page.get_text("words")}
     expected = {"Region", "Units", "Revenue", "Cairo", "Giza", "Alex"}
     missing = expected - words
     assert not missing, (
