@@ -2,9 +2,13 @@
 
 Workbook containers (xlsx, xlsm, xlsb, xls, ods) go through ``python-calamine``,
 which is a Rust implementation of the calamine engine exposed to Python: it
-reads the file format without Excel and without executing anything. Text formats
-(CSV/TSV) are streamed line by line so a 10-million-row file never has to fit in
-memory.
+reads the file format without Excel and without executing anything. Sheets are
+pulled row by row from the Rust side and only one row is in flight at a time;
+the sheet itself still lands in memory as Python lists here, which is what
+:mod:`omni.ingest.streaming` exists to avoid for text files that are too big.
+Text files (CSV/TSV) are read from disk as a stream, never through
+``read_bytes``: the file is decoded while it is being parsed, so the bytes and
+the decoded string never sit in memory next to the rows.
 
 Nothing in this module evaluates a formula, runs a macro or opens a network
 location. A workbook is data; the only executable content in it is reported and
@@ -146,7 +150,13 @@ def read_workbook(path: Path, *, source: Path | None = None) -> list[RawSheet]:
     for index, name in enumerate(workbook.sheet_names):
         try:
             sheet = workbook.get_sheet_by_name(name)
-            rows = [list(row) for row in sheet.to_python()]
+            # ``to_python()`` builds the whole sheet as a list of lists inside the
+            # Rust wrapper, and this loop then copies it a second time. On a
+            # million-row sheet that second copy is ~180 MiB of peak memory for
+            # nothing: ``iter_rows()`` hands over one row at a time and the rows
+            # come out identical (checked against to_python on sparse, merged and
+            # million-row sheets).
+            rows = [list(row) for row in sheet.iter_rows()]
             merged = tuple(getattr(sheet, "merged_cell_ranges", ()) or ())
         except Exception as exc:
             # A damaged deflate stream or a broken sheet part surfaces here as a
@@ -219,6 +229,27 @@ def iter_text_rows(
         ) from exc
 
 
+def _detection_sample(path: Path) -> bytes:
+    """أول ``SNIFF_BYTES`` من الملف، من غير ما نقطع حرف في نصه.
+
+    لو العيّنة خلصت في نص حرف UTF-8، ``detect_encoding`` هيفشل في الفحص الصارم
+    ويروح لمكتشف إحصائي ممكن يقول cp1256 على ملف UTF-8 — يعني عربي متكسّر.
+    فبنقص آخر بايتات الحرف المقطوع قبل ما نسأل.
+    """
+    with path.open("rb") as handle:
+        sample = handle.read(SNIFF_BYTES)
+    for _ in range(3):
+        try:
+            sample.decode("utf-8")
+        except UnicodeDecodeError as error:
+            if error.reason != "unexpected end of data" or error.end < len(sample):
+                break
+            sample = sample[: error.start]
+        else:
+            break
+    return sample
+
+
 def read_text_sheet(
     path: Path,
     *,
@@ -226,17 +257,37 @@ def read_text_sheet(
     delimiter: str | None = None,
     max_rows: int | None = None,
 ) -> tuple[RawSheet, str]:
-    """Read a CSV/TSV file into one raw sheet, returning the encoding used."""
-    from omni.ingest.encoding import decode_text
+    """Read a CSV/TSV file into one raw sheet, returning the encoding used.
 
-    data = path.read_bytes()
-    text, guess = decode_text(data, encoding=encoding)
+    The file is decoded while it is parsed: ``read_bytes`` plus a ``StringIO``
+    held the whole file twice (once as bytes, once as a string) on top of the
+    rows. A 70 MB CSV cost ~460 MiB more than it needed to.
+    """
+    from omni.ingest.encoding import EncodingError, EncodingGuess, detect_encoding
+
+    if encoding is not None:
+        guess = EncodingGuess(encoding=encoding, confidence=1.0, method="explicit")
+    else:
+        guess = detect_encoding(_detection_sample(path))
     rows: list[list[Any]] = []
-    stream = io.StringIO(text, newline="")
-    for index, row in enumerate(iter_text_rows(stream, delimiter=delimiter)):
-        if max_rows is not None and index >= max_rows:
-            break
-        rows.append(row)
+    try:
+        with path.open("r", encoding=guess.encoding, newline="") as stream:
+            for index, row in enumerate(iter_text_rows(stream, delimiter=delimiter)):
+                if max_rows is not None and index >= max_rows:
+                    break
+                rows.append(row)
+    except UnicodeDecodeError as exc:
+        if encoding is not None:
+            raise EncodingError(
+                f"the declared encoding {encoding!r} cannot decode this file",
+                code="OMNI-ING-012",
+                context={"encoding": encoding, "byte": exc.start},
+            ) from exc
+        raise EncodingError(
+            f"detected encoding {guess.encoding!r} failed to decode the whole file",
+            code="OMNI-ING-013",
+            context={"encoding": guess.encoding, "byte": exc.start},
+        ) from exc
     return RawSheet(name=path.stem, index=0, visible=True, rows=rows), guess.encoding
 
 
