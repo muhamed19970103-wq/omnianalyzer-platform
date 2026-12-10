@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## Report value axis now uses the dashboard ladder (DF-09)
+
+The exported report's value axis for column and bar charts changed on purpose: its
+ticks now come from `omni/viz/axis.py`, the same ladder the dashboard uses, so one
+series reads the same in the app and on the page handed to a client. The golden image
+`tests/golden/viz/column-rtl.png` was regenerated for that reason (old axis 0/50/.../300,
+new axis 0/100/.../400) and is the only golden touched. Approved by the user's
+representative on 2026-12-10. `tests/test_viz_axis_surfaces.py` compares both surfaces.
+
 ## Design colours measured from the mock
 
 Every value below was read from the dashboard mock's own pixels (light:
