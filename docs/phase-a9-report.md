@@ -1,0 +1,104 @@
+# تقرير المرحلة A9 — بوابات توقيع الخبراء
+
+- **الفرع:** `lane-b-a6-a9` (متفرّع من `main` عند `c3b1954`)
+- **التاريخ:** 2026-12-10
+- **البند:** ADDENDUM A — A9
+
+> A9) DOMAIN-EXPERT SIGN-OFF GATES
+> - docs/signoff/: for every audit, tax, and sampling pack, a file listing the
+>   formula or procedure used, its reference, and its status (unreviewed /
+>   reviewed by <name> on <date>).
+> - Tests must show that the code equals the chosen formula, and must state
+>   explicitly that this does NOT prove the formula itself is correct. Use an
+>   independent reference for each formula (a published reference or a second
+>   implementation). If unsure, say so.
+
+## سجل البنود
+
+| ID | الاقتباس الحرفي | الملف | الاختبار | الرقم المقاس |
+|---|---|---|---|---|
+| A9-1 | «for every audit, tax, and sampling pack, a file listing the formula or procedure used» | `docs/signoff/*.md` (15 ملف) + `docs/signoff/index.json` | `tests/test_signoff_gate.py` | 22 اختبار |
+| A9-2 | «its reference, and its status (unreviewed / reviewed by <name> on <date>)» | كل ملف فيه `الحالة` و`راجعها` و`تاريخ المراجعة` | `test_every_pack_has_a_complete_record`, `test_a_reviewed_record_without_a_name_is_refused` | 15 + 1 |
+| A9-3 | «Tests must show that the code equals the chosen formula» | `tests/test_signoff_formulas.py` | نفسه | 16 اختبار |
+| A9-4 | «must state explicitly that this does NOT prove the formula itself is correct» | جملة ثابتة في كل ملف تسجيل | `test_a_record_that_drops_the_disclaimer_is_refused` | 1 |
+| A9-5 | «Use an independent reference for each formula (a published reference or a second implementation). If unsure, say so.» | `docs/sources/aicpa-mus-appendix-c.txt` + تنفيذ ثانٍ لكل صيغة | `tests/test_signoff_formulas.py` | 12 صيغة |
+
+## الحزم المغطّاة (15)
+
+| النوع | الحزم |
+|---|---|
+| تدقيق (10) | benford، sequence، roundness، journal، threeway، aging، vendors، sod، workingpaper، holidays |
+| معاينة (3) | mus، attributes، projection |
+| ضريبة (2) | eg-vat (الإصدار 2026.2.9)، eg-wht (الإصدار 2026.2.5) |
+
+كلها **`unreviewed`**، ومافيش حزمة واحدة موقّعة من خبير لحد الآن. `docs/signoff/index.json`
+هو المصدر الوحيد للقائمة، وفيه `not_packs` بسبب مكتوب لكل وحدة في
+`src/omni/assurance/` مش حزمة (`engine`, `config`, `corpus`, `reproduce`, `__init__`).
+
+## الملفات
+
+**جديدة:** `docs/signoff/README.md`، `docs/signoff/index.json`، 15 ملف تسجيل،
+`tests/test_signoff_gate.py`، `tests/test_signoff_formulas.py`، وهذا التقرير.
+
+## الاختبارات: قبل / بعد
+
+| المجموعة | قبل (`main`) | بعد |
+|---|---|---|
+| `tests/test_signoff_*.py` | 0 (مافيش ملفات) | **38** (22 + 16) |
+
+**أحمر قبل / أخضر بعد:** على شجرة `origin/main` قبل إضافة ملفات الاختبار كان
+`ERROR: file or directory not found: tests/test_signoff_gate.py`. بعد الإضافة:
+`38 passed`. البوابة نفسها اتجرّبت على تسجيل مكسور (بلا اسم مراجع، وبلا جملة
+الإخلاء) ورفضته: `test_a_reviewed_record_without_a_name_is_refused` و
+`test_a_record_that_drops_the_disclaimer_is_refused`.
+
+## مخرجات الأدوات
+
+```
+$ pytest tests/test_signoff_gate.py tests/test_signoff_formulas.py -q
+37 passed          # قبل إضافة الحالتين الأخيرتين، ثم 38 في التشغيل الكامل
+
+$ ruff check tests/test_signoff_gate.py tests/test_signoff_formulas.py
+All checks passed!
+$ ruff format --check …
+22 files already formatted
+$ mypy src/omni/plugins/ src/omni/licensing/
+Found 1 error in 1 file  # قائم قبل العمل، في src/omni/core/licence.py
+```
+
+## المراجع المستقلة المستخدمة
+
+| الصيغة | المرجع | الحالة |
+|---|---|---|
+| تكرار بنفورد (رقم أول وثاني) | تنفيذ ثانٍ بـ`math.log10` | محقق |
+| معاملات MUS | `docs/sources/aicpa-mus-appendix-c.txt` (Table C-2، صف 0.00) | محقق، والملف منسوخ من الشبكة لا من الكتاب المطبوع |
+| حد Stringer | حساب يدوي بنفس المعاملات | محقق |
+| Clopper-Pearson | مجموع ثنائي الحدين بـ`math.comb` + الصيغة المغلقة عند صفر أخطاء | محقق |
+| إسقاط الطبقات | حساب يدوي لطبقة واحدة | محقق |
+| القيد غير المتوازن | جمع `Decimal` مستقل | محقق |
+| المطابقة الثلاثية | شرطا السماحية 1% و2% | محقق |
+| التسلسل، الاستدارة، الأعمار، الموردون، فصل المهام، أوراق العمل | تنفيذ ثانٍ مستقل | محقق، والإجراء داخلي مفيش معيار خارجي |
+| نطاقات Nigrini لـ`MAD` | — | **لم يُتحقق** (الكود نفسه بيسجّل إنها قيم منقولة) |
+| مرجع Clopper & Pearson 1934 | — | **لم يُتحقق** من النص الأصلي |
+| المطابقة الثلاثية كإجراء معياري | — | **لم يُتحقق** من نص معيار |
+
+## فروق اكتُشفت أثناء العمل
+
+1. **`docs/audit-model.md` §6:** بيذكر «صفر خطأ في 60: Clopper-Pearson 0.048719»،
+   والكود والتنفيذ المستقل الاتنين بيطلّعوا **0.048703** (الفرق 1.6e-5). الرقم في
+   الوثيقة هو المختلف، مش الكود. الوثيقة مش في نطاقي، فالفارق متسجّل هنا ومرفوع
+   للتصحيح.
+2. **`docs/audit-model.md` §6** بيقول إن فرق الجدول «تقريب لخانتين لأعلى»،
+   والاختبار بقى بيتحقق من ده بالضبط (`ceil(root × 100) / 100`) بدل تسامح عشوائي.
+
+## ما لم يُنفَّذ أو لم يُختبر
+
+1. **مافيش مراجعة خبير لأي حزمة.** كلها `unreviewed`، والمطلوب من محمد يسمّي
+   المراجع والتاريخ. الاختبار `test_every_record_is_marked_unreviewed_until_a_professional_signs_it`
+   بيفشل أول ما حد يكتب `reviewed` بلا اسم.
+2. **مفيش ربط بين حالة التسجيل وواجهة المستخدم.** A5 بيطلب إن أي نتيجة من قاعدة
+   غير مراجعة تظهر «غير معتمد»؛ الربط ده في `omni.rules`/`omni.ui` ومش في نطاق
+   A9 هنا. **لم يُنفَّذ.**
+3. **السويت الكاملة: لم تُشغّل** (نفس سبب تقرير A6).
+4. **حزمة `eg-wht`:** صفحة قرار 405/2018 من ناشر ثانوي، والحزمة نفسها معلّمة
+   `threshold_verified: false` و`verified: false`. مكتوبة «لم يُتحقق» في التسجيل.
