@@ -765,11 +765,20 @@ jobs:
           if ($env:SUITE_PATHS) { $targets = @($env:SUITE_PATHS -split '\s+' | Where-Object { $_ }) }
           if ($targets.Count -gt 0) {
             Write-Host ("suite targets: " + ($targets -join " "))
-            python -m pytest -v --timeout=180 --timeout-method=thread @targets
+            python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @targets
           } else {
             $ignore = @()
             foreach ($file in $uiFiles) { $ignore += ("--ignore=" + $file) }
             Write-Host ("full suite; the UI and theme files run in the ui-windows job, ignored here: " + ($uiFiles -join " "))
-            python -m pytest -v --timeout=180 --timeout-method=thread @ignore
+            python -m pytest -v --tb=short -rf --timeout=180 --timeout-method=thread --junitxml=suite-results.xml @ignore
           }
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
+
+      - name: Upload the suite results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-results
+          path: suite-results.xml
+          if-no-files-found: warn
+          retention-days: 1
