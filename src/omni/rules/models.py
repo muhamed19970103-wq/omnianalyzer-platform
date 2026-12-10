@@ -9,6 +9,9 @@ regulatory logic are encoded as model constraints here:
   to, and the window must be inside the pack window;
 * every rule ships at least one executable :class:`RuleTestCase`, so a rule that
   nobody can test cannot be published;
+* every rule carries its own version and its own reviewer, both null by default,
+  and a reviewer made of spaces is refused: an unsigned rule is stated as
+  unsigned, never as signed by nobody in particular;
 * the expression language is a closed set of operators (no ``eval``), with a
   bounded depth, so a rule pack cannot execute arbitrary code.
 """
@@ -220,12 +223,29 @@ class Rule(_Record):
     jurisdiction: Jurisdiction
     window: EffectiveWindow
     source_refs: list[str] = Field(min_length=1)
+    version: SemVer | None = Field(
+        default=None,
+        description="the rule's own version; null means it ships at the pack's version",
+    )
+    reviewed_by: str | None = Field(
+        default=None,
+        max_length=200,
+        description="qualified professional who signed off this rule; null until one does",
+    )
     inputs: list[FieldSpec] = Field(min_length=1)
     expression: Expression
     message_ar: str = Field(min_length=1, max_length=1000)
     message_en: str = Field(min_length=1, max_length=1000)
     remediation_ar: str | None = Field(default=None, max_length=1000)
     tests: list[RuleTestCase] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _reviewer_is_a_name(self) -> Self:
+        if self.reviewed_by is not None and not self.reviewed_by.strip():
+            raise ValueError(
+                "reviewed_by is blank; leave it null until a named professional signs the rule"
+            )
+        return self
 
     @model_validator(mode="after")
     def _rule_id_shape(self) -> Self:
@@ -286,6 +306,14 @@ class RulePack(_Record):
     reviewed_by: str | None = Field(
         default=None, max_length=200, description="qualified professional who signed off"
     )
+
+    @model_validator(mode="after")
+    def _reviewer_is_a_name(self) -> Self:
+        if self.reviewed_by is not None and not self.reviewed_by.strip():
+            raise ValueError(
+                "reviewed_by is blank; leave it null until a named professional signs the pack"
+            )
+        return self
 
     @model_validator(mode="after")
     def _unique_ids(self) -> Self:
