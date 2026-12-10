@@ -20,6 +20,8 @@ from datetime import date, datetime
 from functools import partial
 from typing import Any, Final
 
+from omni.dataset.temporal import looks_temporal
+
 REVIEW_SCAN_ROWS: Final = 200
 
 #: سجّل بندًا في الطابور؛ يرجّع True لما الطابور يمتدّ لحدّه.
@@ -59,6 +61,9 @@ STATUS_NAMES: Final = (
 POSTED_WORDS: Final = ("posted", "done", "مرحّل", "مرحل", "مقيد", "مُرحّل")
 
 #: أسماء أعمدة التاريخ.
+#: عدد الصفوف اللي بتتفحص قبل ما نقول إن العمود تاريخ.
+TEMPORAL_SAMPLE_ROWS: Final = 50
+
 DATE_NAMES: Final = ("date", "التاريخ", "تاريخ", "تاريخ القيد", "تاريخ الترحيل")
 
 #: أسماء أعمدة المبلغ والحساب، للشواذ والتكرار.
@@ -211,7 +216,7 @@ def review_queue(
             model,
             rows,
             labels,
-            date_column=_find(labels, DATE_NAMES),
+            date_column=_date_column(model, rows, labels),
             period=period,
             add=add,
         ),
@@ -261,6 +266,22 @@ def _missing(model: Any, rows: int, labels: Sequence[tuple[int, str]], add: Adde
             ):
                 return True
     return False
+
+
+def _date_column(model: Any, rows: int, labels: Sequence[tuple[int, str]]) -> int | None:
+    """العمود اللي فيه التاريخ: بالاسم كتلميح، وإلا بالقيم.
+
+    الاسم لوحده كان بيخلّي عمود «تاريخ الفاتورة» — أشهر اسم في شغل مكتب
+    محاسبة — يتعدّى، ففحص «خارج الفترة» يفضل ساكت والناس تفتكره عدّى.
+    """
+    named = _find(labels, DATE_NAMES)
+    if named is not None:
+        return named
+    for column, _label in labels:
+        sample = (_row_value(model, row, column) for row in range(min(rows, TEMPORAL_SAMPLE_ROWS)))
+        if looks_temporal(sample):
+            return column
+    return None
 
 
 def _out_of_period(

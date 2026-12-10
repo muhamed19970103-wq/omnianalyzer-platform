@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
+from omni.dataset.temporal import is_temporal_column
 from omni.ui import b_theme
 from omni.ui.components.cards import Card
 from omni.ui.components.fields import Switch
@@ -842,37 +843,14 @@ class DashboardScreen(QWidget):
         return bars
 
     def _dimension_is_temporal(self) -> bool:
-        """True when the dimension is a date or a timestamp column.
+        """True when the dimension holds dates, by its type and then by its values.
 
-        عمود نصي قيمه كلها تواريخ ISO هو عمود تاريخ متنكّر: ملفات CSV وExcel
-        بتوصل كنص، وكانت بتترتب بالمبلغ — يعني محور «حسب التاريخ» بيرسم اتجاه
-        مش موجود. النوع هو أول دليل، والقيم هي الدليل التاني.
+        السؤال بيتسأل في مكان واحد (`omni.dataset.temporal`): عمود نصي قيمه
+        كلها تواريخ ISO هو عمود تاريخ متنكّر — ملفات Excel وCSV بتوصل كده.
         """
         if self._model is None or not self._dimension:
             return False
-        try:
-            described = self._model.query(f"DESCRIBE SELECT * FROM {self._model.source}")
-        except Exception:  # a table nothing can describe keeps the ranking order
-            return False
-        for row in described:
-            if str(row[0]) == self._dimension:
-                if str(row[1]).upper().startswith(("DATE", "TIMESTAMP")):
-                    return True
-                return self._dimension_holds_dates()
-        return False
-
-    def _dimension_holds_dates(self) -> bool:
-        """A text column whose values are all ISO dates reads as a date column."""
-        try:
-            rows = self._model.query(
-                f"SELECT DISTINCT CAST({_ident(self._dimension)} AS VARCHAR) AS value "
-                f"FROM {self._model.source} "
-                f"WHERE {_ident(self._dimension)} IS NOT NULL LIMIT 50"
-            )
-        except Exception:  # a column nothing can read keeps the ranking order
-            return False
-        values = [str(row[0]).strip() for row in rows if row[0] is not None]
-        return bool(values) and all(_ISO_DATE.fullmatch(value) for value in values)
+        return is_temporal_column(self._model.query, self._model.source, self._dimension)
 
     def _rest_total(
         self, shown: list[str], where: str, params: list[Any], expression: str, label: str
