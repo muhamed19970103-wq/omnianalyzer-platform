@@ -133,10 +133,7 @@ def test_truncated_baseline_is_refused(tmp_path: Path) -> None:
         render.render(spec, rows(), tmp_path / "bad.png")
 
 
-def test_unsupported_mark_is_refused_by_name(tmp_path: Path) -> None:
-    # Small multiples is the one mark the grammar allows and the renderer still
-    # refuses, because it is a panel grid rather than a mark. Every other mark,
-    # treemap included, is drawn by omni.viz.marks_extra.
+def test_small_multiples_refuses_a_missing_x_channel_by_name(tmp_path: Path) -> None:
     spec = chart_spec(
         mark=MarkType.SMALL_MULTIPLES,
         encoding={
@@ -145,7 +142,7 @@ def test_unsupported_mark_is_refused_by_name(tmp_path: Path) -> None:
         },
         axes=[],
     )
-    with pytest.raises(RenderError, match="small_multiples"):
+    with pytest.raises(RenderError, match=r"small_multiples.*channel 'x'"):
         render.render(spec, rows(), tmp_path / "panels.png")
 
 

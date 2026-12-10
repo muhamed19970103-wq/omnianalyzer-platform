@@ -407,6 +407,12 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
         call=marks_extra.network_layout,
         module="omni.viz.marks_extra",
     ),
+    Capability(
+        name="viz.marks_extra.draw_small_multiples",
+        summary="Draw a grid of facet panels on a shared value scale.",
+        call=marks_extra.draw_small_multiples,
+        module="omni.viz.marks_extra",
+    ),
     # -- the Arabic shaping this branch added on top of the digits
     Capability(
         name="viz.shaping.arabic_digits",

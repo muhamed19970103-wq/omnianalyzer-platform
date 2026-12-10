@@ -80,15 +80,12 @@ SUPPORTED_MARKS = frozenset(
         MarkType.RADAR,
         MarkType.CALENDAR_HEATMAP,
         MarkType.BULLET,
+        MarkType.SMALL_MULTIPLES,
     }
 )
 
-#: Marks the spec allows but this phase does not draw, with the reason. Every
-#: mark that used to sit here now has a renderer in ``omni.viz.marks_extra``;
-#: small multiples is the one left, because it is a panel grid rather than a mark.
-UNSUPPORTED_REASON: dict[MarkType, str] = {
-    MarkType.SMALL_MULTIPLES: ("needs a panel grid; draw one chart per panel and compose them"),
-}
+#: Specific refusal messages for marks without a built-in renderer.
+UNSUPPORTED_REASON: dict[MarkType, str] = {}
 
 #: The Arabic face that travels inside the program, so a chart drawn on a machine
 #: with no Arabic font installed still draws Arabic. It ships in the package and
@@ -335,6 +332,7 @@ EXTRA_MARK_DRAWERS: dict[MarkType, str] = {
     MarkType.RADAR: "draw_radar",
     MarkType.CALENDAR_HEATMAP: "draw_calendar_heatmap",
     MarkType.BULLET: "draw_bullet",
+    MarkType.SMALL_MULTIPLES: "draw_small_multiples",
 }
 
 #: Marks whose x axis is a list of categories drawn one per mark, and therefore
@@ -1198,10 +1196,6 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
 
             drawer = getattr(marks_extra, EXTRA_MARK_DRAWERS[spec.mark])
             drawn, drawn_values, category_labels = drawer(axes, frame, spec, colours)
-        elif spec.mark is MarkType.SMALL_MULTIPLES:
-            raise RenderError(
-                "small multiples needs a panel grid; draw one chart per panel and compose them"
-            )
 
         x_inverted = False
         if theme.direction == "rtl" and spec.mark in (

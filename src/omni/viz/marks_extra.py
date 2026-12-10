@@ -945,3 +945,139 @@ def draw_bullet(
             linewidth=2.0,
         )
     return len(actual), [float(value) for value in actual], categories
+
+
+#: Keep the grid readable; larger grids need an explicit filter.
+MAX_FACET_SIDE = 6
+PANEL_GAP_SHARE = 0.28
+MAX_FACET_CATEGORIES = 12
+
+
+def draw_small_multiples(
+    axes: Axes, frame: Frame, spec: ChartSpec, colours: tuple[str, ...] | list[str]
+) -> tuple[int, list[float], list[str]]:
+    """Draw one panel per facet, using the same category positions and scale."""
+    mark = MarkType.SMALL_MULTIPLES
+    row_keys = _texts(frame, _field(spec, Channel.ROW, mark=mark))
+    column_keys = _texts(frame, _field(spec, Channel.COLUMN, mark=mark))
+    categories = _texts(frame, _field(spec, Channel.X, mark=mark))
+    values = _numeric(frame, _measure(spec, mark), mark=mark)
+    if not len(values):
+        raise RenderError("small multiples needs at least one row")
+    if not np.isfinite(values).all():
+        raise RenderError("small multiples needs finite values")
+
+    row_values = list(dict.fromkeys(row_keys))
+    column_values = list(dict.fromkeys(column_keys))
+    if max(len(row_values), len(column_values)) > MAX_FACET_SIDE:
+        raise RenderError(f"small multiples supports at most {MAX_FACET_SIDE} facets per side")
+    labels = list(dict.fromkeys(categories))
+    if len(labels) > MAX_FACET_CATEGORIES:
+        raise RenderError(f"small multiples supports at most {MAX_FACET_CATEGORIES} x categories")
+    positions = {label: index for index, label in enumerate(labels)}
+    panels: dict[tuple[str, str], dict[str, float]] = {}
+    for row, column, label, value in zip(row_keys, column_keys, categories, values, strict=True):
+        panel_values = panels.setdefault((row, column), {})
+        if label in panel_values:
+            raise RenderError("small multiples needs unique x categories within each panel")
+        panel_values[label] = float(value)
+
+    low, high = min(0.0, float(values.min())), max(0.0, float(values.max()))
+    margin = (high - low) * 0.08
+    bottom, top = (low - margin if low < 0 else 0.0), (high + margin if high else 0.0)
+    if low == high:
+        top = 1.0
+    rtl = spec.theme.direction == "rtl"
+    ink, rule = _ink_for(axes), _rule_for(axes)
+    axes.set_axis_off()
+    width = 1.0 / (len(column_values) + (len(column_values) - 1) * PANEL_GAP_SHARE)
+    height = 1.0 / (len(row_values) + (len(row_values) - 1) * PANEL_GAP_SHARE)
+    drawn_values: list[float] = []
+    drawn_labels: list[str] = []
+    for row_index, row in enumerate(row_values):
+        for column_index, column in enumerate(column_values):
+            x = column_index * width * (1 + PANEL_GAP_SHARE)
+            y = 1 - height - row_index * height * (1 + PANEL_GAP_SHARE)
+            panel = axes.inset_axes([1 - x - width if rtl else x, y, width, height])
+            entries = panels.get((row, column), {})
+            _style_facet_panel(
+                panel,
+                axes,
+                row,
+                column,
+                (bottom, top),
+                positions,
+                entries,
+                colours[0],
+                spec.theme.direction,
+                ink,
+                rule,
+                bottom_row=row_index == len(row_values) - 1,
+                reading_edge=column_index == 0,
+            )
+            drawn_labels.extend(entries)
+            drawn_values.extend(entries.values())
+    return len(drawn_values), drawn_values, drawn_labels
+
+
+def _style_facet_panel(  # noqa: PLR0917 - panel geometry, data and style
+    panel: Axes,
+    axes: Axes,
+    row: str,
+    column: str,
+    limits: tuple[float, float],
+    positions: dict[str, int],
+    entries: dict[str, float],
+    colour: str,
+    direction: str,
+    ink: str,
+    rule: str,
+    *,
+    bottom_row: bool,
+    reading_edge: bool,
+) -> None:
+    """Set the shared axes and draw the data, or label the empty panel."""
+    rtl = direction == "rtl"
+    labels = list(positions)
+    panel.set_facecolor(axes.get_facecolor())
+    panel.set_title(shape(f"{row} · {column}", direction=direction), fontsize=8, color=ink, pad=3)
+    panel.set_ylim(*limits)
+    bounds = (-0.6, len(labels) - 0.4)
+    panel.set_xlim(*(bounds[::-1] if rtl else bounds))
+    panel.axhline(0, color=rule, linewidth=0.5)
+    if entries:
+        panel.bar(
+            [positions[label] for label in entries],
+            list(entries.values()),
+            color=colour,
+            linewidth=0,
+            width=0.72,
+        )
+    else:
+        empty = "لا توجد بيانات" if rtl else "No data"
+        panel.text(
+            0.5,
+            0.5,
+            shape(empty, direction=direction),
+            transform=panel.transAxes,
+            ha="center",
+            va="center",
+            fontsize=8,
+            color=ink,
+        )
+    panel.set_xticks(range(len(labels)))
+    panel.set_xticklabels([shape(label, direction=direction) for label in labels])
+    if rtl:
+        panel.yaxis.tick_right()
+    panel.tick_params(axis="x", colors=ink, labelsize=7, length=0, pad=2, labelbottom=bottom_row)
+    panel.tick_params(
+        axis="y",
+        colors=ink,
+        labelsize=7,
+        length=2 if reading_edge else 0,
+        labelleft=not rtl and reading_edge,
+        labelright=rtl and reading_edge,
+    )
+    for spine in panel.spines.values():
+        spine.set_linewidth(0.5)
+        spine.set_color(rule)
