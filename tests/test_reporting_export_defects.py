@@ -321,6 +321,7 @@ def test_rp08_a_real_report_is_written_by_a_background_job(tmp_path: Path) -> No
 # --- RP-09: the PDF export left its profile and a stray .docx behind --------
 
 
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
 def test_rp09_the_pdf_leaves_nothing_but_the_pdf(ref: ProvenanceRef, tmp_path: Path) -> None:
     before = set(Path(tempfile.gettempdir()).glob(f"{pdf.PROFILE_PREFIX}*"))
     target = pdf.to_pdf(_money_report(ref), tmp_path / "report.pdf", lang="ar")
