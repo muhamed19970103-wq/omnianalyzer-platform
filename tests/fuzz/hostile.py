@@ -35,6 +35,7 @@ from functools import cache, lru_cache
 from pathlib import Path
 
 import docx
+import fastavro
 import openpyxl
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -544,6 +545,111 @@ class Target:
 #: part beside it, so ``test_fuzz_workbook_reports.py`` feeds its xlsm cases from
 #: the xlsx seed and keeps the suffix. A hand-built .xlsm seed would be a fixture
 #: nobody has measured, and adding one is not a fix for anything.
+def seed_avro(path: Path) -> None:
+    """An Avro container with a typed schema and three records."""
+    schema = {
+        "type": "record",
+        "name": "row",
+        "fields": [
+            {"name": "id", "type": "int"},
+            {"name": "name", "type": "string"},
+            {"name": "amount", "type": "double"},
+        ],
+    }
+    records = [
+        {"id": 1, "name": "القاهرة", "amount": 10.5},
+        {"id": 2, "name": "الجيزة", "amount": 4.0},
+        {"id": 3, "name": "أسوان", "amount": 6.25},
+    ]
+    with path.open("wb") as handle:
+        fastavro.writer(handle, schema, records)
+
+
+OFX_TEXT = """OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EGP
+<BANKACCTFROM><BANKID>001<TYPE>CHECKING
+<BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260105<TRNAMT>-125.50<FITID>1<NAME>Vendor
+</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>
+"""
+
+MT940_TEXT = """{1:F01BANKEGPHAXXX0000000000}{2:O9401200260105BANKEGPHAXXX0000000000002601051200N}
+{4:
+:20:STATEMENT1
+:25:001/12345678
+:28C:1/1
+:60F:C260101EGP0,00
+:61:2601050105D125,50NTRFVENDOR
+:86:Vendor payment
+:62F:C260105EGP-125,50
+-}
+"""
+
+CAMT_TEXT = """<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <BkToCstmrStmt><Stmt><Id>S1</Id><Acct><Id><IBAN>EG380019000500000000263180002</IBAN></Id></Acct>
+    <Ntry><Amt Ccy="EGP">125.50</Amt><CdtDbtInd>DBIT</CdtDbtInd>
+      <BookgDt><Dt>2026-01-05</Dt></BookgDt><AcctSvcrRef>R1</AcctSvcrRef></Ntry>
+  </Stmt></BkToCstmrStmt>
+</Document>
+"""
+
+ERP_TEXT = """Date,Account,Debit,Credit,Description
+05/01/2026,1000,125.50,,Vendor payment
+06/01/2026,2000,,125.50,Offset
+"""
+
+MANIFEST_TEXT = """{
+  "id": "sample.analyzer",
+  "name": "Sample analyzer",
+  "version": "1.0.0",
+  "sdk_version": 1,
+  "kind": "analyzer",
+  "entry": "sample.module:analyze",
+  "provides": {"analyzers": ["sample"]}
+}
+"""
+
+
+def seed_ofx(path: Path) -> None:
+    """An OFX statement, the SGML dialect banks still export."""
+    path.write_text(OFX_TEXT, encoding="utf-8")
+
+
+def seed_mt940(path: Path) -> None:
+    """An MT940 statement, the SWIFT text dialect."""
+    path.write_text(MT940_TEXT, encoding="utf-8")
+
+
+def seed_camt(path: Path) -> None:
+    """A CAMT.053 statement, the ISO 20022 XML dialect."""
+    path.write_text(CAMT_TEXT, encoding="utf-8")
+
+
+def seed_erp(path: Path) -> None:
+    """A vendor export: a CSV with its own date and amount spelling."""
+    path.write_text(ERP_TEXT, encoding="utf-8")
+
+
+def seed_manifest(path: Path) -> None:
+    """A plugin manifest, the smallest file the plugin loader will accept."""
+    path.write_text(MANIFEST_TEXT, encoding="utf-8")
+
+
+def seed_png(path: Path) -> None:
+    """A page image, the input of the OCR path."""
+    from PIL import Image, ImageDraw  # noqa: PLC0415 - only this seed needs it
+
+    image = Image.new("RGB", (120, 40), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((4, 12), "125.50", fill="black")
+    image.save(path, format="PNG")
+
+
 SEEDS: dict[str, Callable[[Path], None]] = {
     "xlsx": seed_xlsx,
     "ods": seed_fixture("seed.ods"),
@@ -563,6 +669,13 @@ SEEDS: dict[str, Callable[[Path], None]] = {
     "sqlite": seed_sqlite,
     "ubl": seed_ubl,
     "saft": seed_saft,
+    "avro": seed_avro,
+    "ofx": seed_ofx,
+    "mt940": seed_mt940,
+    "camt": seed_camt,
+    "erp": seed_erp,
+    "manifest": seed_manifest,
+    "png": seed_png,
 }
 
 TARGETS: tuple[Target, ...] = (
@@ -587,6 +700,25 @@ TARGETS: tuple[Target, ...] = (
     Target("load_table", ".csv", "csv", "text"),
     Target("load_table", ".tsv", "tsv", "text"),
     Target("sqlite_tables", ".sqlite", "sqlite", "binary"),
+    Target("read_avro", ".avro", "avro", "binary"),
+    Target("read_ofx", ".ofx", "ofx", "text"),
+    Target("read_mt940", ".mt940", "mt940", "text"),
+    Target("read_camt", ".xml", "camt", "xml"),
+    Target("read_statement", ".ofx", "ofx", "text"),
+    Target("bank_read_statement", ".mt940", "mt940", "text"),
+    Target("read_export", ".csv", "erp", "text"),
+    Target("read_text_sheet", ".csv", "csv", "text"),
+    Target("read_document", ".docx", "docx", "zip"),
+    Target("read_structured", ".json", "json", "json"),
+    Target("ocr_image", ".png", "png", "binary"),
+    Target("load_csv", ".csv", "csv", "text"),
+    Target("parse_manifest", ".json", "manifest", "json"),
+    Target("detect_encoding", ".csv", "csv", "text"),
+    Target("sniff", ".xlsx", "xlsx", "zip"),
+    Target("detect_kind", ".xlsx", "xlsx", "zip"),
+    Target("structured_detect_kind", ".json", "json", "json"),
+    Target("sniff_delimiter", ".csv", "csv", "text"),
+    Target("detect_statement_format", ".ofx", "ofx", "text"),
 )
 
 
