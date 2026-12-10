@@ -795,6 +795,10 @@ def _title_block(document: DocxDocument, report: Report, lang: str, usable_width
     client = report.client_ar if lang == "ar" else report.client_en
     _paragraph(document, title, bold=True, size=TITLE_SIZE, space_before=0.0, space_after=6.0)
     height = _paragraph_height(title, TITLE_SIZE, usable_width)
+    if report.approval_flag:
+        # العلامة قبل أي رقم: القارئ لازم يعرف إن الأرقام مش معتمدة قبل ما يبدأ يقرا.
+        _paragraph(document, report.approval_flag, bold=True, size=NOTE_SIZE, space_after=6.0)
+        height += _paragraph_height(report.approval_flag, NOTE_SIZE, usable_width)
     if client:
         # التقرير لمين: الهيدر كان بيقولها، والصفحة الأولى بقى عنوانها في المتن
         # فلازم تقولها هي كمان.

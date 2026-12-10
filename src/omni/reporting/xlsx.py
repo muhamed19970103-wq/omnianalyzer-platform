@@ -140,6 +140,9 @@ def to_xlsx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     cover.sheet_view.rightToLeft = lang == "ar"
     cover.cell(row=1, column=1, value=report.title_ar if lang == "ar" else report.title_en)
     cover.cell(row=1, column=1).font = Font(bold=True, size=14)
+    if report.approval_flag:
+        # العلامة على الغلاف: اللي بيفتح الشيت لازم يشوفها قبل ما يلمس رقم.
+        cover.cell(row=2, column=1, value=report.approval_flag).font = Font(bold=True, size=10)
     tables = [
         block for section in report.sections for block in section.blocks if isinstance(block, Table)
     ]

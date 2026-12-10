@@ -148,6 +148,7 @@ def build(
     client_ar: str = "",
     client_en: str = "",
     stamp: str = "",
+    approval_flag: str = "",
 ) -> Report:
     """Assemble the report and check every cited source against the disk."""
     active.guard(Feature.REPORT)
@@ -161,6 +162,7 @@ def build(
         client_ar=client_ar,
         client_en=client_en,
         stamp=stamp,
+        approval_flag=approval_flag,
     )
     for cell in report.sourced():
         if cell.ref.source_id not in sources:

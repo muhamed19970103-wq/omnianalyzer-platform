@@ -325,6 +325,10 @@ class Report:
     #: The report's own date, printed in the page footer: the day it speaks about,
     #: not the day it was exported, so a rebuilt report says the same thing.
     stamp: str = ""
+    #: The words the page prints when the numbers behind it come from rules nobody
+    #: approved. Empty when every rule was reviewed: an approved report says nothing,
+    #: because a line saying "approved" on every page is noise a reader stops seeing.
+    approval_flag: str = ""
 
     def numbers(self) -> Iterator[NumberCell]:
         """Every stored figure in the report."""
@@ -383,6 +387,8 @@ class Report:
             payload["client_en"] = self.client_en
         if self.stamp:
             payload["stamp"] = self.stamp
+        if self.approval_flag:
+            payload["approval_flag"] = self.approval_flag
         return payload
 
 

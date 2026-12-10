@@ -8,10 +8,17 @@ dropped, and a missing input is an ``error`` on that rule, never a pass.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Literal
 
+from omni.rules.approval import (
+    ApprovalState,
+    approval_flag,
+    approval_of,
+    resolved_reviewer,
+    resolved_version,
+)
 from omni.rules.evaluator import EvaluationContext, EvaluationError, FxTable, evaluate
 from omni.rules.models import Jurisdiction, Rule, RulePack, RuleSeverity
 
@@ -29,14 +36,35 @@ class RuleOutcome:
     message_en: str = ""
     category: str = ""
     detail: str = ""
+    #: Whether the rule behind this outcome carries a named reviewer.
+    approval: ApprovalState = ApprovalState.UNREVIEWED
+    #: The version of the rule that produced this outcome.
+    rule_version: str = ""
+    #: The reviewer the rule inherited or named, ``None`` when nobody signed it.
+    reviewed_by: str | None = None
 
     @property
     def is_violation(self) -> bool:
         """True only when the rule ran and the record failed it."""
         return self.status == "violated"
 
+    @property
+    def is_approved(self) -> bool:
+        """True only when a named professional reviewed the rule behind the result."""
+        return self.approval is ApprovalState.REVIEWED
+
+    @property
+    def approval_flag(self) -> str:
+        """The Arabic words for an unapproved result, empty when it is approved."""
+        return approval_flag(self.approval, lang="ar")
+
+    @property
+    def approval_flag_en(self) -> str:
+        """The English words for an unapproved result, empty when it is approved."""
+        return approval_flag(self.approval, lang="en")
+
     def to_dict(self) -> dict[str, Any]:
-        """Serialise for the report."""
+        """Serialise for the report, approval state included."""
         return {
             "rule_id": self.rule_id,
             "status": self.status,
@@ -45,6 +73,11 @@ class RuleOutcome:
             "message_en": self.message_en,
             "category": self.category,
             "detail": self.detail,
+            "approval": self.approval.value,
+            "approval_flag": self.approval_flag,
+            "approval_flag_en": self.approval_flag_en,
+            "rule_version": self.rule_version,
+            "reviewed_by": self.reviewed_by,
         }
 
 
@@ -57,6 +90,8 @@ class PackEvaluation:
     content_hash: str
     on_date: date
     outcomes: tuple[RuleOutcome, ...] = ()
+    #: The reviewer the pack itself was signed off by, ``None`` until someone signs.
+    reviewed_by: str | None = None
 
     @property
     def violations(self) -> tuple[RuleOutcome, ...]:
@@ -73,8 +108,30 @@ class PackEvaluation:
         """The outcomes where a rule was out of force."""
         return tuple(outcome for outcome in self.outcomes if outcome.status == "skipped")
 
+    @property
+    def unreviewed_rules(self) -> int:
+        """How many of this pack's rules ran without a named reviewer."""
+        return sum(1 for outcome in self.outcomes if not outcome.is_approved)
+
+    @property
+    def approval(self) -> ApprovalState:
+        """Approved only when every rule that produced a result was reviewed."""
+        if self.outcomes and self.unreviewed_rules == 0:
+            return ApprovalState.REVIEWED
+        return ApprovalState.UNREVIEWED
+
+    @property
+    def is_approved(self) -> bool:
+        """True only when the whole pack's results come from reviewed rules."""
+        return self.approval is ApprovalState.REVIEWED
+
+    @property
+    def approval_flag(self) -> str:
+        """The Arabic words for a pack with unreviewed results, empty when approved."""
+        return approval_flag(self.approval, lang="ar")
+
     def summary(self) -> dict[str, Any]:
-        """Counts by status, for a report line."""
+        """Counts by status, for a report line, with the approval state named."""
         return {
             "pack_id": self.pack_id,
             "version": self.version,
@@ -84,6 +141,10 @@ class PackEvaluation:
             "violations": len(self.violations),
             "errors": len(self.errors),
             "skipped": len(self.skipped),
+            "approval": self.approval.value,
+            "approval_flag": self.approval_flag,
+            "reviewed_by": self.reviewed_by,
+            "unreviewed_rules": self.unreviewed_rules,
         }
 
 
@@ -108,8 +169,33 @@ def evaluate_rule(
     on_date: date,
     jurisdiction: Jurisdiction,
     fx: FxTable | None = None,
+    reviewed_by: str | None = None,
+    rule_version: str = "",
 ) -> RuleOutcome:
-    """Run one rule against one record."""
+    """Run one rule against one record, stamped with who reviewed the rule.
+
+    ``reviewed_by`` is the name that covers this rule: the rule's own reviewer,
+    or the pack's when the rule names nobody. Leaving it out means the rule is
+    unreviewed, which is the honest default: nobody has signed anything yet.
+    """
+    outcome = _decide(rule, record, on_date=on_date, jurisdiction=jurisdiction, fx=fx)
+    return replace(
+        outcome,
+        approval=approval_of(reviewed_by),
+        rule_version=rule_version,
+        reviewed_by=reviewed_by,
+    )
+
+
+def _decide(
+    rule: Rule,
+    record: Mapping[str, Any],
+    *,
+    on_date: date,
+    jurisdiction: Jurisdiction,
+    fx: FxTable | None = None,
+) -> RuleOutcome:
+    """What the rule says about the record, before the approval stamp is put on it."""
     if not rule.window.covers(on_date):
         return RuleOutcome(
             rule_id=rule.rule_id,
@@ -176,7 +262,15 @@ def evaluate_pack(
     day = on_date or _today()
     scope = jurisdiction or pack.jurisdiction
     outcomes = tuple(
-        evaluate_rule(rule, record, on_date=day, jurisdiction=scope, fx=fx)
+        evaluate_rule(
+            rule,
+            record,
+            on_date=day,
+            jurisdiction=scope,
+            fx=fx,
+            reviewed_by=resolved_reviewer(rule, pack),
+            rule_version=resolved_version(rule, pack),
+        )
         for rule in sorted(pack.rules, key=lambda rule: rule.rule_id)
     )
     return PackEvaluation(
@@ -185,6 +279,7 @@ def evaluate_pack(
         content_hash=pack.content_hash,
         on_date=day,
         outcomes=outcomes,
+        reviewed_by=pack.reviewed_by,
     )
 
 
@@ -220,11 +315,25 @@ class RecordReport:
         """All evaluation errors across packs."""
         return [outcome for pack in self.evaluations for outcome in pack.errors]
 
+    @property
+    def unreviewed_rules(self) -> int:
+        """How many rules behind this report ran without a named reviewer."""
+        return sum(pack.unreviewed_rules for pack in self.evaluations)
+
+    @property
+    def approval_flag(self) -> str:
+        """The Arabic words for a report with unreviewed rules, empty when all were reviewed."""
+        if not self.evaluations or self.unreviewed_rules:
+            return approval_flag(ApprovalState.UNREVIEWED, lang="ar")
+        return approval_flag(ApprovalState.REVIEWED, lang="ar")
+
     def to_dict(self) -> dict[str, Any]:
-        """Serialise for the report."""
+        """Serialise for the report, with the approval state in the header."""
         return {
             "packs": [pack.summary() for pack in self.evaluations],
             "violations": [outcome.to_dict() for outcome in self.violations()],
             "errors": [outcome.to_dict() for outcome in self.errors()],
             "notes": list(self.notes),
+            "unreviewed_rules": self.unreviewed_rules,
+            "approval_flag": self.approval_flag,
         }

@@ -61,6 +61,11 @@ a.src {{ font-size: {design.size_px("xs")}px;
         margin-inline-start: {design.space("0_5")}px;
         color: {design.colour("--blue")}; }}
 h2.new-page {{ break-before: page; }}
+p.approval-flag {{ margin: {design.space("2")}px 0 {design.space("3")}px;
+                    padding: {design.space("1_5")}px {design.space("2")}px;
+                    border: {design.space("px")}px solid {design.colour("--warn")};
+                    font-size: {design.size_px("xs")}px;
+                    font-weight: {design.weight("semibold")}; }}
 figure {{ margin: {design.space("3")}px 0;
          padding: {design.space("1_5")}px;
          border: {design.space("px")}px dashed {design.colour("--line")}; }}
@@ -308,6 +313,9 @@ def to_html(report: Report, *, lang: str = "ar", base: str = "") -> str:
         "<body>",
         f"<h1>{escape(title)}</h1>",
     ]
+    if report.approval_flag:
+        # فوق أي رقم: اللي بيقرأ التقرير لازم يعرف قبل ما يبدأ إن الأرقام مش معتمدة.
+        parts.append(f'<p class="approval-flag" role="note">{escape(report.approval_flag)}</p>')
     for section in report.sections:
         heading = section.heading_ar if lang == "ar" else section.heading_en
         opening = ' class="new-page"' if section.break_before else ""

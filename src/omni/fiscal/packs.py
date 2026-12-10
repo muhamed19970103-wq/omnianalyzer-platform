@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from omni.fiscal.money import MoneyError, as_decimal
+from omni.rules.approval import ApprovalState, approval_flag, approval_of
 
 __all__ = ["PackError", "Rate", "RulePack", "load_pack", "rate_on"]
 
@@ -73,6 +74,10 @@ class RulePack:
     rates: tuple[Rate, ...]
     rules: tuple[Mapping[str, Any], ...]
     unsourced_items: tuple[Mapping[str, Any], ...]
+    #: The qualified professional who signed the pack off, ``None`` until one does.
+    #: A pack with no reviewer still answers, and every answer it gives is stamped
+    #: ``approval_flag`` so the reader sees that nobody has approved it.
+    reviewed_by: str | None = None
     #: The pack file as it was read, so a caller that needs a block this dataclass
     #: does not model (brackets, thresholds, bands) reads the file the pack came
     #: from and not whatever file happens to sit at the default path.
@@ -100,8 +105,29 @@ class RulePack:
             raise PackError(f"pack {self.pack_id} cites unknown source {source_id!r}")
         return self.sources[source_id]
 
+    def citations(self) -> tuple[tuple[str, str], ...]:
+        """The ``(source id, document hash)`` pairs this pack rests on.
+
+        This is the shape :func:`omni.rules.jurisdictions.check_citations` reads,
+        so the registry check needs no knowledge of how a pack file is laid out.
+        """
+        return tuple(
+            (source_id, str(source["document_sha256"]))
+            for source_id, source in sorted(self.sources.items())
+        )
+
+    @property
+    def is_approved(self) -> bool:
+        """True only when a named professional reviewed this pack."""
+        return approval_of(self.reviewed_by) is ApprovalState.REVIEWED
+
+    @property
+    def approval_flag(self) -> str:
+        """The Arabic words for an unreviewed pack, empty once someone signs it."""
+        return approval_flag(approval_of(self.reviewed_by), lang="ar")
+
     def to_dict(self) -> dict[str, Any]:
-        """Canonical, JSON-safe form, with the review flag spelled out."""
+        """Canonical, JSON-safe form, with the review and approval flags spelled out."""
         return {
             "pack_id": self.pack_id,
             "version": self.version,
@@ -111,6 +137,8 @@ class RulePack:
             "effective_to": self.effective_to.isoformat() if self.effective_to else None,
             "review_required": self.review_required,
             "review_flag": REVIEW_FLAG if self.review_required else "",
+            "reviewed_by": self.reviewed_by,
+            "approval_flag": self.approval_flag,
             "rates": [rate.to_dict() for rate in self.rates],
             "rules": [dict(rule) for rule in self.rules],
             "sources": {key: dict(value) for key, value in self.sources.items()},
@@ -228,6 +256,12 @@ def load_pack(  # noqa: PLR0912, PLR0915 - one branch per refusal
                 f"{where} rule {rule.get('rule_id', index)} cites unknown source {source_id!r}"
             )
     unsourced = tuple(raw.get("unsourced_items") or ())
+    reviewer_raw = raw.get("reviewed_by")
+    if reviewer_raw is not None and not str(reviewer_raw).strip():
+        raise PackError(
+            f"{where} reviewed_by is blank; leave the key out until a named professional signs"
+        )
+    reviewed_by = str(reviewer_raw).strip() if reviewer_raw is not None else None
 
     return RulePack(
         pack_id=pack_id,
@@ -241,6 +275,7 @@ def load_pack(  # noqa: PLR0912, PLR0915 - one branch per refusal
         rates=tuple(rates),
         rules=rules,
         unsourced_items=unsourced,
+        reviewed_by=reviewed_by,
         raw=raw,
     )
 
