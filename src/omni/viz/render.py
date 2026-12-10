@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 
@@ -278,6 +279,20 @@ def _frame(rows: Any) -> Any:
     if isinstance(rows, Sequence):
         return pd.DataFrame(list(rows))
     raise RenderError(f"rows of type {type(rows).__name__} cannot be drawn")
+
+
+def _is_money_column(frame: Any, field: str) -> bool:
+    """Whether a column holds exact decimals, which is what money arrives as.
+
+    A count and an amount are drawn the same way, and the difference only shows
+    in the label: 1,234 is a count and 1,234.00 is money. DuckDB hands an amount
+    over as ``Decimal``, so the column's own values say which one it is.
+    """
+    try:
+        column = frame[field].dropna()
+    except (KeyError, TypeError, AttributeError):
+        return False
+    return bool(len(column)) and isinstance(column.iloc[0], Decimal)
 
 
 def _aggregate(frame: Any, spec: ChartSpec) -> tuple[Any, list[str]]:
@@ -780,6 +795,7 @@ def _draw_pie(
     spec: ChartSpec,
     *,
     donut: bool,
+    money: bool = False,
 ) -> int:
     """Draw slices of one whole, with a legend and the total in the middle."""
     font = _arabic_font()
@@ -797,7 +813,10 @@ def _draw_pie(
         axes.text(
             0,
             0,
-            f"{round(total):,}",
+            # The centre says the total, so it carries the cents: rounding it to a
+            # whole number turned a total of 1.5 into «2» and 1,234.56 into «1,235».
+            # Money always shows two decimals, a count never shows a decimal point.
+            format_number(total, places=2) if money else thousands(total),
             ha="center",
             va="center",
             fontproperties=font,
@@ -915,6 +934,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
                 categorical(spec.theme.palette_id, len(slices)),
                 spec,
                 donut=spec.mark is MarkType.DONUT,
+                money=_is_money_column(frame, spec.encoding[Channel.SIZE].field),
             )
             category_labels = [str(value) for value in slices]
             drawn_values = [float(value) for value in weights]
@@ -1019,7 +1039,14 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
 
         if style is not None and style.grouped_numbers:
             value_axis = axes.xaxis if spec.mark is MarkType.BAR else axes.yaxis
-            value_axis.set_major_formatter(FuncFormatter(thousands))
+            money_axis = _is_money_column(frame, spec.encoding[Channel.Y].field)
+            value_axis.set_major_formatter(
+                FuncFormatter(
+                    (lambda value, _position: format_number(value, places=2))
+                    if money_axis
+                    else thousands
+                )
+            )
             # Grouped labels are wider than bare numbers, so the axis needs
             # fewer of them; without this they overlap into one grey smear.
             value_axis.set_major_locator(MaxNLocator(nbins=4))

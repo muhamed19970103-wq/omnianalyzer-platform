@@ -328,3 +328,16 @@ def test_marks_use_light_ink_on_a_dark_background() -> None:
     inks = {text.get_color() for text in axes.texts}
     assert inks == {marks_extra.DARK_INK}
     plt.close(figure)
+
+
+def test_a_tiny_treemap_cell_is_not_labelled_zero() -> None:
+    """خلية فيها فلوس مش تتكتب «0%»: التقريب مش مسموح يطلّع صفر لقيمة موجبة.
+
+    العيب المقاس: treemap بقيم 0.004 و0.996 كان بيكتب على الخلية الأولى «0%»
+    وهي شايلة جزء من المال؛ القارئ بيشوف صفر مكان مبلغ.
+    """
+    assert marks_extra._share_text(0.004) == "<1%"
+    assert marks_extra._share_text(0.0001) == "<1%"
+    assert marks_extra._share_text(0.0125) == "1%"
+    assert marks_extra._share_text(0.5) == "50%"
+    assert marks_extra._share_text(0.0) == "0%"

@@ -219,6 +219,21 @@ def _squarify(
     return rectangles
 
 
+#: تحت النسبة دي الخلية بتتكتب «<1%» بدل ما تتقرّب لصفر.
+SMALLEST_VISIBLE_SHARE = 0.01
+
+
+def _share_text(share: float) -> str:
+    """A cell's share of the whole, never «0%» for a cell that holds something.
+
+    A treemap cell labelled «0%» is a cell with money in it that reads as nothing.
+    Under one percent the label says «<1%» instead.
+    """
+    if 0 < share < SMALLEST_VISIBLE_SHARE:
+        return "<1%"
+    return f"{share:.0%}"
+
+
 def draw_treemap(
     axes: Axes, frame: Frame, spec: ChartSpec, colours: tuple[str, ...] | list[str]
 ) -> tuple[int, list[float], list[str]]:
@@ -251,7 +266,7 @@ def draw_treemap(
             )
         )
         share = float(ordered_values[position]) / total
-        share_text = f"{share:.0%}"
+        share_text = _share_text(share)
         name = ordered_labels[position]
         if h > TREEMAP_MIN_LABEL_HEIGHT and _text_fits(axes, name, 8.5, w):
             _label(axes, x + w / 2, y + h / 2, f"{name}\n{share_text}")

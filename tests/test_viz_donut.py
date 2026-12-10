@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
+import matplotlib
+import pandas as pd
 import pytest
+
+matplotlib.use("Agg")
 
 from omni.viz.models import (
     Channel,
@@ -65,3 +70,59 @@ def test_a_pie_needs_a_slice_and_a_value() -> None:
     data["encoding"] = {Channel.COLOR: FieldRef(field="group", dtype="text")}
     with pytest.raises(ValueError, match="requires channels"):
         ChartSpec(**data)
+
+
+def _frame(values: list) -> pd.DataFrame:
+    """A pie frame: one label column and one measure column of the given values."""
+    return pd.DataFrame({"group": [f"G{index}" for index in range(len(values))], "amount": values})
+
+
+def _centre_text(frame: pd.DataFrame) -> str:
+    """The number the donut writes in the middle of the ring."""
+    import matplotlib.pyplot as plt  # noqa: PLC0415 - the backend is set above
+
+    from omni.viz import render  # noqa: PLC0415 - imported after the backend choice
+
+    figure, axes = plt.subplots()
+    try:
+        render._draw_pie(
+            axes,
+            frame["group"].tolist(),
+            frame["amount"].astype(float).tolist(),
+            ["#1f77b4"],
+            _spec(MarkType.DONUT),
+            donut=True,
+            money=render._is_money_column(frame, "amount"),
+        )
+        texts = [item.get_text() for item in axes.texts if item.get_text()]
+        return texts[0]
+    finally:
+        plt.close(figure)
+
+
+class TestTheCentreTotalIsTheRealTotal:
+    """الرقم في نص الدونات هو إجمالي الشرائح — لو اتقرّب، المجموع مش هيساوي المكتوب.
+
+    العيب المقاس: `f"{round(total):,}"` كان بيطبع مجموع 1,234.56 كـ«1,235»، ومجموع
+    1.5 كـ«2». المحاسب بيقارن مجموع الشرائح بالرقم اللي في النص، فأي قرّبان هنا
+    بيبان كخطأ حسابي في الشارت.
+    """
+
+    def test_a_money_total_keeps_its_cents(self) -> None:
+        """1,234.56 تتكتب 1,234.56، والكامل 1,234.00 بمنزلتين زي الفلوس."""
+        from omni.viz import render  # noqa: PLC0415 - keeps the helper's imports local
+
+        frame = _frame([Decimal("1000.56"), Decimal("234.00")])
+        assert render._is_money_column(frame, "amount") is True
+        assert _centre_text(frame) == "1,234.56"
+
+        whole = _frame([Decimal("1000.00"), Decimal("234.00")])
+        assert _centre_text(whole) == "1,234.00"
+
+    def test_a_count_total_shows_no_decimal_point(self) -> None:
+        """والعدّاد يفضل عدّاد: 1,234 مش 1,234.00."""
+        assert _centre_text(_frame([1000, 234])) == "1,234"
+
+    def test_a_total_that_is_not_whole_is_not_rounded_away(self) -> None:
+        """مجموع 1.5 يتكتب 1.50، مش 2."""
+        assert _centre_text(_frame([0.25, 0.5, 0.75])) == "1.50"
