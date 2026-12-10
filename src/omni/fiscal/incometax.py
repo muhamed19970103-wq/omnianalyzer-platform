@@ -15,6 +15,7 @@ the pack's ``unsourced_items`` until the consolidated text is stored.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -47,9 +48,28 @@ def load_income_pack(path: str | Path = PACK_PATH) -> RulePack:
     return load_pack(path)
 
 
-def _raw(path: str | Path = PACK_PATH) -> dict[str, Any]:
-    loaded: dict[str, Any] = json.loads(Path(path).read_text(encoding="utf-8"))
-    return loaded
+def _raw(pack: RulePack | None = None) -> dict[str, Any]:
+    """The pack file as it was read.
+
+    The file the caller passed is the file that answers: reading the default path
+    here would mix a corrected pack's rates with the shipped file's thresholds, and
+    the result would carry the corrected version string over the old numbers.
+    """
+    if pack is not None and pack.raw:
+        return dict(pack.raw)
+    parsed: object = json.loads(Path(PACK_PATH).read_text(encoding="utf-8"))
+    if not isinstance(parsed, dict):
+        raise IncomeTaxError(f"{PACK_PATH} does not hold a JSON object")
+    return {str(key): value for key, value in parsed.items()}
+
+
+def _threshold(raw: Mapping[str, Any], kind: str) -> Mapping[str, Any]:
+    """One declared threshold by kind, refused by name when the pack has none."""
+    for entry in raw.get("thresholds") or ():
+        if entry.get("kind") == kind:
+            found: Mapping[str, Any] = entry
+            return found
+    raise IncomeTaxError(f"the pack declares no {kind!r} threshold")
 
 
 def _amount(value: Any, field: str) -> Decimal:
@@ -127,10 +147,15 @@ def real_estate_tax(
     settings: MoneySettings | None = None,
     pack: RulePack | None = None,
 ) -> dict[str, Any]:
-    """Tax on the gross disposal value stated in the contract; no deduction."""
+    """Tax on the gross disposal value stated in the contract; no deduction.
+
+    The payment period is the pack's: Article 43 makes the disposer pay within
+    sixty days of the disposal, and that number is data, not a constant here.
+    """
     loaded = pack or load_income_pack()
     base = _amount(gross_value, "gross_value")
     rate_entry = loaded.rate_on("real_estate_disposal", day)
+    payment = _threshold(_raw(loaded), "real_estate_payment_days")
     tax = (settings or MoneySettings()).round(base * rate_entry.rate)
     return _result(
         "real_estate",
@@ -140,7 +165,9 @@ def real_estate_tax(
         loaded,
         source_id=rate_entry.source_id,
         citation=rate_entry.citation,
-        payment_days=60,
+        payment_days=int(payment["value"]),
+        payment_days_source_id=payment["source_id"],
+        payment_days_citation=payment["citation"],
     )
 
 
@@ -162,16 +189,23 @@ def presumptive_tax(
     that edge. A turnover above 10,000,000 is outside the article.
     """
     loaded = pack or load_income_pack()
-    block = _raw()["presumptive"]
+    block = _raw(loaded)["presumptive"]
     if period_start < date.fromisoformat(
         block["period_start_min"]
     ) or period_end >= date.fromisoformat(block["period_end_before"]):
         raise IncomeTaxError("the period is outside the window the article covers")
     value = _amount(turnover, "turnover")
     cfg = settings or MoneySettings()
-    one_million = Decimal(1_000_000)
-    if value > Decimal(10_000_000):
-        raise IncomeTaxError("turnover above 10,000,000 is not covered by the article")
+    # The boundary and the ceiling are the pack's numbers, not copies of them.
+    one_million = Decimal(str(block["boundary_turnover_egp"]))
+    ceiling = max(
+        Decimal(str(band["max_inclusive"]))
+        if "max_inclusive" in band
+        else Decimal(str(band["max_exclusive"]))
+        for band in block["turnover_bands"]
+    )
+    if value > ceiling:
+        raise IncomeTaxError(f"turnover above {ceiling} is not covered by the article")
     at_boundary = value == one_million
     tax: Decimal
     band_id: str
@@ -231,9 +265,9 @@ def bad_debt_check(
     over the cap, none is declared exempt: the text gives no order to pick by.
     """
     loaded = pack or load_income_pack()
-    limit = next(t for t in _raw()["thresholds"] if t["kind"] == "bad_debt_single_egp")
-    single = Decimal(limit["value"])
-    cap_rate = loaded.rate_on("bad_debt_total_cap", date(2026, 7, 29)).rate
+    limit = _threshold(_raw(loaded), "bad_debt_single_egp")
+    single = Decimal(str(limit["value"]))
+    cap_rate = loaded.rate_on("bad_debt_total_cap", loaded.effective_from).rate
     balance = _amount(debtors_balance, "debtors_balance")
     values = [_amount(d, f"debts[{i}]") for i, d in enumerate(debts)]
     small = [v for v in values if v <= single]

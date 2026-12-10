@@ -26,6 +26,7 @@ _PACKS_LEGACY = [
     ROOT / "src/omni/fiscal/data/eg-income-2026.1.0.json",
     ROOT / "src/omni/fiscal/data/eg-income-2026.1.1.json",
     ROOT / "src/omni/fiscal/data/eg-income-91-2005-2026.1.0.json",
+    ROOT / "src/omni/fiscal/data/eg-income-91-2005-2026.1.1.json",
     ROOT / "src/omni/fiscal/data/eg-income-91-2005.json",
 ]
 LEDGER = ROOT / "src/omni/fiscal/data/pack-ledger.json"
@@ -62,10 +63,19 @@ def test_the_shipped_ledger_matches_the_shipped_packs() -> None:
 
 def test_the_superseded_income_packs_are_kept_so_the_ledger_can_be_verified() -> None:
     versions = {e.version for e in read_ledger(LEDGER) if e.pack_id == "eg-income"}
-    assert versions == {"2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3"}
-    for version in ("2026.1.0", "2026.1.1", "2026.1.2"):
+    assert versions == {"2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3", "2026.1.4", "2026.1.5"}
+    for version in ("2026.1.0", "2026.1.1", "2026.1.2", "2026.1.3", "2026.1.4"):
         superseded = ROOT / f"src/omni/fiscal/data/eg-income-{version}.json"
         assert superseded.is_file(), "the replaced version must stay on disk to be checkable"
+
+
+def test_the_superseded_income_91_packs_are_kept_so_the_ledger_can_be_verified() -> None:
+    versions = {e.version for e in read_ledger(LEDGER) if e.pack_id == "eg-income-91"}
+    assert versions == {"2026.1.0", "2026.1.1", "2026.1.2"}
+    for version in ("2026.1.0", "2026.1.1"):
+        superseded = ROOT / f"src/omni/fiscal/data/eg-income-91-2005-{version}.json"
+        assert superseded.is_file(), "the replaced version must stay on disk to be checkable"
+    assert check(read_ledger(LEDGER), PACKS) == []
 
 
 def test_editing_a_released_pack_is_detected(tmp_path: Path) -> None:

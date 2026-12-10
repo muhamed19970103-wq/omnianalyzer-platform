@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Any
 
 from omni.fiscal.money import ZERO, as_decimal, round_by_law
+from omni.fiscal.settings import MoneySettings
 
 __all__ = ["Recompute", "recompute_tax"]
 
@@ -72,16 +73,26 @@ def recompute_tax(
     rate: str | Decimal,
     recorded: str | Decimal,
     *,
-    law: str = "half_up",
-    places: int = 2,
+    law: str | None = None,
+    places: int | None = None,
     tolerance: str | Decimal = "0.00",
+    settings: MoneySettings | None = None,
 ) -> Recompute:
     """Recompute tax on ``net`` at ``rate`` and classify ``recorded``.
 
     ``exact`` is the unrounded product, ``rounded`` is ``exact`` under ``law``,
     ``rounding_part`` is ``rounded - exact`` (the part the law explains) and
     ``real_part`` is ``recorded - rounded`` (the part nothing explains).
+
+    The law and the places come from ``settings`` when the caller does not name
+    them: a project that keeps its books in whole pounds and rounds by
+    truncation must not be told its rounding difference under banker's rounding.
+    An explicit ``law`` or ``places`` still wins, so existing callers are
+    unchanged.
     """
+    cfg = settings or MoneySettings()
+    chosen_law = law if law is not None else cfg.law
+    chosen_places = places if places is not None else cfg.places
     net_value = as_decimal(net, field="net")
     rate_value = as_decimal(rate, field="rate")
     recorded_value = as_decimal(recorded, field="recorded")
@@ -92,7 +103,7 @@ def recompute_tax(
         raise ValueError(f"rate {rate_value} is outside 0 to 1")
 
     exact = net_value * rate_value
-    rounded = round_by_law(exact, law, places=places)
+    rounded = round_by_law(exact, chosen_law, places=chosen_places)
     rounding_part = rounded - exact
     real_part = recorded_value - rounded
 
@@ -111,8 +122,8 @@ def recompute_tax(
         exact=exact,
         rounded=rounded,
         recorded=recorded_value,
-        law=law,
-        places=places,
+        law=chosen_law,
+        places=chosen_places,
         rounding_part=rounding_part,
         real_part=real_part,
         verdict=verdict,

@@ -12,7 +12,8 @@ from omni.fiscal.withholding import WithholdingError, check, compute, load_rules
 
 def _rules() -> dict:
     return load_rules(
-        [
+        known={"خدمات", "توريدات"},
+        raw=[
             {
                 "payment_type": "خدمات",
                 "rate": "0.03",
@@ -26,7 +27,7 @@ def _rules() -> dict:
                 "citation": "بند تجريبي",
                 "threshold": "5000",
             },
-        ]
+        ],
     )
 
 
@@ -65,15 +66,15 @@ class TestWithholding:
     def test_rule_without_source_is_refused(self) -> None:
         """A rate with no source is refused at load."""
         with pytest.raises(WithholdingError, match="no source_id"):
-            load_rules([{"payment_type": "x", "rate": "0.1"}])
+            load_rules([{"payment_type": "services", "rate": "0.1"}])
 
     def test_duplicate_payment_type_is_refused(self) -> None:
         """Two rules for one payment type is a defect."""
         with pytest.raises(WithholdingError, match="duplicate payment_type"):
             load_rules(
                 [
-                    {"payment_type": "x", "rate": "0.1", "source_id": "s"},
-                    {"payment_type": "x", "rate": "0.2", "source_id": "s"},
+                    {"payment_type": "services", "rate": "0.1", "source_id": "s"},
+                    {"payment_type": "services", "rate": "0.2", "source_id": "s"},
                 ]
             )
 

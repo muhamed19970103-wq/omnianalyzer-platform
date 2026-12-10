@@ -18,7 +18,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from omni.fiscal.money import ZERO, as_decimal
+from omni.fiscal.money import ZERO, as_decimal, round_by_law
+from omni.fiscal.settings import MoneySettings
 
 __all__ = [
     "Mismatch",
@@ -104,6 +105,7 @@ class ThreeWayVat:
     periods: tuple[PeriodResult, ...]
     mismatches: tuple[Mismatch, ...]
     totals: Mapping[str, Decimal]
+    rounding: Mapping[str, Any] | None = None
 
     @property
     def is_reconciled(self) -> bool:
@@ -119,6 +121,7 @@ class ThreeWayVat:
             "mismatches": [item.to_dict() for item in self.mismatches],
             "totals": {key: str(value) for key, value in self.totals.items()},
             "is_reconciled": self.is_reconciled,
+            "rounding": dict(self.rounding) if self.rounding else None,
         }
 
 
@@ -136,6 +139,7 @@ def reconcile_three_way(
     invoices: Sequence[VatDoc],
     *,
     tolerance: str | Decimal = "0.00",
+    settings: MoneySettings | None = None,
 ) -> ThreeWayVat:
     """Reconcile the three sources period by period.
 
@@ -143,7 +147,15 @@ def reconcile_three_way(
     and the tolerance is applied the same way to every pair. A period present
     in one source and missing from another is a mismatch of the full amount,
     because a missing return is not the same as a return of zero.
+
+    Every source total is rounded to the project's places under the project's
+    law before the pairs are compared, and the rounding used is reported. The
+    shipped default is two places and half up, so a figure that is already two
+    places comes out exactly as it was; a project that keeps whole pounds or
+    rounds by truncation gets its own law here instead of half up.
     """
+    cfg = settings or MoneySettings()
+    places = cfg.places
     tol = as_decimal(tolerance, field="tolerance")
     if tol < ZERO:
         raise ValueError("tolerance cannot be negative")
@@ -156,7 +168,12 @@ def reconcile_three_way(
     period_results: list[PeriodResult] = []
     mismatches: list[Mismatch] = []
     for period in periods:
-        totals = {name: buckets[name].get(period, (ZERO, ZERO, 0))[1] for name in buckets}
+        totals = {
+            name: round_by_law(
+                buckets[name].get(period, (ZERO, ZERO, 0))[1], cfg.law, places=places
+            )
+            for name in buckets
+        }
         counts = {name: buckets[name].get(period, (ZERO, ZERO, 0))[2] for name in buckets}
         agrees = True
         for left, right in PAIRS:
@@ -179,5 +196,15 @@ def reconcile_three_way(
             PeriodResult(period=period, totals=totals, counts=counts, agrees=agrees)
         )
 
-    grand = {name: sum((value for _, value, _ in buckets[name].values()), ZERO) for name in buckets}
-    return ThreeWayVat(periods=tuple(period_results), mismatches=tuple(mismatches), totals=grand)
+    grand = {
+        name: round_by_law(
+            sum((value for _, value, _ in buckets[name].values()), ZERO), cfg.law, places=places
+        )
+        for name in buckets
+    }
+    return ThreeWayVat(
+        periods=tuple(period_results),
+        mismatches=tuple(mismatches),
+        totals=grand,
+        rounding={"law": cfg.law, "places": places},
+    )

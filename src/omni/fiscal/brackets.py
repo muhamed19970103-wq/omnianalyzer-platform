@@ -50,8 +50,15 @@ def load_brackets_pack(path: str | Path = PACK_PATH) -> RulePack:
     return load_pack(path)
 
 
-def _raw(path: str | Path = PACK_PATH) -> dict[str, Any]:
-    loaded: dict[str, Any] = json.loads(Path(path).read_text(encoding="utf-8"))
+def _raw(pack: RulePack | None = None) -> dict[str, Any]:
+    """The brackets block from the pack the caller passed, or from the shipped one.
+
+    Reading the default path regardless of the pack given would answer with the
+    shipped file's table under a corrected pack's version string.
+    """
+    if pack is not None and pack.raw:
+        return dict(pack.raw)
+    loaded: dict[str, Any] = json.loads(PACK_PATH.read_text(encoding="utf-8"))
     return loaded
 
 
@@ -106,6 +113,29 @@ def _refuse_if_final(require_final: bool, provisional: bool, kind: str) -> None:
         )
 
 
+def _exemption(raw: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The Article 13 personal exemption as the pack declares it, refused by name."""
+    for entry in raw.get("thresholds") or ():
+        if entry.get("kind") == "personal_exemption_egp":
+            return dict(entry)
+    raise BracketsError("the pack declares no 'personal_exemption_egp' threshold")
+
+
+def _exemption_note(exemption: Mapping[str, Any], applied: bool, exempted: Decimal) -> str:
+    """The line a screen or a report must show about the Article 13 exemption."""
+    amount = exemption["value"]
+    if applied:
+        return (
+            f"طُبّق إعفاء المادة 13 بمبلغ {amount} جنيه قبل جدول المادة 8 بناءً على طلب صريح، "
+            f"والمبلغ المخصوم {exempted} جنيه."
+        )
+    return (
+        f"إعفاء المادة 13 بمبلغ {amount} جنيه (المادة 13 بند 1) **مش مطبّق**: النص يذكر الإعفاء "
+        "ولا يحسم هل يُخصم قبل جدول المادة 8 أم أن شريحة 0% حتى 40,000 جنيه تغني عنه، "
+        "فتطبيقه محتاج تأكيد المراجع (apply_article13_exemption)."
+    )
+
+
 def natural_person_tax(
     income: Any,
     *,
@@ -113,15 +143,22 @@ def natural_person_tax(
     settings: MoneySettings | None = None,
     pack: RulePack | None = None,
     require_final: bool = False,
+    apply_article13_exemption: bool = False,
 ) -> dict[str, Any]:
     """Tax on a natural person's annual net income for a period ending ``period_end``.
 
     The net income is first rounded down to the nearest ten pounds, as Article 8
     requires, then the schedule that covers it applies from the first pound. A
     period ending before the table's first covered period is refused.
+
+    ``apply_article13_exemption`` decides one question the stored text does not:
+    Article 13 grants a 20,000-pound personal exemption, and Article 8's own
+    table already starts at zero up to 40,000. Whether the exemption comes off
+    the income before the table is a professional's call, so the default is to
+    leave it out and say so in ``article13_note_ar``. Nothing here guesses it.
     """
     loaded = pack or load_brackets_pack()
-    raw = _raw()
+    raw = _raw(loaded)
     block = raw["natural_person"]
     first = date.fromisoformat(str(block["first_period_end"]))
     if period_end < first:
@@ -133,8 +170,12 @@ def natural_person_tax(
     _refuse_if_final(require_final, provisional, "the bracket table")
     given = _amount(income, "income")
     cfg = settings or MoneySettings()
+    exemption = _exemption(raw)
+    exempted = ZERO
+    if apply_article13_exemption:
+        exempted = min(Decimal(str(exemption["value"])), given)
     step = Decimal(str(block["rounding_step_egp"]))
-    base = (given / step).to_integral_value(rounding=ROUND_FLOOR) * step
+    base = ((given - exempted) / step).to_integral_value(rounding=ROUND_FLOOR) * step
     rule = _rule(raw, "eg-income-art8-brackets")
     schedule = _schedule(block["schedules"], base) if base > ZERO else block["schedules"][0]
     exact = ZERO
@@ -175,6 +216,12 @@ def natural_person_tax(
         "provisional_reason_ar": None,
         "review_note_ar": REVIEW_AR,
         "rounding_note_ar": f"صافي الدخل قُرب لأقرب {block['rounding_step_egp']} جنيه أقل",
+        "article13_exemption_egp": str(exemption["value"]),
+        "article13_applied": apply_article13_exemption,
+        "article13_exempted": str(exempted),
+        "article13_source_id": exemption["source_id"],
+        "article13_citation": exemption["citation"],
+        "article13_note_ar": _exemption_note(exemption, apply_article13_exemption, exempted),
         "open_questions_ar": list(raw.get("open_questions_ar") or ()),
     }
 
@@ -193,7 +240,7 @@ def corporate_tax(
     ``require_final=True`` refuses to produce it.
     """
     loaded = pack or load_brackets_pack()
-    raw = _raw()
+    raw = _raw(loaded)
     entry = _rate_entry(raw, "corporate")
     provisional = bool(entry.get("provisional"))
     _refuse_if_final(require_final, provisional, "the corporate rate")

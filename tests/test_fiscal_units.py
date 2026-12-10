@@ -10,6 +10,7 @@ from omni.fiscal.classify import UNCLASSIFIED, classify, load_rules
 from omni.fiscal.einvoice import validate_invoice
 from omni.fiscal.risk import load_rules as load_risk_rules
 from omni.fiscal.risk import score
+from omni.fiscal.settings import MoneySettings
 
 
 class TestClassify:
@@ -212,3 +213,40 @@ class TestRisk:
         """An operator the engine does not know is refused at load."""
         with pytest.raises(ValueError, match="known op"):
             load_risk_rules([{"rule_id": "x", "field": "amount", "op": "between", "value": "1"}])
+
+
+class TestInvoiceLineRates:
+    """F-04: each line is taxed at its own rate, and rounding is the project's."""
+
+    def test_an_export_line_at_zero_is_not_taxed(self) -> None:
+        """A 1,000 line at 0% beside a 500 line at 14% is 70 of tax, not 210.
+
+        One rate for the whole invoice charged the export line at the standard
+        rate and then reported the difference as a total mismatch the filer
+        never made.
+        """
+        invoice = _invoice()
+        invoice["lines"] = [{"net": "1000.00", "rate": "0.00"}, {"net": "500.00"}]
+        invoice["total"] = "1570.00"
+        report = validate_invoice(invoice, vat_rate="0.14")
+        assert report.is_valid
+        assert report.vat == Decimal("70.00")
+        assert report.to_dict()["vat_by_rate"] == {"0.00": "0.00", "0.14": "70.00"}
+
+    def test_a_line_rate_outside_zero_to_one_is_reported(self) -> None:
+        """A line stating 14 instead of 0.14 is reported, not multiplied by."""
+        invoice = _invoice()
+        invoice["lines"] = [{"net": "1000.00", "rate": "14"}]
+        invoice["total"] = "1140.00"
+        report = validate_invoice(invoice, vat_rate="0.14")
+        assert any(issue.code == "bad_rate" for issue in report.issues)
+
+    def test_line_rounding_follows_the_project_law(self) -> None:
+        """1.00 at 12.5% is 0.13 half up and 0.12 under banker's rounding."""
+        invoice = _invoice()
+        invoice["lines"] = [{"net": "1.00", "rate": "0.125"}]
+        invoice["total"] = "1.13"
+        half_up = validate_invoice(invoice, vat_rate="0.14")
+        assert half_up.vat == Decimal("0.13")
+        even = validate_invoice(invoice, vat_rate="0.14", settings=MoneySettings(law="half_even"))
+        assert even.vat == Decimal("0.12")

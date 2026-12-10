@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -73,6 +73,10 @@ class RulePack:
     rates: tuple[Rate, ...]
     rules: tuple[Mapping[str, Any], ...]
     unsourced_items: tuple[Mapping[str, Any], ...]
+    #: The pack file as it was read, so a caller that needs a block this dataclass
+    #: does not model (brackets, thresholds, bands) reads the file the pack came
+    #: from and not whatever file happens to sit at the default path.
+    raw: Mapping[str, Any] = field(default_factory=dict)
 
     def rate_on(self, kind: str, day: date) -> Rate:
         """The rate of ``kind`` that applies on ``day``.
@@ -237,6 +241,7 @@ def load_pack(  # noqa: PLR0912, PLR0915 - one branch per refusal
         rates=tuple(rates),
         rules=rules,
         unsourced_items=unsourced,
+        raw=raw,
     )
 
 

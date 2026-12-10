@@ -113,7 +113,7 @@ class TestWithholdingTable:
 
     def test_version_is_bumped(self, wht: RulePack) -> None:
         """The table arrives as a new version, not a silent edit."""
-        assert wht.version == "2026.2.1"
+        assert wht.version == "2026.2.2"
 
     def test_rates_match_the_decree(self, wht_rules: dict[str, WithholdingRule]) -> None:
         """Eight payment types, each with the printed percentage."""

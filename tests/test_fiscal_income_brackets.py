@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -128,3 +129,62 @@ def test_no_shipped_rate_is_marked_provisional() -> None:
     assert not any(rate.get("provisional") for rate in pack.to_dict()["rates"])
     assert pack.to_dict()["unsourced_items"], "the remaining open items must stay declared"
     assert not any("الاعتبارية" in str(item.get("item_ar", "")) for item in pack.unsourced_items)
+
+
+def test_the_table_comes_from_the_pack_the_caller_passed(tmp_path: Path) -> None:
+    """F-06: a corrected pack answers with its own table, not the shipped one.
+
+    Both bracket functions read the pack file through the loaded pack now. Before
+    that they re-read the default path, so a caller who passed a corrected pack
+    got the corrected version string over the shipped numbers.
+    """
+    shipped = Path(__file__).resolve().parents[1] / "src/omni/fiscal/data/eg-income-91-2005.json"
+    raw = json.loads(shipped.read_text(encoding="utf-8"))
+    raw["version"] = "2026.1.2"
+    for entry in raw["rates"]:
+        if entry["kind"] == "corporate":
+            entry["rate"] = "0.20"
+            entry["citation"] = "نسخة مصحّحة في الاختبار"
+    edited = tmp_path / "eg-income-91-2005.json"
+    edited.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    pack = load_brackets_pack(edited)
+    result = corporate_tax("1000000", period_end=date(2026, 6, 30), pack=pack)
+    assert result["rate"] == "0.20"
+    assert result["tax"] == "200000.00"
+    assert result["pack"] == "eg-income-91@2026.1.2"
+    assert result["citation"] == "نسخة مصحّحة في الاختبار"
+
+
+def test_article13_exemption_is_off_by_default_and_says_so_in_arabic() -> None:
+    """Parent decision: never silently skip the exemption, never apply it unasked."""
+    result = natural_person_tax("600000", period_end=FY2024)
+    assert result["article13_applied"] is False
+    assert result["article13_exemption_egp"] == "20000"
+    assert result["article13_exempted"] == "0"
+    note = result["article13_note_ar"]
+    assert "مش مطبّق" in note
+    assert "تأكيد" in note
+    assert "20000" in note
+    assert Decimal(result["tax"]) == Decimal("124750.00")
+
+
+def test_article13_exemption_applies_when_the_accountant_switches_it_on() -> None:
+    result = natural_person_tax("600000", period_end=FY2024, apply_article13_exemption=True)
+    assert result["article13_applied"] is True
+    assert result["article13_exempted"] == "20000"
+    assert Decimal(result["base"]) == Decimal("580000")
+    assert Decimal(result["tax"]) == Decimal("119750.00")
+    assert "طُبّق" in result["article13_note_ar"]
+
+
+def test_article13_exemption_cannot_exceed_the_income() -> None:
+    result = natural_person_tax("10000", period_end=FY2024, apply_article13_exemption=True)
+    assert result["article13_exempted"] == "10000"
+    assert Decimal(result["base"]) == 0
+    assert Decimal(result["tax"]) == 0
+
+
+def test_article13_exemption_cites_the_stored_source() -> None:
+    result = natural_person_tax("600000", period_end=FY2024)
+    assert result["article13_source_id"] == "eg-income-tax-law-7-2024"
+    assert "13" in result["article13_citation"]

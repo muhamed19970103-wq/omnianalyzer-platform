@@ -14,12 +14,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from omni.fiscal.money import ZERO, as_decimal, round_by_law
+from omni.fiscal.money import ZERO, as_decimal
+from omni.fiscal.settings import MoneySettings
 from omni.rules.checksums import egypt_trn_check
 
 __all__ = ["InvoiceIssue", "InvoiceReport", "validate_invoice"]
 
 REQUIRED = ("invoice_number", "issue_date", "seller_trn", "buyer_trn", "lines")
+ONE = Decimal("1")
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,7 @@ class InvoiceReport:
     total: Decimal
     declared_total: Decimal | None
     trn_note_ar: str
+    vat_by_rate: Mapping[str, Decimal] | None = None
 
     @property
     def is_valid(self) -> bool:
@@ -64,18 +67,32 @@ class InvoiceReport:
             "total": str(self.total),
             "declared_total": str(self.declared_total) if self.declared_total is not None else None,
             "trn_note_ar": self.trn_note_ar,
+            "vat_by_rate": {
+                rate: str(value) for rate, value in sorted((self.vat_by_rate or {}).items())
+            },
         }
 
 
 def validate_invoice(  # noqa: PLR0912 - one branch per declared refusal
-    invoice: Mapping[str, Any], *, vat_rate: str | Decimal
+    invoice: Mapping[str, Any],
+    *,
+    vat_rate: str | Decimal,
+    settings: MoneySettings | None = None,
 ) -> InvoiceReport:
     """Validate one invoice against the required fields and its own arithmetic.
 
-    The recomputed total is the sum of line nets plus each line's tax at the
-    given rate; a declared total that differs by more than a piastre is
-    reported as a mismatch with the exact difference.
+    ``vat_rate`` is the invoice's default rate. A line may carry its own ``rate``
+    and that one wins, because an Egyptian invoice legally mixes rates: an export
+    line at zero, machinery at five per cent, the standard rate on the rest. One
+    rate for the whole invoice would charge the export line at the standard rate
+    and then report the difference as a total mismatch, which is a discrepancy
+    the filer never made.
+
+    The recomputed total is the sum of line nets plus each line's tax at its own
+    rate; a declared total that differs is reported as a mismatch with the exact
+    difference. Rounding is the project's declared law, not a fixed one.
     """
+    cfg = settings or MoneySettings()
     issues: list[InvoiceIssue] = []
     for field in REQUIRED:
         if not invoice.get(field):
@@ -107,12 +124,25 @@ def validate_invoice(  # noqa: PLR0912 - one branch per declared refusal
     rate = as_decimal(vat_rate, field="vat_rate")
     net = ZERO
     vat = ZERO
+    vat_by_rate: dict[str, Decimal] = {}
     lines = invoice.get("lines") or ()
     for index, line in enumerate(lines):
         line_net = as_decimal(line.get("net"), field=f"lines[{index}].net")
         if line_net < ZERO:
             issues.append(InvoiceIssue(f"lines[{index}]", "negative_net", "قيمة السطر سالبة"))
-        line_vat = round_by_law(line_net * rate, "half_up")
+        line_rate = rate
+        if line.get("rate") is not None:
+            line_rate = as_decimal(line["rate"], field=f"lines[{index}].rate")
+            if not (ZERO <= line_rate <= ONE):
+                issues.append(
+                    InvoiceIssue(
+                        f"lines[{index}]",
+                        "bad_rate",
+                        f"نسبة السطر {line_rate} خارج المدى من 0 إلى 1",
+                    )
+                )
+                line_rate = ZERO
+        line_vat = cfg.round(line_net * line_rate)
         if line.get("vat") is not None:
             declared = as_decimal(line["vat"], field=f"lines[{index}].vat")
             if declared != line_vat:
@@ -125,6 +155,8 @@ def validate_invoice(  # noqa: PLR0912 - one branch per declared refusal
                 )
         net += line_net
         vat += line_vat
+        key = str(line_rate)
+        vat_by_rate[key] = vat_by_rate.get(key, ZERO) + line_vat
 
     total = net + vat
     declared_total = (
@@ -147,14 +179,18 @@ def validate_invoice(  # noqa: PLR0912 - one branch per declared refusal
         total=total,
         declared_total=declared_total,
         trn_note_ar=trn_note,
+        vat_by_rate=vat_by_rate,
     )
 
 
 def validate_many(
-    invoices: Sequence[Mapping[str, Any]], *, vat_rate: str | Decimal
+    invoices: Sequence[Mapping[str, Any]],
+    *,
+    vat_rate: str | Decimal,
+    settings: MoneySettings | None = None,
 ) -> dict[str, Any]:
     """Validate a batch and count the invoices that failed."""
-    reports = [validate_invoice(item, vat_rate=vat_rate) for item in invoices]
+    reports = [validate_invoice(item, vat_rate=vat_rate, settings=settings) for item in invoices]
     return {
         "invoices": [report.to_dict() for report in reports],
         "count": len(reports),

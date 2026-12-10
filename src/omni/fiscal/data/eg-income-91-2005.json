@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "pack_id": "eg-income-91",
-  "version": "2026.1.1",
+  "version": "2026.1.2",
   "jurisdiction": "EG",
   "title_ar": "شرائح ضريبة الدخل على الأشخاص الطبيعيين (المادة 8) والنسبة العامة للأشخاص الاعتبارية",
   "title_en": "Egyptian natural-person brackets (Article 8) and the general corporate rate",
@@ -163,7 +163,18 @@
       "review_required": true
     }
   ],
-  "natural_person": {
+  "thresholds": [
+  {
+   "kind": "personal_exemption_egp",
+   "value": "20000",
+   "from": "2024-03-01",
+   "to": null,
+   "source_id": "eg-income-tax-law-7-2024",
+   "citation": "المادة 13 بند 1 (النص المستبدل): «مبلغ 20000 جنيه إعفاء شخصيًا سنويًا للممول»",
+   "note_ar": "الرقم نفسه موثّق في نص الجريدة المخزّن. النص لا يحسم هل يُخصم الإعفاء من صافي الدخل قبل جدول المادة 8 أم أن شريحة 0% حتى 40,000 تغني عنه، فالكود لا يطبّقه إلا بطلب صريح من المراجع، والناتج يعلن الحالتين."
+  }
+ ],
+ "natural_person": {
     "first_period_end": "2024-12-31",
     "rounding_step_egp": "10",
     "rounding_direction": "down",
