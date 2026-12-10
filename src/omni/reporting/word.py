@@ -21,12 +21,27 @@ from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
 from omni.branding.money import is_money, number_text
-from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
+from omni.reporting import design
+from omni.reporting.model import (
+    Figure,
+    FormulaCell,
+    NumberCell,
+    Report,
+    ReportError,
+    Table,
+    column_letter,
+)
 
 __all__ = ["to_docx"]
 
 ARABIC_FONT = "Noto Naskh Arabic"
-BODY_SIZE = Pt(11)
+#: The design's own type sizes, in points: the same tokens the screen and the
+#: HTML report use, converted at 96 px to the inch so a printed page matches.
+BODY_SIZE = Pt(design.points("base"))
+HEADING_SIZE = Pt(design.points("md"))
+TITLE_SIZE = Pt(design.points("title"))
+#: The sources line under the appendix: the design's smallest type, on paper.
+NOTE_SIZE = Pt(design.points("xs"))
 
 
 def _set_bidi(paragraph: Paragraph) -> None:
@@ -191,7 +206,10 @@ def _write_table(  # noqa: PLR0912, PLR0915 - one pass over the cells of one tab
             target = row[index].paragraphs[0]
             if isinstance(cell, (NumberCell, FormulaCell)):
                 if isinstance(cell, NumberCell):
-                    addresses[cell.label_ar] = f"B{offset}"
+                    # The real cell this figure landed in: its column letter and its
+                    # row. It used to be `B{row}` for every figure, so a formula over
+                    # a column-A figure pointed the reader at column B.
+                    addresses[cell.label_ar] = f"{column_letter(index + 1)}{offset}"
                     run = target.add_run(_number_text(cell.value, cell.unit, cell.note_ar))
                     run.font.name = "Consolas"
                 else:
@@ -251,14 +269,17 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
     fonts.set(qn("w:cs"), ARABIC_FONT)
     _paragraph(
-        document, report.title_ar if lang == "ar" else report.title_en, bold=True, size=Pt(18)
+        document,
+        report.title_ar if lang == "ar" else report.title_en,
+        bold=True,
+        size=TITLE_SIZE,
     )
     for section in report.sections:
         _paragraph(
             document,
             section.heading_ar if lang == "ar" else section.heading_en,
             bold=True,
-            size=Pt(14),
+            size=HEADING_SIZE,
         )
         for block in section.blocks:
             if isinstance(block, Table):
@@ -274,7 +295,9 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
                     _paragraph(document, f"[chart {block.chart_id}] {block.spec_path}")
             else:
                 _paragraph(document, block.text_ar if lang == "ar" else block.text_en)
-    _paragraph(document, "ملحق المصادر" if lang == "ar" else "Sources", bold=True, size=Pt(14))
+    _paragraph(
+        document, "ملحق المصادر" if lang == "ar" else "Sources", bold=True, size=HEADING_SIZE
+    )
     for source in report.sources():
         line = document.add_paragraph()
         line.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -283,7 +306,7 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         _hyperlink(line, source.href(), _ref_words(source))
         run = line.add_run(f" | {source.path} | sha256 {source.sha256}")
         run.font.name = "Consolas"
-        run.font.size = Pt(9)
+        run.font.size = NOTE_SIZE
         _set_rtl(run, arabic=False)
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)

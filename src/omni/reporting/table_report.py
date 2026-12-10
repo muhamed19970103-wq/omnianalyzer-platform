@@ -24,7 +24,7 @@ from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN
 from omni.reporting.engine import build, number, paragraph, section, table
-from omni.reporting.model import Report
+from omni.reporting.model import Report, ReportError
 from omni.reporting.provenance import ProvenanceRef
 from omni.reporting.templates import Template
 
@@ -141,11 +141,22 @@ def _plain(view: str) -> str:
     return name
 
 
+#: الكاتب المباشر بيبني ورقة XML على الـzip دفعة دفعة: مقاس ٣.٣× أسرع من
+#: xlsxwriter على ١٠ مليون صف، وزمن التصدير كله تقريبًا هو الملف ده.
+SOURCE_WRITER = "direct"
+
+
 def _export_source(connection: Any, view: str, target: Path) -> Path:
     """صدّر الجدول لملف، عشان كل رقم يبقى مشاور على حاجة على القرص."""
     from omni.storage.xlsx_stream import export_query  # noqa: PLC0415 - المُصدِّر بيتحمّل عند التصدير
 
-    export_query(connection, f'SELECT * FROM "{view}"', target, title=view)  # noqa: S608
+    export_query(
+        connection,
+        f'SELECT * FROM "{view}"',  # noqa: S608 - الاسم من وصف الجدول نفسه
+        target,
+        title=view,
+        writer=SOURCE_WRITER,
+    )
     return target
 
 
@@ -437,12 +448,28 @@ def build_from_table(
     )
 
 
+#: الامتدادات اللي التقرير بيتكتب بيها، وكل واحد ليه مصدّر.
+_SUFFIXES: Final[tuple[str, ...]] = (".docx", ".html", ".htm", ".pdf")
+
+
 def write_report(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
-    """اكتب التقرير وورد أو HTML حسب امتداد الملف."""
+    """اكتب التقرير بالصيغة اللي امتداد الملف بيقولها، وارفض أي امتداد تاني.
+
+    قبل كده أي امتداد مش `.html` كان بيطلع وورد: `report.pdf` كان ملف وورد
+    اسمه `.pdf`، والقارئ بيفتحه فيجد حاجة تانية غير اللي طلبها.
+    """
     from omni.reporting.html import write_html  # noqa: PLC0415 - بيتحمّل عند الكتابة
+    from omni.reporting.pdf import to_pdf  # noqa: PLC0415 - بيتحمّل عند الكتابة
     from omni.reporting.word import to_docx  # noqa: PLC0415 - بيتحمّل عند الكتابة
 
     target = Path(path)
-    if target.suffix.lower() in {".html", ".htm"}:
+    suffix = target.suffix.lower()
+    if suffix in {".html", ".htm"}:
         return write_html(report, target, lang=lang)
-    return to_docx(report, target, lang=lang)
+    if suffix == ".pdf":
+        return to_pdf(report, target, lang=lang)
+    if suffix == ".docx":
+        return to_docx(report, target, lang=lang)
+    raise ReportError(
+        f"مفيش مصدّر للامتداد {suffix or '(بدون امتداد)'}؛ المتاح: {', '.join(_SUFFIXES)}"
+    )

@@ -4,6 +4,10 @@ Arabic shaping and bidirectional reordering are a text-layout job, so the PDF
 is produced by converting the Word export with LibreOffice rather than by
 drawing glyphs here. The converter is run headless with a private profile, and
 its output is checked before the path is returned.
+
+Both the profile and the intermediate document live in that private folder and
+are removed when the export is done: the reader asked for a PDF, so a PDF is
+what lands beside their files.
 """
 
 from __future__ import annotations
@@ -20,6 +24,9 @@ __all__ = ["to_pdf"]
 
 PROFILE_PREFIX = "omni-libreoffice-"
 
+#: How long one conversion may take before it is given up on.
+CONVERSION_TIMEOUT_SECONDS = 300
+
 
 def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     """Write the report to a PDF, or refuse with the reason."""
@@ -28,27 +35,36 @@ def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         raise ReportError("soffice is not installed; PDF export has no converter")
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    docx = to_docx(report, target.with_suffix(".docx"), lang=lang)
-    profile = tempfile.mkdtemp(prefix=PROFILE_PREFIX)
-    command = [
-        converter,
-        f"-env:UserInstallation=file://{profile}",
-        "--headless",
-        "--norestore",
-        "--convert-to",
-        "pdf",
-        "--outdir",
-        str(target.parent),
-        str(docx),
-    ]
-    done = subprocess.run(  # noqa: S603 - fixed argument list, no shell
-        command, capture_output=True, text=True, timeout=300, check=False
-    )
-    produced = target.parent / (docx.stem + ".pdf")
-    if done.returncode != 0 or not produced.exists():
-        raise ReportError(f"PDF conversion failed: {done.stderr.strip()[:400]}")
-    if produced != target:
-        produced.replace(target)
-    if target.stat().st_size == 0:
-        raise ReportError("PDF conversion produced an empty file")
+    profile = Path(tempfile.mkdtemp(prefix=PROFILE_PREFIX))
+    try:
+        # The Word document is written inside the private folder, not beside the
+        # PDF: a reader who asked for report.pdf should not find report.docx there
+        # too, and the copy that was converted is the copy that is removed.
+        docx = to_docx(report, profile / f"{target.stem}.docx", lang=lang)
+        command = [
+            converter,
+            f"-env:UserInstallation=file://{profile}",
+            "--headless",
+            "--norestore",
+            "--convert-to",
+            "pdf",
+            "--outdir",
+            str(profile),
+            str(docx),
+        ]
+        done = subprocess.run(  # noqa: S603 - fixed argument list, no shell
+            command,
+            capture_output=True,
+            text=True,
+            timeout=CONVERSION_TIMEOUT_SECONDS,
+            check=False,
+        )
+        produced = profile / (docx.stem + ".pdf")
+        if done.returncode != 0 or not produced.exists():
+            raise ReportError(f"PDF conversion failed: {done.stderr.strip()[:400]}")
+        if produced.stat().st_size == 0:
+            raise ReportError("PDF conversion produced an empty file")
+        shutil.move(str(produced), str(target))
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
     return target

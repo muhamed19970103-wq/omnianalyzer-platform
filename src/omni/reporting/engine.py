@@ -147,7 +147,7 @@ def build(
         sections=tuple(sections),
         index=index,
     )
-    for cell in report.numbers():
+    for cell in report.sourced():
         if cell.ref.source_id not in sources:
             raise ReportError(f"{cell.label_ar}: source {cell.ref.source_id!r} is not declared")
         index.add(cell.ref)

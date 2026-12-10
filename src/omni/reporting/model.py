@@ -23,7 +23,29 @@ __all__ = [
     "ReportError",
     "Section",
     "Table",
+    "column_letter",
 ]
+
+#: The alphabet a column address is written in: A..Z, then AA, AB, ...
+_COLUMN_ALPHABET = 26
+
+
+def column_letter(index: int) -> str:
+    """The letter of a one-based column, the way a reader of the table counts it.
+
+    The Word and HTML exports print a derived figure as ``=A2 + A3``, so the
+    letter has to be the real column the input sits in. It used to be ``B`` for
+    every input, which pointed the formula at a neighbouring cell as soon as the
+    numbers were not in the second column.
+    """
+    if index < 1:
+        raise ReportError(f"column {index} does not exist; columns are counted from 1")
+    letters = ""
+    remaining = index
+    while remaining:
+        remaining, digit = divmod(remaining - 1, _COLUMN_ALPHABET)
+        letters = chr(ord("A") + digit) + letters
+    return letters
 
 
 class ReportError(ValueError):
@@ -215,10 +237,16 @@ class Section:
     blocks: tuple[Paragraph | Table | Figure, ...]
 
     def numbers(self) -> Iterator[NumberCell]:
-        """Every sourced figure in the section."""
+        """Every stored figure in the section."""
         for block in self.blocks:
             if isinstance(block, Table):
                 yield from block.numbers()
+
+    def sourced(self) -> Iterator[NumberCell | FormulaCell]:
+        """Every cell in the section that cites a source, stored or derived."""
+        for block in self.blocks:
+            if isinstance(block, Table):
+                yield from block.sourced()
 
     def to_dict(self) -> dict[str, Any]:
         """Canonical, JSON-safe form."""
@@ -240,25 +268,41 @@ class Report:
     index: ProvenanceIndex = field(default_factory=ProvenanceIndex)
 
     def numbers(self) -> Iterator[NumberCell]:
-        """Every sourced figure in the report."""
+        """Every stored figure in the report."""
         for section in self.sections:
             yield from section.numbers()
 
+    def sourced(self) -> Iterator[NumberCell | FormulaCell]:
+        """Every cell in the report that cites a source, stored or derived.
+
+        A derived figure cites the same evidence as the figures it is computed
+        from, and the appendix has to list it: a total whose source is missing
+        from the appendix is a number a reader cannot trace.
+        """
+        for section in self.sections:
+            yield from section.sourced()
+
     def sources(self) -> tuple[ProvenanceRef, ...]:
-        """Every distinct source the report cites."""
+        """Every distinct source the report cites, derived figures included."""
         seen: dict[str, ProvenanceRef] = {}
-        for cell in self.numbers():
+        for cell in self.sourced():
             seen[cell.ref.source_id] = cell.ref
         return tuple(seen[key] for key in sorted(seen))
 
     def check(self) -> None:
-        """Refuse a report with no sections or with a number nothing backs."""
+        """Refuse a report with no sections or with a number nothing backs.
+
+        The index is verified once and then read: verifying it inside the loop
+        re-hashed every source file once per figure, so a report with a thousand
+        numbers read a multi-megabyte source a thousand times.
+        """
         if not self.sections:
             raise ReportError("a report needs at least one section")
-        for cell in self.numbers():
+        verified = self.index.verify_all()
+        for cell in self.sourced():
             if cell.ref.sha256 == "":
                 raise ProvenanceError(f"{cell.label_ar}: empty hash")
-            if cell.ref not in self.index.verify_all():
+            if cell.ref not in verified:
                 raise ProvenanceError(f"{cell.label_ar}: its source is not in the report index")
 
     def to_dict(self) -> dict[str, Any]:
