@@ -15,6 +15,11 @@ import traceback
 from pathlib import Path
 from typing import Any
 
+from omni.plugins.limits import WINDOWS, PluginLimits, apply_posix
+
+#: The exit code a child uses when it cannot put its own ceilings in place.
+LIMIT_FAILED = 2
+
 
 def _load(entry: Path) -> Any:
     """Import a plugin module from its file, without touching ``sys.path``."""
@@ -28,6 +33,37 @@ def _load(entry: Path) -> Any:
     return module
 
 
+def _apply_limits(request: dict[str, Any]) -> str | None:
+    """Put the host's ceilings in place, or say why the child must not run.
+
+    A child that cannot apply the ceilings refuses to start: running the plugin
+    without them would be the isolation this program promises, minus the limits.
+    Windows has no ``resource`` module; the job object the parent created is the
+    ceiling there.
+    """
+    raw = request.get("limits")
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        return "the limits in the request are not an object"
+    if WINDOWS:  # pragma: no cover - Windows only
+        return None
+    try:
+        limits = PluginLimits(
+            memory_bytes=int(raw["memory_bytes"]),
+            cpu_seconds=int(raw["cpu_seconds"]),
+            file_bytes=int(raw["file_bytes"]),
+            open_files=int(raw["open_files"]),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        return f"the limits in the request could not be read: {error}"
+    try:
+        apply_posix(limits)
+    except (OSError, ValueError) as error:
+        return f"the limits could not be applied: {error}"
+    return None
+
+
 def main() -> int:
     """Answer the one request on stdin."""
     # The protocol is one request, read to the end of stdin. Whoever starts this
@@ -36,6 +72,10 @@ def main() -> int:
     # inherits a console stdin that nobody closes. Every caller in the program
     # sends its request and closes the pipe (see omni.readers.isolate).
     request: dict[str, Any] = json.loads(sys.stdin.read())
+    refused = _apply_limits(request)
+    if refused is not None:
+        sys.stderr.write(f"omni-plugin-worker: {refused}\n")
+        return LIMIT_FAILED
     entry = Path(str(request["entry"]))
     payload = request.get("payload", {})
     try:
