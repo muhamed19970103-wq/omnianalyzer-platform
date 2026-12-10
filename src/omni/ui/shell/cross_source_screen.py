@@ -931,6 +931,13 @@ class CrossSourceScreen(QWidget):
             Column("right", right, kind="number"),
             Column("difference", t("shell.cross_source.columns.difference"), kind="number"),
             Column(
+                "where",
+                t("shell.cross_source.columns.where"),
+                kind="text",
+                align="start",
+                width=220,
+            ),
+            Column(
                 "warning",
                 t("shell.cross_source.columns.warning"),
                 kind="text",
@@ -995,6 +1002,7 @@ class CrossSourceScreen(QWidget):
                     "left": "" if row.left is None else _money(row.left),
                     "right": "" if row.right is None else _money(row.right),
                     "difference": "" if row.difference is None else _money(row.difference),
+                    "where": row.where,
                     "warning": self._warning_words(row.warnings),
                 }
             )

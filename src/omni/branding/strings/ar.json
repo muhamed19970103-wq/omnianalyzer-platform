@@ -187,6 +187,7 @@
   "shell.cross_source.add_source": "مصدر إضافي",
   "shell.cross_source.amount": "عمود المبلغ",
   "shell.cross_source.columns.difference": "الفرق",
+  "shell.cross_source.columns.where": "المكان",
   "shell.cross_source.columns.key": "الصف",
   "shell.cross_source.columns.left": "المصدر الأول",
   "shell.cross_source.columns.right": "المصدر التاني",

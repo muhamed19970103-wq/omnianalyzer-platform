@@ -57,6 +57,9 @@ class SourceSpec:
     amount_column: str
     key_column: str = ""
     kind: SourceKind = SourceKind.EXCEL
+    #: عمود بيقول مكان الصف في الملف الأصلي (صفحة في PDF، رقم صف في الشيت).
+    #: لو مش محدد، رقم الصف في العرض هو اللي بيتكتب — أضعف، بس أصدق من سكوت.
+    location_column: str = ""
 
     def stamp(self, location: str) -> SourceStamp:
         """مكان القراءة اللي بيتكتب في المحرك عشان القرار يفضل قابل للتتبع."""
@@ -73,11 +76,21 @@ class RowComparison:
     right: Decimal | None = None
     difference: Decimal | None = None
     warnings: tuple[str, ...] = ()
+    #: مكان الصف في كل مصدر، عشان القارئ يوصله بدل ما يدوّر عليه بنفسه.
+    left_location: str = ""
+    right_location: str = ""
 
     @property
     def differs(self) -> bool:
         """الرقمين موجودين والفرق مش صفر."""
         return self.status == STATUS_DIFFERS
+
+    @property
+    def where(self) -> str:
+        """مكان الفرق: المصدرين اللي الصف موجود فيهم، واللي مش موجود مش مكتوب."""
+        return " | ".join(
+            location for location in (self.left_location, self.right_location) if location
+        )
 
 
 @dataclass(frozen=True)
@@ -119,12 +132,27 @@ def normalise_key(value: object) -> str:
     return " ".join(text.split()).casefold()
 
 
-def _rows(connection: Any, view: str) -> tuple[list[str], list[dict[str, Any]]]:
-    """اقرأ العرض كله بأسماء أعمدته."""
+def _rows(connection: Any, view: str) -> tuple[list[str], list[dict[str, Any]], list[str]]:
+    """اقرأ العرض كله بأسماء أعمدته، ومكان كل صف في الملف اللي جاي منه.
+
+    المكان هو رقم الصف في الملف الأصلي: أول صف فيه عناوين الأعمدة، فالبيانات
+    بتبدأ من 2. من غيره الشاشة بتقول «فيه فرق 120» وما بتقولش فين.
+    """
     # اسم العرض جاي من قايمة الشاشة ومقتبس، مش نص حر من المستخدم.
     cursor = connection.execute(f'SELECT * FROM "{view}"')  # noqa: S608
     columns = [item[0] for item in cursor.description]
-    return columns, [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+    rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+    locations = [f"{view}!row {index + 2}" for index in range(len(rows))]
+    return columns, rows, locations
+
+
+def _location(spec: SourceSpec, row: Mapping[str, Any], fallback: str) -> str:
+    """مكان الصف: عمود المكان اللي المستخدم حدده، وإلا رقمه في العرض."""
+    if spec.location_column:
+        marked = " ".join(str(row.get(spec.location_column) or "").split())
+        if marked:
+            return marked
+    return fallback
 
 
 def _amount(value: object) -> tuple[Decimal | None, str, bool]:
@@ -277,8 +305,12 @@ def compare_sources(
     """قارن مصدرين صف قصاد صف، ورجّع الفروق والمطابق والموجود في ناحية واحدة."""
     if not left.amount_column or not right.amount_column:
         raise ValueError("كل مصدر محتاج عمود مبلغ")
-    _left_columns, left_rows = _rows(connection, left.view)
-    _right_columns, right_rows = _rows(connection, right.view)
+    _left_columns, left_rows, left_locations = _rows(connection, left.view)
+    _right_columns, right_rows, right_locations = _rows(connection, right.view)
+    # الصفوف بتتزوّج بعد كده، فمكانها بيتسجّل قبل التزويج بمفتاح الهوية: الصفوف
+    # نفسها عايشة لحد آخر الدالة، فالهوية مستقرة.
+    left_at = {id(row): place for row, place in zip(left_rows, left_locations, strict=True)}
+    right_at = {id(row): place for row, place in zip(right_rows, right_locations, strict=True)}
     if left.key_column and right.key_column:
         pairs, notes = _pair_by_key(left_rows, right_rows, left, right)
     else:
@@ -322,6 +354,16 @@ def compare_sources(
                 right=right_value,
                 difference=difference,
                 warnings=tuple(dict.fromkeys(warnings)),
+                left_location=(
+                    _location(left, left_row, left_at.get(id(left_row), ""))
+                    if left_row is not None
+                    else ""
+                ),
+                right_location=(
+                    _location(right, right_row, right_at.get(id(right_row), ""))
+                    if right_row is not None
+                    else ""
+                ),
             )
         )
     # الفروق الأول، وبعدها اللي في ناحية واحدة، وبعدها المطابق: الشاشة بتفتح

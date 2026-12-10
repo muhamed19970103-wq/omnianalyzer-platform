@@ -162,3 +162,55 @@ def test_the_differing_rows_come_first() -> None:
     comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
     assert comparison.rows[0].status == STATUS_DIFFERS
     assert comparison.rows[-1].status == STATUS_SAME
+
+
+def test_a_difference_says_where_it_is_in_both_sources() -> None:
+    """الشاشة بتقول الفرق بكام؛ الاختبار ده بيتأكد إنها بتقول فين كمان.
+
+    من غير المكان، اللي بيشوف «فرق 500» لازم يدوّر على الصف بنفسه في الملفين،
+    وده بالظبط الشغل اللي الأداة موجودة تشيله.
+    """
+    connection = _connection(
+        [("F-1", "شركة النور", "1,000.00")],
+        [("F-1", "شركة النور", "500.00")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    row = next(item for item in comparison.rows if item.status == STATUS_DIFFERS)
+    assert row.left_location == "اكسل!row 2"
+    assert row.right_location == "بي دي اف!row 2"
+    assert row.where == "اكسل!row 2 | بي دي اف!row 2"
+
+
+def test_a_row_in_one_source_only_names_the_place_it_has() -> None:
+    """الصف اللي في ناحية واحدة بيقول مكانه في الناحية اللي هو فيها بس."""
+    connection = _connection(
+        [("F-1", "شركة النور", "100"), ("F-9", "مكتب", "400")],
+        [("F-1", "شركة النور", "100")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    only_left = next(item for item in comparison.rows if item.status == STATUS_ONLY_LEFT)
+    assert only_left.left_location == "اكسل!row 3"
+    assert only_left.right_location == ""
+    assert only_left.where == "اكسل!row 3"
+
+
+def test_a_location_column_wins_over_the_view_row() -> None:
+    """لما المصدر بيقول مكانه بنفسه (صفحة في PDF)، المكان ده هو اللي بيتكتب."""
+    connection = duckdb.connect()
+    connection.execute(
+        'CREATE TABLE "بي دي اف" ("رقم الفاتورة" VARCHAR, "المبلغ" VARCHAR, "الصفحة" VARCHAR)'
+    )
+    connection.execute('INSERT INTO "بي دي اف" VALUES (\'F-1\', \'500.00\', \'صفحة 7\')')
+    connection.execute(
+        'CREATE TABLE "اكسل" ("رقم الفاتورة" VARCHAR, "المبلغ" VARCHAR)'
+    )
+    connection.execute('INSERT INTO "اكسل" VALUES (\'F-1\', \'1000.00\')')
+    left = _spec("اكسل")
+    right = SourceSpec(
+        label="بي دي اف", view="بي دي اف", amount_column="المبلغ", key_column="رقم الفاتورة",
+        location_column="الصفحة",
+    )
+    comparison = compare_sources(connection, left, right)
+    row = next(item for item in comparison.rows if item.status == STATUS_DIFFERS)
+    assert row.right_location == "صفحة 7"
+    assert row.left_location == "اكسل!row 2"

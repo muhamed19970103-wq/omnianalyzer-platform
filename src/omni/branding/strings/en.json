@@ -187,6 +187,7 @@
   "shell.cross_source.add_source": "Another source",
   "shell.cross_source.amount": "Amount column",
   "shell.cross_source.columns.difference": "Difference",
+  "shell.cross_source.columns.where": "Where",
   "shell.cross_source.columns.key": "Row",
   "shell.cross_source.columns.left": "First source",
   "shell.cross_source.columns.right": "Second source",
