@@ -16,7 +16,8 @@ import duckdb
 import pyarrow as pa
 import pytest
 
-from omni.imports.service import ImportRequest, execute
+from omni.imports import service as service_module
+from omni.imports.service import ImportRequest, execute, explain_failure
 
 
 class _Reader:
@@ -37,14 +38,12 @@ def test_the_arrow_reader_is_closed_before_the_folder_goes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """القارئ بيتقفل جوه `finally`، مش متروك لحظّ الحذف."""
-    from omni.imports import service as service_module
-
     source = tmp_path / "rows.csv"
     source.write_text("a,b\n1,2\n3,4\n", encoding="utf-8")
     batches = [pa.record_batch({"a": [1, 3], "b": [2, 4]})]
     readers: list[_Reader] = []
 
-    def open_stream(target: Any) -> _Reader:
+    def open_stream(_target: Any) -> _Reader:
         reader = _Reader(batches)
         readers.append(reader)
         return reader
@@ -58,7 +57,8 @@ def test_the_arrow_reader_is_closed_before_the_folder_goes(
         connection.close()
 
     assert rows == 2
-    assert readers and readers[0].closed is True
+    assert readers
+    assert readers[0].closed is True
 
 
 def test_a_scratch_folder_that_will_not_delete_does_not_fail_the_import(
@@ -70,8 +70,6 @@ def test_a_scratch_folder_that_will_not_delete_does_not_fail_the_import(
     الحذف من إنه يطلع كفشل استيراد. الاختبار بيمنع الحذف بالطريقة اللي ويندوز
     بيمنعها بيها، وبيفشل لو العلم ده مش متمرر.
     """
-    from omni.imports import service as service_module
-
     source = tmp_path / "rows.csv"
     source.write_text("a,b\n1,2\n3,4\n", encoding="utf-8")
 
@@ -106,8 +104,6 @@ def test_a_scratch_folder_that_will_not_delete_does_not_fail_the_import(
 
 def test_a_locked_file_is_not_reported_as_a_broken_encoding() -> None:
     """ملف مقفول ≠ ترميز غلط: الرسالتين مختلفتين والكود مختلف."""
-    from omni.imports.service import explain_failure
-
     locked = explain_failure("csv", PermissionError(32, "The process cannot access the file"))
     broken = explain_failure(
         "csv", UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
@@ -122,11 +118,10 @@ def test_a_locked_file_is_not_reported_as_a_broken_encoding() -> None:
 
 def test_a_windows_style_busy_error_takes_the_same_branch() -> None:
     """ويندوز بيرمي OSError بـwinerror 32 مش PermissionError دايمًا."""
-    from omni.imports.service import explain_failure
 
-    class Busy(OSError):
+    class BusyError(OSError):
         winerror = 32
 
-    answer = explain_failure("xlsx", Busy(32, "The process cannot access the file"))
+    answer = explain_failure("xlsx", BusyError(32, "The process cannot access the file"))
     assert answer.code == "OMNI-IO-016"
     assert "مفتوح في برنامج تاني" in answer.message

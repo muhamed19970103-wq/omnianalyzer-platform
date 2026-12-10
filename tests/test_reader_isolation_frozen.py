@@ -53,7 +53,7 @@ def test_the_spawned_parser_is_started_with_that_command(
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     seen: list[list[str]] = []
 
-    def fake_run(command, **_kwargs):  # noqa: ANN001, ANN202 - stands in for subprocess.run
+    def fake_run(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
         seen.append(list(command))
         return subprocess.CompletedProcess(command, returncode=2, stdout=b"", stderr=b"boom")
 
@@ -119,7 +119,7 @@ def test_check_prints_the_licence_state_and_whether_the_build_is_commercial() ->
     environment["PYTHONPATH"] = str(ROOT / "src")
     environment["QT_QPA_PLATFORM"] = "offscreen"
 
-    finished = subprocess.run(  # noqa: S603 - our own interpreter running our own module
+    finished = subprocess.run(
         [sys.executable, "-m", "omni.launcher", "--check"],
         check=False,
         capture_output=True,
@@ -227,7 +227,7 @@ def test_the_plugin_child_uses_the_same_rule(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     seen: list[list[str]] = []
 
-    def fake_run(command, **_kwargs):  # noqa: ANN001, ANN202 - stands in for subprocess.run
+    def fake_run(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
         seen.append(list(command))
         return subprocess.CompletedProcess(command, returncode=1, stdout="", stderr="stop here")
 
@@ -236,7 +236,7 @@ def test_the_plugin_child_uses_the_same_rule(monkeypatch: pytest.MonkeyPatch) ->
         "Manifest",
         (),
         {
-            "directory": Path("."),
+            "directory": Path(),
             "entry": Path("plugin.py"),
             "callable_name": "run",
             "plugin_id": "demo",

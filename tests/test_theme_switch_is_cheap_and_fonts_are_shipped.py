@@ -20,12 +20,10 @@ import re
 import time
 from pathlib import Path
 
-import pytest
-from PySide6.QtGui import QFontDatabase, QFontInfo, QFont
+from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
 from PySide6.QtWidgets import QApplication
 
 from omni.ui import b_theme
-from omni.ui.fonts import FAMILIES as PLEX_FAMILIES
 from omni.ui.fonts import register_fonts
 
 THEME_DIR = Path("src/omni/ui/assets/theme")
@@ -75,18 +73,18 @@ def _named_families() -> dict[str, set[str]]:
             continue
         names = set()
 
-        def walk(node: object) -> None:
+        def walk(node: object, collected: set[str]) -> None:
             if isinstance(node, dict):
                 for key, value in node.items():
                     if key == "families" and isinstance(value, str):
-                        names.update(part.strip() for part in value.split(",") if part.strip())
+                        collected.update(part.strip() for part in value.split(",") if part.strip())
                     else:
-                        walk(value)
+                        walk(value, collected)
             elif isinstance(node, list):
                 for item in node:
-                    walk(item)
+                    walk(item, collected)
 
-        walk(data)
+        walk(data, names)
         if names:
             found[str(path)] = names
     return found
@@ -117,9 +115,9 @@ def test_every_font_family_in_the_sheets_is_one_the_app_ships() -> None:
 def test_a_theme_switch_on_a_full_window_is_bounded() -> None:
     """التبديل على نافذة كاملة (~700 widget) بيفضل في حدود معقولة."""
     _app()
-    from omni.ui.app import main_window  # noqa: PLC0415 - needs the app first
-
     from tests.test_ui_review_screen import model  # noqa: PLC0415
+
+    from omni.ui.app import main_window  # noqa: PLC0415 - needs the app first
 
     window = main_window(model(), dataset_label="حدّ الزمن", with_shell=True)
     try:
@@ -139,9 +137,9 @@ def test_a_theme_switch_on_a_full_window_is_bounded() -> None:
 def test_the_restyle_still_asks_every_component_for_the_new_mode() -> None:
     """الحلقة لسه بتنادي `set_theme` — التغيير شال الـpolish الزيادة بس."""
     _app()
-    from omni.ui.app import main_window  # noqa: PLC0415
-
     from tests.test_ui_review_screen import model  # noqa: PLC0415
+
+    from omni.ui.app import main_window  # noqa: PLC0415
 
     asked: list[str] = []
     window = main_window(model(), dataset_label="إعادة التلوين", with_shell=True)

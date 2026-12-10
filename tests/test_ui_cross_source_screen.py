@@ -18,7 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from omni.branding.catalog import t
 from omni.ui.app import create_app, main_window
 from omni.ui.grid import DuckTableModel
-from omni.ui.shell.cross_source_screen import CrossSourceScreen
+from omni.ui.shell.cross_source_screen import CrossSourceScreen, _readable
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -188,8 +188,6 @@ def test_the_accessible_names_tell_the_two_sides_apart(window) -> None:
 
 def test_the_headers_use_a_file_name_not_the_raw_table_name() -> None:
     """اسم الجدول الخام («sales») مبيظهرش للمستخدم، والملف بيظهر باسمه."""
-    from omni.ui.shell.cross_source_screen import _readable
-
     assert _readable("sales", 1) == "الجدول 1"
     assert _readable("src", 2) == "الجدول 2"
     assert _readable("مبيعات 2026.csv", 1) == "مبيعات 2026.csv"

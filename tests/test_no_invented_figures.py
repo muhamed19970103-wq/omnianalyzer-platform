@@ -130,7 +130,7 @@ def test_the_bars_add_up_to_the_total_card(app) -> None:
         screen.close()
 
 
-def test_a_table_with_exactly_the_bar_count_gets_no_other_bar(app) -> None:
+def test_a_table_with_exactly_the_bar_count_gets_no_other_bar() -> None:
     """جدول عدد مجموعاته = عدد الأعمدة ما بياخدش عمود «أخرى» فاضي."""
     frame = pd.DataFrame(
         {

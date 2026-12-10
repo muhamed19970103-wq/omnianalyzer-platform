@@ -79,7 +79,7 @@ class LicenceBadge(QLabel):
         self._status = status
         self.setText(status.badge_text)
         self.setProperty("tone", status.tone)
-        self.setToolTip(f"{status.message_ar}\nاضغط لتنشيط الترخيص أو عرض حالته.")  # noqa: RUF001
+        self.setToolTip(f"{status.message_ar}\nاضغط لتنشيط الترخيص أو عرض حالته.")
         self.setAccessibleName(f"حالة الترخيص: {status.badge_text}")
         self.style().unpolish(self)
         self.style().polish(self)
@@ -108,7 +108,7 @@ class VersionBadge(QLabel):
         self.setText(f"الإصدار {version}")
         tooltip = f"OmniAnalyzer {version}"
         if build:
-            tooltip += f"\nالبناء: {build}"  # noqa: RUF001
+            tooltip += f"\nالبناء: {build}"
         self.setToolTip(tooltip)
         self.setAccessibleName(f"إصدار البرنامج {version}")
 

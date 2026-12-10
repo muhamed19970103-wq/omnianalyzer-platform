@@ -74,9 +74,9 @@ class TestArabicVariants:
     def test_arabic_punctuation_and_percent_become_latin(self) -> None:
         """Each Arabic punctuation mark has one Latin counterpart."""
         assert text_key("١٢٪") == "12%"
-        assert text_key("أ، ب؛ ج؟") == "ا, ب; ج?"  # noqa: RUF001 - the Arabic characters are the input under test
-        assert text_key("١٢٫٥") == "12.5"  # noqa: RUF001 - the Arabic characters are the input under test
-        assert text_key("١٬٢٣٤") == "1,234"  # noqa: RUF001 - the Arabic characters are the input under test
+        assert text_key("أ، ب؛ ج؟") == "ا, ب; ج?"
+        assert text_key("١٢٫٥") == "12.5"
+        assert text_key("١٬٢٣٤") == "1,234"
 
     def test_whitespace_is_collapsed(self) -> None:
         """Repeated and trailing spaces carry no meaning."""

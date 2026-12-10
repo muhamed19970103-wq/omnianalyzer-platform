@@ -349,7 +349,7 @@ def test_the_import_screen_announces_the_request() -> None:
 
 def test_the_import_screen_reads_through_the_injected_previewer(tmp_path) -> None:
     target = tmp_path / "ledger.csv"
-    target.write_text("البند,المبلغ\nإيجار,12000\n", encoding="utf-8")  # noqa: RUF001
+    target.write_text("البند,المبلغ\nإيجار,12000\n", encoding="utf-8")
     screen = ImportScreen(
         previewer=lambda path: preview(ImportRequest(Path(path), "ledger")).as_dict()
     )

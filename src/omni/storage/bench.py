@@ -17,9 +17,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import ipc
 
-from omni.storage.budget import peak_rss_bytes
-
-from omni.storage.budget import MemoryBudget
+from omni.storage.budget import MemoryBudget, peak_rss_bytes
 
 MIB = 1024 * 1024
 SCHEMA = pa.schema([("id", pa.int64()), ("region", pa.int32()), ("total", pa.int64())])

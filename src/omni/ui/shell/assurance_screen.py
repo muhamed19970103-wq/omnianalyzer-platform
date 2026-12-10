@@ -23,8 +23,8 @@ from omni.assurance.sampling import random_sample
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.fiscal.money import as_decimal
-from omni.fiscal.vat_sources import SourceChoice, VatProposal, detect_sources
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN, ThreeWayVat, VatDoc, reconcile_three_way
+from omni.fiscal.vat_sources import SourceChoice, VatProposal, detect_sources
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
@@ -391,7 +391,10 @@ class AssuranceScreen(TokenWidget):
             self._summary_label.setText(self._sample_summary)
             return 0
         connection, source = self._source
-        population = int(connection.execute(f'SELECT count(*) FROM "{source}"').fetchone()[0])
+        # The table name is the one this screen loaded from its own model, never a
+        # string typed by a reader.
+        counted = connection.execute(f'SELECT count(*) FROM "{source}"')  # noqa: S608
+        population = int(counted.fetchone()[0])
         if population == 0:
             self._sample_indexes = ()
             self._sample_summary = t("shell.assurance.sample.empty")
@@ -404,8 +407,10 @@ class AssuranceScreen(TokenWidget):
         key = f'"{columns[0]}"' if columns else "NULL"
         wanted = ", ".join(str(index) for index in sample.indexes)
         rows = connection.execute(
-            f"SELECT __rn, __key FROM (SELECT row_number() OVER () - 1 AS __rn, "
-            f'{key} AS __key FROM "{source}") WHERE __rn IN ({wanted}) ORDER BY __rn'  # noqa: S608
+            # The table name comes from the model and the row numbers are integers
+            # this screen computed; nothing typed by a reader reaches the statement.
+            f"SELECT __rn, __key FROM (SELECT row_number() OVER () - 1 AS __rn, "  # noqa: S608
+            f'{key} AS __key FROM "{source}") WHERE __rn IN ({wanted}) ORDER BY __rn'
         ).fetchall()
         self._sample_indexes = sample.indexes
         self._sample_summary = t(

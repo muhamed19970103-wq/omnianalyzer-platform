@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -65,7 +64,7 @@ def run_in_sandbox(
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(_package_root())
     try:
-        finished = subprocess.run(
+        finished = subprocess.run(  # noqa: S603 - the command is this package's own worker
             worker_command(PLUGIN_WORKER_FLAG, PLUGIN_WORKER_MODULE),
             input=request,
             capture_output=True,

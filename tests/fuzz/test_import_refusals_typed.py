@@ -57,15 +57,15 @@ def test_a_workbook_the_engine_cannot_read_is_refused_with_its_own_code(
 
 def test_an_invalid_table_name_is_refused_with_a_code(tmp_path: Path) -> None:
     source = tmp_path / "rows.csv"
-    source.write_text("البند,المبلغ\nإيجار,12000\n", encoding="utf-8")  # noqa: RUF001  # Arabic input under test; the ambiguous letter is the data
+    source.write_text("البند,المبلغ\nإيجار,12000\n", encoding="utf-8")  # Arabic input under test
     assert (
         _code(lambda: execute(ImportRequest(source, 'bad"name'), duckdb.connect())) == "OMNI-IO-004"
-    )  # noqa: E501  # one long line keeps the assert and its message together
+    )  # one long line keeps the assert and its message together
 
 
 def test_a_missing_table_name_is_refused_with_a_code(tmp_path: Path) -> None:
     source = tmp_path / "rows2.csv"
-    source.write_text("البند,المبلغ\nإيجار,12000\n", encoding="utf-8")  # noqa: RUF001  # Arabic input under test; the ambiguous letter is the data
+    source.write_text("البند,المبلغ\nإيجار,12000\n", encoding="utf-8")  # Arabic input under test
     assert _code(lambda: execute(ImportRequest(source, "   "), duckdb.connect())) == "OMNI-IO-009"
 
 

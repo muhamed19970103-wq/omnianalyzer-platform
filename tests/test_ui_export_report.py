@@ -10,6 +10,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import docx
+import duckdb
 import pandas as pd
 import pytest
 
@@ -33,8 +35,6 @@ def app():
 @pytest.fixture
 def window():
     """نافذة كاملة على جدول مبيعات فيه نص عربي وأعمدة مبالغ."""
-    import duckdb
-
     frame = pd.DataFrame(
         {
             "العميل": ["شركة النيل", "مصنع الدلتا", "مكتب الجيزة"],
@@ -51,17 +51,18 @@ def window():
 
 def _choose(monkeypatch, template_index: int, target: Path) -> None:
     monkeypatch.setattr(
-        controller, "ask_template", lambda parent, titles: PROFESSIONS[template_index].title_ar
+        controller, "ask_template", lambda _parent, _titles: PROFESSIONS[template_index].title_ar
     )
     monkeypatch.setattr(
-        QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(target), ""))
+        QFileDialog, "getSaveFileName", staticmethod(lambda *_a, **_k: (str(target), ""))
     )
 
 
 def test_the_button_sits_beside_the_excel_export(window) -> None:
     """الزرار في نفس مجموعة «الجدول» جنب تصدير الإكسل."""
     keys = list(window.shell.ribbon.buttons())
-    assert "export" in keys and "export_report" in keys
+    assert "export" in keys
+    assert "export_report" in keys
     assert keys.index("export_report") == keys.index("export") + 1
 
 
@@ -69,14 +70,13 @@ def test_exporting_writes_a_word_file_with_arabic_and_the_table_numbers(
     window, monkeypatch, tmp_path: Path
 ) -> None:
     """التصدير الفعلي: ملف وورد، عنوانه عربي، وفيه مجموع المبالغ 7,500."""
-    import docx
-
     target = tmp_path / "تقرير.docx"
     _choose(monkeypatch, 0, target)
 
     written = window.shell.export_report()
 
-    assert written is not None and written.exists()
+    assert written is not None
+    assert written.exists()
     document = docx.Document(str(written))
     text = "\n".join(paragraph.text for paragraph in document.paragraphs)
     cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
@@ -96,7 +96,8 @@ def test_html_is_written_when_the_name_ends_with_html(window, monkeypatch, tmp_p
 
     written = window.shell.export_report()
 
-    assert written is not None and written.suffix == ".html"
+    assert written is not None
+    assert written.suffix == ".html"
     text = written.read_text(encoding="utf-8")
     assert 'dir="rtl"' in text
     assert "7,500.00" in text
@@ -111,4 +112,5 @@ def test_the_source_workbook_lands_beside_the_report(window, monkeypatch, tmp_pa
 
     sources = list(tmp_path.glob("*-source.xlsx"))
     assert written is not None
-    assert len(sources) == 1 and sources[0].stat().st_size > 0
+    assert len(sources) == 1
+    assert sources[0].stat().st_size > 0

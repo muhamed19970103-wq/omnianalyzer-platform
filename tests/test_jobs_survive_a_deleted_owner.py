@@ -22,7 +22,8 @@ def application() -> QApplication:
     return QApplication.instance() or QApplication([])
 
 
-def test_a_runner_whose_owner_was_deleted_does_not_raise(application: QApplication) -> None:
+@pytest.mark.usefixtures("application")
+def test_a_runner_whose_owner_was_deleted_does_not_raise() -> None:
     """نافذة اتقفلت والتحميل لسه شغال: مفيش استثناء من الـthread."""
     owner = QWidget()
     runner = TaskRunner(owner)
@@ -30,7 +31,7 @@ def test_a_runner_whose_owner_was_deleted_does_not_raise(application: QApplicati
     entered = threading.Event()
     raised: list[BaseException] = []
 
-    def work(report, should_cancel):
+    def work(report, _should_cancel) -> None:
         entered.set()
         report(50)
         released.wait(5.0)

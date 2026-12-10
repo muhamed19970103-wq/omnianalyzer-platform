@@ -102,10 +102,10 @@ class TestTheDetectorFires:
     def test_two_steps_that_do_not_commute_are_found(self) -> None:
         """Order dependence is the quiet conflict: the value depends on our order."""
         steps = (
-            ("X-1", lambda text: text.replace("ا", "ه")),  # noqa: RUF001 - the letters are the test
-            ("X-2", lambda text: text.replace("ه", "و")),  # noqa: RUF001 - the letters are the test
+            ("X-1", lambda text: text.replace("ا", "ه")),
+            ("X-2", lambda text: text.replace("ه", "و")),
         )
-        rules = [_rule(example_before="ا", example_after="ه")]  # noqa: RUF001 - letters under test
+        rules = [_rule(example_before="ا", example_after="ه")]
         found = find_conflicts(rules, steps=steps, display=())
         assert any(
             item.kind == "order-dependent" and item.rules == ("X-1", "X-2") for item in found
@@ -161,7 +161,7 @@ class TestTheConflictShape:
             kind="order-dependent",
             rules=("X-1", "X-2"),
             note_ar="ملاحظة",
-            detail="forwards='و' backwards='ه'",  # noqa: RUF001 - letters under test
+            detail="forwards='و' backwards='ه'",
         )
         data = conflict.to_dict()
         assert data["kind"] == "order-dependent"

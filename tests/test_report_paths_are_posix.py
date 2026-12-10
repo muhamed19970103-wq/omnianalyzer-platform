@@ -1,4 +1,4 @@
-"""المسار جوه التقرير بيتكتب بـ`/` على كل منصة.
+r"""المسار جوه التقرير بيتكتب بـ`/` على كل منصة.
 
 التقرير الذهبي فشل على ويندوز بـ:
 `'href': 'docs\\sources\\nist-sp811-2008.pdf#page=62'` مقابل
@@ -34,7 +34,7 @@ def test_a_windows_path_becomes_forward_slashes() -> None:
 
 
 def test_the_reference_stores_and_links_the_same_form() -> None:
-    """المرجع المخزّن والرابط بنفس الشكل، ومفيش `\\` في أي منهما."""
+    r"""المرجع المخزّن والرابط بنفس الشكل، ومفيش `\` في أي منهما."""
     ref = _ref()
     assert ref.path == "docs/sources/nist-sp811-2008.pdf"
     assert ref.href() == "docs/sources/nist-sp811-2008.pdf#page=62"
@@ -43,7 +43,7 @@ def test_the_reference_stores_and_links_the_same_form() -> None:
 
 
 def test_the_serialised_reference_has_no_backslash() -> None:
-    """الـJSON اللي بيتكتب في التقرير نضيف من الـ`\\`."""
+    r"""الـJSON اللي بيتكتب في التقرير نضيف من الـ`\`."""
     payload = json.dumps(_ref().to_dict(), ensure_ascii=False)
     assert "docs/sources/nist-sp811-2008.pdf" in payload
     assert "\\\\" not in payload

@@ -14,6 +14,7 @@ from typing import Any
 import duckdb
 import pandas as pd
 import pytest
+import shiboken6
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -126,8 +127,6 @@ def test_the_demo_button_opens_the_first_sample(tmp_path: Path, monkeypatch: Any
 
 def _is_valid(widget: object) -> bool:
     """Whether Qt still holds the object behind this Python name."""
-    import shiboken6
-
     return bool(shiboken6.isValid(widget))
 
 
@@ -148,13 +147,16 @@ def test_a_broken_file_shows_a_dialog_instead_of_nothing(
     assert error, (
         "the load neither landed nor failed: the worker's signal never reached the "
         f"window (state {window.shell.load_state}, window id {id(window)}, "
-        f"isValid {_is_valid(window)}, loader running {getattr(loader, 'is_running', lambda: None)()})"
+        f"isValid {_is_valid(window)}, loader running "
+        f"{getattr(loader, 'is_running', lambda: None)()})"
     )
     assert no_modal_dialogs, f"the load failed ({error}) and no dialog was shown"
     headline, detail = no_modal_dialogs[0][1], no_modal_dialogs[0][2]
-    assert headline and "خربان" in headline, f"the dialog did not name the file: {headline}"
+    assert headline, f"the dialog did not name the file: {headline}"
+    assert "خربان" in headline, f"the dialog did not name the file: {headline}"
     # What the user reads is a sentence, never an exception type or a traceback.
-    assert detail and "\u0600" <= max(detail, key=ord) <= "\u06ff", (
+    assert detail, f"the dialog did not carry an Arabic reason: {detail}"
+    assert "\u0600" <= max(detail, key=ord) <= "\u06ff", (
         f"the dialog did not carry an Arabic reason: {detail}"
     )
     for leak in ("Traceback", "Error", "Exception", "duckdb", "\u200b"):

@@ -26,20 +26,12 @@ from omni.commercial.state import UpdatePaths, state_root
 from omni.commercial.updater import apply_pending
 from omni.commercial.wiring import CommercialContext, attach
 from omni.core.exceptions import OmniError
-from omni.core.licence import commercial_build
-from omni.imports import ImportRequest, execute, preview
 from omni.core.frozen import (  # the distributor the shipped build used
-    PARSER_WORKER_FLAG,
-    PARSER_WORKER_MODULE,
-    PLUGIN_WORKER_FLAG,
-    PLUGIN_WORKER_MODULE,
-    WORKER_FAILED,
-    WORKERS,
-    parser_worker_argv,
-    run_parser_worker,
     run_worker,
     worker_request,
 )
+from omni.core.licence import commercial_build
+from omni.imports import ImportRequest, execute, preview
 from omni.samples import list_projects, materialise, open_demo_project
 from omni.samples import payloads as sample_payloads
 from omni.templates import as_payload as template_payloads
@@ -156,7 +148,7 @@ def log_startup(line: str) -> None:
     So the write is retried in the temporary directory, the move is recorded in
     both the file and stderr, and only a total failure gives up - loudly.
     """
-    global _FALLBACK_LOG
+    global _FALLBACK_LOG  # noqa: PLW0603 - the retry target has to outlive the call
     path = _FALLBACK_LOG or startup_log_path()
     note = ""
     if path is None:
@@ -169,10 +161,11 @@ def log_startup(line: str) -> None:
         _append(path, line)
         if note:
             _append(path, note)
-        return
     except OSError as error:
         primary = path
         failure = error
+    else:
+        return
     _FALLBACK_LOG = fallback_log_path()
     try:
         _append(_FALLBACK_LOG, f"OMNI-STARTUP-LOG-FALLBACK {primary}: {failure}")
@@ -449,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
             flush=True,
         )
-    except Exception:  # reporting must never be the thing that stops the app
+    except Exception:  # noqa: S110 - reporting must never be the thing that stops the app
         pass
     tokens = list(sys.argv[1:] if argv is None else argv)
     if "--ocr-check" in tokens:

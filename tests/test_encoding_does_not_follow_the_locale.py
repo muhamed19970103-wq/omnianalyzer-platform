@@ -13,14 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from omni.ingest.encoding import detect_encoding, decode_text
+from omni.ingest.encoding import decode_text, detect_encoding
 from omni.ingest.readers import read_text_sheet
 
 ARABIC = "الاسم,المبلغ\nأحمد,1200\nفاطمة,900\n"
 
 
 def _pretend_windows(monkeypatch: pytest.MonkeyPatch, codepage: str = "cp1256") -> None:
-    monkeypatch.setattr(locale, "getpreferredencoding", lambda do_setlocale=True: codepage)
+    monkeypatch.setattr(locale, "getpreferredencoding", lambda _do_setlocale=True: codepage)
 
 
 def test_a_utf8_file_is_utf8_even_when_the_machine_says_cp1256(

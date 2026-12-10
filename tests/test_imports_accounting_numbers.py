@@ -10,7 +10,6 @@ from __future__ import annotations
 import datetime
 
 import duckdb
-import pytest
 
 from omni.imports import ImportRequest, execute
 

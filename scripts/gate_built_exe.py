@@ -71,8 +71,8 @@ def _parser_child(exe: Path | None, file: Path, timeout: float) -> tuple[bool, s
     way the app asks itself: one flag, one pickled request on standard input, one
     outcome back.
     """
-    from omni.imports import ImportRequest  # noqa: PLC0415 - only the payload needs it
-    from omni.readers.isolate import PARSER_WORKER_FLAG  # noqa: PLC0415
+    from omni.imports import ImportRequest
+    from omni.readers.isolate import PARSER_WORKER_FLAG
 
     payload = pickle.dumps(
         ("preview", (ImportRequest(file, "src"), 3)), protocol=pickle.HIGHEST_PROTOCOL
@@ -84,7 +84,7 @@ def _parser_child(exe: Path | None, file: Path, timeout: float) -> tuple[bool, s
     with tempfile.TemporaryDirectory(prefix="omni-gate-child-") as folder:
         environment = _environment(Path(folder) / "child.log", source=exe is None)
         try:
-            finished = subprocess.run(  # noqa: S603 - the build under test, no shell
+            finished = subprocess.run(
                 command,
                 input=payload,
                 check=False,
@@ -100,7 +100,7 @@ def _parser_child(exe: Path | None, file: Path, timeout: float) -> tuple[bool, s
         return False, f"the parser child exited {finished.returncode}: {tail}"
     try:
         status, result = pickle.loads(finished.stdout)  # noqa: S301 - written by our own build
-    except Exception as error:  # noqa: BLE001 - any unreadable answer is a failure
+    except Exception as error:
         return False, f"the parser child answered with something unreadable: {error}"
     if status != "ok":
         return False, f"the parser child reported {status}: {result}"
@@ -122,7 +122,7 @@ def run_gate(exe: Path | None, file: Path, timeout: float = GATE_TIMEOUT) -> dic
     with tempfile.TemporaryDirectory(prefix="omni-gate-") as folder:
         log = Path(folder) / "startup.log"
         try:
-            finished = subprocess.run(  # noqa: S603 - the build under test, no shell
+            finished = subprocess.run(
                 _command(exe, file),
                 check=False,
                 capture_output=True,

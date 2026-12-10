@@ -124,7 +124,7 @@ def test_a_file_that_is_not_a_project_is_refused_in_arabic(tmp_path: Path) -> No
     """A wrong file is a sentence the reader can act on, not a traceback."""
     broken = tmp_path / "notes.omniproj.json"
     broken.write_text('{"format": 99}', encoding="utf-8")
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(ValueError, match="مش ملف مشروع") as raised:
         load_project(broken)
     assert "مش ملف مشروع" in str(raised.value)
 

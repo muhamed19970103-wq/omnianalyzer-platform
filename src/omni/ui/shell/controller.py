@@ -1287,7 +1287,12 @@ class Shell(QObject):
             # مفتوح على مجموعة أعمدة أقل من اللي في المصدر، و«*» بترجّع
             # صفوف أعرض من الأعمدة اللي في الشاشة.
             select = ", ".join(identifier(name) for name in columns)
-            rows = model.query(f"SELECT {select} FROM {model.source} LIMIT {HOME_PREVIEW_ROWS}")
+            # Both names are the model's own: the columns are quoted by identifier()
+            # and the table is the one the model was opened on.
+            rows = model.query(
+                f"SELECT {select} FROM {model.source} "  # noqa: S608
+                f"LIMIT {HOME_PREVIEW_ROWS}"
+            )
             numeric = set(model.numeric_columns())
         except Exception:  # جدول ما اتقراش مش سبب تكسر الرئيسية
             return [], [], set()

@@ -320,7 +320,7 @@ def test_identifier_accepts_arabic_and_quotes_what_it_used_to_refuse() -> None:
     assert identifier("bad;name") == '"bad;name"'
     assert identifier("1abc") == '"1abc"'
     assert identifier("a-b") == '"a-b"'
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="is not a column name"):
         identifier("")
 
 

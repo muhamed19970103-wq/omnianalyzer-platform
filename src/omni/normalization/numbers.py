@@ -205,7 +205,7 @@ def parse_decimal(text: str, *, decimal_hint: str | None = None) -> Decimal | No
 
 def _clean(text: str) -> str:
     """Fold the Arabic separators and drop every thousands mark."""
-    cleaned = text.replace("٫", ".").replace("٬", ",").strip()  # noqa: RUF001 - the Arabic separators are the input being read
+    cleaned = text.replace("٫", ".").replace("٬", ",").strip()
     for mark in GROUP_MARKS:
         cleaned = cleaned.replace(mark, " ")
     return cleaned.replace(" ", "")

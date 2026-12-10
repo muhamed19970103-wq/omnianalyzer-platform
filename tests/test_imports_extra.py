@@ -76,7 +76,7 @@ def eml_file(tmp_path: Path) -> Path:
     target = tmp_path / "mail.eml"
     target.write_text(
         "From: sender@example.com\nTo: user@example.com\nSubject: تقرير\n"
-        "Date: Tue, 8 Dec 2026 10:00:00 +0200\n\nمرحبًا، هذا نص الرسالة.\n",  # noqa: RUF001
+        "Date: Tue, 8 Dec 2026 10:00:00 +0200\n\nمرحبًا، هذا نص الرسالة.\n",
         encoding="utf-8",
     )
     return target

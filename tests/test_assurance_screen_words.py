@@ -26,7 +26,7 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-def test_a_finding_names_the_column_the_reader_named(app) -> None:
+def test_a_finding_names_the_column_the_reader_named() -> None:
     """اسم الدور الداخلي بيتحوّل لاسم العمود اللي القارئ شايفه."""
     finding = Finding(
         rule_id="R-1",

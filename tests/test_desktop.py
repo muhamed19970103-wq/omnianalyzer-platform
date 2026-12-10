@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 
 import pytest
+from scripts.capture_shell import THEMES
 
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni import __version__
+from omni.branding.catalog import t
 from omni.desktop import EXIT_OK, build_window, main
 
 
@@ -34,7 +36,7 @@ def test_the_window_holds_the_sample_rows_and_tabs() -> None:
 
 def test_it_opens_a_file_it_is_given(tmp_path) -> None:
     target = tmp_path / "ledger.csv"
-    target.write_text("البند,المبلغ\nإيجار,12000\nرواتب,85000\n", encoding="utf-8")  # noqa: RUF001
+    target.write_text("البند,المبلغ\nإيجار,12000\nرواتب,85000\n", encoding="utf-8")
     _app, window, facts = build_window(["--check", "--file", str(target)])
     assert facts["rows"] == 2
     assert facts["dataset"] == "ledger.csv"
@@ -64,8 +66,6 @@ def test_the_third_palette_is_refused_in_arabic() -> None:
 
 def test_the_capture_shoots_exactly_the_two_drawable_themes() -> None:
     """التصوير بيصوّر الوضعين اللي الشاشات بترسمهم بالظبط."""
-    from scripts.capture_shell import THEMES
-
     assert THEMES == ("light", "dark")
 
 
@@ -76,8 +76,6 @@ def test_a_file_named_on_the_command_line_reaches_every_screen(tmp_path) -> None
     مباشرة من غير ما ينادي خطوة ما بعد التحميل، فالتلات شاشات كانت بتقول
     «لا جدول مفتوح بعد» على ملف مفتوح.
     """
-    from omni.branding.catalog import t
-
     path = tmp_path / "قيود.csv"
     path.write_text("العميل,المبلغ\nشركة النور,1250\nشركة النور,-900\n", encoding="utf-8")
     _app, window, _facts = build_window(["--file", str(path), "--check"])

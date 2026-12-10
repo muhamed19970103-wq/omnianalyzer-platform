@@ -10,8 +10,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pandas as pd
 import pyarrow as pa
 import pytest
+from pyarrow import ipc
 from typer.testing import CliRunner
 
 from omni.cli.main import app
@@ -123,8 +125,6 @@ def test_the_cli_builds_the_same_report(project: tuple[Path, str], tmp_path: Pat
 
 def test_a_report_from_a_real_file_in_examples(tmp_path: Path) -> None:
     """The same build, from a file that ships with the program, not a fixture."""
-    import pandas as pd
-
     source = Path(__file__).resolve().parents[1] / "examples" / "sales.csv"
     frame = pd.read_csv(source)
     root = tmp_path / "real"
@@ -142,8 +142,6 @@ def test_a_report_from_a_real_file_in_examples(tmp_path: Path) -> None:
     # of columns, and the total of the one measure column the file carries.
     assert [row[0]["value"] for row in figures[:2]] == [str(len(frame)), str(frame.shape[1])]
     # The bytes the report hashes hold the file's own rows, not a summary of them.
-    import pyarrow.ipc as ipc
-
     with ipc.open_file(exported) as reader:
         exported_rows = reader.read_all()
     assert exported_rows.num_rows == len(frame)

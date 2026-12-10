@@ -1,4 +1,3 @@
-# ruff: noqa: RUF001 - this file is the Arabic rule catalogue: the Arabic comma,
 # the decimal separator, the minus sign and the letter alef are the subject
 # matter, not typos for Latin characters.
 """Every normalization rule, named, explained in Arabic, and sourced.

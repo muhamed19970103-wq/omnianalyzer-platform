@@ -193,17 +193,21 @@ def test_unruled_table_is_detected_without_rules(digital, corpus) -> None:
     # the file itself is what the report is about.
     copy = Path(tempfile.gettempdir()) / "omni-table-unruled.pdf"
     copy.write_bytes(path.read_bytes())
-    print(f"\nplatform: {sys.platform} python {sys.version.split()[0]}")
-    print(f"pymupdf: {getattr(pymupdf, 'version', ('?',))}")
-    print(f"mupdf: {getattr(pymupdf, 'mupdf_version', '?')}")
-    print(f"document: {copy} ({copy.stat().st_size} bytes)")
-    print(f"first 300 characters of the page text: {page.get_text()[:300]!r}")
+    # Kept for the failure message below instead of printed on every run: the
+    # platform report only has to exist when something goes wrong.
+    platform_report = (
+        f"platform {sys.platform} python {sys.version.split()[0]}, "
+        f"pymupdf {getattr(pymupdf, 'version', ('?',))}, "
+        f"mupdf {getattr(pymupdf, 'mupdf_version', '?')}, "
+        f"document {copy} ({copy.stat().st_size} bytes), "
+        f"first 300 characters of the page text {page.get_text()[:300]!r}"
+    )
     words = {word[4] for word in page.get_text("words")}
     expected = {"Region", "Units", "Revenue", "Cairo", "Giza", "Alex"}
     missing = expected - words
     assert not missing, (
         f"the fixture's PDF does not contain {sorted(missing)}; this is the document, "
-        f"not the detector (words on the page: {sorted(words)[:20]})"
+        f"not the detector (words on the page: {sorted(words)[:20]}); {platform_report}"
     )
     found = document[0].find_tables()
     raw = [
@@ -289,10 +293,10 @@ def test_the_invoice_items_are_found_with_the_face_the_build_ships(tmp_path: Pat
     بالاسم: تسجيل اسم متسجّل قبل كده مش بيستبدله، فالاختبار القديم كان بيرسم
     بـDejaVu وهو فاكر إنه بيرسم بـPlex.
     """
-    from reportlab.pdfbase import pdfmetrics  # noqa: PLC0415 - the registry is global
-    from reportlab.pdfbase.ttfonts import TTFont  # noqa: PLC0415
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
 
-    import corpus_pdf  # noqa: PLC0415
+    import corpus_pdf
 
     shipped = str(corpus_pdf.FONT_DIR / "IBMPlexSansArabic-Regular.ttf")
     pdfmetrics.registerFont(TTFont("ShippedArabic", shipped))
@@ -315,10 +319,10 @@ def test_a_ruled_grid_keeps_the_columns_the_rules_draw(tmp_path: Path) -> None:
     الرابع (البيان) وصف العنوان، رغم إن الخطوط المرسومة ٤×٤. القاعدة: الخطوط
     المرسومة هي اللي بتحدد الشبكة، والنص بيتملا جواها.
     """
-    from reportlab.pdfbase import pdfmetrics  # noqa: PLC0415 - the registry is global
-    from reportlab.pdfbase.ttfonts import TTFont  # noqa: PLC0415
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
 
-    import corpus_pdf  # noqa: PLC0415
+    import corpus_pdf
 
     latin = str(corpus_pdf.FONT_DIR / "IBMPlexSans-Regular.ttf")
     pdfmetrics.registerFont(TTFont("ShippedLatin", latin))

@@ -20,7 +20,7 @@ UNMAPPED = "غير محدد"
 MIN_STEM_LENGTH = 5
 
 _DIACRITICS = re.compile(r"[\u0617-\u061a\u064b-\u0652\u0670\u0640]")
-_ALEF = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه"})  # noqa: RUF001 - the letters are the point of the table
+_ALEF = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه"})
 
 
 def normalise(text: str) -> str:

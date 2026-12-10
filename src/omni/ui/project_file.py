@@ -122,7 +122,7 @@ def save_project(path: str | Path, project: ProjectFile) -> Path:
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             stream.write(text + "\n")
-        os.replace(staging, target)
+        Path(staging).replace(target)
     except BaseException:
         Path(staging).unlink(missing_ok=True)
         raise

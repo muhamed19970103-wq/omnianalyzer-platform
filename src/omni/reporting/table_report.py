@@ -18,7 +18,7 @@ from datetime import datetime
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
@@ -27,6 +27,9 @@ from omni.reporting.engine import build, number, paragraph, section, table
 from omni.reporting.model import Report
 from omni.reporting.provenance import ProvenanceRef
 from omni.reporting.templates import Template
+
+#: The two quote characters a model wraps a table name in.
+_QUOTED_PAIR: Final[int] = 2
 
 __all__ = ["TableReport", "build_from_table", "numeric_columns", "write_report"]
 
@@ -133,7 +136,7 @@ def _plain(view: str) -> str:
     فالاسم المنصّص مرتين كان بيطلع Parser Error لأي جدول فيه مسافة أو عربي.
     """
     name = str(view).strip()
-    if len(name) >= 2 and name.startswith('"') and name.endswith('"'):
+    if len(name) >= _QUOTED_PAIR and name.startswith('"') and name.endswith('"'):
         return name[1:-1].replace('""', '"')
     return name
 
@@ -146,7 +149,7 @@ def _export_source(connection: Any, view: str, target: Path) -> Path:
     return target
 
 
-def _identity(
+def _identity(  # noqa: PLR0917 - the identity of one row, read in order
     connection: Any, view: str, source: Path, sha: str, moment: datetime, name: str = ""
 ) -> str:
     rows = int(connection.execute(f'SELECT count(*) FROM "{view}"').fetchone()[0])  # noqa: S608

@@ -111,13 +111,14 @@ def _move_into_place(staging: Path, target: Path) -> None:
     for _attempt in range(MOVE_ATTEMPTS):
         try:
             staging.replace(target)
-            return
         except OSError as error:
             last = error
             if not _is_busy(error):
                 raise
             time.sleep(delay)
             delay = min(delay * 2, 1.0)
+        else:
+            return
     # The half-built directory is not a project and would only confuse the next
     # attempt; a failed create leaves nothing behind.
     shutil.rmtree(staging, ignore_errors=True)

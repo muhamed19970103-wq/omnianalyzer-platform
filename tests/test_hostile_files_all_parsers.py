@@ -216,11 +216,14 @@ def test_the_watchdog_deadline_stops_a_loop_without_a_signal() -> None:
     directly, on whatever machine the suite is on, so the fallback is measured
     rather than assumed.
     """
+
+    def spin() -> None:
+        while True:
+            pass
+
     started = time.monotonic()
-    with pytest.raises(TimeoutError):
-        with hostile._deadline_by_thread(0.2):
-            while True:  # noqa: PIE790 - the loop is the point
-                pass
+    with pytest.raises(TimeoutError), hostile._deadline_by_thread(0.2):
+        spin()
     assert time.monotonic() - started < 5.0
 
 

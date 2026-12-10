@@ -95,7 +95,7 @@ def _run_chunk(root: Path, chunk: list[str], report: Path) -> dict[str, Any]:
     outcomes: list[dict[str, str]] = []
     collected = 0
     if report.is_file():
-        tree = ET.parse(report)
+        tree = ET.parse(report)  # noqa: S314 - the report is this suite's own output
         for case in tree.iter("testcase"):
             collected += 1
             name = f"{case.get('classname', '')}::{case.get('name', '')}"

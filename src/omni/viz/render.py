@@ -515,7 +515,7 @@ def _draw_control_chart(
     upper, lower = mean + 3 * sigma, mean - 3 * sigma
     font = _arabic_font()
     # sigma is the statistical symbol, not a Latin o
-    limits = ((mean, "المتوسط"), (upper, "حد أعلى 3σ"), (lower, "حد أدنى 3σ"))  # noqa: RUF001
+    limits = ((mean, "المتوسط"), (upper, "حد أعلى 3σ"), (lower, "حد أدنى 3σ"))
     for value, label in limits:
         axes.axhline(
             value,

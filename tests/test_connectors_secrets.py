@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from private_files import owner_only
 from omni.connectors.secrets import SecretStore, SecretStoreError, resolve_secret
 from omni.storage.crypto import EncryptionKey
+from private_files import owner_only
 
 PLAINTEXT = "Correct-Horse-Battery-9"
 

@@ -165,6 +165,13 @@ ignore = [
   "TRY003",
   "EM101",
   "EM102",
+  # The product's own words are Arabic. These three rules flag the Arabic script
+  # itself (a character that could be confused with another one inside an Arabic
+  # word), not a mistake in the code, so they are off for the whole project and
+  # the Arabic strings get read by a person instead of a character table.
+  "RUF001",
+  "RUF002",
+  "RUF003",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -176,6 +183,11 @@ ignore = [
   "PLC0415", "SIM108",
 ]
 "src/omni/schema_export.py" = ["T201"]
+# The frozen entry points write their startup marker straight to stderr, before
+# any log file exists: when the log cannot be opened, that print is the only
+# record that the process started at all.
+"src/omni/desktop.py" = ["T201"]
+"src/omni/launcher.py" = ["T201"]
 # These modules build SQL from identifiers they quote themselves and import
 # heavy optional libraries only when the path that needs them runs.
 "src/omni/storage/columnar.py" = ["S608", "PLC0415"]

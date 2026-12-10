@@ -58,7 +58,7 @@ def test_a_result_crosses_the_boundary() -> None:
 
 def test_an_exception_in_the_child_is_reported_and_the_app_lives() -> None:
     """استثناء جوه الطفل بيوصل كخطأ، والعملية اللي بعده بتشتغل عادي."""
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(Exception, match="the reader gave up") as caught:
         isolate.run("probe_raises", ("the reader gave up",))
     assert "the reader gave up" in str(caught.value)
 
@@ -111,7 +111,7 @@ def test_a_task_the_caller_registered_crosses_a_spawned_child(
 
     assert isolate.run("probe_returns", ({"rows": 3},)) == {"rows": 3}
 
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(Exception, match="the reader gave up") as caught:
         isolate.run("probe_raises", ("the reader gave up",))
     assert "the reader gave up" in str(caught.value)
 

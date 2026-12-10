@@ -94,6 +94,6 @@ class TestRefusals:
 
     def test_the_digits_are_folded_before_the_reading(self) -> None:
         """Indic digits are a rule in the trace, not a hidden step."""
-        reading = read_date("٢٠٢٦-٠١-٠٢")  # noqa: RUF001 - the Arabic characters are the input under test
+        reading = read_date("٢٠٢٦-٠١-٠٢")
         assert reading.value == date(2026, 1, 2)
         assert "N-AR-10" in reading.trace.considered

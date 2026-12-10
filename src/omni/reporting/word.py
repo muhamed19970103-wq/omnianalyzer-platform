@@ -8,7 +8,9 @@ as the rightmost one. Numbers stay left-to-right inside their cell.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
+from typing import Any, Final
 
 from docx import Document
 from docx.document import Document as DocxDocument
@@ -18,9 +20,6 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
-
-from decimal import Decimal
-from typing import Any, Final
 
 from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
 
@@ -161,7 +160,9 @@ def _paragraph(
     return paragraph
 
 
-def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
+def _write_table(  # noqa: PLR0912, PLR0915 - one pass over the cells of one table
+    document: DocxDocument, table: Table, lang: str
+) -> None:
     """Write one table with its source column as links."""
     _paragraph(document, table.caption_ar if lang == "ar" else table.caption_en, bold=True)
     headers = table.headers_ar if lang == "ar" else table.headers_en

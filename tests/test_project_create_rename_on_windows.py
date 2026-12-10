@@ -82,7 +82,8 @@ def test_a_refused_rename_is_retried_until_windows_lets_go(
     dataset_id = project.versions.create_dataset("sales")
     reopened = Project.open(tmp_path / "proj")
     row = reopened.catalog.dataset_row(dataset_id)
-    assert row is not None and row["name"] == "sales"
+    assert row is not None
+    assert row["name"] == "sales"
 
 
 def test_a_lock_that_never_clears_is_reported_in_arabic_and_leaves_nothing(

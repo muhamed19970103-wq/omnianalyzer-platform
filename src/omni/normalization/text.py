@@ -46,14 +46,10 @@ LAM_ALEF: Final[dict[str, str]] = {
     source: target for source, target in _LETTER_MAP.items() if target == "لا"
 }
 ALEF_FORMS: Final[dict[str, str]] = {
-    source: target
-    for source, target in _LETTER_MAP.items()
-    if target == "ا"  # noqa: RUF001 - the Arabic letter is the point of the table
+    source: target for source, target in _LETTER_MAP.items() if target == "ا"
 }
 TAA_MARBUTA: Final[dict[str, str]] = {
-    source: target
-    for source, target in _LETTER_MAP.items()
-    if target == "ه"  # noqa: RUF001 - the Arabic letter is the point of the table
+    source: target for source, target in _LETTER_MAP.items() if target == "ه"
 }
 ALEF_MAQSURA: Final[dict[str, str]] = {
     source: target for source, target in _LETTER_MAP.items() if source in {"ى", "ﻯ", "ﻰ"}

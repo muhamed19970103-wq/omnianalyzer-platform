@@ -94,11 +94,11 @@ def normalise(text: str) -> str:
     lowered = unicodedata.normalize("NFKD", str(text)).strip().lower()
     stripped = "".join(ch for ch in lowered if not unicodedata.combining(ch))
     for source, target in (
-        ("أ", "ا"),  # noqa: RUF001
-        ("إ", "ا"),  # noqa: RUF001
-        ("آ", "ا"),  # noqa: RUF001
+        ("أ", "ا"),
+        ("إ", "ا"),
+        ("آ", "ا"),
         ("ى", "ي"),
-        ("ة", "ه"),  # noqa: RUF001
+        ("ة", "ه"),
         ("ـ", ""),
     ):
         stripped = stripped.replace(source, target)

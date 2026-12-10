@@ -122,12 +122,12 @@ def _verdict(object_name: str, text: str, tokens: set[str], state: str) -> str:
 def _window(root: Path, *, loaded: bool) -> Any:
     """A real window, with or without a table in front of it."""
     sys.path.insert(0, str(root / "src"))
-    import duckdb  # noqa: PLC0415 - only when this script runs
+    import duckdb
 
-    from omni.samples import payloads as sample_payloads  # noqa: PLC0415
-    from omni.templates import as_payload as template_payloads  # noqa: PLC0415
-    from omni.ui.app import create_app, main_window  # noqa: PLC0415
-    from omni.ui.grid import DuckTableModel  # noqa: PLC0415
+    from omni.samples import payloads as sample_payloads
+    from omni.templates import as_payload as template_payloads
+    from omni.ui.app import create_app, main_window
+    from omni.ui.grid import DuckTableModel
 
     create_app([])
     connection = duckdb.connect()
@@ -180,9 +180,12 @@ def _docstrings(tree: Any) -> set[int]:
         if not isinstance(body, list) or not body:
             continue
         first = body[0]
-        if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
-            if isinstance(first.value.value, str):
-                lines.add(first.value.lineno)
+        if (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+        ):
+            lines.add(first.value.lineno)
     return lines
 
 
@@ -264,7 +267,7 @@ def static_report(root: Path) -> dict[str, Any]:
 
 def audit(root: Path) -> dict[str, Any]:
     """Walk the window empty and loaded, and hand back every number it shows."""
-    from PySide6.QtWidgets import QApplication  # noqa: PLC0415 - after create_app
+    from PySide6.QtWidgets import QApplication
 
     tokens = _token_numbers(root)
     rows: list[dict[str, str]] = []

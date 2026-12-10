@@ -288,7 +288,7 @@ def invoice_seeds() -> list[InvoiceSeed]:
         InvoiceSeed(
             kind="line_total",
             code="OMNI-VAL-031",
-            note_ar="الكمية × السعر مش مساوية لإجمالي البند",  # noqa: RUF001 - the Arabic note uses the multiplication sign
+            note_ar="الكمية × السعر مش مساوية لإجمالي البند",
             lines=broken_line,
             subtotal="100.00",
         ),
@@ -302,7 +302,7 @@ def invoice_seeds() -> list[InvoiceSeed]:
         InvoiceSeed(
             kind="tax_amount",
             code="OMNI-VAL-032",
-            note_ar="الضريبة مش مساوية للوعاء × النسبة",  # noqa: RUF001 - the Arabic note uses the multiplication sign
+            note_ar="الضريبة مش مساوية للوعاء × النسبة",
             lines=_clean_lines(),
             subtotal="100.00",
             tax="15.00",

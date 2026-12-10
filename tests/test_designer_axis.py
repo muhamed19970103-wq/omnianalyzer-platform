@@ -26,7 +26,7 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-def test_the_vertical_axis_opens_on_a_numeric_column(app) -> None:
+def test_the_vertical_axis_opens_on_a_numeric_column() -> None:
     """المحور الرأسي بيبدأ على عمود أرقام، مش على العمود التاني بأي نوع."""
     frame = pd.DataFrame({"العميل": ["شركة النور", "شركة الأمل"], "المبلغ": [1250.0, -900.0]})
     editor = ChartEditor(frame)
@@ -35,7 +35,7 @@ def test_the_vertical_axis_opens_on_a_numeric_column(app) -> None:
     editor.close()
 
 
-def test_a_choice_that_cannot_draw_is_refused_in_arabic(app) -> None:
+def test_a_choice_that_cannot_draw_is_refused_in_arabic() -> None:
     """اختيار مستحيل بيطلع جملة عربي، مش استثناء بايثون."""
     frame = pd.DataFrame({"العميل": ["شركة النور", "شركة الأمل"], "المبلغ": ["نص", "نص"]})
     editor = ChartEditor(frame)

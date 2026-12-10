@@ -9,7 +9,6 @@ unless the code computed it.
 from __future__ import annotations
 
 import hashlib
-
 import json
 import os
 import tempfile
@@ -233,7 +232,7 @@ def demo(  # noqa: PLR0915 - one linear scenario, kept readable end to end
     )
     typer.echo(f"  التحويلات: {trace['transformations']}")
     typer.echo(f"  صفوف المصدر: {payload['trace']['source_rows']}")
-    typer.echo(f"  عقد الـlineage: {len(ancestors)}")  # noqa: RUF001 - Arabic literal, not Latin
+    typer.echo(f"  عقد الـlineage: {len(ancestors)}")
     typer.echo("")
     typer.echo("إعادة التشغيل:")
     typer.echo(f"  hash متوقع: {replayed.expected_hash}")

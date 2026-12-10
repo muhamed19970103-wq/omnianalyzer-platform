@@ -43,7 +43,7 @@ def test_a_header_followed_only_by_blank_lines_is_refused(tmp_path: Path) -> Non
 def test_a_header_with_one_real_row_still_imports(tmp_path: Path) -> None:
     """The boundary the other way: one data row is a file with data."""
     good = tmp_path / "good.csv"
-    good.write_text("البند,المبلغ\nإيجار,12000\n\n", encoding="utf-8")  # noqa: RUF001  # Arabic input under test; the ambiguous letter is the data
+    good.write_text("البند,المبلغ\nإيجار,12000\n\n", encoding="utf-8")  # Arabic input under test
     connection = duckdb.connect()
     assert execute(ImportRequest(good, "t"), connection) == 1
     assert connection.execute("SELECT count(*) FROM t").fetchone()[0] == 1

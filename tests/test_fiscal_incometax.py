@@ -109,7 +109,7 @@ def test_presumptive_tax_at_exactly_one_million_uses_band_p1() -> None:
     assert result["rate"] == "0.005"
     assert Decimal(result["tax"]) == Decimal("5000.00")
     assert "ثانيًا" in result["boundary_note_ar"]
-    assert "٥٠٠٠" in result["boundary_note_ar"]  # noqa: RUF001 - the pack note uses Arabic-Indic digits
+    assert "٥٠٠٠" in result["boundary_note_ar"]
 
 
 def test_the_boundary_note_only_appears_at_exactly_one_million() -> None:

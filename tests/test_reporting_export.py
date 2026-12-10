@@ -12,6 +12,7 @@ import pytest
 from docx import Document
 from openpyxl import load_workbook
 
+from omni.extract import ExtractOptions, extract_document
 from omni.reporting import engine, pdf, word, xlsx
 from omni.reporting.model import ReportError
 from omni.reporting.provenance import ProvenanceRef, file_sha256
@@ -188,8 +189,6 @@ def test_the_exported_pdf_reads_back_with_its_arabic(report, tmp_path: Path) -> 
     artefact that leaves the product. So the export is put back through the
     product's own extractor and the Arabic has to come out of it.
     """
-    from omni.extract import ExtractOptions, extract_document
-
     path = pdf.to_pdf(report, tmp_path / "round-trip.pdf")
     result = extract_document(path, ExtractOptions(ocr=False))
     cells = [cell for table in result.report.tables for row in table.cells for cell in row]

@@ -20,8 +20,6 @@ module reads back exactly as the file it came from.
 
 from __future__ import annotations
 
-import os
-
 import re
 import time
 from dataclasses import dataclass
@@ -165,7 +163,9 @@ def _numeric_text(name: str) -> str:
     )
 
 
-def retype_parquet(connection: Any, path: Path, *, compression: str = "zstd") -> dict[str, str]:
+def retype_parquet(  # noqa: PLR0912 - one branch per type it finds
+    connection: Any, path: Path, *, compression: str = "zstd"
+) -> dict[str, str]:
     """Type the text columns of a Parquet file that only hold numbers, dates or times.
 
     The streaming import asks DuckDB for typed Parquet, and DuckDB leaves a
@@ -177,7 +177,7 @@ def retype_parquet(connection: Any, path: Path, *, compression: str = "zstd") ->
     """
     path = Path(path)
     source = f"read_parquet({quote_path(path)})"
-    described = connection.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()  # noqa: S608
+    described = connection.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()
     columns = [(str(row[0]), str(row[1])) for row in described]
     texts = [name for name, kind in columns if kind.upper() == "VARCHAR"]
     if not texts:
@@ -196,7 +196,7 @@ def retype_parquet(connection: Any, path: Path, *, compression: str = "zstd") ->
                 f"count({column}) AS c{index}",
             )
         )
-    row = connection.execute(f"SELECT {', '.join(checks)} FROM {source}").fetchone()  # noqa: S608
+    row = connection.execute(f"SELECT {', '.join(checks)} FROM {source}").fetchone()
     if row is None:
         return {}
     chosen: dict[str, str] = {}
@@ -224,10 +224,10 @@ def retype_parquet(connection: Any, path: Path, *, compression: str = "zstd") ->
     staging = path.with_name(f"{path.stem}__typed{path.suffix}")
     # Every identifier is quoted by identifier(); the casts are chosen above.
     connection.execute(
-        f"COPY (SELECT {', '.join(select)} FROM {source}) "  # noqa: S608
+        f"COPY (SELECT {', '.join(select)} FROM {source}) "
         f"TO {quote_path(staging)} (FORMAT PARQUET, COMPRESSION {compression})"
     )
-    os.replace(staging, path)
+    Path(staging).replace(path)
     return chosen
 
 

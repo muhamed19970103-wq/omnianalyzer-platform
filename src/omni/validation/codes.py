@@ -124,7 +124,7 @@ _SPECS: Final[tuple[FindingSpec, ...]] = (
     FindingSpec(
         "OMNI-VAL-031",
         Severity.ERROR,
-        "البند {line}: الكمية {quantity} × السعر {price} = {computed}، والمكتوب {written}",  # noqa: RUF001 - the Arabic template uses the multiplication sign
+        "البند {line}: الكمية {quantity} × السعر {price} = {computed}، والمكتوب {written}",
         "line {line}: {quantity} x {price} = {computed}, the document says {written}",
         "راجع الكمية أو السعر أو إجمالي البند",
         PROJECT_RULES,
@@ -132,7 +132,7 @@ _SPECS: Final[tuple[FindingSpec, ...]] = (
     FindingSpec(
         "OMNI-VAL-032",
         Severity.ERROR,
-        "الضريبة {actual} لا تساوي الوعاء {base} × النسبة {rate} = {expected}",  # noqa: RUF001 - the Arabic template uses the multiplication sign
+        "الضريبة {actual} لا تساوي الوعاء {base} × النسبة {rate} = {expected}",
         "the tax {actual} is not {base} x {rate} = {expected}",
         "راجع النسبة أو الوعاء أو مبلغ الضريبة",
         PROJECT_RULES,

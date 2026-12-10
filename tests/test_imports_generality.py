@@ -23,7 +23,7 @@ from omni.imports.service import (
     resolved_encoding,
 )
 
-ARABIC = "الاسم,المبلغ\nأحمد,1200\nفاطمة,900\n"  # noqa: RUF001
+ARABIC = "الاسم,المبلغ\nأحمد,1200\nفاطمة,900\n"
 
 
 def _cp1256(path: Path) -> Path:

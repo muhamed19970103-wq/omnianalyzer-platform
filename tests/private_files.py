@@ -1,4 +1,4 @@
-"""هل الملف مقفول على صاحبه بس؟ سؤال ليه إجابة مختلفة على كل منصة.
+r"""هل الملف مقفول على صاحبه بس؟ سؤال ليه إجابة مختلفة على كل منصة.
 
 على POSIX الإجابة في `st_mode`. على ويندوز مفيش بتات صلاحيات POSIX أصلاً: كل ملف
 بيرجّع `0o666` (33206)، فالـmode مش بيقول حاجة، والتوكيد القديم `== 0o600` كان
@@ -23,7 +23,7 @@ def owner_only(path: Path) -> tuple[bool, str]:
         mode = path.stat().st_mode & 0o777
         return mode == 0o600, f"mode {mode:04o}"
     finished = subprocess.run(  # noqa: S603 - a fixed system tool, one path argument
-        ["icacls", str(path)],
+        ["icacls", str(path)],  # noqa: S607 - a fixed system tool, found on PATH by name
         capture_output=True,
         text=True,
         check=False,

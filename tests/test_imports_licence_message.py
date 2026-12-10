@@ -54,14 +54,15 @@ def test_a_broken_file_still_reads_as_a_broken_file(monkeypatch: pytest.MonkeyPa
 def test_the_refusal_helper_reads_both_shapes() -> None:
     """الكود ممكن يوصل كخاصية على الخطأ، أو مكتوب جوه نصه."""
 
-    class Blocked(OmniError):
+    class BlockedError(OmniError):
         def __init__(self) -> None:
             super().__init__("«العينة» مش متاح", code=LICENCE_CODE)
 
-    first = refusal(Blocked())
+    first = refusal(BlockedError())
     second = refusal(RuntimeError(f"[{LICENCE_CODE}] «العينة» مش متاح"))
 
-    assert first is not None and second is not None
+    assert first is not None
+    assert second is not None
     assert first.code == second.code == LICENCE_CODE
     assert "«العينة»" in first.message
     assert "«العينة»" in second.message

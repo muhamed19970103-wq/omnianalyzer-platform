@@ -59,7 +59,7 @@ class TestTheAmountUnderTheLine:
 
     def test_no_word_evidence_and_two_money_shapes_needs_confirmation(self) -> None:
         """Digits alone, both readings valid: the amount is not guessed."""
-        reading = orient_amount("٠٤.٠٥", line="٠٤.٠٥")  # noqa: RUF001 - the digits are the input under test
+        reading = orient_amount("٠٤.٠٥", line="٠٤.٠٥")
         assert reading.value is None
         assert reading.code == "OMNI-NRM-022"
         assert reading.needs_confirmation

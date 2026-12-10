@@ -440,7 +440,7 @@ def peak_rss_bytes() -> int:
     ``GetProcessMemoryInfo`` from ``psapi``; the peak is ``PeakWorkingSetSize``.
     """
     try:
-        import resource  # noqa: PLC0415 - POSIX only, so it is imported here
+        import resource
 
         usage = resource.getrusage(resource.RUSAGE_SELF)
         # Linux reports kilobytes, macOS reports bytes.
@@ -448,8 +448,8 @@ def peak_rss_bytes() -> int:
     except ImportError:
         pass
     try:
-        import ctypes  # noqa: PLC0415 - only Windows reaches this
-        from ctypes import wintypes  # noqa: PLC0415
+        import ctypes
+        from ctypes import wintypes
 
         class _Counters(ctypes.Structure):
             _fields_ = [
@@ -471,7 +471,7 @@ def peak_rss_bytes() -> int:
         psapi = ctypes.windll.psapi  # type: ignore[attr-defined]
         if psapi.GetProcessMemoryInfo(process, ctypes.byref(counters), counters.cb):
             return int(counters.PeakWorkingSetSize)
-    except Exception:  # noqa: BLE001 - a missing counter is a zero, not a crash
+    except Exception:
         pass
     return 0
 

@@ -8,10 +8,9 @@ of the saved source it was read from.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from html import escape
 from pathlib import Path
-
-from decimal import Decimal
 from typing import Any, Final
 
 from omni.reporting.model import Figure, NumberCell, Paragraph, Report, ReportError, Table
@@ -108,7 +107,8 @@ def _number_cell(cell: NumberCell, lang: str) -> str:
     unit = f' <span class="unit" dir="ltr">{escape(cell.unit)}</span>' if cell.unit else ""
     return (
         f'<td class="num" title="{escape(label)}">'
-        f'<span class="num" dir="ltr">{escape(_number_text(cell.value, cell.unit, cell.note_ar))}</span>{unit}'
+        f'<span class="num" dir="ltr">'
+        f"{escape(_number_text(cell.value, cell.unit, cell.note_ar))}</span>{unit}"
         f'<a class="src" href="{escape(cell.ref.href())}">[{escape(cell.ref.source_id)}]</a>'
         "</td>"
     )

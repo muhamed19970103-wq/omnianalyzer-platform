@@ -37,13 +37,13 @@ __all__ = [
     "font_files",
     "mode_name_ar",
     "palette",
+    "profile_line",
     "qss",
-    "sheet_families",
     "register_fonts",
     "set_mode",
-    "toggle",
-    "profile_line",
+    "sheet_families",
     "switch_profile",
+    "toggle",
     "tokens",
     "without_font_families",
 ]
@@ -197,7 +197,7 @@ def _restyle(app: QApplication, mode: str, profile: dict[str, Any] | None = None
     return total
 
 
-def _report(
+def _report(  # noqa: PLR0917 - the caller passes the measurement in order
     mode: str,
     sheet: str,
     sheet_seconds: float,

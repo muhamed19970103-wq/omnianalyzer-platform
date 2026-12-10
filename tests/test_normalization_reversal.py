@@ -29,16 +29,16 @@ class TestTheEvidenceRule:
         assert reading.code is None
 
     def test_a_single_decimal_place_is_never_reversed(self) -> None:
-        """١٢.٥ is twelve and a half: its mirror ٥.٢١ must not win, ever."""  # noqa: RUF002 - the digits are the input under test
-        reading = read_reversed_arabic("١٢.٥")  # noqa: RUF001 - the digits are the input under test
+        """١٢.٥ is twelve and a half: its mirror ٥.٢١ must not win, ever."""
+        reading = read_reversed_arabic("١٢.٥")
         assert reading.value == Decimal("12.5")
         assert not reading.reversed
         assert reading.code is None
         assert reading.mirrored is not None
 
     def test_a_two_place_written_reading_is_never_reversed(self) -> None:
-        """٠١.٤٠ is 1.40; the mirror 04.10 is not taken either."""  # noqa: RUF002 - the digits are the input under test
-        reading = read_reversed_arabic("٠١.٤٠")  # noqa: RUF001 - the digits are the input under test
+        """٠١.٤٠ is 1.40; the mirror 04.10 is not taken either."""
+        reading = read_reversed_arabic("٠١.٤٠")
         assert reading.value == Decimal("1.40")
         assert not reading.reversed
 

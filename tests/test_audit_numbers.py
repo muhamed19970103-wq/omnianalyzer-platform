@@ -18,8 +18,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,7 +27,8 @@ def _module() -> Any:
     """The sweep script, loaded as a module so the test runs the same code."""
     path = ROOT / "scripts" / "audit_numbers.py"
     spec = importlib.util.spec_from_file_location("audit_numbers", path)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

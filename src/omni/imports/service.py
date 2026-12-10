@@ -1119,7 +1119,9 @@ def _numeric_text(name: str) -> str:
     )
 
 
-def _cast_accounting_numbers(connection: duckdb.DuckDBPyConnection, table: str) -> dict[str, str]:
+def _cast_accounting_numbers(  # noqa: PLR0912 - one branch per shape it finds
+    connection: duckdb.DuckDBPyConnection, table: str
+) -> dict[str, str]:
     """Give every text column that holds only numbers, dates or times its type.
 
     One scan answers all three questions per column, and a column is only cast
@@ -1176,8 +1178,9 @@ def _cast_accounting_numbers(connection: duckdb.DuckDBPyConnection, table: str) 
     staging = f"{table}__typed"
     # Every identifier is quoted by _ident; the casts are chosen above.
     connection.execute(
-        f"CREATE TABLE {_ident(staging)} AS SELECT {', '.join(select)} FROM {_ident(table)}"
-    )  # noqa: S608
+        f"CREATE TABLE {_ident(staging)} AS SELECT {', '.join(select)} "  # noqa: S608
+        f"FROM {_ident(table)}"
+    )
     connection.execute(f"DROP TABLE {_ident(table)}")
     connection.execute(f"ALTER TABLE {_ident(staging)} RENAME TO {_ident(table)}")
     return chosen
@@ -1251,7 +1254,7 @@ def _execute_text(
                 "الملف بلا صفوف، لا شيء لاستيراده",
                 code="OMNI-IO-007",
                 context={"path": str(request.path)},
-            ) from exc  # noqa: E501  # one long line keeps the assert and its message together
+            ) from exc  # one long line keeps the assert and its message together
     else:
         rows = _duckdb_text_into(request, connection)
     # Before the count: a file of blank lines writes zero rows, so the count fires

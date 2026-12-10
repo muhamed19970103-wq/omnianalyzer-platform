@@ -28,7 +28,7 @@ class ProvenanceError(ValueError):
 
 
 def posix_path(value: str | PurePath) -> str:
-    """A path the way it is written into a report: forward slashes, always.
+    r"""A path the way it is written into a report: forward slashes, always.
 
     ``str(Path(...))`` gives backslashes on Windows, so a report built there
     carried `docs\\sources\\nist-sp811-2008.pdf` while the stored reference and

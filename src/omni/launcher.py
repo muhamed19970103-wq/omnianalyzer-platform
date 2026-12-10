@@ -46,14 +46,7 @@ _announce_entry()
 
 from omni.core.frozen import (  # noqa: E402 - the marker above must run first
     PARSER_WORKER_FLAG,
-    PARSER_WORKER_FLAG,
-    PARSER_WORKER_MODULE,
     PLUGIN_WORKER_FLAG,
-    PLUGIN_WORKER_MODULE,
-    WORKER_FAILED,
-    WORKERS,
-    parser_worker_argv,
-    run_parser_worker,
     run_worker,
     worker_request,
 )

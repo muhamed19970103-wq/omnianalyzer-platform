@@ -14,14 +14,13 @@ from __future__ import annotations
 import gc
 import time
 
-import pytest
 import shiboken6
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
+from tests.test_ui_review_screen import model
 
 from omni.ui import b_theme
 from omni.ui.app import main_window
-from tests.test_ui_review_screen import model
 
 
 def _flush() -> None:

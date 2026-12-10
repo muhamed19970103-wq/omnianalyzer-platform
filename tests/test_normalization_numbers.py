@@ -29,7 +29,7 @@ class TestSeparators:
 
     def test_arabic_decimal_and_thousands_separators(self) -> None:
         """The Arabic decimal mark and the Arabic thousands mark are both read."""
-        assert read_number("١٬٢٣٤٫٥٦").value == Decimal("1234.56")  # noqa: RUF001 - the Arabic characters are the input under test
+        assert read_number("١٬٢٣٤٫٥٦").value == Decimal("1234.56")
 
     def test_a_single_comma_with_two_digits_is_a_decimal(self) -> None:
         """12,5 is twelve and a half in the European notation."""
@@ -49,7 +49,7 @@ class TestNegatives:
 
     def test_arabic_parentheses_are_read_the_same(self) -> None:
         """Arabic typography uses its own parentheses and means the same."""
-        assert read_number("(١٬٢٣٤٫٥٦)").value == Decimal("-1234.56")  # noqa: RUF001 - the Arabic characters are the input under test
+        assert read_number("(١٬٢٣٤٫٥٦)").value == Decimal("-1234.56")
 
     def test_a_trailing_minus_means_negative(self) -> None:
         """Some payroll and bank exports put the sign after the amount."""

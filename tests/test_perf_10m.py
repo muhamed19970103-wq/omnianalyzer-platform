@@ -124,7 +124,6 @@ def test_the_view_returns_the_same_values_as_the_file(dataset: Path, store: Path
 def test_key_paging_returns_the_rows_offset_paging_returns(store: Path) -> None:
     """``rowid`` paging and ``LIMIT/OFFSET`` agree, row for row."""
     from omni.storage import columnar
-    from omni.storage.budget import peak_rss_bytes
 
     database = store / "keyed.duckdb"
     columnar.build_store(database, parquet=store / "tb.parquet", table="tb")

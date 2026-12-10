@@ -71,7 +71,7 @@ def test_the_first_face_is_the_one_inside_the_program() -> None:
 
 def test_the_requested_family_is_the_one_that_was_loaded() -> None:
     """العائلة المطلوبة = عائلة الملف اللي اتحمّل، مش اسم ثابت في الكود."""
-    render_module._arabic_font()  # noqa: SLF001 - the contract under test
+    render_module._arabic_font()
     requested = rcParams["font.family"]
     expected = FontProperties(fname=str(BUNDLED_ARABIC_FONT)).get_name()
     assert requested[0] == expected
@@ -94,13 +94,13 @@ def test_a_different_file_is_asked_for_by_its_own_name(monkeypatch: pytest.Monke
     )
     assert cairo.is_file()
     monkeypatch.setattr(render_module, "ARABIC_FONT_PATHS", (str(cairo),))
-    render_module._arabic_font()  # noqa: SLF001
+    render_module._arabic_font()
     assert rcParams["font.family"][0] == FontProperties(fname=str(cairo)).get_name()
 
 
 def test_matplotlib_can_find_the_face_without_falling_back() -> None:
     """`findfont` بيلاقي العائلة من غير ما يرجع للافتراضي."""
-    render_module._arabic_font()  # noqa: SLF001
+    render_module._arabic_font()
     family = rcParams["font.family"][0]
     found = fontManager.findfont(FontProperties(family=family), fallback_to_default=False)
     assert Path(found).name.lower().startswith(("ibmplex", "cairo", "noto"))

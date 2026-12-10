@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import Table, TableStyle
 from reportlab.pdfgen import canvas
+from reportlab.platypus import Table, TableStyle
 
 from omni.extract import ExtractOptions, extract_document
 
@@ -34,8 +34,8 @@ def two_tables(tmp_path_factory: pytest.TempPathFactory) -> Path:
     path = tmp_path_factory.mktemp("two") / "two_tables.pdf"
     sheet = canvas.Canvas(str(path), pagesize=A4)
     height = A4[1]
-    _draw(sheet, _grid([HEADER] + FIRST), 40, height - 80)
-    _draw(sheet, _grid([HEADER] + SECOND), 40, height - 230)
+    _draw(sheet, _grid([HEADER, *FIRST]), 40, height - 80)
+    _draw(sheet, _grid([HEADER, *SECOND]), 40, height - 230)
     sheet.showPage()
     sheet.save()
     return path
@@ -57,5 +57,7 @@ def test_each_table_holds_only_its_own_rows(two_tables: Path) -> None:
     assert shapes == [(3, 4), (3, 4)], f"each table is a header and its own two rows: {shapes}"
     first = [cell for row in tables[0].cells for cell in row]
     second = [cell for row in tables[1].cells for cell in row]
-    assert "Paper A4" in first and "Paper A4" not in second
-    assert "Stapler" in second and "Stapler" not in first
+    assert "Paper A4" in first
+    assert "Paper A4" not in second
+    assert "Stapler" in second
+    assert "Stapler" not in first

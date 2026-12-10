@@ -7,13 +7,21 @@
 
 from __future__ import annotations
 
+import hashlib
 from decimal import Decimal
 from pathlib import Path
 
+import docx
 import duckdb
 import pytest
 
-from omni.reporting.table_report import build_from_table, numeric_columns, write_report
+from omni.fiscal.vat import INVOICES, LEDGER, RETURN, Mismatch, PeriodResult, ThreeWayVat
+from omni.reporting.table_report import (
+    VatEvidence,
+    build_from_table,
+    numeric_columns,
+    write_report,
+)
 from omni.reporting.templates import PROFESSIONS
 
 TABLE = "مبيعات"
@@ -27,8 +35,9 @@ def _connection() -> duckdb.DuckDBPyConnection:
         '"العميل" VARCHAR, "id" BIGINT, "المبلغ" DOUBLE, "الكمية" INTEGER, "فاضي" DOUBLE)'
     )
     for index in range(1, 6):
+        # The table is this module's own constant and every value is bound.
         connection.execute(
-            f'INSERT INTO "{TABLE}" VALUES (?, ?, ?, ?, ?)',
+            f'INSERT INTO "{TABLE}" VALUES (?, ?, ?, ?, ?)',  # noqa: S608
             (f"عميل {index}", index, 100.0 * index, index * 2, None),
         )
     return connection
@@ -39,15 +48,14 @@ def test_every_template_exports_a_word_file_with_the_right_numbers(
     template, tmp_path: Path
 ) -> None:
     """لكل قالب: ملف وورد بيتفتح، وعناوينه عربي، وأرقامه أرقام الجدول."""
-    import docx
-
     connection = _connection()
     built = build_from_table(
         connection, TABLE, template=template, out=tmp_path / f"{template.profession}.docx"
     )
     written = write_report(built.report, built.path)
 
-    assert written.exists() and written.stat().st_size > 0
+    assert written.exists()
+    assert written.stat().st_size > 0
     document = docx.Document(str(written))
     headings = [p.text for p in document.paragraphs]
     assert template.title_ar in headings
@@ -68,8 +76,6 @@ def test_every_template_exports_a_word_file_with_the_right_numbers(
 
 def test_the_source_file_is_written_and_cited_by_its_digest(tmp_path: Path) -> None:
     """كل رقم مشاور على ملف على القرص، وبصمته هي بصمة الملف فعلًا."""
-    import hashlib
-
     connection = _connection()
     built = build_from_table(
         connection, TABLE, template=PROFESSIONS[0], out=tmp_path / "تقرير.docx"
@@ -131,12 +137,8 @@ def test_the_arabic_heading_reaches_the_html_file_too(tmp_path: Path) -> None:
     assert "1,500.00" in text
 
 
-def _vat_result():
+def _vat_result() -> PeriodResult:
     """نتيجة مطابقة فيها فترة متطابقة وفترة فيها فرق."""
-    from decimal import Decimal
-
-    from omni.fiscal.vat import INVOICES, LEDGER, RETURN, Mismatch, PeriodResult, ThreeWayVat
-
     same = PeriodResult(
         period="2026-01",
         totals={LEDGER: Decimal("1500"), RETURN: Decimal("1500"), INVOICES: Decimal("1500")},
@@ -163,10 +165,6 @@ def _vat_result():
 
 def test_the_vat_section_carries_the_reconciliation_numbers(tmp_path: Path) -> None:
     """قسم ض.ق.م بيطبع فترات المطابقة وأرقامها، وسجل المطابقة على القرص ببصمته."""
-    import docx
-
-    from omni.reporting.table_report import VatEvidence
-
     connection = _connection()
     evidence = VatEvidence(result=_vat_result(), views=("الدفاتر", "الإقرار", "الفواتير"))
     built = build_from_table(
@@ -182,10 +180,14 @@ def test_the_vat_section_carries_the_reconciliation_numbers(tmp_path: Path) -> N
     assert record.exists()
     document = docx.Document(str(written))
     cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
-    assert "2026-01" in cells and "2026-02" in cells
+    assert "2026-01" in cells
+    assert "2026-02" in cells
     # أرقام قسم ض.ق.م بتتنسّق في القسم نفسه، مش بصيغة الفلوس دي.
-    assert "1,500" in cells and "2,000" in cells and "500" in cells
-    assert "الثلاثة متساوية" in cells and "فيها فرق" in cells
+    assert "1,500" in cells
+    assert "2,000" in cells
+    assert "500" in cells
+    assert "الثلاثة متساوية" in cells
+    assert "فيها فرق" in cells
     assert {ref.sha256 for ref in built.report.sources()} >= {
         __import__("hashlib").sha256(record.read_bytes()).hexdigest()
     }
@@ -193,8 +195,6 @@ def test_the_vat_section_carries_the_reconciliation_numbers(tmp_path: Path) -> N
 
 def test_no_vat_section_when_the_three_sources_are_not_set(tmp_path: Path) -> None:
     """مفيش مطابقة؟ مفيش قسم خالص — ولا سطر «لا يوجد»."""
-    import docx
-
     connection = _connection()
     built = build_from_table(
         connection, TABLE, template=PROFESSIONS[0], out=tmp_path / "تقرير.docx"
@@ -209,8 +209,6 @@ def test_no_vat_section_when_the_three_sources_are_not_set(tmp_path: Path) -> No
 
 def test_the_report_uses_latin_digits_only(tmp_path: Path) -> None:
     """أرقام التقرير كلها لاتينية: الهوية والجداول والتواريخ، مفيش ٠١٢٣٤٥٦٧٨٩."""
-    import docx
-
     connection = _connection()
     built = build_from_table(
         connection, TABLE, template=PROFESSIONS[0], out=tmp_path / "تقرير.docx"
@@ -243,6 +241,7 @@ def test_a_table_name_with_a_space_and_arabic_is_not_quoted_twice(tmp_path: Path
     )
     written = write_report(built.report, built.path)
 
-    assert written.exists() and written.stat().st_size > 0
+    assert written.exists()
+    assert written.stat().st_size > 0
     # نفس الاستدعاء بالاسم من غير تنصيص بيشتغل برضه.
     assert numeric_columns(connection, "مبيعات 2026") == ("المبلغ",)

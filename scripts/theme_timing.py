@@ -47,7 +47,7 @@ def main() -> int:
     parser.add_argument("--screen", default=None, help="measure the design sheet for this screen")
     arguments = parser.parse_args()
 
-    from test_ui_review_screen import model  # noqa: PLC0415 - needs the paths above
+    from test_ui_review_screen import model
 
     application = QApplication.instance() or QApplication([])
     print(f"platform {application.platformName()}, windows {arguments.windows}")

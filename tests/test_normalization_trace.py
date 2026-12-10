@@ -41,7 +41,7 @@ class TestTheTraceJoinsUp:
     def test_a_builder_produces_a_consistent_trace(self) -> None:
         """The builder is the only way the pipeline writes a trace."""
         builder = TraceBuilder("أحمد")
-        builder.apply("N-AR-05", lambda text: text.replace("أ", "ا"))  # noqa: RUF001 - the Arabic characters are the input under test
+        builder.apply("N-AR-05", lambda text: text.replace("أ", "ا"))
         trace = builder.finish()
         assert trace.original == "أحمد"
         assert trace.result == "احمد"

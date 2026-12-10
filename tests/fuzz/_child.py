@@ -22,10 +22,10 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
-from omni.storage.budget import peak_rss_bytes
-
 from tests.fuzz import hostile
 from tests.fuzz.readers import READERS
+
+from omni.storage.budget import peak_rss_bytes
 
 MEGABYTE = 1024 * 1024
 

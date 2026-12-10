@@ -123,7 +123,7 @@ class TestAmountsAreExactDecimals:
 
     def test_arabic_separators_are_read(self) -> None:
         """An Arabic statement's decimal separator is read as the decimal point."""
-        reading = parse_amount("١٢٬٣٤٥٫٦٧")  # noqa: RUF001 - the separators under test
+        reading = parse_amount("١٢٬٣٤٥٫٦٧")
         assert reading.amount == Decimal("12345.67")
         assert isinstance(reading.amount, Decimal)
 
@@ -287,7 +287,7 @@ class TestAdapters:
     def test_a_label_on_one_line_and_its_value_on_the_next(self) -> None:
         """A two-column invoice header splits across lines after extraction."""
         record, _report = from_pdf_text(
-            "اسم الشركة\nشركة النور للتجارة\nالرقم الضريبي:\n123-456-789\n",  # noqa: RUF001
+            "اسم الشركة\nشركة النور للتجارة\nالرقم الضريبي:\n123-456-789\n",
             uri="invoice.pdf",
         )
         assert record.name == "شركة النور للتجارة"
@@ -296,7 +296,7 @@ class TestAdapters:
     def test_lines_that_name_no_field_are_counted(self) -> None:
         """An unread line is a number in the report, never a silent guess."""
         _record, report = from_pdf_text(
-            "اسم الشركة: شركة النور\nفاتورة رقم 55 بتاريخ 2024\n",  # noqa: RUF001
+            "اسم الشركة: شركة النور\nفاتورة رقم 55 بتاريخ 2024\n",
             uri="invoice.pdf",
         )
         assert any("named no known field" in warning for warning in report.warnings)
@@ -316,7 +316,7 @@ class TestDecisions:
     def test_the_same_entity_read_from_a_pdf_confirms_too(self) -> None:
         """The invoice prints the same number the sheet and the database hold."""
         record, _report = from_pdf_text(
-            "اسم الشركة: شركة النور للتجارة\nالرقم الضريبي: 123-456-789\n",  # noqa: RUF001
+            "اسم الشركة: شركة النور للتجارة\nالرقم الضريبي: 123-456-789\n",
             uri="invoice.pdf",
         )
         assert MatchEngine().compare(record, database(DB_ROW)).decision is Decision.CONFIRMED
@@ -424,7 +424,7 @@ class TestDecisions:
     def test_three_records_with_one_tax_number_are_one_entity_not_a_tie(self) -> None:
         """A hard identifier is not made doubtful by a third record carrying it."""
         pdf, _report = from_pdf_text(
-            "اسم الشركة: شركة النور للتجارة\nالرقم الضريبي: 123-456-789\n",  # noqa: RUF001
+            "اسم الشركة: شركة النور للتجارة\nالرقم الضريبي: 123-456-789\n",
             uri="invoice.pdf",
         )
         reconciliation = MatchEngine().reconcile([excel(), database(DB_ROW), pdf])
