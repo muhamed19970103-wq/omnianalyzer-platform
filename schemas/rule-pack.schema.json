@@ -241,6 +241,20 @@
           "default": null,
           "title": "Remediation Ar"
         },
+        "reviewed_by": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "qualified professional who signed off this rule; null until one does",
+          "title": "Reviewed By"
+        },
         "rule_id": {
           "maxLength": 80,
           "minLength": 3,
@@ -265,6 +279,20 @@
           "minItems": 1,
           "title": "Tests",
           "type": "array"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the rule's own version; null means it ships at the pack's version",
+          "title": "Version"
         },
         "window": {
           "$ref": "#/$defs/EffectiveWindow"
