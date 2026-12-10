@@ -665,7 +665,14 @@ jobs:
           if (-not $text) { $text = "" }
           Write-Host ("installed --version exit={0}" -f $proc.ExitCode)
           Write-Host ("installed --version said: " + $text.Trim())
-          if ($text -notmatch "OmniAnalyzer 0\.1\.0") { throw "the installed copy did not answer --version with its version" }
+          # The version comes from what the packaging step recorded, not typed
+          # here: a literal would fail the first run after any version bump.
+          $packedFile = "gate-logs/packaging.txt"
+          if (-not (Test-Path $packedFile)) { throw "gate-logs/packaging.txt is missing, so the installed copy cannot be compared with the version it was built for" }
+          $packedLine = Select-String -Path $packedFile -Pattern '^installer_name=OmniAnalyzer-Setup-(.+)\.exe$'
+          if (-not $packedLine) { throw "gate-logs/packaging.txt carries no installer_name line, so the version the installer was built for is unknown" }
+          $packed = $packedLine.Matches[0].Groups[1].Value
+          if ($text -notmatch [regex]::Escape("OmniAnalyzer $packed")) { throw ("the installed copy said '{0}' but the installer was built for {1}" -f $text.Trim(), $packed) }
 
           $uninstall = Get-ChildItem -Path $app -Filter "unins*.exe" | Select-Object -First 1
           if (-not $uninstall) { throw "the installer left no uninstaller, so it cannot be removed" }
