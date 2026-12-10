@@ -175,7 +175,9 @@ def test_an_empty_table_says_it_is_empty() -> None:
     table = DataTable(COLUMNS, [], "light")
     assert table.empty_visible is True
     assert table.view.isVisibleTo(table) is False
-    assert table.range_text == "عرض ٠ إلى ٠ من ٠"
+    # «عرض ٠ إلى ٠ من ٠» تحت جدول فاضي بتتقري عطل عدّاد؛ الفوتر بقى يقول
+    # «لا صفوف لعرضها» بدلها.
+    assert table.range_text == "لا صفوف لعرضها"
 
 
 def test_choosing_a_row_says_which_one() -> None:

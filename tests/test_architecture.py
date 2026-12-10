@@ -8,6 +8,7 @@ imports a package from a higher layer than its own.
 from __future__ import annotations
 
 import ast
+import json
 from pathlib import Path
 
 import pytest
@@ -171,3 +172,37 @@ def test_no_class_defines_the_same_method_twice() -> None:
                 if count > 1
             )
     assert not duplicates, duplicates
+#: أول حرف في أي نص واجهة عربي لازم يبان في مكانه الصح على الشاشة.
+_ARABIC_RANGE = ("\u0600", "\u06ff")
+_DIGITS = set("0123456789٠١٢٣٤٥٦٧٨٩")
+
+
+def _ui_strings() -> list[tuple[str, str]]:
+    """كل نص واجهة في الكتالوج: (المفتاح، النص)."""
+    root = SRC / "branding" / "strings"
+    found: list[tuple[str, str]] = []
+    for path in sorted(root.glob("*.json")):
+        for key, value in json.loads(path.read_text(encoding="utf-8")).items():
+            if isinstance(value, str):
+                found.append((f"{path.stem}:{key}", value))
+    return found
+
+
+def _is_arabic(text: str) -> bool:
+    """هل النص فيه حروف عربية؟ (الإنجليزي بيتكتب من الشمال، فالقاعدة مش بتخصه)."""
+    return any(_ARABIC_RANGE[0] <= character <= _ARABIC_RANGE[1] for character in text)
+
+
+def test_no_ui_string_starts_with_a_digit() -> None:
+    """ممنوع نص واجهة عربي يبدأ برقم من غير كلمة قبله.
+
+    الجملة اللي بتبدأ برقم («٥ صفوف: ...») بتترسم من الشمال في Qt فيقلب ترتيبها
+    كله، وعلامة الاتجاه RLM لوحدها مش كافية — اتشاف في لقطة شاشة مش في الكود.
+    الحل إن الجملة تبدأ بكلمة («النتيجة: ٥ صفوف ...»).
+    """
+    offenders = [
+        (key, value)
+        for key, value in _ui_strings()
+        if _is_arabic(value) and value.strip() and value.strip()[0] in _DIGITS
+    ]
+    assert offenders == []

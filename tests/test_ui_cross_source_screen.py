@@ -119,7 +119,8 @@ def test_the_table_shows_the_states_and_the_difference(window) -> None:
     rows = screen._table.rows
     states = [row[1] for row in rows]
     assert t("shell.cross_source.state.differs") in states
-    assert t("shell.cross_source.state.only_right") in states
+    # الحالة بقت باسم المصدر: «invoice بس»، مش «في التاني بس».
+    assert t("shell.cross_source.state.only_one", source="بي دي اف") in states
     difference = rows[0][4]
     # التنسيق كان بيشيل الأصفار («250»)، فالصف الواحد كان فيه «250» و«400.00»
     # جنب بعض. الشاشة بتكتب فاصلة آلاف ومنزلتين في كل صف: 250.00.
@@ -313,3 +314,42 @@ def test_an_empty_grid_says_it_has_no_rows_not_zero_of_zero() -> None:
     assert table.range_text == label_text(
         "components.table.range", first="١", last="١", total="١"
     )
+
+
+def test_the_second_key_reaches_the_engine_from_the_screen() -> None:
+    """المفتاح التاني في الشاشة بيوصل للمحرك: رقم فاتورة مكرر + العميل بيميّزوه."""
+    connection = duckdb.connect()
+    for name in ("sales", "invoice"):
+        connection.execute(
+            f'CREATE TABLE "{name}" ("inv" VARCHAR, "customer" VARCHAR, "amount" DOUBLE)'
+        )
+    for row in (("F-1", "النور", 1000.0), ("F-1", "الدلتا", 500.0)):
+        connection.execute('INSERT INTO "sales" VALUES (?, ?, ?)', list(row))
+    for row in (("F-1", "النور", 1000.0), ("F-1", "الدلتا", 450.0)):
+        connection.execute('INSERT INTO "invoice" VALUES (?, ?, ?)', list(row))
+    win = main_window(DuckTableModel(connection, "sales"), dataset_label="s", with_shell=True)
+    try:
+        win.shell.ribbon.button("cross_source").click()
+        screen = win.shell.cross_source
+        screen.set_mode("compare")
+        for field, value in (
+            (screen._left, "sales"), (screen._right, "invoice"),
+            (screen._left_amount, "amount"), (screen._right_amount, "amount"),
+            (screen._left_key, "inv"), (screen._right_key, "inv"),
+            (screen._left_key2, "customer"), (screen._right_key2, "customer"),
+        ):
+            field.combo.setCurrentText(value)
+
+        comparison = screen.compare()
+
+        assert comparison is not None, screen.last_error()
+        assert comparison.left.key_columns == ("inv", "customer")
+        assert not comparison.notes, comparison.notes
+        assert comparison.counts["same"] == 1
+        assert comparison.counts["differs"] == 1
+        assert comparison.totals.difference == 50
+        # الترويسة بتقول العمودين اللي بيتزوّجوا بيهم.
+        titles = [column.title for column in screen._table.columns]
+        assert "inv + customer" in titles
+    finally:
+        win.close()

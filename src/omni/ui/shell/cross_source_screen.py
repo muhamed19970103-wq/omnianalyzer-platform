@@ -220,15 +220,25 @@ class CrossSourceScreen(QWidget):
         )
         self._left_key = SelectField(t("shell.cross_source.key"), [_PICK], theme_name, self._card)
         self._right_key = SelectField(t("shell.cross_source.key"), [_PICK], theme_name, self._card)
+        # مفتاح تاني اختياري: رقم الفاتورة لوحده بيتكرر (نفس الرقم في شهرين)،
+        # و«الفاتورة + العميل» بيميّز الصف. من غيره الصف التاني بيتقرا مكرر.
+        self._left_key2 = SelectField(
+            t("shell.cross_source.key_second"), [_PICK], theme_name, self._card
+        )
+        self._right_key2 = SelectField(
+            t("shell.cross_source.key_second"), [_PICK], theme_name, self._card
+        )
         # اسم كل كومبو بيقول ناحيته: «المصدر الأول: عمود المبلغ» مش «عمود المبلغ»
         # مرتين، عشان قارئ الشاشة يفرّق بينهم.
         for side, field in (
             ("left", self._left),
             ("left", self._left_amount),
             ("left", self._left_key),
+            ("left", self._left_key2),
             ("right", self._right),
             ("right", self._right_amount),
             ("right", self._right_key),
+            ("right", self._right_key2),
         ):
             label = field.label.text()
             field.combo.setAccessibleName(
@@ -241,6 +251,13 @@ class CrossSourceScreen(QWidget):
 
         self._run = Button(t("shell.cross_source.run"), "primary", parent=self._card)
         self._run.clicked.connect(self.compare)
+        # مفتاح تاني اختياري: ظاهر بس لما المستخدم يطلبه، عشان الشاشة تفضل
+        # على مساحتها الافتراضية.
+        self._second_key_toggle = Button(
+            t("shell.cross_source.key_second_toggle"), "ghost", "sm", parent=self._card
+        )
+        self._second_key_toggle.setCheckable(True)
+        self._second_key_toggle.toggled.connect(self._show_second_key)
 
         self._table = DataTable(
             columns=self._table_columns(
@@ -254,13 +271,28 @@ class CrossSourceScreen(QWidget):
             parent=self._card,
         )
 
-        controls = QHBoxLayout()
-        controls.setSpacing(12)
+        first_row = QHBoxLayout()
+        first_row.setSpacing(12)
         for field in (self._left, self._left_amount, self._left_key):
-            controls.addWidget(field)
+            first_row.addWidget(field)
         for field in (self._right, self._right_amount, self._right_key):
-            controls.addWidget(field)
-        controls.addWidget(self._run)
+            first_row.addWidget(field)
+        first_row.addWidget(self._run)
+        first_row.addWidget(self._second_key_toggle)
+        # المفاتيح التانية في سطر لوحدها، ومخفية لحد ما تتطلب: ٨ خانات في سطر
+        # واحد مش بتدخل على 1366، وسطر دايم ظاهر بياكل صف من الجدول.
+        self._second_key_row = QWidget(self._card)
+        second_row = QHBoxLayout(self._second_key_row)
+        second_row.setContentsMargins(0, 0, 0, 0)
+        second_row.setSpacing(12)
+        for field in (self._left_key2, self._right_key2):
+            second_row.addWidget(field)
+        second_row.addStretch(1)
+        self._second_key_row.hide()
+        controls = QVBoxLayout()
+        controls.setSpacing(8)
+        controls.addLayout(first_row)
+        controls.addWidget(self._second_key_row)
         # مسار المقارنة القديم بيفضل شغال ورا مفتاح تبديل: اللي اتشال من الشاشة
         # ما بيتشالش من المنتج، ومحمد يقدر يرجع له في أي وقت.
         self._compare_controls = QWidget(self._card)
@@ -380,6 +412,8 @@ class CrossSourceScreen(QWidget):
             self._right_amount,
             self._left_key,
             self._right_key,
+            self._left_key2,
+            self._right_key2,
         ):
             field.combo.currentTextChanged.connect(self._update_run)
         self._update_run()
@@ -456,22 +490,27 @@ class CrossSourceScreen(QWidget):
     def _fill_columns(self, *_args: Any) -> None:
         """املأ قوايم الأعمدة لما المصدر يتغيّر."""
         pairs = (
-            (self._left, self._left_amount, self._left_key),
-            (self._right, self._right_amount, self._right_key),
+            (self._left, self._left_amount, self._left_key, self._left_key2),
+            (self._right, self._right_amount, self._right_key, self._right_key2),
         )
-        for view_field, amount_field, key_field in pairs:
-            self._fill_one(view_field, amount_field, key_field)
+        for view_field, amount_field, key_field, second_key in pairs:
+            self._fill_one(view_field, amount_field, key_field, second_key)
         self._update_run()
 
     def _fill_one(
-        self, view_field: SelectField, amount_field: SelectField, key_field: SelectField
+        self,
+        view_field: SelectField,
+        amount_field: SelectField,
+        key_field: SelectField,
+        second_key: SelectField,
     ) -> None:
-        """قايمة المبلغ وقايمة المفتاح لعرض واحد."""
+        """قايمة المبلغ وقوايم المفاتيح لعرض واحد."""
         view = view_field.combo.currentText()
         names = self._columns("" if view == _PICK else view)
         for field, options, default in (
             (amount_field, [_PICK, *names], names[-1] if names else _PICK),
             (key_field, [_PICK, _NO_KEY, *names], _NO_KEY if names else _PICK),
+            (second_key, [_PICK, _NO_KEY, *names], _NO_KEY if names else _PICK),
         ):
             current = field.combo.currentText()
             field.combo.clear()
@@ -481,19 +520,33 @@ class CrossSourceScreen(QWidget):
     # ------------------------------------------------------------------ المقارنة
 
     def _spec(
-        self, view_field: SelectField, amount_field: SelectField, key_field: SelectField
+        self,
+        view_field: SelectField,
+        amount_field: SelectField,
+        key_field: SelectField,
+        second_key: SelectField | None = None,
     ) -> SourceSpec:
-        """حوّل اختيارات الشاشة لمصدر واحد."""
+        """حوّل اختيارات الشاشة لمصدر واحد، بمفتاح واحد أو مفتاحين."""
         view = view_field.combo.currentText()
-        key = key_field.combo.currentText()
         amount = amount_field.combo.currentText()
+        keys = [
+            field.combo.currentText()
+            for field in (key_field, second_key)
+            if field is not None
+        ]
+        keys = [key for key in keys if key not in (_PICK, _NO_KEY, "")]
         return SourceSpec(
             label="" if view == _PICK else view,
             view="" if view == _PICK else view,
             amount_column="" if amount == _PICK else amount,
-            key_column="" if key in (_PICK, _NO_KEY) else key,
+            key_column=keys[0] if len(keys) == 1 else "",
+            key_columns=tuple(keys) if len(keys) > 1 else (),
             kind=SourceKind.DATABASE,
         )
+
+    def _show_second_key(self, shown: bool) -> None:
+        """اظهر أو اخفي سطر المفاتيح التانية."""
+        self._second_key_row.setVisible(shown)
 
     def _ready(self) -> bool:
         """هل الاختيارات حقيقية؟ «— اختر —» مش اختيار، فالزرار بيقفل عليها."""
@@ -515,8 +568,8 @@ class CrossSourceScreen(QWidget):
         if self._connection is None:
             self._summary.setText(t("shell.cross_source.empty"))
             return None
-        left = self._spec(self._left, self._left_amount, self._left_key)
-        right = self._spec(self._right, self._right_amount, self._right_key)
+        left = self._spec(self._left, self._left_amount, self._left_key, self._left_key2)
+        right = self._spec(self._right, self._right_amount, self._right_key, self._right_key2)
         if not left.view or not right.view or not left.amount_column or not right.amount_column:
             self._summary.setText(t("shell.cross_source.pick"))
             return None
@@ -541,7 +594,7 @@ class CrossSourceScreen(QWidget):
             self._table_columns(
                 _readable(left.label, 1),
                 _readable(right.label, 2),
-                left.key_column or t("shell.cross_source.columns.key"),
+                " + ".join(left.keys) or t("shell.cross_source.columns.key"),
                 warnings=any(row.warnings for row in comparison.rows),
             )
         )
@@ -1062,13 +1115,25 @@ class CrossSourceScreen(QWidget):
             if name
         )
 
-    def _state_word(self, status: str) -> str:
-        """كلمة الحالة اللي تظهر في الجدول."""
+    def _state_word(self, status: str, comparison: SourceComparison) -> str:
+        """كلمة الحالة اللي تظهر في الجدول.
+
+        الصف اللي في ناحية واحدة بيقول اسم ناحيته: «sales بس» — الترويسة بقت
+        باسم المصدر، فـ«في الأول بس» بتسيب القارئ يدوّر مين «الأول».
+        """
+        if status == STATUS_ONLY_LEFT:
+            return t(
+                "shell.cross_source.state.only_one",
+                source=_readable(comparison.left.label, 1),
+            )
+        if status == STATUS_ONLY_RIGHT:
+            return t(
+                "shell.cross_source.state.only_one",
+                source=_readable(comparison.right.label, 2),
+            )
         return {
             STATUS_DIFFERS: t("shell.cross_source.state.differs"),
             STATUS_SAME: t("shell.cross_source.state.same"),
-            STATUS_ONLY_LEFT: t("shell.cross_source.state.only_left"),
-            STATUS_ONLY_RIGHT: t("shell.cross_source.state.only_right"),
             STATUS_UNREADABLE: t("shell.cross_source.state.unreadable"),
         }.get(status, status)
 
@@ -1079,7 +1144,7 @@ class CrossSourceScreen(QWidget):
             rows.append(
                 {
                     "key": row.key,
-                    "state": self._state_word(row.status),
+                    "state": self._state_word(row.status, comparison),
                     "left": "" if row.left is None else _money(row.left),
                     "right": "" if row.right is None else _money(row.right),
                     "difference": "" if row.difference is None else _money(row.difference),

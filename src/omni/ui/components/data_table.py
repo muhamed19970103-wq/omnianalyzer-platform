@@ -236,6 +236,10 @@ class TableModel(QAbstractTableModel):
             return ""
         if value is None:
             return "" if column.kind == "text" else DASH
+        if isinstance(value, str) and not value.strip():
+            # خلية فاضية عن قصد (الصف مش موجود في المصدر التاني) بتفضل فاضية:
+            # الشرطة «—» بتتقري صفر عند بعض الناس.
+            return ""
         if column.kind == "number":
             number = _as_number(value)
             return DASH if number is None else _number_in(column, number)
