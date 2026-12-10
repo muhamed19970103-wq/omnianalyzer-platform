@@ -913,6 +913,15 @@ jobs:
           python -m pip install pytest-timeout
           if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
 
+      - name: The PyMuPDF the tests will import
+        # Read from the environment that runs the tests, not from a requirements
+        # file: the two can disagree, and then every number below is about a
+        # different library than the one the installer ships.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -c "import sys, pymupdf; print('pymupdf-version', pymupdf.__version__); print('pymupdf-version-tuple', getattr(pymupdf, 'version', ('?',))); print('mupdf-version', getattr(pymupdf, 'mupdf_version', '?')); print('python', sys.version.split()[0]); print('interpreter', sys.executable)"
+
       - name: Suite (pytest)
         shell: pwsh
         env:
@@ -974,6 +983,7 @@ jobs:
             /tmp/omni-*.pdf
             D:/tmp/omni-*.pdf
             C:/tmp/omni-*.pdf
+            C:/Users/*/AppData/Local/Temp/omni-*.pdf
             ${{ runner.temp }}/omni-*.pdf
           if-no-files-found: warn
           retention-days: 3
