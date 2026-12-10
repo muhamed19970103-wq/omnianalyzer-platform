@@ -63,6 +63,23 @@ statistical vote was added after `euro.csv` was read as `1.234560` under `en_US`
 Digits are folded (Arabic-Indic to ASCII) before parsing, and money stays
 `Decimal` end to end.
 
+**Account codes (`core/codes.py`).** A zero-padded integer is an identifier, not a
+quantity: `0010` and `10` are two different accounts, and reading both as the
+integer 10 merges them, which then merges every total, trial balance and
+reconciliation built on them. So one rule, shared by the loader
+(`dataset/frame.py`) and the streaming inference (`ingest/infer.py`) so the two
+cannot drift apart: **a column is text when at least one of its values is a
+zero-padded integer** — two or more decimal digits, starting with `0`, `٠` or `۰`.
+Consequences, on purpose:
+
+* `0010` / `0011` / `0100` stay text with their zeros intact;
+* `0010` next to `250` stays text as a whole column, because a number cannot hold
+  the zero and typing row by row would split one code column across two types;
+* `10` / `250` stay integers, and `0` alone is the number zero, not a code;
+* `0.50` is money, not a code: a decimal point means it was never an identifier;
+* an amount written `0010` with no decimal point is read as text. Write `0010.00`
+  to keep it numeric.
+
 **Formulas (`formulas.py`).** Every formula cell is compared with its cached
 value. The evaluator supports numbers, references, ranges, `+ - * / ^`, unary
 signs and `SUM/AVERAGE/MIN/MAX`; anything else is counted as skipped, and a

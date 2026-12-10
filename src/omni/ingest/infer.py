@@ -16,6 +16,7 @@ from typing import Any, Final
 
 import pyarrow as pa
 
+from omni.core.codes import keeps_leading_zeros
 from omni.ingest.locale import (
     LocaleProfile,
     detect_locale,
@@ -58,6 +59,19 @@ def infer_column(
     # not the same evidence as two hundred, so confidence rises with the sample
     # and never quite reaches 1.0 on a handful of rows.
     factor = total / (total + CONFIDENCE_SMOOTHING)
+
+    if keeps_leading_zeros(sample_values):
+        # Same rule as the loader: a zero-padded integer is a code, and a code column stays
+        # text so ``0010`` is not merged into ``10``.
+        return ColumnProfile(
+            name=name,
+            kind=ColumnKind.TEXT,
+            confidence=factor,
+            sampled=total,
+            matched=total,
+            locale=profile.name,
+            examples=tuple(sample_values[:3]),
+        )
 
     numbers = [parse_number(value, profile) for value in sample_values]
     numeric_hits = sum(1 for number in numbers if number is not None)

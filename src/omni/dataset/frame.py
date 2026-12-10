@@ -30,6 +30,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.csv as pacsv
 
+from omni.core.codes import keeps_leading_zeros
 from omni.core.exceptions import OmniError, OmniValueError
 from omni.core.ids import canonical_json, sha256_file
 from omni.provenance.models import (
@@ -178,6 +179,9 @@ def _infer_column(array: pa.ChunkedArray) -> pa.ChunkedArray:
     """
     values = array.cast(pa.string()).to_pylist()
     if all(value is None or value == "" for value in values):
+        return array.cast(pa.string())
+    if keeps_leading_zeros(values):
+        # An account code, not a number: ``0010`` and ``10`` are different accounts.
         return array.cast(pa.string())
     candidates = (
         (pa.int64(), int),
