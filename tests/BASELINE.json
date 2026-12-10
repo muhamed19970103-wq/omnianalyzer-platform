@@ -1,0 +1,54 @@
+{
+  "source_commit": "c3b1954372887be1c7ae059f92f9f143bfe7e3ef",
+  "tracked_paths": 1081,
+  "run_url": "https://github.com/muhamed19970103-wq/omnianalyzer-platform/actions/runs/48587884002",
+  "tests": {
+    "suite-windows": {
+      "environment": "GitHub Actions Windows Server 2022, Python 3.12.10",
+      "passed": 5435,
+      "skipped": 59,
+      "xfailed": 1,
+      "failed": 0,
+      "collected": 5495
+    },
+    "ui-windows": {
+      "environment": "GitHub Actions Windows Server 2022",
+      "passed": 56,
+      "skipped": 0,
+      "xfailed": 0,
+      "failed": 0,
+      "collected": 56
+    }
+  },
+  "goldens": {
+    "tests/golden/report_golden.json": "a2dcbcebc19c7a33579c9a72381c75acbfb4729e90ec1cc3205db000226c6f94",
+    "tests/golden/viz/bullet.png": "2265922d50b5d7e07ffa41240f8eefccd27ddeb140175e353a78bdca79c595b5",
+    "tests/golden/viz/calendar_heatmap.png": "70f95ec88865d95094b7c9c1ad124f588b23a1bf025b9cf53410c09cc7075781",
+    "tests/golden/viz/column-rtl.png": "d88efbbe20bfb81a97ca270df3a9f8ff56b09f1c6b06ca51e8473f1cb73d2344",
+    "tests/golden/viz/map.png": "d9cfb9de392a67bc2d7802979502781638c36e9ea499d360277373d7bbb88969",
+    "tests/golden/viz/network.png": "2ffec2c759180ad7c1d76781630bfbde665f7e18e64f49f9008908cb0c096b8e",
+    "tests/golden/viz/radar.png": "4b3745a09851a7eb07ff029c8898f603300bd5da0cc037b7c7184d86458e61a2",
+    "tests/golden/viz/sankey.png": "3750f344092cdfc397def057f11180e8c18ad3a2971b5ebc602b6132c80479e0",
+    "tests/golden/viz/sunburst.png": "2c201a029d9069df5cdbf8e12ce76e6a15248868dda9eb929062409e43f8ba4e",
+    "tests/golden/viz/treemap.png": "c71371657a78b1801854789bc91341fa685344a938da5ffc81620a156e00a0ad"
+  },
+  "benchmarks": {
+    "reference_machine": "Owner's Windows laptop",
+    "status": "not measured",
+    "historical_only": [
+      {
+        "environment": "Single-core Linux, DuckDB threads=1",
+        "source": "docs/phase15-benchmarks.md",
+        "metric": "10M rows Excel export, default writer",
+        "seconds": 531.6
+      },
+      {
+        "environment": "Single-core Linux, DuckDB threads=1",
+        "source": "docs/phase15-benchmarks.md",
+        "metric": "10M rows Excel export, direct writer",
+        "seconds": 160.2
+      }
+    ],
+    "gates": []
+  }
+}

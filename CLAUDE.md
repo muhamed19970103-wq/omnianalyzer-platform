@@ -1,5 +1,6 @@
 # Rules for this repository
 
+Read [SPEC.md](SPEC.md) before working in this repository.
 ## A fix is not done until the user's real path reaches it
 
 After any fix, ask **"does the path the user actually walks reach this code?"**
