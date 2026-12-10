@@ -12,9 +12,11 @@ on:
         default: false
 
 concurrency:
-  # Queue a second run instead of cancelling the one in flight: a dispatch while
-  # the suite was still running used to kill it, and that result is worth keeping.
-  group: windows-${{ github.ref }}
+  # Queue a second run of the same kind instead of cancelling the one in flight:
+  # a dispatch while the suite was still running used to kill it, and that result
+  # is worth keeping. A packaging run is a different kind, so it does not wait
+  # behind a long build-and-suite run.
+  group: windows-${{ github.ref }}-${{ inputs.package_installer || 'build' }}
   cancel-in-progress: false
 
 permissions:
@@ -519,6 +521,11 @@ jobs:
   # a Windows-only collection error must be visible without hiding the exe.
   suite-windows:
     name: Suite on Windows
+    # A packaging run is there to produce the installer. The suite reports its
+    # own result in a plain run, and on Windows it can hang for the whole 60
+    # minute cap, which would hold the packaging run open long after its
+    # artifact is ready.
+    if: ${{ !inputs.package_installer }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
