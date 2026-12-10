@@ -15,6 +15,12 @@ from omni.security.pii import (
     mask,
     mask_frame,
 )
+from omni.security.purge import (
+    PurgeRefusedError,
+    PurgeReport,
+    PurgeRequest,
+    purge,
+)
 from omni.security.rbac import (
     ROLE_PERMISSIONS,
     AccessControl,
@@ -23,20 +29,32 @@ from omni.security.rbac import (
     Principal,
     Role,
 )
+from omni.security.retention import (
+    ArtifactKind,
+    RetainedArtifact,
+    RetentionPolicy,
+)
 
 __all__ = [
     "ROLE_PERMISSIONS",
     "AccessControl",
     "AccessDeniedError",
+    "ArtifactKind",
     "Finding",
     "MaskResult",
     "MaskingRecord",
     "Permission",
     "PiiKind",
     "Principal",
+    "PurgeRefusedError",
+    "PurgeReport",
+    "PurgeRequest",
+    "RetainedArtifact",
+    "RetentionPolicy",
     "Role",
     "detect",
     "luhn_ok",
     "mask",
     "mask_frame",
+    "purge",
 ]
