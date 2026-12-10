@@ -313,11 +313,12 @@ def parse_amount(text: str, profile: ErpProfile) -> Decimal:
         return Decimal("0")
     negative = (raw.startswith("(") and raw.endswith(")")) or raw.endswith("-")
     cleaned = raw.strip("()").rstrip("-").strip()
+    cleaned = cleaned.replace("\xa0", "").replace(" ", "")
+    _check_separator_order(cleaned, profile, original=raw)
     if profile.thousands_separator:
         cleaned = cleaned.replace(profile.thousands_separator, "")
     if profile.decimal_separator != ".":
         cleaned = cleaned.replace(profile.decimal_separator, ".")
-    cleaned = cleaned.replace("\xa0", "").replace(" ", "")
     try:
         value = Decimal(cleaned)
     except InvalidOperation as exc:
@@ -325,6 +326,69 @@ def parse_amount(text: str, profile: ErpProfile) -> Decimal:
             "the amount is not a number", code="OMNI-CON-015", context={"text": text}
         ) from exc
     return -value if negative and value > 0 else value
+
+
+def _check_separator_order(text: str, profile: ErpProfile, *, original: str = "") -> None:
+    """Refuse a value whose separators are not in the profile's order.
+
+    ``12.345,67`` read with a profile that says "." is the decimal separator is not
+    a number this profile can read: the comma comes after the point, so the value
+    is written the other way round. Removing the separators first would turn
+    12345.67 into 12.34567 and import it without a word, so the order is checked
+    before anything is removed.
+    """
+    point = profile.decimal_separator
+    group = profile.thousands_separator
+    if not point or not group or point == group:
+        return
+    first_point = text.find(point)
+    if first_point < 0:
+        return
+    if text.find(point, first_point + 1) >= 0:
+        raise ConnectorError(
+            "the amount holds its decimal separator more than once",
+            code="OMNI-CON-015",
+            context={"text": original or text},
+        )
+    if text.find(group, first_point) >= 0:
+        raise ConnectorError(
+            "the amount holds a thousands separator after its decimal separator, so it is "
+            "written in another format",
+            code="OMNI-CON-015",
+            context={
+                "text": original or text,
+                "decimal_separator": point,
+                "thousands_separator": group,
+            },
+        )
+
+
+def parse_line_no(text: str) -> int | None:
+    """Read an export line number, or refuse it by name.
+
+    An export written out of a spreadsheet writes ``1.0`` where the column is a
+    line number, because the column is a float there. That is the same line as
+    ``1``, so it is read as one; anything with a real fraction is refused as a
+    rejected row instead of ending the whole read with a bare ``ValueError``.
+    """
+    raw = text.strip()
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        pass
+    try:
+        number = Decimal(raw.replace(",", "."))
+    except InvalidOperation as exc:
+        raise ConnectorError(
+            "the line number is not a whole number", code="OMNI-CON-015", context={"text": text}
+        ) from exc
+    if number != number.to_integral_value():
+        raise ConnectorError(
+            "the line number has a fraction", code="OMNI-CON-015", context={"text": text}
+        )
+    return int(number)
 
 
 def parse_date(text: str, profile: ErpProfile) -> str:
@@ -360,7 +424,7 @@ def _map_row(
             elif canonical == "posting_date":
                 record[canonical] = parse_date(value, profile)
             elif canonical == "line_no":
-                record[canonical] = int(value) if value else None
+                record[canonical] = parse_line_no(value)
             else:
                 record[canonical] = value or None
         except ConnectorError as error:
@@ -392,11 +456,30 @@ class ExportBatch:
         }
 
 
+#: The byte order mark as the text decoders hand it back: ``utf-8`` reads the three
+#: bytes as one character, and a single-byte codec such as ``cp1252`` reads them as
+#: three, which is what a SAP export saved as UTF-8 looks like under its own
+#: profile. Either way it is the mark, not part of the first column's name.
+BOM_TEXTS: Final[tuple[str, ...]] = ("\ufeff", "\xef\xbb\xbf")
+
+
+def _strip_bom(cell: str) -> str:
+    """Drop a byte order mark from the front of one header cell."""
+    text = cell
+    for mark in BOM_TEXTS:
+        while text.startswith(mark):
+            text = text[len(mark) :]
+    return text
+
+
 def _header_mapping(
     cells: list[str], profile: ErpProfile
 ) -> tuple[list[str], dict[str, int], list[str], list[str]]:
     """Map one export header row: what matched, what is missing, what is extra."""
-    header = [cell.strip() for cell in cells]
+    # A UTF-8 export read with a profile whose encoding is not ``utf-8-sig`` keeps
+    # the byte order mark in front of the first header, and every field would then
+    # be reported missing while the rows were still imported without it.
+    header = [_strip_bom(cell.strip()) for cell in cells]
     by_source = {source: canonical for canonical, source in profile.columns.items()}
     positions: dict[str, int] = {}
     extra: list[str] = []
@@ -477,6 +560,11 @@ def iter_export(
         if line <= profile.header_row:
             continue
         if not saw_header:
+            if not any(cell.strip() for cell in cells):
+                # A blank line before the header is not the header. Taking it for
+                # one maps no field at all and imports every data row as an empty
+                # record, with nothing rejected.
+                continue
             saw_header = True
             (
                 state.header,

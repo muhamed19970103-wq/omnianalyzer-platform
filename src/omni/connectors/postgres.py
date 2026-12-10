@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import itertools
+from collections.abc import Sequence
 from typing import Any, Final
 
 from omni.connectors.base import ColumnInfo, ConnectorError, TableInfo
@@ -25,6 +26,7 @@ from omni.connectors.dbapi import (
     LogicalKind,
     LogicalType,
     TypeMap,
+    connect_timeout,
     probe_literal,
     quote_identifier,
 )
@@ -119,7 +121,7 @@ def connect(profile: ConnectionProfile, driver: Any, password: str | None) -> An
         "host": profile.host,
         "dbname": profile.database,
         "user": profile.user or None,
-        "connect_timeout": int(profile.options.get("connect_timeout", 10)),
+        "connect_timeout": connect_timeout(profile, 10),
     }
     if profile.effective_port is not None:
         kwargs["port"] = profile.effective_port
@@ -141,11 +143,35 @@ def _set_attribute(target: Any, name: str, value: Any) -> None:
             setattr(target, name, value)
 
 
+def _apply_read_only(connection: Any) -> None:
+    """Set the session's read-only default so it survives a rollback.
+
+    ``SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`` is itself part of a
+    transaction. Run inside the transaction the driver already opened, it is
+    rolled back by the very rollback a probe performs, and the session is
+    read-write again - measured on PostgreSQL 16.2: the setting reads back as
+    ``on`` immediately, and as ``off`` after one rollback. So it is applied with
+    the connection in autocommit mode, where it is its own committed statement.
+    """
+    previous = getattr(connection, "autocommit", None)
+    if previous is not None:
+        connection.autocommit = True
+    try:
+        cursor = connection.cursor()
+        try:
+            cursor.execute(READ_ONLY_SQL)
+        finally:
+            _close(cursor)
+    finally:
+        if previous is not None:
+            connection.autocommit = previous
+
+
 def guard(connection: Any) -> tuple[str, ...]:
     """Put the session in read-only mode and read the setting back from the server."""
+    _apply_read_only(connection)
     cursor = connection.cursor()
     try:
-        cursor.execute(READ_ONLY_SQL)
         cursor.execute(READ_BACK_SQL)
         row = cursor.fetchone()
     finally:
@@ -158,6 +184,11 @@ def guard(connection: Any) -> tuple[str, ...]:
             context={"engine": ENGINE, "reported": value},
         )
     return ("default_transaction_read_only=on (read back from the server)",)
+
+
+def rearm(connection: Any) -> None:
+    """Set the read-only default again after a rollback ended the transaction."""
+    _apply_read_only(connection)
 
 
 def _close(cursor: Any) -> None:
@@ -297,11 +328,18 @@ def _text(error: BaseException) -> str:
     return str(error).strip() or type(error).__name__
 
 
-def explain(connection: Any, query: str) -> tuple[str, ...]:
-    """The server's own plan lines for one statement."""
+def explain(connection: Any, query: str, params: Sequence[object] | None = None) -> tuple[str, ...]:
+    """The server's own plan lines for one statement.
+
+    The parameters travel with the statement: ``EXPLAIN`` of a statement whose
+    placeholder was never bound is a syntax error, not a plan.
+    """
     cursor = connection.cursor()
     try:
-        cursor.execute(f"EXPLAIN (FORMAT TEXT) {query}")
+        if params:
+            cursor.execute(f"EXPLAIN (FORMAT TEXT) {query}", tuple(params))
+        else:
+            cursor.execute(f"EXPLAIN (FORMAT TEXT) {query}")
         rows = cursor.fetchall() or []
         return tuple(str(row[0]).strip() for row in rows if row)
     finally:
@@ -319,5 +357,6 @@ DIALECT: Final[Dialect] = Dialect(
     refusal=refusal,
     explain=explain,
     open_cursor=open_cursor,
+    rearm=rearm,
     guard_note="PostgreSQL refuses every write inside the read-only session with SQLSTATE 25006",
 )

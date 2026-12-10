@@ -21,9 +21,11 @@ from __future__ import annotations
 
 import contextlib
 import importlib
+import ipaddress
 import json
 import re
 import time
+import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -50,6 +52,11 @@ from omni.connectors.secrets import SecretStore, resolve_secret
 DECIMAL128_PRECISION: Final[int] = 38
 #: A decimal256 column carries at most this many digits.
 DECIMAL256_PRECISION: Final[int] = 76
+#: The shape given to an undeclared decimal column that held no value at all in its
+#: first batch. A shape has to be chosen there: the batch still has to carry a
+#: decimal type, and a narrower guess (``DECIMAL(1,0)``, the shape of no digits)
+#: would refuse the first real value that arrived afterwards.
+DEFAULT_DECIMAL_SHAPE: Final[tuple[int, int]] = (38, 10)
 #: What one fetch asks the cursor for when the caller does not say.
 DEFAULT_BATCH_SIZE: Final[int] = 50_000
 #: The only statement heads a read connector accepts.
@@ -410,7 +417,7 @@ ProbeBuilder = Callable[[str, str, LogicalKind], tuple[tuple[str, str], ...]]
 #: ``(error) -> reason when the engine refused because the session is read-only``
 Refusal = Callable[[BaseException], str | None]
 #: ``(connection, query) -> plan lines``
-Explainer = Callable[[Any, str], tuple[str, ...]]
+Explainer = Callable[[Any, str, "Sequence[object] | None"], tuple[str, ...]]
 #: ``(connection, batch_size, driver) -> cursor``
 CursorOpener = Callable[[Any, int, Any], Any]
 
@@ -432,6 +439,12 @@ class Dialect:
     rearm: Callable[[Any], None] | None = None
     health_query: str = "SELECT 1"
     guard_note: str = ""
+    #: How this engine spells a row limit. PostgreSQL and Oracle take a trailing
+    #: ``FETCH FIRST``, MySQL a trailing ``LIMIT``, and SQL Server a ``TOP`` between
+    #: ``SELECT`` and the projection; a statement built with another engine's
+    #: spelling is a syntax error, not a limit.
+    limit_prefix: str = ""
+    limit_suffix: str = "FETCH FIRST {count} ROWS ONLY"
 
 
 def import_driver(spec: DriverSpec) -> Any:
@@ -442,6 +455,32 @@ def import_driver(spec: DriverSpec) -> Any:
         except ImportError:
             continue
     raise DriverUnavailableError(spec.engine, spec.modules, spec.install)
+
+
+def connect_timeout(profile: ConnectionProfile, default: int) -> int:
+    """The connect timeout the profile asks for, as a whole number of seconds.
+
+    The option arrives from a form field, so a typo there is a value the user can
+    fix, not a ``ValueError`` from the middle of a driver call.
+    """
+    raw = str(profile.options.get("connect_timeout", default)).strip()
+    if not raw:
+        return default
+    try:
+        seconds = int(float(raw))
+    except (TypeError, ValueError) as exc:
+        raise ConnectorError(
+            "the connect_timeout option is not a number of seconds",
+            code="OMNI-CON-044",
+            context={"connect_timeout": raw, "engine": profile.engine},
+        ) from exc
+    if seconds < 0:
+        raise ConnectorError(
+            "the connect_timeout option cannot be negative",
+            code="OMNI-CON-044",
+            context={"connect_timeout": raw, "engine": profile.engine},
+        )
+    return seconds
 
 
 def decimal_shape(value: Decimal) -> tuple[int, int]:
@@ -482,7 +521,10 @@ def fit_decimal(values: Sequence[object], *, column: str, engine: str) -> Logica
         scale = max(scale, places)
         integer_digits = max(integer_digits, whole)
     if not seen:
-        return LogicalType(LogicalKind.DECIMAL, 1, 0)
+        # Nothing to shape it from. A ``DECIMAL(1,0)`` here would be pinned as the
+        # column's type and refuse the first real value that arrived in a later
+        # batch, so the widest decimal128 shape is used instead.
+        return LogicalType(LogicalKind.DECIMAL, *DEFAULT_DECIMAL_SHAPE)
     precision = max(1, integer_digits + scale)
     if precision > DECIMAL256_PRECISION:
         raise DecimalPrecisionError(
@@ -513,12 +555,7 @@ def _coerce_decimal(
     elif isinstance(value, int):
         number = Decimal(value)
     elif isinstance(value, str):
-        try:
-            number = Decimal(value.strip())
-        except InvalidOperation as exc:
-            raise ValueCoercionError(
-                column, engine, "is not a number the decimal model can read", "str"
-            ) from exc
+        number = _read_decimal_text(value, column=column, engine=engine)
     elif isinstance(value, float):
         if not allow_float:
             raise ValueCoercionError(
@@ -545,6 +582,89 @@ def _coerce_decimal(
             column, str(number), precision=precision, scale=scale, engine=engine
         )
     return number
+
+
+def _read_decimal_text(value: str, *, column: str, engine: str) -> Decimal:
+    """Read a decimal the driver sent as text, including an engine's money format.
+
+    A plain decimal is read as it is. A currency amount is not a plain decimal:
+    PostgreSQL's ``money`` column arrives as text in the server's own money locale
+    (``$1,234.56``, ``1.234,56 €``), so it is read by the one rule that holds in
+    every locale: money always prints exactly two fraction digits, so the last
+    separator followed by exactly two digits is the decimal mark and every other
+    separator is grouping. A string that fits neither reading is refused, never
+    guessed at.
+    """
+    text = value.strip()
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        pass
+    money = _read_money_text(text)
+    if money is None:
+        raise ValueCoercionError(
+            column, engine, "is not a number the decimal model can read", "str"
+        )
+    return money
+
+
+#: The fraction digits a currency format always prints.
+MONEY_FRACTION_DIGITS: Final[int] = 2
+
+
+def _read_money_text(text: str) -> Decimal | None:
+    """Read a currency-formatted amount, or return ``None`` when it is not one."""
+    raw = text.strip()
+    if not raw:
+        return None
+    negative = (
+        (raw.startswith("(") and raw.endswith(")")) or raw.startswith("-") or raw.endswith("-")
+    )
+    body = raw.strip("()").rstrip("-").lstrip("-")
+    # Keep only digits and separators: a currency symbol, a space or a letter next
+    # to the amount says nothing about where the decimal mark is.
+    body = "".join(character for character in body if character.isdigit() or character in ".,")
+    mark = max(body.rfind("."), body.rfind(","))
+    if mark < 0:
+        digits = "".join(character for character in body if character.isdigit())
+        if not digits or any(character.isalpha() for character in body):
+            return None
+        whole, fraction = digits, ""
+    else:
+        fraction = body[mark + 1 :]
+        if not fraction.isdigit() or len(fraction) != MONEY_FRACTION_DIGITS:
+            # No decimal mark of the money shape: every separator is grouping.
+            digits = "".join(character for character in body if character.isdigit())
+            if not digits:
+                return None
+            whole, fraction = digits, ""
+        else:
+            whole = "".join(character for character in body[:mark] if character.isdigit())
+            if not whole:
+                whole = "0"
+    if any(character.isalpha() and character not in "\xa0" for character in body):
+        # A currency symbol is expected; a word is not an amount.
+        return None
+    try:
+        number = Decimal(f"{whole}.{fraction}" if fraction else whole)
+    except InvalidOperation:
+        return None
+    return -number if negative and number > 0 else number
+
+
+def _range_text(value: object) -> str | None:
+    """Render a driver's range object in PostgreSQL's own range spelling."""
+    lower = getattr(value, "lower", None)
+    upper = getattr(value, "upper", None)
+    bounds = getattr(value, "bounds", None)
+    is_empty = getattr(value, "isempty", None)
+    if bounds is None or is_empty is None:
+        return None
+    if is_empty:
+        return "empty"
+    opening = "[" if str(bounds).startswith("[") else "("
+    closing = "]" if str(bounds).endswith("]") else ")"
+    return f"{opening}{'' if lower is None else lower},{'' if upper is None else upper}{closing}"
 
 
 def coerce_value(
@@ -604,23 +724,55 @@ def _coerce_float(
     raise ValueCoercionError(column, engine, "is not a number", type(value).__name__)
 
 
-def _coerce_text(
-    value: object, logical: LogicalType, *, column: str, engine: str, allow_float: bool = False
-) -> object:
-    """Read text, decoding the driver's bytes and serialising a JSON value."""
-    del allow_float
+#: The address objects a driver returns for inet, cidr and the interface types.
+IP_TYPES: Final = (
+    ipaddress.IPv4Address,
+    ipaddress.IPv6Address,
+    ipaddress.IPv4Network,
+    ipaddress.IPv6Network,
+    ipaddress.IPv4Interface,
+    ipaddress.IPv6Interface,
+)
+
+
+def _text_of(value: object, logical: LogicalType, *, column: str, engine: str) -> str | None:
+    """The text a driver value stands for, or ``None`` when it stands for none."""
+    text: str | None = None
     if isinstance(value, str):
-        return value
-    if isinstance(value, (bytes, bytearray, memoryview)):
+        text = value
+    elif isinstance(value, (bytes, bytearray, memoryview)):
         try:
-            return bytes(value).decode("utf-8")
+            text = bytes(value).decode("utf-8")
         except UnicodeDecodeError as exc:
             raise ValueCoercionError(
                 column, engine, "is not UTF-8 text", type(value).__name__
             ) from exc
-    if isinstance(value, (dict, list)) and logical.kind is LogicalKind.JSON:
-        return json.dumps(value, ensure_ascii=False, sort_keys=True)
-    raise ValueCoercionError(column, engine, "is not text", type(value).__name__)
+    elif isinstance(value, uuid.UUID):
+        # A driver returns a UUID object for a uuid column, and a uuid is text.
+        text = str(value)
+    elif isinstance(value, IP_TYPES):
+        # inet, cidr and the interface types arrive as ipaddress objects.
+        text = str(value)
+    elif _range_text(value) is not None:
+        text = _range_text(value)
+    elif isinstance(value, (dict, list)) and logical.kind is LogicalKind.JSON:
+        text = json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    elif isinstance(value, (list, tuple)) and logical.kind is LogicalKind.TEXT:
+        # An array column: the exact text is the array's own JSON form, so no
+        # element is flattened and no separator is invented.
+        text = json.dumps(list(value), ensure_ascii=False, default=str)
+    return text
+
+
+def _coerce_text(
+    value: object, logical: LogicalType, *, column: str, engine: str, allow_float: bool = False
+) -> object:
+    """Read text, decoding the driver's bytes and serialising a structured value."""
+    del allow_float
+    text = _text_of(value, logical, column=column, engine=engine)
+    if text is None:
+        raise ValueCoercionError(column, engine, "is not text", type(value).__name__)
+    return text
 
 
 def _coerce_date(
@@ -757,7 +909,11 @@ class DbapiConnector:
     _connection: Any = field(default=None, init=False, repr=False)
     _driver: Any = field(default=None, init=False, repr=False)
     _guards: tuple[str, ...] = field(default=(), init=False)
-    _pinned: dict[str, LogicalType] = field(default_factory=dict, init=False, repr=False)
+    #: One column's type, pinned by its position in the statement that is being read
+    #: so every batch of that statement agrees. Keyed by position, not by name: two
+    #: columns of one result can share a name, and a name from an earlier statement
+    #: says nothing about this one.
+    _pinned: dict[int, LogicalType] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
         """Import the driver, open the connection and put the read-only guard on."""
@@ -890,6 +1046,7 @@ class DbapiConnector:
         """Yield the result in bounded batches, never the whole result at once."""
         statement = self._assert_select(query)
         size = self.batch_size if batch_size is None else batch_size
+        self._pinned.clear()
         cursor = self._cursor(size)
         try:
             self._execute(cursor, statement, params)
@@ -904,8 +1061,14 @@ class DbapiConnector:
                     break
                 yield self._batch(names, rows, logicals)
         except ConnectorError:
+            # The statement itself may have run; the transaction it ran in is spent.
+            # A rollback here is what keeps the connection usable after a refused
+            # read: an engine that aborted the transaction refuses every later
+            # statement until it is rolled back.
+            self._rollback()
             raise
         except Exception as error:  # the driver's own error type, deliberately broad
+            self._rollback()
             raise QueryFailedError(self.dialect.engine, _message(error), query=statement) from error
         finally:
             with contextlib.suppress(Exception):
@@ -931,7 +1094,7 @@ class DbapiConnector:
         arrays: list[pa.Array] = []
         for index, name in enumerate(names):
             values = [row[index] if index < len(row) else None for row in rows]
-            logical = self._pinned.get(name, logicals[index])
+            logical = self._pinned.get(index, logicals[index])
             if logical.kind is LogicalKind.NULL:
                 sample = next((value for value in values if value is not None), None)
                 logical = infer_from_value(sample) or logical
@@ -939,7 +1102,7 @@ class DbapiConnector:
                 logical.precision is None or logical.scale is None
             ):
                 logical = fit_decimal(values, column=name, engine=self.dialect.engine)
-            self._pinned.setdefault(name, logical)
+            self._pinned.setdefault(index, logical)
             coerced = [
                 coerce_value(
                     value,
@@ -1028,16 +1191,20 @@ class DbapiConnector:
         """Build ``SELECT <quoted columns> FROM <quoted table>`` with no value in the text."""
         target = f"{schema}.{table}" if schema else table
         projection = ", ".join(self.quote(column) for column in columns) if columns else "*"
-        statement = f"SELECT {projection} FROM {self.quote(target)}"
-        if limit is not None:
-            if limit <= 0:
-                raise ConnectorError(
-                    "the row limit must be positive",
-                    code="OMNI-CON-018",
-                    context={"limit": limit},
-                )
-            statement = f"{statement} FETCH FIRST {int(limit)} ROWS ONLY"
-        return statement
+        if limit is None:
+            return f"SELECT {projection} FROM {self.quote(target)}"
+        if limit <= 0:
+            raise ConnectorError(
+                "the row limit must be positive",
+                code="OMNI-CON-018",
+                context={"limit": limit},
+            )
+        # The limit is spelled the way this engine spells it. ``FETCH FIRST`` on
+        # MySQL or SQL Server is not a limit, it is a syntax error.
+        prefix = self.dialect.limit_prefix.format(count=int(limit))
+        suffix = self.dialect.limit_suffix.format(count=int(limit))
+        tail = f" {suffix}" if suffix else ""
+        return f"SELECT {prefix}{projection} FROM {self.quote(target)}{tail}"
 
     def pushdown(self, table: str, where: str, *, column: str = "") -> PushdownReport:
         """Measure how much filtering the server did itself, for a trusted filter text.
@@ -1085,7 +1252,7 @@ class DbapiConnector:
         rows_in_source = self.count(f"SELECT * FROM {target}")
         rows_delivered = self.count(statement, params or None)
         try:
-            plan = self.dialect.explain(self.connection, statement)
+            plan = self.dialect.explain(self.connection, statement, params or None)
         except Exception as error:
             plan = (f"plan unavailable: {_message(error)}",)
         if column and not any(column.lower() in line.lower() for line in plan):

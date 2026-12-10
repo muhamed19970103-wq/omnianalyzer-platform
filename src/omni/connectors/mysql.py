@@ -15,6 +15,7 @@ server, and the tests assert that refusal.
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Sequence
 from typing import Any, Final
 
 from omni.connectors.base import ColumnInfo, ConnectorError, TableInfo
@@ -26,6 +27,7 @@ from omni.connectors.dbapi import (
     LogicalKind,
     LogicalType,
     TypeMap,
+    connect_timeout,
     probe_literal,
     quote_identifier,
 )
@@ -130,7 +132,7 @@ def connect(profile: ConnectionProfile, driver: Any, password: str | None) -> An
         "user": profile.user or None,
         "database": profile.database or None,
         "charset": CHARSET,
-        "connect_timeout": int(profile.options.get("connect_timeout", 10)),
+        "connect_timeout": connect_timeout(profile, 10),
     }
     if profile.effective_port is not None:
         kwargs["port"] = profile.effective_port
@@ -303,11 +305,14 @@ def _text(error: BaseException) -> str:
     return str(error).strip() or type(error).__name__
 
 
-def explain(connection: Any, query: str) -> tuple[str, ...]:
-    """The server's own plan rows for one statement."""
+def explain(connection: Any, query: str, params: Sequence[object] | None = None) -> tuple[str, ...]:
+    """The server's own plan rows for one statement, with its parameters bound."""
     cursor = connection.cursor()
     try:
-        cursor.execute(f"EXPLAIN {query}")
+        if params:
+            cursor.execute(f"EXPLAIN {query}", tuple(params))
+        else:
+            cursor.execute(f"EXPLAIN {query}")
         rows = cursor.fetchall() or []
         lines: list[str] = []
         for row in rows:
@@ -330,4 +335,5 @@ DIALECT: Final[Dialect] = Dialect(
     explain=explain,
     open_cursor=open_cursor,
     guard_note="MySQL refuses DML inside the read-only transaction with error 1792",
+    limit_suffix="LIMIT {count}",
 )

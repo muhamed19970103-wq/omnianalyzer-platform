@@ -16,6 +16,7 @@ the tests assert that refusal.
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Sequence
 from typing import Any, Final
 
 from omni.connectors.base import ColumnInfo, ConnectorError, TableInfo
@@ -26,6 +27,7 @@ from omni.connectors.dbapi import (
     LogicalKind,
     LogicalType,
     TypeMap,
+    connect_timeout,
     probe_literal,
     quote_identifier,
 )
@@ -103,9 +105,7 @@ def connect(profile: ConnectionProfile, driver: Any, password: str | None) -> An
     kwargs: dict[str, Any] = {
         "user": profile.user,
         "dsn": _dsn(profile),
-        "tcp_connect_timeout": float(
-            profile.options.get("connect_timeout", CONNECT_TIMEOUT_SECONDS)
-        ),
+        "tcp_connect_timeout": float(connect_timeout(profile, CONNECT_TIMEOUT_SECONDS)),
     }
     if password is not None:
         kwargs["password"] = password
@@ -292,8 +292,13 @@ def _text(error: BaseException) -> str:
     return str(error).strip() or type(error).__name__
 
 
-def explain(connection: Any, query: str) -> tuple[str, ...]:
-    """Put the plan in PLAN_TABLE and read it back through DBMS_XPLAN."""
+def explain(connection: Any, query: str, params: Sequence[object] | None = None) -> tuple[str, ...]:
+    """Put the plan in PLAN_TABLE and read it back through DBMS_XPLAN.
+
+    Oracle accepts a bind placeholder in ``EXPLAIN PLAN FOR`` without a value, so
+    the parameters are not needed here; they are accepted for the shared shape.
+    """
+    del params
     cursor = connection.cursor()
     try:
         cursor.execute(f"EXPLAIN PLAN FOR {query}")

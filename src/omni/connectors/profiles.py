@@ -229,7 +229,7 @@ class ConnectionProfile:
         return cls(
             engine=str(data.get("engine") or Engine.SQLITE),
             host=str(data.get("host") or ""),
-            port=int(port) if port not in (None, "") else None,
+            port=_port_value(port),
             database=str(data.get("database") or ""),
             user=str(data.get("user") or ""),
             secret_ref=str(data.get("secret_ref") or ""),
@@ -260,6 +260,34 @@ class ConnectionProfile:
         data = self.to_dict()
         data.pop("secret_ref", None)
         return data
+
+
+def _port_value(raw: object, *, source: str = "") -> int | None:
+    """Read a port from a form field or a URL, naming the value that is not one.
+
+    A port arrives from something a person typed. ``urlsplit`` raises a bare
+    ``ValueError`` for a port that is not a number and for one outside the range a
+    socket can use, and ``int("abc")`` does the same, so both are turned into the
+    connector's own refusal here instead of reaching the interface as a Python
+    traceback.
+    """
+    if raw is None or raw == "":
+        return None
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError) as exc:
+        raise ConnectorError(
+            "the port is not a number",
+            code="OMNI-CON-041",
+            context={"port": str(raw)[:40], "source": source[:200]},
+        ) from exc
+    if not MIN_PORT <= value <= MAX_PORT:
+        raise ConnectorError(
+            "the port is outside the range a socket can use",
+            code="OMNI-CON-041",
+            context={"port": value, "min": MIN_PORT, "max": MAX_PORT},
+        )
+    return value
 
 
 def parse_options(text: str) -> dict[str, str]:
@@ -313,10 +341,18 @@ def profile_from_url(url: str) -> tuple[ConnectionProfile, str | None]:
     password = unquote(parts.password) if parts.password else None
     options = dict(parse_qsl(parts.query, keep_blank_values=True))
     database = unquote(parts.path.lstrip("/"))
+    try:
+        raw_port = parts.port
+    except ValueError as exc:
+        raise ConnectorError(
+            "the port in the connection string is not a number a socket can use",
+            code="OMNI-CON-041",
+            context={"port": parts.netloc.rsplit(":", 1)[-1][:20], "source": url[:200]},
+        ) from exc
     profile = ConnectionProfile(
         engine=engine,
         host=unquote(parts.hostname or ""),
-        port=parts.port,
+        port=_port_value(raw_port, source=url),
         database=database,
         user=unquote(parts.username or ""),
         options=options,

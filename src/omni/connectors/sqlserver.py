@@ -15,6 +15,7 @@ Server, so a probe could leave an object behind.
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Sequence
 from typing import Any, Final
 
 from omni.connectors.base import ColumnInfo, TableInfo
@@ -25,6 +26,7 @@ from omni.connectors.dbapi import (
     LogicalKind,
     LogicalType,
     TypeMap,
+    connect_timeout,
     probe_literal,
     quote_identifier,
 )
@@ -112,7 +114,7 @@ def _connect_pyodbc(profile: ConnectionProfile, driver: Any, password: str | Non
         ("UID", profile.user),
         ("TrustServerCertificate", options.pop("TrustServerCertificate", "yes")),
         ("Encrypt", options.pop("Encrypt", "yes")),
-        ("Connection Timeout", options.pop("connect_timeout", str(CONNECT_TIMEOUT_SECONDS))),
+        ("Connection Timeout", str(connect_timeout(profile, CONNECT_TIMEOUT_SECONDS))),
     ]
     if password is not None:
         pairs.append(("PWD", password))
@@ -150,7 +152,7 @@ def _connect_pytds(profile: ConnectionProfile, driver: Any, password: str | None
         "server": profile.host,
         "database": profile.database,
         "user": profile.user,
-        "login_timeout": int(profile.options.get("connect_timeout", CONNECT_TIMEOUT_SECONDS)),
+        "login_timeout": connect_timeout(profile, CONNECT_TIMEOUT_SECONDS),
     }
     if profile.effective_port is not None:
         kwargs["port"] = profile.effective_port
@@ -309,8 +311,14 @@ def _text(error: BaseException) -> str:
     return str(error).strip() or type(error).__name__
 
 
-def explain(connection: Any, query: str) -> tuple[str, ...]:
-    """The estimated plan XML, asked for in the one batch SHOWPLAN allows."""
+def explain(connection: Any, query: str, params: Sequence[object] | None = None) -> tuple[str, ...]:
+    """The estimated plan XML, asked for in the one batch SHOWPLAN allows.
+
+    SHOWPLAN refuses a statement carrying parameters, so a parameterised
+    measurement says why it has no plan instead of sending one the server rejects.
+    """
+    if params:
+        return ("plan unavailable: SQL Server SHOWPLAN refuses a parameterised statement",)
     cursor = connection.cursor()
     try:
         cursor.execute("SET SHOWPLAN_XML ON")
@@ -343,6 +351,8 @@ DIALECT: Final[Dialect] = Dialect(
     refusal=refusal,
     explain=explain,
     open_cursor=open_cursor,
+    limit_prefix="TOP ({count}) ",
+    limit_suffix="",
     guard_note=(
         "SQL Server has no read-only session; connect with a db_datareader login and the "
         "proof reports the permission refusal"

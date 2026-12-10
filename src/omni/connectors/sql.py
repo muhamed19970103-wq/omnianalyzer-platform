@@ -33,6 +33,14 @@ from omni.connectors.base import (
     TableInfo,
     WriteAttempt,
 )
+from omni.connectors.dbapi import (
+    LogicalKind,
+    LogicalType,
+    ValueCoercionError,
+    coerce_value,
+    fit_decimal,
+    infer_from_value,
+)
 
 # Every statement below is valid for the probe table, so a refusal can only come
 # from the read-only guard and never from a malformed statement.
@@ -56,6 +64,38 @@ FORBIDDEN_PREFIXES = (
     "attach",
     "pragma",
 )
+
+
+def quote_name(name: str) -> str:
+    """Quote one SQLite identifier, doubling the quote character inside it.
+
+    A table name is data: it can hold a space, a dot or a quote, because another
+    tool made it. Interpolating it unquoted turns one such name into a syntax
+    error for the whole database, so it is quoted here and nowhere else.
+    """
+    text = str(name)
+    if not text:
+        raise ConnectorError(
+            "an identifier is empty",
+            code="OMNI-CON-016",
+            context={"identifier": name},
+        )
+    if any(character in text for character in ("\x00", "\n", "\r")):
+        raise ConnectorError(
+            "an identifier holds a control character",
+            code="OMNI-CON-016",
+            context={"identifier": text[:80]},
+        )
+    return f'"{text.replace(chr(34), chr(34) * 2)}"'
+
+
+def _read_error(action: str, path: Path, error: sqlite3.Error) -> ConnectorError:
+    """One SQLite failure, named by what was being read."""
+    return ConnectorError(
+        f"the database could not be read ({action})",
+        code="OMNI-CON-025",
+        context={"path": str(path), "reason": type(error).__name__, "detail": str(error)[:200]},
+    )
 
 
 @dataclass(slots=True)
@@ -139,17 +179,25 @@ class SqliteConnector:
         ]
         tables: list[TableInfo] = []
         for name in names:
+            # The pragma is a table-valued function, so the name travels as a
+            # parameter and no quoting question arises at all.
             columns = tuple(
                 ColumnInfo(
                     name=str(info[1]),
                     type_name=str(info[2] or ""),
                     nullable=not bool(info[3]),
                 )
-                for info in self.connection.execute(f'PRAGMA table_info("{name}")')
+                for info in self.connection.execute(
+                    "SELECT * FROM pragma_table_info(?)", (str(name),)
+                )
             )
             rows = None
             if count_rows:
-                rows = int(self.connection.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0])
+                rows = int(
+                    self.connection.execute(
+                        f"SELECT COUNT(*) FROM {quote_name(str(name))}"
+                    ).fetchone()[0]
+                )
             tables.append(TableInfo(name=str(name), columns=columns, row_count=rows))
         return tuple(tables)
 
@@ -171,7 +219,16 @@ class SqliteConnector:
             )
 
     def batches(self, query: str, *, batch_size: int = 50_000) -> Iterator[pa.RecordBatch]:
-        """Yield the result in bounded batches."""
+        """Yield the result in bounded batches, with one type per column.
+
+        SQLite types a value, not a column: the same column can hold an integer in
+        one row and text in the next, and a driver hands back whatever is stored.
+        Left to pyarrow, that is either a raw ``ArrowInvalid`` inside one batch or
+        a column whose type changes from one batch to the next. So the first value
+        a column shows decides its type, exactly as the DB-API connector does, and
+        a later value that does not fit is refused by name instead of being
+        converted.
+        """
         self._assert_select(query)
         if batch_size <= 0:
             raise ConnectorError(
@@ -179,20 +236,62 @@ class SqliteConnector:
                 code="OMNI-CON-018",
                 context={"batch_size": batch_size},
             )
-        cursor = self.connection.execute(query)
-        names = [description[0] for description in cursor.description or ()]
+        try:
+            cursor = self.connection.execute(query)
+            names = [str(description[0]) for description in cursor.description or ()]
+        except sqlite3.Error as exc:
+            raise _read_error("the statement was refused", self.path, exc) from exc
+        pinned: dict[int, LogicalType] = {}
         while True:
-            rows = cursor.fetchmany(batch_size)
+            try:
+                rows = cursor.fetchmany(batch_size)
+            except sqlite3.Error as exc:
+                raise _read_error("the result could not be read", self.path, exc) from exc
             if not rows:
                 break
             columns = list(zip(*rows, strict=False))
-            arrays = [pa.array(list(column)) for column in columns]
+            arrays: list[pa.Array] = []
+            for index, name in enumerate(names):
+                values = list(columns[index])
+                logical = pinned.get(index)
+                if logical is None or logical.kind is LogicalKind.NULL:
+                    sample = next((value for value in values if value is not None), None)
+                    logical = infer_from_value(sample) or logical or LogicalType(LogicalKind.NULL)
+                if logical.kind is LogicalKind.DECIMAL and (
+                    logical.precision is None or logical.scale is None
+                ):
+                    logical = fit_decimal(values, column=name, engine="sqlite")
+                pinned.setdefault(index, logical)
+                try:
+                    coerced = [
+                        coerce_value(value, logical, column=name, engine="sqlite")
+                        for value in values
+                    ]
+                except ValueCoercionError as exc:
+                    raise ConnectorError(
+                        f"العمود «{name}» فيه أنواع مختلطة: أول قيمة كانت "
+                        f"{logical.kind.value} والقيمة اللي بعده "
+                        f"{exc.context.get('type', '؟')}. اعمله CAST في الاستعلام "
+                        f"(مثل CAST({name} AS TEXT)) أو استورده كنص.",
+                        code="OMNI-CON-034",
+                        context={
+                            **exc.context,
+                            "column": name,
+                            "first_kind": str(logical.kind),
+                            "hint_ar": "اعمله CAST في الاستعلام أو استورده كنص",
+                        },
+                    ) from exc
+                arrays.append(pa.array(coerced, type=logical.arrow()))
             yield pa.RecordBatch.from_arrays(arrays, names=names)
 
     def count(self, query: str) -> int:
         """Count the rows a query returns, without materialising them."""
         self._assert_select(query)
-        return int(self.connection.execute(f"SELECT COUNT(*) FROM ({query})").fetchone()[0])
+        try:
+            row = self.connection.execute(f"SELECT COUNT(*) FROM ({query})").fetchone()
+        except sqlite3.Error as exc:
+            raise _read_error("the count was refused", self.path, exc) from exc
+        return int(row[0])
 
     def pushdown(self, table: str, where: str, *, column: str) -> PushdownReport:
         """Measure how much filtering the database did itself.
@@ -201,17 +300,18 @@ class SqliteConnector:
         comes back through the connector, so the difference is the work the
         database did instead of the caller.
         """
-        rows_in_source = int(
-            self.connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
-        )
-        query = f'SELECT * FROM "{table}" WHERE {where}'
-        rows_delivered = self.count(query)
-        plan = tuple(
-            str(row[3])
-            for row in self.connection.execute(
-                f'EXPLAIN QUERY PLAN SELECT * FROM "{table}" WHERE {where}'
+        target = quote_name(table)
+        try:
+            rows_in_source = int(
+                self.connection.execute(f"SELECT COUNT(*) FROM {target}").fetchone()[0]
             )
-        )
+            query = f"SELECT * FROM {target} WHERE {where}"
+            rows_delivered = self.count(query)
+            plan = tuple(
+                str(row[3]) for row in self.connection.execute(f"EXPLAIN QUERY PLAN {query}")
+            )
+        except sqlite3.Error as exc:
+            raise _read_error("the pushdown measurement was refused", self.path, exc) from exc
         if not any("SEARCH" in line or "USING" in line for line in plan) and column:
             plan = (*plan, f"no index reported for {column}")
         return PushdownReport(
@@ -258,8 +358,9 @@ class SqliteConnector:
             else:
                 target = tables[0].name
         attempts: list[WriteAttempt] = []
+        quoted = quote_name(target)
         for statement, kind in WRITE_STATEMENTS:
-            sql = statement.format(table=target)
+            sql = statement.format(table=quoted)
             try:
                 self.connection.execute(sql)
             except sqlite3.Error as exc:
