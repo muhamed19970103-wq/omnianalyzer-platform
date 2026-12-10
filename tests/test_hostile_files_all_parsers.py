@@ -29,6 +29,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -135,10 +136,15 @@ def process_starts(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def _record(name: str) -> None:
         started.append(name)
 
-    # Windows has neither call: the two are read with getattr so this module
-    # imports there, and the test that needs a fork says so and skips.
+    # Windows has neither fork nor posix_spawn: the two are read with getattr so
+    # this module imports there, and a fork that should not happen says so.
+    # Windows isolates a reader by starting a fresh interpreter instead
+    # (``omni.readers.worker``), which is a ``subprocess.Popen`` of the Python
+    # executable: that boundary is recorded, not refused. What stays refused is
+    # a shell: the pipeline has no reason to ask one to run a command.
     real_fork = getattr(os, "fork", None)
     real_spawn = getattr(os, "posix_spawn", None)
+    real_popen = subprocess.Popen
 
     def _fork() -> int:
         _record("os.fork")
@@ -149,16 +155,23 @@ def process_starts(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         _record("os.posix_spawn")
         return real_spawn(*args, **kwargs)  # type: ignore[arg-type]
 
-    def _popen(*_args: object, **_kwargs: object) -> object:
+    def _popen(*args: object, **kwargs: object) -> object:
+        assert not kwargs.get("shell"), "the import path started a shell command"
         _record("subprocess.Popen")
-        raise AssertionError("the import path started a shell command")
+        return real_popen(*args, **kwargs)  # type: ignore[arg-type]
 
     def _start(self: object) -> None:
         _record(f"multiprocessing.{type(self).__name__}.start")
         raise AssertionError("the import path started a multiprocessing child")
 
-    monkeypatch.setattr(os, "fork", _fork, raising=False)
-    monkeypatch.setattr(os, "posix_spawn", _posix_spawn, raising=False)
+    # Only where the call exists. Creating `os.fork` on Windows with a stub made
+    # `hasattr(os, "fork")` true, so the reader took the fork path there and the
+    # test failed with "os.fork is not available on this platform" - a defect the
+    # test itself invented.
+    if real_fork is not None:
+        monkeypatch.setattr(os, "fork", _fork, raising=False)
+    if real_spawn is not None:
+        monkeypatch.setattr(os, "posix_spawn", _posix_spawn, raising=False)
     monkeypatch.setattr(subprocess, "Popen", _popen, raising=False)
     monkeypatch.setattr(multiprocessing.Process, "start", _start, raising=False)
     return started
@@ -193,6 +206,22 @@ def test_every_dangerous_reader_runs_in_a_process_of_its_own(
 # --------------------------------------------------------------------------
 # xlsx: a sheet that expands, and a workbook that lies about its own size.
 # --------------------------------------------------------------------------
+
+
+def test_the_watchdog_deadline_stops_a_loop_without_a_signal() -> None:
+    """The path Windows takes: no ``SIGALRM``, so a thread raises in this one.
+
+    Windows has neither ``SIGALRM`` nor ``setitimer``, and ``deadline`` would have
+    been an ``AttributeError`` there instead of a bound. This runs the fallback
+    directly, on whatever machine the suite is on, so the fallback is measured
+    rather than assumed.
+    """
+    started = time.monotonic()
+    with pytest.raises(TimeoutError):
+        with hostile._deadline_by_thread(0.2):
+            while True:  # noqa: PIE790 - the loop is the point
+                pass
+    assert time.monotonic() - started < 5.0
 
 
 def test_a_workbook_that_expands_is_not_walked_row_by_row(

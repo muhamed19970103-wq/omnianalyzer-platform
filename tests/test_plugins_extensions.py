@@ -9,6 +9,7 @@ that a plugin which fails leaves the host standing.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -126,6 +127,34 @@ def test_a_builtin_kind_is_never_taken_over_by_a_plugin(plugins: Path) -> None:
     _write_plugin(plugins, "greedy", "format", FORMAT_CODE, provides={"suffixes": [".csv"]})
     _load(plugins)
     assert detect_kind("anything.csv") == "csv"
+
+
+def test_a_format_plugin_is_read_when_there_is_no_fork(
+    plugins: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The route Windows takes: the preview child is a fresh interpreter.
+
+    That child has no plugin registry, so the file came back as "صيغة غير مدعومة"
+    on Windows while the same code worked on Linux, where the child inherits the
+    registry through ``fork``. Removing ``os.fork`` here runs the Windows route on
+    whatever machine the suite is on.
+    """
+    monkeypatch.delattr(os, "fork", raising=False)
+    assert not hasattr(os, "fork")
+    _write_plugin(plugins, "ofx", "format", FORMAT_CODE, provides={"suffixes": [".ofx"]})
+    _load(plugins)
+    book = tmp_path / "book.ofx"
+    book.write_text("day,amount\n2026-01-01,10\n2026-01-02,20\n", encoding="utf-8")
+
+    assert detect_kind(book) == "plugin:ofx"
+    found = preview(ImportRequest(path=book, table_name="book"))
+    # The kind and the note, not only the columns: the content of this file also
+    # sniffs as CSV, so a child that lost the registry would still answer with the
+    # same two columns - read by the wrong reader. These two say which reader ran.
+    assert found.kind == "plugin:ofx"
+    assert any("ofx" in note for note in found.notes), found.notes
+    assert found.columns == ("day", "amount")
+    assert found.row_count == 2
 
 
 def test_a_crashing_format_plugin_does_not_take_the_import_down(

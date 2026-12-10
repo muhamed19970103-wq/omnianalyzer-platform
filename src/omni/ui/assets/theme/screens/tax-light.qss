@@ -72,7 +72,7 @@
 QWidget {
     background: transparent;
     color: #16202C;
-    font-family: "Cairo", "Inter", "Segoe UI", sans-serif;
+    font-family: "Cairo", "IBM Plex Sans", "Segoe UI", sans-serif;
     font-size: 10.5px;
 }
 QMainWindow, QDialog, QWizard, QWizardPage { background: #F7F9FB; }
@@ -246,14 +246,14 @@ QLabel[badge="bad"]  { color: #AC2B25;  background: #F1F4F8; border: 1px solid #
 QLabel[badge="warn"] { color: #9C660F; background: #F1F4F8; border: 1px solid #9C660F; }
 QLabel[badge="info"] { color: #1D6FA5; background: #E7F0F9;    border: 1px solid #1D6FA5; }
 QLabel[faint="true"] { color: #65768A; font-size: 8px; }
-QLabel[role="num"] { font-family: "Inter", monospace; }
+QLabel[role="num"] { font-family: "IBM Plex Sans", monospace; }
 /* tabular figures: QFont.setFeature(QFont.Tag("tnum"), 1) app-side (Qt 6.7+) */
 
 /* ---------- tax pack ---------- */
 QTableView#ReconTable::item[diff="true"] { color: #AC2B25; font-weight: 800; }
 QTableView#ReconTable::item[credit="true"] { color: #5A6A7D; }
 QFrame#RuleCard { background: #F7F9FB; border: 1px solid #C7D1DC; border-radius: 9px; }
-QLabel#RuleId { font-family: "Inter", monospace; font-size: 9px; font-weight: 800; color: #16202C; }
+QLabel#RuleId { font-family: "IBM Plex Sans", monospace; font-size: 9px; font-weight: 800; color: #16202C; }
 QLabel#RuleState { font-size: 7.5px; font-weight: 800; color: #1B7A4B; }
 QLabel#RuleKey { font-size: 8.5px; color: #5A6A7D; }
 QLabel#RuleVal { font-size: 8.5px; font-weight: 700; color: #16202C; }

@@ -180,3 +180,40 @@ def test_preprocess_reports_what_it_did() -> None:
     assert image[:4] == b"\x89PNG"
     assert report["input_shape"]
     assert "denoise" in report
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "مقاييس الخط: جدول بنود الفاتورة بيتقرا مع DejaVu Sans ومش بيتقرا مع "
+        "IBM Plex Sans اللي البرنامج بيشيّله. العيب مفتوح ومقاس، والعلامة دي "
+        "بتشيلها أول ما الكشف يبقى معتمد على الهندسة مش على عرض الحروف."
+    ),
+)
+def test_the_invoice_items_are_found_with_the_face_the_build_ships(tmp_path: Path) -> None:
+    """الفاتورة اللي مرسومة بخط البرنامج لازم تطلع نفس الحقول ونفس الجدول.
+
+    الفاتورة العربية في الـcorpus مرسومة بـDejaVu Sans (خط النظام). محمد مش
+    هيستورد ملفات مرسومة بالخط ده: هو هيستورد فواتير شركات بخطوط مختلفة، والنسخة
+    اللي بيتسلّمها بتحمل IBM Plex Sans. مقاس هنا: نفس الفاتورة بالخطين بتطلع نفس
+    الحقول، لكن مع Plex **جدول البنود مش بيتلاقى** فـ`items_sum_to_subtotal`
+    ما بيتضافش أصلاً.
+    """
+    from reportlab.pdfbase import pdfmetrics  # noqa: PLC0415 - the registry is global
+    from reportlab.pdfbase.ttfonts import TTFont  # noqa: PLC0415
+
+    import corpus_pdf  # noqa: PLC0415
+
+    shipped = str(corpus_pdf.FONT_DIR / "IBMPlexSans-Regular.ttf")
+    original = corpus_pdf.LATIN_FONT_PATH
+    pdfmetrics.registerFont(TTFont("DejaVu", shipped))
+    try:
+        document = build_invoice_arabic(tmp_path / "invoice_ar_plex.pdf")
+    finally:
+        pdfmetrics.registerFont(TTFont("DejaVu", original))
+
+    result = extract_document(document, ExtractOptions(ocr=False))
+    fields = _fields(result)
+    assert fields["total"] == "410.40"
+    checks = {check["check"]: check["passed"] for check in result.report.arithmetic}
+    assert checks["items_sum_to_subtotal"] is True

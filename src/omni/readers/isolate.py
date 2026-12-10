@@ -81,9 +81,24 @@ def mark_child() -> None:
     _CHILD = True
 
 
-def call(task: str, args: tuple[Any, ...]) -> Any:
-    """Run one registered reader in this process, without a new boundary."""
-    module_name, attribute = TASKS[task]
+#: One registered reader: the module that holds it and the function to call.
+Target = tuple[str, str]
+
+
+def call(task: str | Target, args: tuple[Any, ...]) -> Any:
+    """Run one registered reader in this process, without a new boundary.
+
+    A task name is resolved through :data:`TASKS`, and a ``(module, attribute)``
+    pair is used as it stands. The pair is what crosses to a spawned child: a
+    fresh interpreter has an empty registry, so asking it to look a name up by
+    hand only works for tasks the package registers on import. A reader that the
+    caller registered itself worked on POSIX, where the child inherits the
+    registry through ``fork``, and failed on Windows with a ``KeyError`` for a
+    task the parent had just run. The parent resolves the name; the child runs
+    what it was given.
+    """
+    target: Target = TASKS[task] if isinstance(task, str) else (str(task[0]), str(task[1]))
+    module_name, attribute = target
     module = __import__(module_name, fromlist=[attribute])
     return getattr(module, attribute)(*args)
 
@@ -98,7 +113,7 @@ def run(task: str, args: tuple[Any, ...], *, timeout: float = DEFAULT_TIMEOUT_SE
     return _spawned(task, args, timeout)
 
 
-def outcome_bytes(task: str, args: tuple[Any, ...]) -> bytes:
+def outcome_bytes(task: str | Target, args: tuple[Any, ...]) -> bytes:
     """Run a reader and pickle its outcome, for the child side of the boundary."""
     error: BaseException | None = None
     try:
@@ -163,7 +178,9 @@ def _forked(task: str, args: tuple[Any, ...], timeout: float) -> Any:
 
 
 def _spawned(task: str, args: tuple[Any, ...], timeout: float) -> Any:
-    payload = pickle.dumps((task, args), protocol=pickle.HIGHEST_PROTOCOL)
+    # The resolved target, not the name: this child is a fresh interpreter with
+    # an empty registry, and only the parent knows where the task lives.
+    payload = pickle.dumps((TASKS[task], args), protocol=pickle.HIGHEST_PROTOCOL)
     try:
         completed = subprocess.run(  # noqa: S603 - a fixed interpreter and module, no shell
             command(),

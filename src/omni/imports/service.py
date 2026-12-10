@@ -824,6 +824,14 @@ def preview(request: ImportRequest, limit: int = PREVIEW_ROWS) -> ImportPreview:
     boundary is the request and the finished preview.
     """
     kind = detect_kind(request.path)
+    if kind.startswith(plugin_extensions.PLUGIN_KIND_PREFIX):
+        # A format plugin already runs in a sandboxed child of its own
+        # (omni.plugins.sandbox), and the registry that knows which plugin claims
+        # the suffix lives in this process. The isolated reader child is a fresh
+        # interpreter wherever there is no fork, so on Windows it found no
+        # registry and refused the file as an unknown format. The plugin's own
+        # boundary is the isolation here; nothing of the plugin runs in this one.
+        return _with_quality(_preview_plugin(request, kind, limit))
     try:
         result = isolate.run("preview", (request, limit))
     except isolate.IsolationError as error:

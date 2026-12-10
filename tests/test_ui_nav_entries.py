@@ -23,6 +23,11 @@ def window():
     """نافذة واحدة على عينة حقيقية، للملف كله."""
     app, built, facts = desktop.build_window(["--check"])
     built.shell._after_load(facts)
+    # Shown on purpose: the session fixture in conftest destroys hidden
+    # top-levels between tests (a window a test opened and never closed is what
+    # made every later theme switch slower), and a window this fixture keeps for
+    # the whole module must not look like one of those.
+    built.show()
     for _ in range(3):
         app.processEvents()
     yield built

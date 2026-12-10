@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from private_files import owner_only
 from omni.connectors.secrets import SecretStore, SecretStoreError, resolve_secret
 from omni.storage.crypto import EncryptionKey
 
@@ -39,15 +40,16 @@ class TestRoundTrip:
     def test_the_key_file_is_owner_only(self, tmp_path: Path) -> None:
         """The key file is readable by its owner alone."""
         SecretStore.open(tmp_path / "secrets.json", tmp_path / "secrets.key")
-        mode = (tmp_path / "secrets.key").stat().st_mode & 0o777
-        assert mode == 0o600
+        private, measured = owner_only(tmp_path / "secrets.key")
+        assert private, f"the key file is readable by more than its owner: {measured}"
 
     def test_the_store_file_is_owner_only(self, tmp_path: Path) -> None:
         """So is the ciphertext file."""
         path = tmp_path / "secrets.json"
         store = SecretStore.open(path, tmp_path / "secrets.key")
         store.put("ref", PLAINTEXT)
-        assert path.stat().st_mode & 0o777 == 0o600
+        private, measured = owner_only(path)
+        assert private, f"the store file is readable by more than its owner: {measured}"
 
     def test_replacing_a_secret(self, store: SecretStore) -> None:
         """A new password overwrites the old one."""

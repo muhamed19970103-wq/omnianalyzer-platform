@@ -401,7 +401,27 @@ def truncated(source: Path, target: Path, *, keep: float = 0.5) -> Path:
 
 @contextmanager
 def deadline(seconds: float) -> Iterator[None]:
-    """Fail the block instead of hanging the suite when a parser will not stop."""
+    """Fail the block instead of hanging the suite when a parser will not stop.
+
+    POSIX gets ``setitimer``: the signal is delivered inside the blocking call, so
+    a parser stuck in C is stopped too. Windows has neither ``SIGALRM`` nor an
+    interval timer, so a watchdog thread asks the interpreter to raise
+    ``TimeoutError`` in this thread instead. That one interrupts Python bytecode
+    only: a hang inside a C extension is caught there by the child-process budget
+    in ``test_hostile_files_all_parsers``, not here. The difference is stated
+    rather than papered over.
+    """
+    if hasattr(signal, "SIGALRM") and hasattr(signal, "setitimer"):
+        _deadline_by_signal(seconds)
+        yield
+        return
+    with _deadline_by_thread(seconds):
+        yield
+
+
+@contextmanager
+def _deadline_by_signal(seconds: float) -> Iterator[None]:
+    """POSIX: a real interval timer, which lands inside a C call too."""
 
     def _fire(_signum: int, _frame: object) -> None:
         raise TimeoutError(f"the parser was still running after {seconds}s")
@@ -413,6 +433,34 @@ def deadline(seconds: float) -> Iterator[None]:
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
+
+
+@contextmanager
+def _deadline_by_thread(seconds: float) -> Iterator[None]:
+    """Windows: a watchdog thread raises ``TimeoutError`` in this thread."""
+    import ctypes  # noqa: PLC0415 - only the platform without setitimer needs it
+    import threading  # noqa: PLC0415
+
+    current = threading.get_ident()
+    fired: list[bool] = []
+
+    def _fire() -> None:
+        fired.append(True)
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(
+            ctypes.c_ulong(current), ctypes.py_object(TimeoutError)
+        )
+
+    watchdog = threading.Timer(seconds, _fire)
+    watchdog.daemon = True
+    watchdog.start()
+    try:
+        yield
+    finally:
+        watchdog.cancel()
+        if fired:
+            # Clear a request that has not been delivered yet, so it cannot
+            # surface inside the next test as an unrelated TimeoutError.
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(current), None)
 
 
 def no_network(monkeypatch: object) -> list[str]:
@@ -443,10 +491,75 @@ def child_env() -> dict[str, str]:
 #: Runs one parse in a child whose address space is capped, so "the reader read
 #: the whole bomb" is a MemoryError in the child instead of an OOM on the box.
 LIMITED_CHILD = r"""
-import resource, sys, traceback
+import sys, traceback
 limit = int(sys.argv[1]) * 1024 * 1024
-resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
+try:
+    import resource
+except ImportError:
+    resource = None
+
+if resource is not None:
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
+else:
+    # Windows has no rlimit. A job object caps this process's committed memory,
+    # so the allocation that would be a MemoryError on POSIX fails here too. If
+    # the cap cannot be applied the child says so and still measures its peak:
+    # the ceiling assertion is what judges the reader, the cap only protects the
+    # machine it runs on.
+    import ctypes
+    from ctypes import wintypes
+
+    class _Basic(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class _Io(ctypes.Structure):
+        _fields_ = [
+            ("ReadOperationCount", ctypes.c_uint64),
+            ("WriteOperationCount", ctypes.c_uint64),
+            ("OtherOperationCount", ctypes.c_uint64),
+            ("ReadTransferCount", ctypes.c_uint64),
+            ("WriteTransferCount", ctypes.c_uint64),
+            ("OtherTransferCount", ctypes.c_uint64),
+        ]
+
+    class _Extended(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", _Basic),
+            ("IoInfo", _Io),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    # JOB_OBJECT_LIMIT_PROCESS_MEMORY, and the class number of the struct above.
+    JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x100
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION = 9
+    kernel32 = ctypes.windll.kernel32
+    info = _Extended()
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    info.ProcessMemoryLimit = limit
+    job = kernel32.CreateJobObjectW(None, None)
+    applied = bool(job) and bool(
+        kernel32.SetInformationJobObject(
+            job, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, ctypes.byref(info), ctypes.sizeof(info)
+        )
+    ) and bool(kernel32.AssignProcessToJobObject(job, kernel32.GetCurrentProcess()))
+    if not applied:
+        print("LIMIT-NOT-APPLIED the memory cap could not be set on this machine")
+        sys.stdout.flush()
+
 import faulthandler
 faulthandler.enable()
 code = sys.argv[2]

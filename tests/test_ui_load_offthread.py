@@ -97,12 +97,27 @@ def test_the_window_answers_while_the_file_is_read(big_file: Path) -> None:
 
 
 def test_the_rows_of_the_big_file_do_arrive(big_file: Path) -> None:
-    """The read ends with the whole sheet on screen, not a partial table."""
+    """The read ends with the whole sheet on screen, not a partial table.
+
+    The bound is relative to this machine: the same workbook is read once here,
+    on the calling thread, and the load behind the window has to stay inside a
+    few times that. An absolute number was a promise about the machine the suite
+    happens to run on - sixty seconds is generous on a fast box and impossible on
+    a slow one, and the defect this guards is "the window stops answering", not
+    "this computer is slow". The interface-answering promise is the test above.
+    """
+    baseline_started = time.perf_counter()
+    plain = pd.read_excel(big_file, sheet_name="data")
+    baseline = time.perf_counter() - baseline_started
+    assert len(plain) == ROWS, "the workbook on disk is not the one this test wrote"
+
     window = _window()
     started = time.perf_counter()
     window.shell.load_path(big_file)
-    window.shell.wait_for_load(timeout=120.0)
+    window.shell.wait_for_load(timeout=300.0)
     elapsed = time.perf_counter() - started
     assert window.grid.model().rowCount() == ROWS
-    assert elapsed < 60.0, f"the whole load took {elapsed:.1f}s"
+    assert elapsed < max(60.0, baseline * 4), (
+        f"the load took {elapsed:.1f}s against a {baseline:.1f}s plain read of the same file"
+    )
     window.close()

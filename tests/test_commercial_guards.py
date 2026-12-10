@@ -45,6 +45,7 @@ from omni.plugins.loader import scan
 from omni.reporting.model import Report
 from omni.reporting.xlsx import to_xlsx
 from omni.reporting.xlsx_stream import export_query, export_rows
+from private_files import owner_only
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -236,7 +237,8 @@ def test_the_vendor_key_generator_mints_a_licence_the_product_accepts(tmp_path: 
 
     made = run("init", "--key-id", "OMNI-VENDOR", "--out", str(keys))
     assert made.returncode == 0, made.stderr
-    assert (keys / "OMNI-VENDOR.private.pem").stat().st_mode & 0o077 == 0
+    private, measured = owner_only(keys / "OMNI-VENDOR.private.pem")
+    assert private, f"the private key is readable by more than its owner: {measured}"
 
     minted = run(
         "mint",

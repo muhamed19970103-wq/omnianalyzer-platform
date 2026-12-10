@@ -80,6 +80,14 @@ class MainWindow(QMainWindow):
     ) -> None:
         """Build the screen around one dataset model, and its pipeline if given."""
         super().__init__()
+        # A closed window must take its ~690 widgets with it. Without this the
+        # C++ object outlives the close: every later theme switch walks
+        # `QApplication.allWidgets()`, which still holds every window that was
+        # ever opened, so the same switch costs more each time. Measured on a
+        # full window: setup 0.40s flat with this attribute, and 0.48 -> 3.40s
+        # over six windows without it, with the widget count climbing by 681
+        # each time.
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self.setWindowTitle(f"OmniAnalyzer — {dataset_label}")
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self._theme_name = theme_name

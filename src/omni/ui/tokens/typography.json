@@ -48,7 +48,7 @@
     "normal": 200
   },
   "font": {
-    "families": "Noto Naskh Arabic, Segoe UI, DejaVu Sans, sans-serif",
+    "families": "IBM Plex Sans Arabic, Segoe UI, DejaVu Sans, sans-serif",
     "tabular_numerals": "tnum"
   }
 }

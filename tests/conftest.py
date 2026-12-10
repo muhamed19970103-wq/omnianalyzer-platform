@@ -36,6 +36,38 @@ def no_real_dialogs(monkeypatch: Any) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _closed_windows_are_destroyed_between_tests() -> Iterator[None]:
+    """Run the deferred deletes a real event loop runs, so a closed window is gone.
+
+    `MainWindow` sets `WA_DeleteOnClose`, which asks Qt to destroy the window on
+    close. Qt does that through a deferred delete, and a deferred delete only
+    happens when an event loop processes it - which a test that calls `close()`
+    and returns never does. Without this, every window a test opened stayed in
+    `QApplication.allWidgets()`, and the next theme switch walked all of them:
+    measured at 681 extra widgets and a setup time growing 0.48 -> 3.40s over six
+    windows. The application itself always has an event loop; the session is what
+    has to be made to behave like one.
+    """
+    yield
+    try:
+        from PySide6.QtCore import QEvent  # noqa: PLC0415
+        from PySide6.QtWidgets import QApplication  # noqa: PLC0415
+    except ImportError:  # a machine without Qt runs no UI test at all
+        return
+    application = QApplication.instance()
+    if application is None:
+        return
+    # Hidden top-levels are the windows a test opened and never closed: they are
+    # what made every later theme switch walk them all. A window a fixture keeps
+    # on purpose is shown (see test_ui_nav_entries), so it is not touched here.
+    for widget in list(application.topLevelWidgets()):
+        if widget.isHidden():
+            widget.deleteLater()
+    application.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    application.processEvents()
+
+
+@pytest.fixture(autouse=True)
 def _no_licence_gate_leaks_between_tests() -> Iterator[None]:
     """A window built by one test installs its licence; the next test starts open."""
     from omni.commercial import active  # noqa: PLC0415

@@ -9,7 +9,7 @@
 QMainWindow, QDialog, QWidget#AppRoot { background-color: #EDF0F4; }
 QWidget {
     color: #16202C;
-    font-family: "Cairo", "Tajawal", "Noto Sans Arabic", sans-serif;
+    font-family: "Cairo", "Tajawal", "IBM Plex Sans Arabic", sans-serif;
     font-size: 11.5px;
 }
 QLabel { background: transparent; }

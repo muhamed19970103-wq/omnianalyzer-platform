@@ -9,8 +9,13 @@ import pytest
 
 from omni.ui import theme, token_lint, tokens, viz_theme
 
-LIGHT_SHA256 = "595ca8d95953009df0899084cd4c1f340b65af0036a5b08b9d23420c725b54e6"
-DARK_SHA256 = "c5aaa1943a09ed9be1a5dc9e97de28ef4ffcad18822d6c8d333e960e02f1e1c5"
+#: Re-based once, on purpose: the font stack changed. The old stack named
+#: "Noto Sans Arabic", a system family this build never ships; it now names
+#: "IBM Plex Sans Arabic", which omni.ui.fonts loads into Qt. Every colour, size
+#: and spacing token is untouched - the digest moved because the sheet asks for
+#: a face that exists.
+LIGHT_SHA256 = "791ca30444689f84145377c9de67295dc239af23e539c31201822f2a6a0a2d8c"
+DARK_SHA256 = "81fc9c3387806ffb804f4b2f91ff9e6fa9a1f25bd20985f69e7751325c48021a"
 
 
 def digest(text: str) -> str:

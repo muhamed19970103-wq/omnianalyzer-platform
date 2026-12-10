@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import re
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -21,6 +24,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QWidget
 
 from omni.ui.components.qss import component_stylesheet
+from omni.ui.fonts import register_fonts as register_bundled_fonts
 from omni.ui.theme import dark_theme, light_theme
 
 __all__ = [
@@ -92,6 +96,104 @@ def register_fonts() -> list[str]:
                 families.append(family)
     _fonts_loaded[:] = families
     return list(families)
+
+
+def timing_enabled() -> bool:
+    """Whether the theme switch should report what it cost.
+
+    The only machine where this number matters is the one where the window
+    froze, and nobody can attach a profiler to it. One environment variable, one
+    log line, and the next run on that machine answers the question.
+    """
+    return os.environ.get("OMNI_THEME_TIMING") == "1"
+
+
+def _families_named_in(sheet: str) -> list[str]:
+    """Every font family a sheet asks for, in the order it asks."""
+    named: list[str] = []
+    for match in re.finditer(r"font-family:\s*([^;}]+)", sheet):
+        for name in re.findall(r'"([^"]+)"', match.group(1)):
+            if name not in named:
+                named.append(name)
+    return named
+
+
+def _missing_families(sheet: str) -> list[str]:
+    """The families the sheet asks for that this machine cannot resolve.
+
+    A family Qt cannot find is not free: every polish re-asks the font database,
+    and a sheet that names a font the build does not ship pays that on every
+    widget. This is the number that says whether the fonts were the cause.
+    """
+    available = set(QFontDatabase.families())
+    return [name for name in _families_named_in(sheet) if name not in available]
+
+
+def _restyle(app: QApplication, mode: str) -> float:
+    """Tell every live widget the mode changed, without a full repolish each time.
+
+    ``app.setStyleSheet`` already repolishes the whole tree once, so the loop
+    here only has three jobs: clear a stale local sheet in dark mode, call a
+    widget's own ``set_theme`` (a component that paints itself from the tokens),
+    and repaint. Polishing each of the ~700 widgets by hand was the expensive
+    part: every call re-evaluates the cascade, and on Windows one theme switch
+    in the test suite did not finish inside three minutes. A widget that carries
+    its own stylesheet is the only one whose polish the global change does not
+    reach, so it keeps the explicit call.
+
+    ``OMNI_THEME_TIMING=1`` reports the slowest widgets, because the only place
+    that number can be measured is the machine where it is slow.
+    """
+    timing = timing_enabled()
+    slowest: list[tuple[float, str]] = []
+    started = time.perf_counter()
+    for widget in app.allWidgets():
+        if mode == "dark" and widget.styleSheet():
+            # A widget that painted itself kept the light colours it was built
+            # with; the dark sheet and the palette are the only colour source now.
+            widget.setStyleSheet("")
+        setter = getattr(widget, "set_theme", None)
+        if callable(setter):
+            began = time.perf_counter()
+            try:
+                setter(mode)
+            except Exception as error:  # a widget mid-teardown is not a reason to stop
+                _LOGGER.warning("could not restyle %s: %s", type(widget).__name__, error)
+                continue
+            if timing:
+                slowest.append((time.perf_counter() - began, type(widget).__name__))
+        if widget.styleSheet():
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
+        repaint(widget)
+    total = time.perf_counter() - started
+    if timing:
+        worst = sorted(slowest, reverse=True)[:10]
+        detail = ", ".join(f"{name}={seconds * 1000:.0f}ms" for seconds, name in worst)
+        _LOGGER.warning("theme %s restyled in %.0f ms; slowest set_theme: %s", mode, total * 1000, detail)
+    return total
+
+
+def _report(mode: str, sheet: str, sheet_seconds: float, palette_seconds: float, loop_seconds: float) -> None:
+    """One line with everything the freeze could have come from."""
+    app = QApplication.instance()
+    widgets = len(app.allWidgets()) if app is not None else 0
+    own_sheet = sum(1 for widget in app.allWidgets() if widget.styleSheet()) if app is not None else 0
+    named = _families_named_in(sheet)
+    missing = _missing_families(sheet)
+    _LOGGER.warning(
+        "theme %s timing: setStyleSheet %.0f ms, palette+font %.0f ms, restyle loop %.0f ms; "
+        "widgets %d (own sheet %d, the only ones polished), families in sheet %d %s, missing %s",
+        mode,
+        sheet_seconds * 1000,
+        palette_seconds * 1000,
+        loop_seconds * 1000,
+        widgets,
+        own_sheet,
+        len(named),
+        named,
+        missing or "none",
+    )
 
 
 def repaint(widget: QWidget) -> None:
@@ -172,24 +274,23 @@ def apply_design(app: QApplication, mode: str = "light", screen: str = "dashboar
     """Paint the app from the design sheet alone, with no second colour source."""
     _check(mode)
     register_fonts()
+    # The sheets ask for the IBM Plex faces; `register_fonts` above loads the
+    # Cairo/Tajawal fallbacks. Both have to be in Qt's database before a sheet
+    # that names them is set, or every polish pays a failed family lookup.
+    register_bundled_fonts()
     sheet = screen_qss(mode, screen) + shell_qss(mode)
+    began = time.perf_counter()
     app.setStyleSheet(sheet)
+    painted = time.perf_counter()
     app.setPalette(palette(mode))
     app.setFont(QFont(str(tokens()["typography"]["family"]["primary"])))
+    paletted = time.perf_counter()
     # The design sheet is a colour source too: a widget that draws itself from
     # the tokens has to hear the new mode, and current_mode() has to answer it.
     app.setProperty("theme_mode", mode)
-    for widget in app.allWidgets():
-        setter = getattr(widget, "set_theme", None)
-        if callable(setter):
-            try:
-                setter(mode)
-            except Exception as error:  # a widget mid-teardown is not a reason to stop
-                _LOGGER.warning("could not restyle %s: %s", type(widget).__name__, error)
-                continue
-        widget.style().unpolish(widget)
-        widget.style().polish(widget)
-        repaint(widget)
+    loop = _restyle(app, mode)
+    if timing_enabled():
+        _report(mode, sheet, painted - began, paletted - painted, loop)
     return sheet
 
 
@@ -197,33 +298,24 @@ def apply(app: QApplication, mode: str = "light") -> str:
     """Paint the whole application in one mode, and remember the choice."""
     _check(mode)
     register_fonts()
+    # The sheets ask for the IBM Plex faces; `register_fonts` above loads the
+    # Cairo/Tajawal fallbacks. Both have to be in Qt's database before a sheet
+    # that names them is set, or every polish pays a failed family lookup.
+    register_bundled_fonts()
     # The component rules are appended after the design's own sheet: they style
     # the widgets this build already had by property, and without them those
     # widgets fall back to a flat default look.
     components = component_stylesheet(dark_theme() if mode == "dark" else light_theme())
-    app.setStyleSheet(qss(mode) + chrome_qss(mode) + components)
+    sheet = qss(mode) + chrome_qss(mode) + components
+    began = time.perf_counter()
+    app.setStyleSheet(sheet)
+    painted = time.perf_counter()
     app.setPalette(palette(mode))
     app.setFont(QFont(str(tokens()["typography"]["family"]["primary"])))
-    for widget in app.allWidgets():
-        # A widget that set its own stylesheet keeps the old colours until it is
-        # repolished, and a stale local sheet would survive the switch.
-        # A component that paints itself from tokens is asked for the new mode;
-        # without this it would keep the sheet it built at construction and show
-        # light panels on a dark window.
-        if mode == "dark" and widget.styleSheet():
-            # A widget that painted itself kept the light colours it was built
-            # with; the dark sheet and the palette are the only colour source now.
-            widget.setStyleSheet("")
-        setter = getattr(widget, "set_theme", None)
-        if callable(setter):
-            try:
-                setter(mode)
-            except Exception as error:  # a widget mid-teardown is not a reason to stop
-                _LOGGER.warning("could not restyle %s: %s", type(widget).__name__, error)
-                continue
-        widget.style().unpolish(widget)
-        widget.style().polish(widget)
-        repaint(widget)
+    paletted = time.perf_counter()
+    loop = _restyle(app, mode)
+    if timing_enabled():
+        _report(mode, sheet, painted - began, paletted - painted, loop)
     app.setProperty("theme_mode", mode)
     QSettings(_SETTINGS_ORGANISATION, _SETTINGS_APPLICATION).setValue(_THEME_KEY, mode)
     return mode

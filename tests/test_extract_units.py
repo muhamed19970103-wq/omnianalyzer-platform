@@ -138,7 +138,11 @@ class TestWorkerIsolation:
         """A worker killed with SIGKILL comes back as a failed outcome."""
         outcome = run_isolated("crash_on_purpose", {"signal": 9}, timeout=30)
         assert not outcome.ok
-        assert outcome.exit_code in {-9, 137}
+        # POSIX reports the signal as a negative code (-9) or the shell's 128+n
+        # (137). Windows has no signals: the process is ended by
+        # TerminateProcess and the code comes back as the 9 that was asked for,
+        # so all three are the same fact.
+        assert outcome.exit_code in {-9, 137, 9}, outcome.exit_code
         assert outcome.seconds < 30
 
     def test_timeout_kills_the_worker(self) -> None:

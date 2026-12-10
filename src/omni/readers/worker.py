@@ -21,7 +21,9 @@ def main() -> int:
         return 64
     task, args = pickle.loads(payload)  # noqa: S301 - written by the parent process
     isolate.mark_child()
-    sys.stdout.buffer.write(isolate.outcome_bytes(str(task), tuple(args)))
+    # `task` is the resolved (module, attribute) the parent sent; str() would
+    # turn it into a name this process has no registry entry for.
+    sys.stdout.buffer.write(isolate.outcome_bytes(task, tuple(args)))
     sys.stdout.buffer.flush()
     return 0
 

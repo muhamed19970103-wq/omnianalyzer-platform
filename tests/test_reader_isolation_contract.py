@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 
@@ -17,6 +18,23 @@ import pytest
 from omni.readers import isolate
 
 PROBE = "tests.isolate_probe"
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def probe_is_importable(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The spawned child has to be able to import the probe module by name.
+
+    A forked child inherits the parent's ``sys.path``; a spawned one starts from
+    the environment it is given. Without this the Windows route reaches the child
+    as "no module named tests", which is a fact about the test's own import path
+    and not about the reader.
+    """
+    environment = dict(os.environ)
+    parts = [str(ROOT), environment.get("PYTHONPATH", "")]
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(part for part in parts if part))
 
 
 @pytest.fixture(autouse=True)
@@ -76,6 +94,26 @@ def test_a_child_that_hangs_is_stopped_and_stops_beating(tmp_path: Path) -> None
     first = beat.read_text(encoding="utf-8")
     time.sleep(0.6)
     assert beat.read_text(encoding="utf-8") == first, "the child is still running after the kill"
+
+
+def test_a_task_the_caller_registered_crosses_a_spawned_child(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The route Windows takes: no fork, so the child is a fresh interpreter.
+
+    A fresh interpreter has an empty registry, so a task the caller registered
+    itself - which is how a plugin's reader arrives - used to fail there with a
+    ``KeyError`` for a task the parent had just run. Removing ``os.fork`` here
+    runs the Windows route on whatever machine the suite is on.
+    """
+    monkeypatch.delattr(os, "fork", raising=False)
+    assert not hasattr(os, "fork")
+
+    assert isolate.run("probe_returns", ({"rows": 3},)) == {"rows": 3}
+
+    with pytest.raises(Exception) as caught:
+        isolate.run("probe_raises", ("the reader gave up",))
+    assert "the reader gave up" in str(caught.value)
 
 
 def test_a_task_that_is_not_registered_fails_loudly() -> None:

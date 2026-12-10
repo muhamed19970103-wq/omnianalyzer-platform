@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import pickle
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -163,20 +164,43 @@ def test_a_spawned_preview_survives_a_build_with_no_module_switch(
     البوابة هنا شيم بيشتغل زي المبنية: بيفشل لو اتبعتله `-m`، وبيشتغل لو اتبعتله
     العلم. لو `command()` رجعت `-m` تاني، القراءة بتموت بالرسالة اللي المستخدم شافها.
     """
-    shim = tmp_path / "omni-desktop"
-    shim.write_text(
-        "#!/bin/sh\n"
-        'if [ "$1" = "-m" ]; then\n'
-        '  echo "omni-desktop: error: unrecognized arguments: $1 $2" >&2\n'
-        "  exit 2\n"
-        "fi\n"
-        f'exec "{sys.executable}" -m omni.launcher "$@"\n',
-        encoding="utf-8",
-    )
-    shim.chmod(0o755)
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(shim))
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"))
+
+    if os.name == "nt":
+        # Windows cannot run a script as an executable: `Popen` on a shell script
+        # is WinError 193, "%1 is not a valid Win32 application", which is what
+        # this test hit there. A copy of the interpreter is a real image, and the
+        # one word after it is a script path: the same shape the build uses for
+        # its flag, one argument and no `-m`. That is the claim being measured -
+        # `_spawned` starts the command the rule built, verbatim, and a real
+        # preview comes back from a real process.
+        shim = tmp_path / "omni-desktop.exe"
+        shutil.copy2(sys.executable, shim)
+        stand_in = tmp_path / "omni-desktop-child.py"
+        stand_in.write_text(
+            "import sys\n"
+            "from omni.readers.worker import main\n"
+            "raise SystemExit(main())\n",
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(isolate, "PARSER_WORKER_FLAG", str(stand_in))
+        monkeypatch.setattr(sys, "executable", str(shim))
+        assert isolate.command() == [str(shim), str(stand_in)]
+    else:
+        shim = tmp_path / "omni-desktop"
+        shim.write_text(
+            "#!/bin/sh\n"
+            'if [ "$1" = "-m" ]; then\n'
+            '  echo "omni-desktop: error: unrecognized arguments: $1 $2" >&2\n'
+            "  exit 2\n"
+            "fi\n"
+            f'exec "{sys.executable}" -m omni.launcher "$@"\n',
+            encoding="utf-8",
+        )
+        shim.chmod(0o755)
+        monkeypatch.setattr(sys, "executable", str(shim))
+        assert isolate.command() == [str(shim), isolate.PARSER_WORKER_FLAG]
 
     preview = isolate._spawned("preview", (ImportRequest(SALES, "src"), 3), 120.0)
 
@@ -277,7 +301,7 @@ def test_no_module_switch_is_written_by_hand_anywhere_but_the_rule() -> None:
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             if '"-m"' in line or "'-m'" in line:
-                offenders.append(f"{path.relative_to(ROOT)}:{number}")
+                offenders.append(f"{path.relative_to(ROOT).as_posix()}:{number}")
 
     assert not offenders, f"module switch written by hand: {offenders}"
 
@@ -310,7 +334,7 @@ def test_every_spawn_site_in_the_package_goes_through_the_rule() -> None:
     for path in (ROOT / "src" / "omni").rglob("*.py"):
         if path.name == "frozen.py" or "__pycache__" in path.parts:
             continue
-        if str(path.relative_to(ROOT)) in runs_a_script_not_a_module:
+        if path.relative_to(ROOT).as_posix() in runs_a_script_not_a_module:
             continue
         text = path.read_text(encoding="utf-8")
         tree = ast.parse(text)
@@ -325,6 +349,6 @@ def test_every_spawn_site_in_the_package_goes_through_the_rule() -> None:
                 continue
             if "worker_command(" in segment:
                 continue
-            offenders.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+            offenders.append(f"{path.relative_to(ROOT).as_posix()}:{node.lineno}")
 
     assert not offenders, f"a child is started without the shared rule: {offenders}"

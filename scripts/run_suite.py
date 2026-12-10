@@ -19,6 +19,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import subprocess
@@ -85,6 +86,12 @@ def _run_chunk(root: Path, chunk: list[str], report: Path) -> dict[str, Any]:
         "no:cacheprovider",
         f"--junitxml={report}",
     ]
+    if importlib.util.find_spec("pytest_timeout") is not None:
+        # One hung test must not hide the rest of the run: with no per-test clock
+        # a single frozen window stopped a suite at 90% and the last 10% was
+        # never measured. The thread method interrupts the test instead of
+        # killing the process, so the chunk still reports every other outcome.
+        command += ["--timeout=180", "--timeout-method=thread"]
     started = time.perf_counter()
     done = subprocess.run(command, cwd=str(root), capture_output=True, text=True, check=False)
     elapsed = round(time.perf_counter() - started, 2)

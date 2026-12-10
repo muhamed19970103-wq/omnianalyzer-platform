@@ -1,16 +1,16 @@
 {
   "format": 1,
-  "commit": "4aa240a",
-  "generated_at": "2026-12-09T22:57:34+00:00",
-  "complete": true,
-  "chunks_total": 267,
+  "commit": "30ce6fe",
+  "generated_at": "2026-12-10T04:12:09+00:00",
+  "complete": false,
+  "chunks_total": 275,
   "chunks_done": 267,
-  "collected": 4366,
-  "passed": 4338,
-  "failed": 0,
-  "error": 0,
+  "collected": 4311,
+  "passed": 4276,
+  "failed": 5,
+  "error": 1,
   "skipped": 28,
-  "xfailed": 0,
+  "xfailed": 1,
   "xpassed": 0,
   "not_passing": [
     {
@@ -152,13 +152,41 @@
       "test": "tests.test_connectors_integration::test_streaming_does_not_hold_the_result[oracle]",
       "outcome": "skipped",
       "reason": "محتاجين قاعدة بيانات حقيقية مش موجودة في بيئة التشغيل"
+    },
+    {
+      "test": "tests.test_extract_pipeline::test_the_invoice_items_are_found_with_the_face_the_build_ships",
+      "outcome": "xfailed"
+    },
+    {
+      "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[dashboards]",
+      "outcome": "failed"
+    },
+    {
+      "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[data]",
+      "outcome": "failed"
+    },
+    {
+      "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[import]",
+      "outcome": "failed"
+    },
+    {
+      "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[quality]",
+      "outcome": "failed"
+    },
+    {
+      "test": "tests.test_ui_nav_entries::test_a_nav_entry_with_no_screen_says_so_and_does_not_move",
+      "outcome": "failed"
+    },
+    {
+      "test": "tests.test_ui_nav_entries::test_a_nav_entry_with_no_screen_says_so_and_does_not_move",
+      "outcome": "error"
     }
   ],
   "chunks": [
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 1.57,
+      "duration_s": 1.9,
       "exit_code": 0,
       "outcomes": [
         {
@@ -195,13 +223,13 @@
         }
       ],
       "tail": [
-        "8 passed in 1.03s"
+        "8 passed in 1.22s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 1.9,
+      "duration_s": 2.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -222,13 +250,13 @@
         }
       ],
       "tail": [
-        "4 passed in 1.17s"
+        "4 passed in 1.27s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 6.89,
+      "duration_s": 10.4,
       "exit_code": 0,
       "outcomes": [
         {
@@ -249,13 +277,13 @@
         }
       ],
       "tail": [
-        "4 passed in 5.68s"
+        "4 passed in 8.91s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 2.83,
+      "duration_s": 3.47,
       "exit_code": 0,
       "outcomes": [
         {
@@ -292,13 +320,13 @@
         }
       ],
       "tail": [
-        "8 passed in 1.96s"
+        "8 passed in 2.37s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 1.79,
+      "duration_s": 2.11,
       "exit_code": 0,
       "outcomes": [
         {
@@ -335,13 +363,13 @@
         }
       ],
       "tail": [
-        "8 passed in 1.28s"
+        "8 passed in 1.53s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 10.58,
+      "duration_s": 11.48,
       "exit_code": 0,
       "outcomes": [
         {
@@ -374,13 +402,13 @@
         }
       ],
       "tail": [
-        "7 passed in 10.15s"
+        "7 passed in 11.01s"
       ]
     },
     {
       "files": 1,
       "collected": 321,
-      "duration_s": 24.46,
+      "duration_s": 27.73,
       "exit_code": 0,
       "outcomes": [
         {
@@ -1669,13 +1697,13 @@
         }
       ],
       "tail": [
-        "321 passed in 23.46s"
+        "321 passed in 26.37s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 8.7,
+      "duration_s": 9.25,
       "exit_code": 0,
       "outcomes": [
         {
@@ -1700,13 +1728,13 @@
         }
       ],
       "tail": [
-        "5 passed in 8.03s"
+        "5 passed in 8.37s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 1.85,
+      "duration_s": 2.12,
       "exit_code": 0,
       "outcomes": [
         {
@@ -1739,13 +1767,13 @@
         }
       ],
       "tail": [
-        "7 passed in 1.18s"
+        "7 passed in 1.30s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 1.35,
+      "duration_s": 1.57,
       "exit_code": 0,
       "outcomes": [
         {
@@ -1766,13 +1794,13 @@
         }
       ],
       "tail": [
-        "4 passed in 0.80s"
+        "4 passed in 0.85s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 2.26,
+      "duration_s": 2.59,
       "exit_code": 0,
       "outcomes": [
         {
@@ -1805,13 +1833,13 @@
         }
       ],
       "tail": [
-        "7 passed in 1.49s"
+        "7 passed in 1.64s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 0.83,
+      "duration_s": 0.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -1852,13 +1880,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.42s"
+        "9 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 2.73,
+      "duration_s": 3.47,
       "exit_code": 0,
       "outcomes": [
         {
@@ -1895,13 +1923,13 @@
         }
       ],
       "tail": [
-        "8 passed in 1.92s"
+        "8 passed in 2.54s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 0.92,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -1962,13 +1990,13 @@
         }
       ],
       "tail": [
-        "14 passed in 0.51s"
+        "14 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 0.82,
+      "duration_s": 0.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2013,13 +2041,13 @@
         }
       ],
       "tail": [
-        "10 passed in 0.42s"
+        "10 passed in 0.46s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 0.91,
+      "duration_s": 1.14,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2080,13 +2108,13 @@
         }
       ],
       "tail": [
-        "14 passed in 0.50s"
+        "14 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 1.01,
+      "duration_s": 1.18,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2135,13 +2163,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.56s"
+        "11 passed in 0.63s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 2.9,
+      "duration_s": 3.9,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2182,13 +2210,13 @@
         }
       ],
       "tail": [
-        "9 passed in 2.05s"
+        "9 passed in 2.89s"
       ]
     },
     {
       "files": 1,
       "collected": 19,
-      "duration_s": 1.39,
+      "duration_s": 1.64,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2269,13 +2297,13 @@
         }
       ],
       "tail": [
-        "19 passed in 0.87s"
+        "19 passed in 0.95s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 2.31,
+      "duration_s": 2.54,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2300,13 +2328,13 @@
         }
       ],
       "tail": [
-        "5 passed in 1.80s"
+        "5 passed in 1.93s"
       ]
     },
     {
       "files": 1,
       "collected": 37,
-      "duration_s": 1.62,
+      "duration_s": 1.92,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2459,13 +2487,13 @@
         }
       ],
       "tail": [
-        "37 passed in 1.10s"
+        "37 passed in 1.21s"
       ]
     },
     {
       "files": 1,
       "collected": 13,
-      "duration_s": 0.92,
+      "duration_s": 1.04,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2522,13 +2550,13 @@
         }
       ],
       "tail": [
-        "13 passed in 0.50s"
+        "13 passed in 0.57s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 2.51,
+      "duration_s": 2.72,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2589,13 +2617,13 @@
         }
       ],
       "tail": [
-        "14 passed in 1.75s"
+        "14 passed in 1.87s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 2.79,
+      "duration_s": 3.06,
       "exit_code": 0,
       "outcomes": [
         {
@@ -2628,13 +2656,13 @@
         }
       ],
       "tail": [
-        "7 passed in 1.89s"
+        "7 passed in 2.03s"
       ]
     },
     {
       "files": 1,
       "collected": 358,
-      "duration_s": 2.13,
+      "duration_s": 2.24,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4071,13 +4099,13 @@
         }
       ],
       "tail": [
-        "358 passed in 1.63s"
+        "358 passed in 1.72s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 1.79,
+      "duration_s": 1.89,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4142,13 +4170,13 @@
         }
       ],
       "tail": [
-        "15 passed in 1.21s"
+        "15 passed in 1.23s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 0.96,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4209,13 +4237,13 @@
         }
       ],
       "tail": [
-        "14 passed in 0.54s"
+        "14 passed in 0.58s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 1.02,
+      "duration_s": 1.13,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4256,13 +4284,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.60s"
+        "9 passed in 0.63s"
       ]
     },
     {
       "files": 1,
       "collected": 23,
-      "duration_s": 2.03,
+      "duration_s": 2.15,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4359,13 +4387,13 @@
         }
       ],
       "tail": [
-        "23 passed in 1.51s"
+        "23 passed in 1.57s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 0.95,
+      "duration_s": 1.0,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4434,13 +4462,13 @@
         }
       ],
       "tail": [
-        "16 passed in 0.52s"
+        "16 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 0.96,
+      "duration_s": 1.06,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4481,13 +4509,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.52s"
+        "9 passed in 0.55s"
       ]
     },
     {
       "files": 1,
       "collected": 54,
-      "duration_s": 3.13,
+      "duration_s": 3.21,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4708,13 +4736,13 @@
         }
       ],
       "tail": [
-        "54 passed in 2.53s"
+        "54 passed in 2.63s"
       ]
     },
     {
       "files": 1,
       "collected": 21,
-      "duration_s": 2.41,
+      "duration_s": 2.45,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4803,13 +4831,13 @@
         }
       ],
       "tail": [
-        "21 passed in 1.67s"
+        "21 passed in 1.69s"
       ]
     },
     {
       "files": 1,
       "collected": 1,
-      "duration_s": 1.75,
+      "duration_s": 1.71,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4818,13 +4846,13 @@
         }
       ],
       "tail": [
-        "1 passed in 1.06s"
+        "1 passed in 1.05s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 0.96,
+      "duration_s": 0.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4865,13 +4893,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.51s"
+        "9 passed in 0.53s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 1.04,
+      "duration_s": 1.0,
       "exit_code": 0,
       "outcomes": [
         {
@@ -4946,7 +4974,7 @@
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.95,
+      "duration_s": 1.04,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5011,13 +5039,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.52s"
+        "15 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 0.95,
+      "duration_s": 1.09,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5062,13 +5090,13 @@
         }
       ],
       "tail": [
-        "10 passed in 0.52s"
+        "10 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 1.75,
+      "duration_s": 1.92,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5113,13 +5141,13 @@
         }
       ],
       "tail": [
-        "10 passed in 1.34s"
+        "10 passed in 1.42s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 0.85,
+      "duration_s": 0.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5168,13 +5196,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.44s"
+        "11 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 18.26,
+      "duration_s": 14.04,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5191,13 +5219,13 @@
         }
       ],
       "tail": [
-        "3 passed in 17.26s"
+        "3 passed in 12.99s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 0.82,
+      "duration_s": 1.02,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5250,13 +5278,13 @@
         }
       ],
       "tail": [
-        "12 passed in 0.44s"
+        "12 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 4.21,
+      "duration_s": 4.71,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5289,13 +5317,13 @@
         }
       ],
       "tail": [
-        "7 passed in 3.40s"
+        "7 passed in 3.70s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 0.81,
+      "duration_s": 0.99,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5344,13 +5372,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.42s"
+        "11 passed in 0.48s"
       ]
     },
     {
       "files": 1,
       "collected": 17,
-      "duration_s": 0.8,
+      "duration_s": 0.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5423,13 +5451,13 @@
         }
       ],
       "tail": [
-        "17 passed in 0.42s"
+        "17 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.83,
+      "duration_s": 0.96,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5494,13 +5522,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.42s"
+        "15 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 0.85,
+      "duration_s": 0.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5561,13 +5589,13 @@
         }
       ],
       "tail": [
-        "14 passed in 0.43s"
+        "14 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 17,
-      "duration_s": 0.84,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5640,13 +5668,13 @@
         }
       ],
       "tail": [
-        "17 passed in 0.42s"
+        "17 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 0.8,
+      "duration_s": 0.99,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5675,13 +5703,13 @@
         }
       ],
       "tail": [
-        "6 passed in 0.41s"
+        "6 passed in 0.48s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 4.12,
+      "duration_s": 4.66,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5726,13 +5754,52 @@
         }
       ],
       "tail": [
-        "10 passed in 3.55s"
+        "10 passed in 3.74s"
+      ]
+    },
+    {
+      "files": 1,
+      "collected": 7,
+      "duration_s": 2.24,
+      "exit_code": 0,
+      "outcomes": [
+        {
+          "test": "tests.test_charts_ask_for_the_bundled_arabic_face::test_the_first_face_is_the_one_inside_the_program",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_charts_ask_for_the_bundled_arabic_face::test_the_requested_family_is_the_one_that_was_loaded",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_charts_ask_for_the_bundled_arabic_face::test_a_different_file_is_asked_for_by_its_own_name",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_charts_ask_for_the_bundled_arabic_face::test_matplotlib_can_find_the_face_without_falling_back",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_charts_ask_for_the_bundled_arabic_face::test_drawing_an_arabic_chart_logs_no_findfont_warning",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_charts_ask_for_the_bundled_arabic_face::test_the_spec_ships_the_folder_that_holds_the_face",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_charts_ask_for_the_bundled_arabic_face::test_qt_registers_the_bundled_arabic_family",
+          "outcome": "passed"
+        }
+      ],
+      "tail": [
+        "7 passed in 1.43s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 2.54,
+      "duration_s": 3.36,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5773,13 +5840,13 @@
         }
       ],
       "tail": [
-        "9 passed in 1.81s"
+        "9 passed in 2.21s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 1.37,
+      "duration_s": 1.57,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5796,13 +5863,13 @@
         }
       ],
       "tail": [
-        "3 passed in 0.86s"
+        "3 passed in 0.94s"
       ]
     },
     {
       "files": 1,
       "collected": 17,
-      "duration_s": 0.86,
+      "duration_s": 0.95,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5875,13 +5942,13 @@
         }
       ],
       "tail": [
-        "17 passed in 0.46s"
+        "17 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 0.81,
+      "duration_s": 0.92,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5914,13 +5981,13 @@
         }
       ],
       "tail": [
-        "7 passed in 0.42s"
+        "7 passed in 0.46s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 10.39,
+      "duration_s": 5.63,
       "exit_code": 0,
       "outcomes": [
         {
@@ -5957,13 +6024,13 @@
         }
       ],
       "tail": [
-        "8 passed in 9.40s"
+        "8 passed in 4.51s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 3.0,
+      "duration_s": 3.59,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6028,13 +6095,13 @@
         }
       ],
       "tail": [
-        "15 passed in 2.21s"
+        "15 passed in 2.53s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 0.81,
+      "duration_s": 0.93,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6079,13 +6146,13 @@
         }
       ],
       "tail": [
-        "10 passed in 0.42s"
+        "10 passed in 0.46s"
       ]
     },
     {
       "files": 1,
       "collected": 21,
-      "duration_s": 3.85,
+      "duration_s": 4.23,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6174,13 +6241,13 @@
         }
       ],
       "tail": [
-        "21 passed in 3.06s"
+        "21 passed in 3.22s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 0.8,
+      "duration_s": 0.89,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6209,13 +6276,13 @@
         }
       ],
       "tail": [
-        "6 passed in 0.42s"
+        "6 passed in 0.45s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 4.84,
+      "duration_s": 4.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6252,13 +6319,13 @@
         }
       ],
       "tail": [
-        "8 passed in 4.45s"
+        "8 passed in 4.49s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.85,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6323,13 +6390,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.45s"
+        "15 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.84,
+      "duration_s": 1.1,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6394,13 +6461,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.43s"
+        "15 passed in 0.50s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 0.83,
+      "duration_s": 1.07,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6433,13 +6500,13 @@
         }
       ],
       "tail": [
-        "7 passed in 0.43s"
+        "7 passed in 0.48s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.87,
+      "duration_s": 1.06,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6504,13 +6571,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.47s"
+        "15 passed in 0.52s"
       ]
     },
     {
       "files": 1,
       "collected": 107,
-      "duration_s": 1.29,
+      "duration_s": 1.56,
       "exit_code": 0,
       "outcomes": [
         {
@@ -6943,13 +7010,13 @@
         }
       ],
       "tail": [
-        "107 passed in 0.80s"
+        "107 passed in 0.92s"
       ]
     },
     {
       "files": 1,
       "collected": 186,
-      "duration_s": 1.01,
+      "duration_s": 1.17,
       "exit_code": 0,
       "outcomes": [
         {
@@ -7698,13 +7765,13 @@
         }
       ],
       "tail": [
-        "186 passed in 0.59s"
+        "186 passed in 0.64s"
       ]
     },
     {
       "files": 1,
       "collected": 63,
-      "duration_s": 0.91,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -7961,13 +8028,13 @@
         }
       ],
       "tail": [
-        "63 passed in 0.49s"
+        "63 passed in 0.52s"
       ]
     },
     {
       "files": 1,
       "collected": 28,
-      "duration_s": 0.84,
+      "duration_s": 0.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8084,13 +8151,13 @@
         }
       ],
       "tail": [
-        "28 skipped in 0.44s"
+        "28 skipped in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 27,
-      "duration_s": 0.88,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8203,13 +8270,13 @@
         }
       ],
       "tail": [
-        "27 passed in 0.46s"
+        "27 passed in 0.50s"
       ]
     },
     {
       "files": 1,
       "collected": 24,
-      "duration_s": 0.82,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8310,13 +8377,13 @@
         }
       ],
       "tail": [
-        "24 passed in 0.42s"
+        "24 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 1.25,
+      "duration_s": 1.49,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8385,13 +8452,13 @@
         }
       ],
       "tail": [
-        "16 passed in 0.75s"
+        "16 passed in 0.85s"
       ]
     },
     {
       "files": 1,
       "collected": 19,
-      "duration_s": 0.83,
+      "duration_s": 1.04,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8472,13 +8539,13 @@
         }
       ],
       "tail": [
-        "19 passed in 0.44s"
+        "19 passed in 0.50s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 1.18,
+      "duration_s": 1.51,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8547,13 +8614,13 @@
         }
       ],
       "tail": [
-        "16 passed in 0.73s"
+        "16 passed in 0.86s"
       ]
     },
     {
       "files": 1,
       "collected": 83,
-      "duration_s": 1.21,
+      "duration_s": 1.6,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8890,13 +8957,13 @@
         }
       ],
       "tail": [
-        "83 passed in 0.74s"
+        "83 passed in 0.91s"
       ]
     },
     {
       "files": 1,
       "collected": 2,
-      "duration_s": 1.57,
+      "duration_s": 1.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8909,13 +8976,13 @@
         }
       ],
       "tail": [
-        "2 passed in 1.10s"
+        "2 passed in 1.29s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 2.46,
+      "duration_s": 2.86,
       "exit_code": 0,
       "outcomes": [
         {
@@ -8936,13 +9003,13 @@
         }
       ],
       "tail": [
-        "4 passed in 2.04s"
+        "4 passed in 2.25s"
       ]
     },
     {
       "files": 1,
       "collected": 56,
-      "duration_s": 1.04,
+      "duration_s": 1.36,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9171,13 +9238,13 @@
         }
       ],
       "tail": [
-        "56 passed in 0.61s"
+        "56 passed in 0.74s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 3.56,
+      "duration_s": 2.92,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9210,13 +9277,13 @@
         }
       ],
       "tail": [
-        "7 passed in 2.76s"
+        "7 passed in 1.99s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 0.84,
+      "duration_s": 1.05,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9257,13 +9324,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.43s"
+        "9 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 23,
-      "duration_s": 0.84,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9360,13 +9427,13 @@
         }
       ],
       "tail": [
-        "23 passed in 0.44s"
+        "23 passed in 0.52s"
       ]
     },
     {
       "files": 1,
       "collected": 21,
-      "duration_s": 0.86,
+      "duration_s": 1.11,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9455,13 +9522,13 @@
         }
       ],
       "tail": [
-        "21 passed in 0.45s"
+        "21 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 21,
-      "duration_s": 0.83,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9550,13 +9617,13 @@
         }
       ],
       "tail": [
-        "21 passed in 0.43s"
+        "21 passed in 0.50s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.83,
+      "duration_s": 1.06,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9621,13 +9688,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.43s"
+        "15 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 0.83,
+      "duration_s": 1.09,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9696,13 +9763,13 @@
         }
       ],
       "tail": [
-        "16 passed in 0.44s"
+        "16 passed in 0.52s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 1.23,
+      "duration_s": 1.61,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9751,13 +9818,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.75s"
+        "11 passed in 0.91s"
       ]
     },
     {
       "files": 1,
       "collected": 2,
-      "duration_s": 2.19,
+      "duration_s": 2.58,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9770,13 +9837,13 @@
         }
       ],
       "tail": [
-        "2 passed in 1.50s"
+        "2 passed in 1.71s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 10.74,
+      "duration_s": 5.94,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9813,13 +9880,13 @@
         }
       ],
       "tail": [
-        "8 passed in 9.61s"
+        "8 passed in 4.83s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 1.12,
+      "duration_s": 1.36,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9856,13 +9923,13 @@
         }
       ],
       "tail": [
-        "8 passed in 0.67s"
+        "8 passed in 0.78s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 0.99,
+      "duration_s": 1.17,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9891,13 +9958,40 @@
         }
       ],
       "tail": [
-        "6 passed in 0.57s"
+        "6 passed in 0.62s"
+      ]
+    },
+    {
+      "files": 1,
+      "collected": 4,
+      "duration_s": 1.07,
+      "exit_code": 0,
+      "outcomes": [
+        {
+          "test": "tests.test_encoding_does_not_follow_the_locale::test_a_utf8_file_is_utf8_even_when_the_machine_says_cp1256",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_encoding_does_not_follow_the_locale::test_a_cp1256_file_is_cp1256_even_when_the_machine_says_utf8",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_encoding_does_not_follow_the_locale::test_the_sheet_reader_returns_arabic_text_on_a_cp1256_machine",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_encoding_does_not_follow_the_locale::test_decode_text_never_falls_back_to_the_locale",
+          "outcome": "passed"
+        }
+      ],
+      "tail": [
+        "4 passed in 0.53s"
       ]
     },
     {
       "files": 1,
       "collected": 21,
-      "duration_s": 0.86,
+      "duration_s": 1.03,
       "exit_code": 0,
       "outcomes": [
         {
@@ -9986,13 +10080,13 @@
         }
       ],
       "tail": [
-        "21 passed in 0.45s"
+        "21 passed in 0.50s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.84,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10057,13 +10151,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.43s"
+        "15 passed in 0.48s"
       ]
     },
     {
       "files": 1,
       "collected": 37,
-      "duration_s": 0.85,
+      "duration_s": 1.05,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10216,13 +10310,13 @@
         }
       ],
       "tail": [
-        "37 passed in 0.46s"
+        "37 passed in 0.51s"
       ]
     },
     {
       "files": 1,
       "collected": 35,
-      "duration_s": 0.84,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10367,13 +10461,13 @@
         }
       ],
       "tail": [
-        "35 passed in 0.45s"
+        "35 passed in 0.50s"
       ]
     },
     {
       "files": 1,
       "collected": 18,
-      "duration_s": 0.81,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10450,13 +10544,13 @@
         }
       ],
       "tail": [
-        "18 passed in 0.43s"
+        "18 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 23,
-      "duration_s": 5.11,
+      "duration_s": 5.44,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10553,13 +10647,13 @@
         }
       ],
       "tail": [
-        "23 passed in 4.74s"
+        "23 passed in 4.90s"
       ]
     },
     {
       "files": 1,
       "collected": 18,
-      "duration_s": 0.84,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10636,13 +10730,13 @@
         }
       ],
       "tail": [
-        "18 passed in 0.44s"
+        "18 passed in 0.53s"
       ]
     },
     {
       "files": 1,
       "collected": 22,
-      "duration_s": 4.32,
+      "duration_s": 6.88,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10735,13 +10829,13 @@
         }
       ],
       "tail": [
-        "22 passed in 3.25s"
+        "22 passed in 5.43s"
       ]
     },
     {
       "files": 1,
-      "collected": 3,
-      "duration_s": 87.56,
+      "collected": 4,
+      "duration_s": 88.66,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10755,16 +10849,20 @@
         {
           "test": "tests.test_extract_isolation::test_a_killed_worker_takes_its_child_with_it",
           "outcome": "passed"
+        },
+        {
+          "test": "tests.test_extract_isolation::test_a_platform_without_setpgid_runs_a_worker_anyway",
+          "outcome": "passed"
         }
       ],
       "tail": [
-        "3 passed in 87.07s (0:01:27)"
+        "4 passed in 88.12s (0:01:28)"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 5.44,
+      "duration_s": 6.5,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10829,13 +10927,13 @@
         }
       ],
       "tail": [
-        "15 passed in 4.25s"
+        "15 passed in 5.11s"
       ]
     },
     {
       "files": 1,
-      "collected": 12,
-      "duration_s": 13.66,
+      "collected": 13,
+      "duration_s": 14.67,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10885,16 +10983,20 @@
         {
           "test": "tests.test_extract_pipeline::test_preprocess_reports_what_it_did",
           "outcome": "passed"
+        },
+        {
+          "test": "tests.test_extract_pipeline::test_the_invoice_items_are_found_with_the_face_the_build_ships",
+          "outcome": "xfailed"
         }
       ],
       "tail": [
-        "12 passed in 12.42s"
+        "12 passed, 1 xfailed in 13.15s"
       ]
     },
     {
       "files": 1,
       "collected": 25,
-      "duration_s": 3.17,
+      "duration_s": 3.19,
       "exit_code": 0,
       "outcomes": [
         {
@@ -10999,13 +11101,13 @@
         }
       ],
       "tail": [
-        "25 passed in 2.64s"
+        "25 passed in 2.62s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 1.02,
+      "duration_s": 1.19,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11046,13 +11148,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.57s"
+        "9 passed in 0.71s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 0.92,
+      "duration_s": 1.04,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11113,13 +11215,13 @@
         }
       ],
       "tail": [
-        "14 passed in 0.50s"
+        "14 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 0.92,
+      "duration_s": 1.03,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11152,13 +11254,13 @@
         }
       ],
       "tail": [
-        "7 passed in 0.50s"
+        "7 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 0.91,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11199,13 +11301,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.50s"
+        "9 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 20,
-      "duration_s": 0.93,
+      "duration_s": 1.07,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11290,13 +11392,13 @@
         }
       ],
       "tail": [
-        "20 passed in 0.53s"
+        "20 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 30,
-      "duration_s": 0.96,
+      "duration_s": 1.17,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11421,13 +11523,13 @@
         }
       ],
       "tail": [
-        "30 passed in 0.53s"
+        "30 passed in 0.58s"
       ]
     },
     {
       "files": 1,
       "collected": 25,
-      "duration_s": 0.93,
+      "duration_s": 1.05,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11532,13 +11634,13 @@
         }
       ],
       "tail": [
-        "25 passed in 0.52s"
+        "25 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 19,
-      "duration_s": 0.92,
+      "duration_s": 1.02,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11619,13 +11721,13 @@
         }
       ],
       "tail": [
-        "19 passed in 0.51s"
+        "19 passed in 0.55s"
       ]
     },
     {
       "files": 1,
       "collected": 30,
-      "duration_s": 1.12,
+      "duration_s": 1.19,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11750,13 +11852,13 @@
         }
       ],
       "tail": [
-        "30 passed in 0.68s"
+        "30 passed in 0.72s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 1.15,
+      "duration_s": 1.39,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11785,13 +11887,13 @@
         }
       ],
       "tail": [
-        "6 passed in 0.70s"
+        "6 passed in 0.84s"
       ]
     },
     {
       "files": 1,
       "collected": 22,
-      "duration_s": 1.0,
+      "duration_s": 1.14,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11884,13 +11986,13 @@
         }
       ],
       "tail": [
-        "22 passed in 0.54s"
+        "22 passed in 0.60s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 0.95,
+      "duration_s": 1.03,
       "exit_code": 0,
       "outcomes": [
         {
@@ -11943,7 +12045,7 @@
         }
       ],
       "tail": [
-        "12 passed in 0.52s"
+        "12 passed in 0.54s"
       ]
     },
     {
@@ -11998,13 +12100,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.52s"
+        "11 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 0.97,
+      "duration_s": 1.03,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12041,13 +12143,13 @@
         }
       ],
       "tail": [
-        "8 passed in 0.51s"
+        "8 passed in 0.53s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 1.02,
+      "duration_s": 1.06,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12092,13 +12194,13 @@
         }
       ],
       "tail": [
-        "10 passed in 0.55s"
+        "10 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 19,
-      "duration_s": 1.07,
+      "duration_s": 1.09,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12179,13 +12281,13 @@
         }
       ],
       "tail": [
-        "19 passed in 0.56s"
+        "19 passed in 0.55s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 0.96,
+      "duration_s": 1.09,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12234,13 +12336,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.53s"
+        "11 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 0.97,
+      "duration_s": 1.22,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12285,13 +12387,13 @@
         }
       ],
       "tail": [
-        "10 passed in 0.53s"
+        "10 passed in 0.61s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 0.95,
+      "duration_s": 1.16,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12352,13 +12454,13 @@
         }
       ],
       "tail": [
-        "14 passed in 0.52s"
+        "14 passed in 0.59s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 2.85,
+      "duration_s": 3.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12379,13 +12481,13 @@
         }
       ],
       "tail": [
-        "4 passed in 2.05s"
+        "4 passed in 2.97s"
       ]
     },
     {
       "files": 1,
       "collected": 44,
-      "duration_s": 2.91,
+      "duration_s": 3.33,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12566,17 +12668,21 @@
         }
       ],
       "tail": [
-        "44 passed in 2.07s"
+        "44 passed in 2.38s"
       ]
     },
     {
       "files": 1,
-      "collected": 15,
-      "duration_s": 5.66,
+      "collected": 16,
+      "duration_s": 6.28,
       "exit_code": 0,
       "outcomes": [
         {
           "test": "tests.test_hostile_files_all_parsers::test_every_dangerous_reader_runs_in_a_process_of_its_own",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_hostile_files_all_parsers::test_the_watchdog_deadline_stops_a_loop_without_a_signal",
           "outcome": "passed"
         },
         {
@@ -12637,13 +12743,13 @@
         }
       ],
       "tail": [
-        "15 passed in 5.14s"
+        "16 passed in 5.61s"
       ]
     },
     {
       "files": 1,
       "collected": 18,
-      "duration_s": 1.39,
+      "duration_s": 1.63,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12720,13 +12826,13 @@
         }
       ],
       "tail": [
-        "18 passed in 0.88s"
+        "18 passed in 0.99s"
       ]
     },
     {
       "files": 1,
       "collected": 20,
-      "duration_s": 1.01,
+      "duration_s": 1.1,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12811,13 +12917,13 @@
         }
       ],
       "tail": [
-        "20 passed in 0.60s"
+        "20 passed in 0.64s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 0.85,
+      "duration_s": 0.95,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12886,13 +12992,13 @@
         }
       ],
       "tail": [
-        "16 passed in 0.44s"
+        "16 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 2.02,
+      "duration_s": 2.21,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12953,13 +13059,13 @@
         }
       ],
       "tail": [
-        "14 passed in 1.31s"
+        "14 passed in 1.43s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 1.79,
+      "duration_s": 1.9,
       "exit_code": 0,
       "outcomes": [
         {
@@ -12980,13 +13086,13 @@
         }
       ],
       "tail": [
-        "4 passed in 1.18s"
+        "4 passed in 1.21s"
       ]
     },
     {
       "files": 1,
       "collected": 13,
-      "duration_s": 2.23,
+      "duration_s": 2.55,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13043,13 +13149,13 @@
         }
       ],
       "tail": [
-        "13 passed in 1.56s"
+        "13 passed in 1.77s"
       ]
     },
     {
       "files": 1,
       "collected": 17,
-      "duration_s": 1.91,
+      "duration_s": 2.07,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13122,13 +13228,13 @@
         }
       ],
       "tail": [
-        "17 passed in 1.26s"
+        "17 passed in 1.33s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 1.33,
+      "duration_s": 1.51,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13145,13 +13251,13 @@
         }
       ],
       "tail": [
-        "3 passed in 0.82s"
+        "3 passed in 0.88s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 1.37,
+      "duration_s": 1.62,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13172,13 +13278,40 @@
         }
       ],
       "tail": [
-        "4 passed in 0.86s"
+        "4 passed in 0.92s"
+      ]
+    },
+    {
+      "files": 1,
+      "collected": 4,
+      "duration_s": 1.99,
+      "exit_code": 0,
+      "outcomes": [
+        {
+          "test": "tests.test_imports_stream_closes_its_scratch_file::test_the_arrow_reader_is_closed_before_the_folder_goes",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_imports_stream_closes_its_scratch_file::test_a_scratch_folder_that_will_not_delete_does_not_fail_the_import",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_imports_stream_closes_its_scratch_file::test_a_locked_file_is_not_reported_as_a_broken_encoding",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_imports_stream_closes_its_scratch_file::test_a_windows_style_busy_error_takes_the_same_branch",
+          "outcome": "passed"
+        }
+      ],
+      "tail": [
+        "4 passed in 1.23s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 6.71,
+      "duration_s": 7.72,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13239,13 +13372,13 @@
         }
       ],
       "tail": [
-        "14 passed in 6.13s"
+        "14 passed in 7.07s"
       ]
     },
     {
       "files": 1,
       "collected": 1,
-      "duration_s": 6.1,
+      "duration_s": 6.51,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13254,13 +13387,13 @@
         }
       ],
       "tail": [
-        "1 passed in 5.55s"
+        "1 passed in 5.87s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 0.87,
+      "duration_s": 0.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13309,13 +13442,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.46s"
+        "11 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 1,
-      "duration_s": 5.55,
+      "duration_s": 5.91,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13324,13 +13457,13 @@
         }
       ],
       "tail": [
-        "1 passed in 4.98s"
+        "1 passed in 5.25s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 1.3,
+      "duration_s": 1.44,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13363,13 +13496,13 @@
         }
       ],
       "tail": [
-        "7 passed in 0.79s"
+        "7 passed in 0.84s"
       ]
     },
     {
       "files": 1,
       "collected": 23,
-      "duration_s": 1.36,
+      "duration_s": 1.6,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13466,13 +13599,13 @@
         }
       ],
       "tail": [
-        "23 passed in 0.87s"
+        "23 passed in 1.02s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 0.91,
+      "duration_s": 1.0,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13501,13 +13634,13 @@
         }
       ],
       "tail": [
-        "6 passed in 0.49s"
+        "6 passed in 0.52s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 0.85,
+      "duration_s": 0.95,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13540,13 +13673,13 @@
         }
       ],
       "tail": [
-        "7 passed in 0.44s"
+        "7 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 2.33,
+      "duration_s": 2.87,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13567,13 +13700,13 @@
         }
       ],
       "tail": [
-        "4 passed in 1.61s"
+        "4 passed in 1.99s"
       ]
     },
     {
       "files": 1,
       "collected": 42,
-      "duration_s": 1.0,
+      "duration_s": 1.14,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13746,13 +13879,13 @@
         }
       ],
       "tail": [
-        "42 passed in 0.55s"
+        "42 passed in 0.60s"
       ]
     },
     {
       "files": 1,
       "collected": 13,
-      "duration_s": 0.93,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13809,13 +13942,13 @@
         }
       ],
       "tail": [
-        "13 passed in 0.52s"
+        "13 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 0.97,
+      "duration_s": 1.04,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13884,13 +14017,13 @@
         }
       ],
       "tail": [
-        "16 passed in 0.53s"
+        "16 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 20,
-      "duration_s": 0.96,
+      "duration_s": 1.03,
       "exit_code": 0,
       "outcomes": [
         {
@@ -13975,13 +14108,13 @@
         }
       ],
       "tail": [
-        "20 passed in 0.53s"
+        "20 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 26,
-      "duration_s": 0.96,
+      "duration_s": 1.1,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14090,13 +14223,13 @@
         }
       ],
       "tail": [
-        "26 passed in 0.53s"
+        "26 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 1.04,
+      "duration_s": 0.99,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14216,13 +14349,13 @@
         }
       ],
       "tail": [
-        "14 passed in 0.54s"
+        "14 passed in 0.53s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 5.89,
+      "duration_s": 6.9,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14263,13 +14396,13 @@
         }
       ],
       "tail": [
-        "9 passed in 5.02s"
+        "9 passed in 5.91s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 0.86,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14306,13 +14439,13 @@
         }
       ],
       "tail": [
-        "8 passed in 0.43s"
+        "8 passed in 0.46s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 2.38,
+      "duration_s": 2.69,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14329,13 +14462,13 @@
         }
       ],
       "tail": [
-        "3 passed in 1.98s"
+        "3 passed in 2.25s"
       ]
     },
     {
       "files": 1,
       "collected": 2,
-      "duration_s": 0.82,
+      "duration_s": 0.9,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14348,13 +14481,13 @@
         }
       ],
       "tail": [
-        "2 passed in 0.42s"
+        "2 passed in 0.45s"
       ]
     },
     {
       "files": 1,
       "collected": 19,
-      "duration_s": 1.37,
+      "duration_s": 1.51,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14435,13 +14568,13 @@
         }
       ],
       "tail": [
-        "19 passed in 0.98s"
+        "19 passed in 1.06s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 18.55,
+      "duration_s": 19.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14506,13 +14639,13 @@
         }
       ],
       "tail": [
-        "15 passed in 17.86s"
+        "15 passed in 19.16s"
       ]
     },
     {
       "files": 1,
       "collected": 2,
-      "duration_s": 1.68,
+      "duration_s": 2.61,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14525,13 +14658,13 @@
         }
       ],
       "tail": [
-        "2 passed in 1.14s"
+        "2 passed in 1.81s"
       ]
     },
     {
       "files": 1,
-      "collected": 19,
-      "duration_s": 3.18,
+      "collected": 20,
+      "duration_s": 3.88,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14540,6 +14673,10 @@
         },
         {
           "test": "tests.test_plugins_extensions::test_a_builtin_kind_is_never_taken_over_by_a_plugin",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_plugins_extensions::test_a_format_plugin_is_read_when_there_is_no_fork",
           "outcome": "passed"
         },
         {
@@ -14612,13 +14749,13 @@
         }
       ],
       "tail": [
-        "19 passed in 2.41s"
+        "20 passed in 2.97s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 0.87,
+      "duration_s": 0.95,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14643,13 +14780,13 @@
         }
       ],
       "tail": [
-        "5 passed in 0.47s"
+        "5 passed in 0.51s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 2.0,
+      "duration_s": 2.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14690,13 +14827,13 @@
         }
       ],
       "tail": [
-        "9 passed in 1.59s"
+        "9 passed in 1.63s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 5.25,
+      "duration_s": 5.69,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14713,13 +14850,36 @@
         }
       ],
       "tail": [
-        "3 passed in 4.44s"
+        "3 passed in 4.80s"
+      ]
+    },
+    {
+      "files": 1,
+      "collected": 3,
+      "duration_s": 1.1,
+      "exit_code": 0,
+      "outcomes": [
+        {
+          "test": "tests.test_project_create_rename_on_windows::test_the_catalog_is_closed_before_the_directory_moves",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_project_create_rename_on_windows::test_a_refused_rename_is_retried_until_windows_lets_go",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_project_create_rename_on_windows::test_a_lock_that_never_clears_is_reported_in_arabic_and_leaves_nothing",
+          "outcome": "passed"
+        }
+      ],
+      "tail": [
+        "3 passed in 0.67s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 13.3,
+      "duration_s": 5.53,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14772,13 +14932,13 @@
         }
       ],
       "tail": [
-        "12 passed in 12.17s"
+        "12 passed in 4.52s"
       ]
     },
     {
       "files": 1,
       "collected": 2,
-      "duration_s": 0.86,
+      "duration_s": 0.89,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14791,13 +14951,13 @@
         }
       ],
       "tail": [
-        "2 passed in 0.43s"
+        "2 passed in 0.44s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 3.07,
+      "duration_s": 3.16,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14834,13 +14994,13 @@
         }
       ],
       "tail": [
-        "8 passed in 2.64s"
+        "8 passed in 2.71s"
       ]
     },
     {
       "files": 1,
       "collected": 17,
-      "duration_s": 0.93,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14913,13 +15073,13 @@
         }
       ],
       "tail": [
-        "17 passed in 0.51s"
+        "17 passed in 0.53s"
       ]
     },
     {
       "files": 1,
       "collected": 2,
-      "duration_s": 0.85,
+      "duration_s": 0.88,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14932,13 +15092,13 @@
         }
       ],
       "tail": [
-        "2 passed in 0.42s"
+        "2 passed in 0.44s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 2.8,
+      "duration_s": 2.92,
       "exit_code": 0,
       "outcomes": [
         {
@@ -14963,13 +15123,52 @@
         }
       ],
       "tail": [
-        "5 passed in 2.25s"
+        "5 passed in 2.33s"
+      ]
+    },
+    {
+      "files": 1,
+      "collected": 7,
+      "duration_s": 3.73,
+      "exit_code": 0,
+      "outcomes": [
+        {
+          "test": "tests.test_reader_isolation_contract::test_a_result_crosses_the_boundary",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_reader_isolation_contract::test_an_exception_in_the_child_is_reported_and_the_app_lives",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_reader_isolation_contract::test_a_child_that_dies_without_a_word_is_a_failure_not_a_crash",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_reader_isolation_contract::test_a_child_that_hangs_is_stopped_and_stops_beating",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_reader_isolation_contract::test_a_task_the_caller_registered_crosses_a_spawned_child",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_reader_isolation_contract::test_a_task_that_is_not_registered_fails_loudly",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_reader_isolation_contract::test_the_boundary_is_a_different_process",
+          "outcome": "passed"
+        }
+      ],
+      "tail": [
+        "7 passed in 3.29s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 7.43,
+      "duration_s": 8.26,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15034,13 +15233,13 @@
         }
       ],
       "tail": [
-        "15 passed in 6.57s"
+        "15 passed in 7.31s"
       ]
     },
     {
       "files": 1,
       "collected": 13,
-      "duration_s": 1.18,
+      "duration_s": 1.33,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15097,13 +15296,13 @@
         }
       ],
       "tail": [
-        "13 passed in 0.77s"
+        "13 passed in 0.86s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.92,
+      "duration_s": 0.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15168,13 +15367,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.51s"
+        "15 passed in 0.53s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 1.66,
+      "duration_s": 1.8,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15203,13 +15402,36 @@
         }
       ],
       "tail": [
-        "6 passed in 1.05s"
+        "6 passed in 1.12s"
+      ]
+    },
+    {
+      "files": 1,
+      "collected": 3,
+      "duration_s": 0.88,
+      "exit_code": 0,
+      "outcomes": [
+        {
+          "test": "tests.test_report_paths_are_posix::test_a_windows_path_becomes_forward_slashes",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_report_paths_are_posix::test_the_reference_stores_and_links_the_same_form",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_report_paths_are_posix::test_the_serialised_reference_has_no_backslash",
+          "outcome": "passed"
+        }
+      ],
+      "tail": [
+        "3 passed in 0.43s"
       ]
     },
     {
       "files": 1,
       "collected": 23,
-      "duration_s": 0.9,
+      "duration_s": 0.94,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15306,13 +15528,13 @@
         }
       ],
       "tail": [
-        "23 passed in 0.47s"
+        "23 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 2.96,
+      "duration_s": 4.92,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15353,13 +15575,13 @@
         }
       ],
       "tail": [
-        "9 passed in 2.45s"
+        "9 passed in 4.28s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 1.0,
+      "duration_s": 1.3,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15392,13 +15614,13 @@
         }
       ],
       "tail": [
-        "7 passed in 0.56s"
+        "7 passed in 0.64s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 2.64,
+      "duration_s": 3.24,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15427,13 +15649,13 @@
         }
       ],
       "tail": [
-        "6 passed in 1.86s"
+        "6 passed in 2.32s"
       ]
     },
     {
       "files": 1,
       "collected": 19,
-      "duration_s": 0.89,
+      "duration_s": 1.18,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15514,13 +15736,13 @@
         }
       ],
       "tail": [
-        "19 passed in 0.48s"
+        "19 passed in 0.67s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 0.92,
+      "duration_s": 0.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15561,13 +15783,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.49s"
+        "9 passed in 0.51s"
       ]
     },
     {
       "files": 1,
       "collected": 21,
-      "duration_s": 0.96,
+      "duration_s": 1.06,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15656,13 +15878,13 @@
         }
       ],
       "tail": [
-        "21 passed in 0.52s"
+        "21 passed in 0.55s"
       ]
     },
     {
       "files": 1,
       "collected": 32,
-      "duration_s": 0.98,
+      "duration_s": 1.03,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15795,13 +16017,13 @@
         }
       ],
       "tail": [
-        "32 passed in 0.52s"
+        "32 passed in 0.54s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 1.33,
+      "duration_s": 1.64,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15870,13 +16092,13 @@
         }
       ],
       "tail": [
-        "16 passed in 0.81s"
+        "16 passed in 1.00s"
       ]
     },
     {
       "files": 1,
       "collected": 21,
-      "duration_s": 0.95,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -15965,13 +16187,13 @@
         }
       ],
       "tail": [
-        "21 passed in 0.53s"
+        "21 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 0.91,
+      "duration_s": 1.02,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16004,13 +16226,13 @@
         }
       ],
       "tail": [
-        "7 passed in 0.49s"
+        "7 passed in 0.52s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 0.96,
+      "duration_s": 1.02,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16063,13 +16285,13 @@
         }
       ],
       "tail": [
-        "12 passed in 0.52s"
+        "12 passed in 0.53s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 1.85,
+      "duration_s": 1.93,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16114,13 +16336,13 @@
         }
       ],
       "tail": [
-        "10 passed in 1.14s"
+        "10 passed in 1.19s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 1.35,
+      "duration_s": 1.44,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16185,13 +16407,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.89s"
+        "15 passed in 0.94s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 3.06,
+      "duration_s": 3.25,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16208,13 +16430,13 @@
         }
       ],
       "tail": [
-        "3 passed in 2.21s"
+        "3 passed in 2.29s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 0.97,
+      "duration_s": 1.14,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16259,13 +16481,13 @@
         }
       ],
       "tail": [
-        "10 passed in 0.53s"
+        "10 passed in 0.63s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 1.0,
+      "duration_s": 1.1,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16318,13 +16540,13 @@
         }
       ],
       "tail": [
-        "12 passed in 0.54s"
+        "12 passed in 0.57s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 6.42,
+      "duration_s": 6.81,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16373,13 +16595,13 @@
         }
       ],
       "tail": [
-        "11 passed in 5.60s"
+        "11 passed in 5.83s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 6.82,
+      "duration_s": 7.69,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16412,13 +16634,13 @@
         }
       ],
       "tail": [
-        "7 passed in 6.41s"
+        "7 passed in 7.27s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 7.02,
+      "duration_s": 8.09,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16439,13 +16661,13 @@
         }
       ],
       "tail": [
-        "4 passed in 6.16s"
+        "4 passed in 7.17s"
       ]
     },
     {
       "files": 1,
       "collected": 1,
-      "duration_s": 2.68,
+      "duration_s": 2.84,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16454,13 +16676,13 @@
         }
       ],
       "tail": [
-        "1 passed in 2.28s"
+        "1 passed in 2.43s"
       ]
     },
     {
       "files": 1,
       "collected": 26,
-      "duration_s": 1.34,
+      "duration_s": 1.45,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16569,13 +16791,13 @@
         }
       ],
       "tail": [
-        "26 passed in 0.86s"
+        "26 passed in 0.90s"
       ]
     },
     {
       "files": 1,
       "collected": 18,
-      "duration_s": 0.85,
+      "duration_s": 0.9,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16652,13 +16874,13 @@
         }
       ],
       "tail": [
-        "18 passed in 0.45s"
+        "18 passed in 0.48s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 1.33,
+      "duration_s": 1.47,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16711,13 +16933,13 @@
         }
       ],
       "tail": [
-        "12 passed in 0.84s"
+        "12 passed in 0.89s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 30.8,
+      "duration_s": 29.53,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16734,13 +16956,13 @@
         }
       ],
       "tail": [
-        "3 passed in 29.86s"
+        "3 passed in 28.48s"
       ]
     },
     {
       "files": 1,
       "collected": 17,
-      "duration_s": 1.81,
+      "duration_s": 2.02,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16813,13 +17035,13 @@
         }
       ],
       "tail": [
-        "17 passed in 1.16s"
+        "17 passed in 1.26s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 0.86,
+      "duration_s": 0.91,
       "exit_code": 0,
       "outcomes": [
         {
@@ -16864,13 +17086,13 @@
         }
       ],
       "tail": [
-        "10 passed in 0.44s"
+        "10 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 39,
-      "duration_s": 2.69,
+      "duration_s": 3.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17031,13 +17253,36 @@
         }
       ],
       "tail": [
-        "39 passed in 1.85s"
+        "39 passed in 2.07s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 0.92,
+      "duration_s": 4.15,
+      "exit_code": 0,
+      "outcomes": [
+        {
+          "test": "tests.test_theme_switch_is_cheap_and_fonts_are_shipped::test_every_font_family_in_the_sheets_is_one_the_app_ships",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_theme_switch_is_cheap_and_fonts_are_shipped::test_a_theme_switch_on_a_full_window_is_bounded",
+          "outcome": "passed"
+        },
+        {
+          "test": "tests.test_theme_switch_is_cheap_and_fonts_are_shipped::test_the_restyle_still_asks_every_component_for_the_new_mode",
+          "outcome": "passed"
+        }
+      ],
+      "tail": [
+        "3 passed in 3.18s"
+      ]
+    },
+    {
+      "files": 1,
+      "collected": 3,
+      "duration_s": 0.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17054,13 +17299,13 @@
         }
       ],
       "tail": [
-        "3 passed in 0.49s"
+        "3 passed in 0.50s"
       ]
     },
     {
       "files": 1,
       "collected": 23,
-      "duration_s": 0.84,
+      "duration_s": 0.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17157,13 +17402,13 @@
         }
       ],
       "tail": [
-        "23 passed in 0.44s"
+        "23 passed in 0.51s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 7.9,
+      "duration_s": 5.86,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17188,13 +17433,13 @@
         }
       ],
       "tail": [
-        "5 passed in 6.95s"
+        "5 passed in 4.73s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 6.98,
+      "duration_s": 4.28,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17219,13 +17464,13 @@
         }
       ],
       "tail": [
-        "5 passed in 5.95s"
+        "5 passed in 3.24s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 2.88,
+      "duration_s": 3.22,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17250,13 +17495,13 @@
         }
       ],
       "tail": [
-        "5 passed in 2.06s"
+        "5 passed in 2.21s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 5.45,
+      "duration_s": 3.96,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17277,13 +17522,13 @@
         }
       ],
       "tail": [
-        "4 passed in 4.47s"
+        "4 passed in 2.91s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 11.16,
+      "duration_s": 9.0,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17308,13 +17553,13 @@
         }
       ],
       "tail": [
-        "5 passed in 10.22s"
+        "5 passed in 7.98s"
       ]
     },
     {
       "files": 1,
       "collected": 17,
-      "duration_s": 28.03,
+      "duration_s": 20.15,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17387,13 +17632,13 @@
         }
       ],
       "tail": [
-        "17 passed in 26.97s"
+        "17 passed in 18.93s"
       ]
     },
     {
       "files": 1,
       "collected": 1,
-      "duration_s": 2.66,
+      "duration_s": 3.05,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17402,13 +17647,13 @@
         }
       ],
       "tail": [
-        "1 passed in 1.85s"
+        "1 passed in 2.03s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 2.62,
+      "duration_s": 3.09,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17445,13 +17690,13 @@
         }
       ],
       "tail": [
-        "8 passed in 1.80s"
+        "8 passed in 2.07s"
       ]
     },
     {
       "files": 1,
       "collected": 18,
-      "duration_s": 2.9,
+      "duration_s": 3.11,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17528,13 +17773,13 @@
         }
       ],
       "tail": [
-        "18 passed in 1.96s"
+        "18 passed in 2.14s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 1.02,
+      "duration_s": 1.08,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17579,13 +17824,13 @@
         }
       ],
       "tail": [
-        "10 passed in 0.55s"
+        "10 passed in 0.58s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 0.94,
+      "duration_s": 1.01,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17638,7 +17883,7 @@
         }
       ],
       "tail": [
-        "12 passed in 0.49s"
+        "12 passed in 0.52s"
       ]
     },
     {
@@ -17657,13 +17902,13 @@
         }
       ],
       "tail": [
-        "2 passed in 0.95s"
+        "2 passed in 1.00s"
       ]
     },
     {
       "files": 1,
       "collected": 9,
-      "duration_s": 1.05,
+      "duration_s": 0.93,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17704,13 +17949,13 @@
         }
       ],
       "tail": [
-        "9 passed in 0.51s"
+        "9 passed in 0.49s"
       ]
     },
     {
       "files": 1,
       "collected": 16,
-      "duration_s": 1.21,
+      "duration_s": 1.18,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17779,13 +18024,13 @@
         }
       ],
       "tail": [
-        "16 passed in 0.69s"
+        "16 passed in 0.67s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 3.47,
+      "duration_s": 3.71,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17830,13 +18075,13 @@
         }
       ],
       "tail": [
-        "10 passed in 2.60s"
+        "10 passed in 2.73s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 1.72,
+      "duration_s": 1.83,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17873,13 +18118,13 @@
         }
       ],
       "tail": [
-        "8 passed in 1.10s"
+        "8 passed in 1.14s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 5.33,
+      "duration_s": 3.7,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17904,13 +18149,13 @@
         }
       ],
       "tail": [
-        "5 passed in 4.41s"
+        "5 passed in 2.76s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 17.18,
+      "duration_s": 15.6,
       "exit_code": 0,
       "outcomes": [
         {
@@ -17959,7 +18204,7 @@
         }
       ],
       "tail": [
-        "11 passed in 16.16s"
+        "11 passed in 14.58s"
       ]
     },
     {
@@ -17998,13 +18243,13 @@
         }
       ],
       "tail": [
-        "7 passed in 4.96s"
+        "7 passed in 4.92s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 1.65,
+      "duration_s": 1.71,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18021,13 +18266,13 @@
         }
       ],
       "tail": [
-        "3 passed in 1.00s"
+        "3 passed in 1.03s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 1.49,
+      "duration_s": 2.21,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18052,13 +18297,13 @@
         }
       ],
       "tail": [
-        "5 passed in 0.95s"
+        "5 passed in 1.59s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 2.73,
+      "duration_s": 2.94,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18083,13 +18328,13 @@
         }
       ],
       "tail": [
-        "5 passed in 1.88s"
+        "5 passed in 1.93s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 4.11,
+      "duration_s": 3.4,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18134,13 +18379,13 @@
         }
       ],
       "tail": [
-        "10 passed in 3.14s"
+        "10 passed in 2.42s"
       ]
     },
     {
       "files": 1,
       "collected": 12,
-      "duration_s": 41.54,
+      "duration_s": 14.88,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18193,13 +18438,13 @@
         }
       ],
       "tail": [
-        "12 passed in 40.24s"
+        "12 passed in 13.71s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 3.06,
+      "duration_s": 3.4,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18216,13 +18461,13 @@
         }
       ],
       "tail": [
-        "3 passed in 2.15s"
+        "3 passed in 2.34s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 2.8,
+      "duration_s": 3.25,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18251,13 +18496,13 @@
         }
       ],
       "tail": [
-        "6 passed in 1.93s"
+        "6 passed in 2.18s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 2.75,
+      "duration_s": 2.92,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18282,13 +18527,13 @@
         }
       ],
       "tail": [
-        "5 passed in 1.87s"
+        "5 passed in 1.97s"
       ]
     },
     {
       "files": 1,
       "collected": 5,
-      "duration_s": 10.46,
+      "duration_s": 6.4,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18313,13 +18558,13 @@
         }
       ],
       "tail": [
-        "5 passed in 9.39s"
+        "5 passed in 5.34s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 29.22,
+      "duration_s": 34.25,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18336,14 +18581,14 @@
         }
       ],
       "tail": [
-        "3 passed in 28.07s"
+        "3 passed in 33.16s"
       ]
     },
     {
       "files": 1,
-      "collected": 6,
-      "duration_s": 3.63,
-      "exit_code": 0,
+      "collected": 7,
+      "duration_s": 3.92,
+      "exit_code": 1,
       "outcomes": [
         {
           "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[home]",
@@ -18351,33 +18596,37 @@
         },
         {
           "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[dashboards]",
-          "outcome": "passed"
+          "outcome": "failed"
         },
         {
           "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[data]",
-          "outcome": "passed"
+          "outcome": "failed"
         },
         {
           "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[import]",
-          "outcome": "passed"
+          "outcome": "failed"
         },
         {
           "test": "tests.test_ui_nav_entries::test_every_nav_entry_opens_a_tab[quality]",
-          "outcome": "passed"
+          "outcome": "failed"
         },
         {
           "test": "tests.test_ui_nav_entries::test_a_nav_entry_with_no_screen_says_so_and_does_not_move",
-          "outcome": "passed"
+          "outcome": "failed"
+        },
+        {
+          "test": "tests.test_ui_nav_entries::test_a_nav_entry_with_no_screen_says_so_and_does_not_move",
+          "outcome": "error"
         }
       ],
       "tail": [
-        "6 passed in 2.71s"
+        "5 failed, 1 passed, 1 error in 2.86s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 4.33,
+      "duration_s": 3.76,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18394,13 +18643,13 @@
         }
       ],
       "tail": [
-        "3 passed in 3.40s"
+        "3 passed in 2.67s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 2.8,
+      "duration_s": 3.11,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18429,13 +18678,13 @@
         }
       ],
       "tail": [
-        "6 passed in 1.91s"
+        "6 passed in 2.07s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 2.8,
+      "duration_s": 3.27,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18464,13 +18713,13 @@
         }
       ],
       "tail": [
-        "6 passed in 1.93s"
+        "6 passed in 2.19s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 14.4,
+      "duration_s": 4.84,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18507,13 +18756,13 @@
         }
       ],
       "tail": [
-        "8 passed in 13.22s"
+        "8 passed in 3.81s"
       ]
     },
     {
       "files": 1,
       "collected": 17,
-      "duration_s": 58.05,
+      "duration_s": 7.59,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18586,13 +18835,13 @@
         }
       ],
       "tail": [
-        "17 passed in 56.62s"
+        "17 passed in 6.53s"
       ]
     },
     {
       "files": 1,
       "collected": 7,
-      "duration_s": 12.31,
+      "duration_s": 4.86,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18625,13 +18874,13 @@
         }
       ],
       "tail": [
-        "7 passed in 11.19s"
+        "7 passed in 3.84s"
       ]
     },
     {
       "files": 1,
       "collected": 1,
-      "duration_s": 3.89,
+      "duration_s": 3.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18640,13 +18889,13 @@
         }
       ],
       "tail": [
-        "1 passed in 2.90s"
+        "1 passed in 2.97s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 2.82,
+      "duration_s": 2.97,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18663,13 +18912,13 @@
         }
       ],
       "tail": [
-        "3 passed in 1.87s"
+        "3 passed in 1.98s"
       ]
     },
     {
       "files": 1,
       "collected": 37,
-      "duration_s": 70.49,
+      "duration_s": 6.64,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18822,13 +19071,13 @@
         }
       ],
       "tail": [
-        "37 passed in 69.07s (0:01:09)"
+        "37 passed in 5.57s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 2.82,
+      "duration_s": 3.06,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18845,13 +19094,13 @@
         }
       ],
       "tail": [
-        "3 passed in 2.00s"
+        "3 passed in 2.05s"
       ]
     },
     {
       "files": 1,
       "collected": 8,
-      "duration_s": 4.16,
+      "duration_s": 3.56,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18888,13 +19137,13 @@
         }
       ],
       "tail": [
-        "8 passed in 3.26s"
+        "8 passed in 2.60s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 28.05,
+      "duration_s": 5.78,
       "exit_code": 0,
       "outcomes": [
         {
@@ -18939,13 +19188,28 @@
         }
       ],
       "tail": [
-        "10 passed in 26.87s"
+        "10 passed in 4.75s"
+      ]
+    },
+    {
+      "files": 1,
+      "collected": 1,
+      "duration_s": 8.68,
+      "exit_code": 0,
+      "outcomes": [
+        {
+          "test": "tests.test_ui_windows_do_not_accumulate::test_ten_windows_do_not_cost_more_than_two",
+          "outcome": "passed"
+        }
+      ],
+      "tail": [
+        "1 passed in 7.52s"
       ]
     },
     {
       "files": 1,
       "collected": 19,
-      "duration_s": 0.93,
+      "duration_s": 1.09,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19026,13 +19290,13 @@
         }
       ],
       "tail": [
-        "19 passed in 0.52s"
+        "19 passed in 0.57s"
       ]
     },
     {
       "files": 1,
       "collected": 15,
-      "duration_s": 0.92,
+      "duration_s": 1.03,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19097,13 +19361,13 @@
         }
       ],
       "tail": [
-        "15 passed in 0.51s"
+        "15 passed in 0.55s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 0.92,
+      "duration_s": 1.03,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19164,13 +19428,13 @@
         }
       ],
       "tail": [
-        "14 passed in 0.51s"
+        "14 passed in 0.55s"
       ]
     },
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 0.97,
+      "duration_s": 1.04,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19219,13 +19483,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.52s"
+        "11 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 18,
-      "duration_s": 0.97,
+      "duration_s": 1.05,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19302,13 +19566,13 @@
         }
       ],
       "tail": [
-        "18 passed in 0.54s"
+        "18 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 13,
-      "duration_s": 0.97,
+      "duration_s": 1.06,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19365,13 +19629,13 @@
         }
       ],
       "tail": [
-        "13 passed in 0.53s"
+        "13 passed in 0.56s"
       ]
     },
     {
       "files": 1,
       "collected": 25,
-      "duration_s": 0.86,
+      "duration_s": 0.9,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19482,7 +19746,7 @@
     {
       "files": 1,
       "collected": 11,
-      "duration_s": 0.84,
+      "duration_s": 0.89,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19531,13 +19795,13 @@
         }
       ],
       "tail": [
-        "11 passed in 0.43s"
+        "11 passed in 0.47s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 5.94,
+      "duration_s": 6.07,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19554,13 +19818,13 @@
         }
       ],
       "tail": [
-        "3 passed in 5.24s"
+        "3 passed in 5.37s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 2.86,
+      "duration_s": 2.99,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19581,13 +19845,13 @@
         }
       ],
       "tail": [
-        "4 passed in 2.21s"
+        "4 passed in 2.26s"
       ]
     },
     {
       "files": 1,
       "collected": 4,
-      "duration_s": 2.83,
+      "duration_s": 2.99,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19608,13 +19872,13 @@
         }
       ],
       "tail": [
-        "4 passed in 2.20s"
+        "4 passed in 2.25s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 1.52,
+      "duration_s": 1.59,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19659,13 +19923,13 @@
         }
       ],
       "tail": [
-        "10 passed in 1.00s"
+        "10 passed in 1.07s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 1.63,
+      "duration_s": 1.79,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19710,13 +19974,13 @@
         }
       ],
       "tail": [
-        "10 passed in 1.01s"
+        "10 passed in 1.08s"
       ]
     },
     {
       "files": 1,
       "collected": 6,
-      "duration_s": 3.58,
+      "duration_s": 3.78,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19745,13 +20009,13 @@
         }
       ],
       "tail": [
-        "6 passed in 2.94s"
+        "6 passed in 3.01s"
       ]
     },
     {
       "files": 1,
       "collected": 14,
-      "duration_s": 2.26,
+      "duration_s": 2.85,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19812,13 +20076,13 @@
         }
       ],
       "tail": [
-        "14 passed in 1.65s"
+        "14 passed in 2.25s"
       ]
     },
     {
       "files": 1,
       "collected": 3,
-      "duration_s": 2.04,
+      "duration_s": 2.21,
       "exit_code": 0,
       "outcomes": [
         {
@@ -19835,13 +20099,13 @@
         }
       ],
       "tail": [
-        "3 passed in 1.42s"
+        "3 passed in 1.50s"
       ]
     },
     {
       "files": 1,
       "collected": 50,
-      "duration_s": 5.5,
+      "duration_s": 5.79,
       "exit_code": 0,
       "outcomes": [
         {
@@ -20046,13 +20310,13 @@
         }
       ],
       "tail": [
-        "50 passed in 4.53s"
+        "50 passed in 4.69s"
       ]
     },
     {
       "files": 1,
       "collected": 10,
-      "duration_s": 5.66,
+      "duration_s": 5.98,
       "exit_code": 0,
       "outcomes": [
         {
@@ -20097,463 +20361,7 @@
         }
       ],
       "tail": [
-        "10 passed in 4.88s"
-      ]
-    },
-    {
-      "files": 1,
-      "collected": 2,
-      "duration_s": 15.92,
-      "exit_code": 0,
-      "outcomes": [
-        {
-          "test": "tests.test_viz_figures_closed::test_fifty_renders_leave_no_figure_open",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_figures_closed::test_a_render_that_raises_leaves_no_figure_open",
-          "outcome": "passed"
-        }
-      ],
-      "tail": [
-        "2 passed in 15.25s"
-      ]
-    },
-    {
-      "files": 1,
-      "collected": 9,
-      "duration_s": 3.67,
-      "exit_code": 0,
-      "outcomes": [
-        {
-          "test": "tests.test_viz_golden_images::test_a_mark_matches_its_golden_image[bullet]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_golden_images::test_a_mark_matches_its_golden_image[calendar_heatmap]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_golden_images::test_a_mark_matches_its_golden_image[map]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_golden_images::test_a_mark_matches_its_golden_image[network]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_golden_images::test_a_mark_matches_its_golden_image[radar]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_golden_images::test_a_mark_matches_its_golden_image[sankey]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_golden_images::test_a_mark_matches_its_golden_image[sunburst]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_golden_images::test_a_mark_matches_its_golden_image[treemap]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_golden_images::test_the_golden_comparison_rejects_a_chart_with_different_numbers",
-          "outcome": "passed"
-        }
-      ],
-      "tail": [
-        "9 passed in 3.05s"
-      ]
-    },
-    {
-      "files": 1,
-      "collected": 15,
-      "duration_s": 4.17,
-      "exit_code": 0,
-      "outcomes": [
-        {
-          "test": "tests.test_viz_missing_marks::test_every_new_mark_is_supported_and_none_is_refused_for_a_missing_renderer",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_treemap_areas_follow_the_measure_in_descending_order",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_treemap_refuses_a_negative_area",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_sunburst_draws_a_wedge_per_node_and_sums_each_parent",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_sankey_ribbon_widths_follow_the_flows",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_sankey_refuses_an_edge_that_names_only_one_end",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_network_layout_is_the_same_picture_every_time",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_map_projects_the_coordinates_it_was_given",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_map_refuses_a_coordinate_off_the_globe",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_radar_needs_three_axes_and_draws_one_polygon_per_series",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_calendar_heatmap_draws_one_cell_per_day",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_bullet_draws_actual_against_a_target",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_network_pulls_connected_nodes_closer_than_unconnected_ones",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_treemap_names_every_cell_that_has_room_for_the_name",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_missing_marks::test_marks_use_light_ink_on_a_dark_background",
-          "outcome": "passed"
-        }
-      ],
-      "tail": [
-        "15 passed in 3.46s"
-      ]
-    },
-    {
-      "files": 1,
-      "collected": 32,
-      "duration_s": 10.39,
-      "exit_code": 0,
-      "outcomes": [
-        {
-          "test": "tests.test_viz_render::test_render_is_byte_identical_twice",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_golden_image_matches_within_tolerance",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_plotted_values_equal_the_engine_values",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_rtl_puts_the_first_category_on_the_right",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_ltr_theme_does_not_invert_the_axis",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_rtl_bar_starts_its_baseline_beside_the_labels",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_axis_titles_sit_on_the_axis_they_describe",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_rtl_column_keeps_its_value_axis_on_the_tick_side",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_ltr_column_keeps_its_value_axis_on_the_left",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_truncated_baseline_is_refused",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_unsupported_mark_is_refused_by_name",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_integrity_line_carries_the_aggregation",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_presentation_forms_are_refused",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_numbers_keep_latin_digits_and_a_plain_minus",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[bar-encoding0-extra0]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[line-encoding1-extra1]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[area-encoding2-extra2]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[point-encoding3-extra3]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[tick-encoding4-extra4]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[histogram-encoding5-extra5]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[waterfall-encoding6-extra6]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[pareto-encoding7-extra7]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[box-encoding8-extra8]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[violin-encoding9-extra9]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[funnel-encoding10-extra10]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[gauge-encoding11-extra11]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[control_chart-encoding12-extra12]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_supported_marks_draw[heatmap-encoding13-extra13]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_identifier_accepts_arabic_and_quotes_what_it_used_to_refuse",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_forty_categories_fold_into_the_cap_and_say_so",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_a_line_and_a_point_carry_a_box_per_value",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_render::test_the_chart_caption_names_its_source_in_arabic",
-          "outcome": "passed"
-        }
-      ],
-      "tail": [
-        "32 passed in 9.70s"
-      ]
-    },
-    {
-      "files": 1,
-      "collected": 16,
-      "duration_s": 0.98,
-      "exit_code": 0,
-      "outcomes": [
-        {
-          "test": "tests.test_viz_spec::test_valid_spec_hashes_stably",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_missing_required_channel_is_rejected",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_unknown_column_is_rejected",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_aggregation_must_be_declared",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_declared_aggregation_requires_labels",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_declared_aggregation_with_labels_is_accepted",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_downsampling_must_be_declared",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_downsampling_requires_plotted_count",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_log_scale_rejects_non_positive_domain",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_broken_axis_must_be_labelled",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_broken_axis_with_reason_and_label_is_accepted",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_scale_for_unencoded_channel_is_rejected",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_plotted_cannot_exceed_source",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_data_ref_requires_columns",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_map_requires_geo_channel",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_viz_spec::test_every_mark_has_a_channel_contract",
-          "outcome": "passed"
-        }
-      ],
-      "tail": [
-        "16 passed in 0.54s"
-      ]
-    },
-    {
-      "files": 1,
-      "collected": 6,
-      "duration_s": 2.81,
-      "exit_code": 0,
-      "outcomes": [
-        {
-          "test": "tests.test_worker_dispatch_guard::test_the_reader_worker_answers_a_request_on_stdin[arguments0]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_worker_dispatch_guard::test_the_reader_worker_answers_a_request_on_stdin[arguments1]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_worker_dispatch_guard::test_the_plugin_worker_answers_a_request_on_stdin[arguments0]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_worker_dispatch_guard::test_the_plugin_worker_answers_a_request_on_stdin[arguments1]",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_worker_dispatch_guard::test_a_frozen_build_starts_each_worker_with_its_flag",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_worker_dispatch_guard::test_the_build_recipe_carries_every_worker",
-          "outcome": "passed"
-        }
-      ],
-      "tail": [
-        "6 passed in 2.25s"
-      ]
-    },
-    {
-      "files": 1,
-      "collected": 2,
-      "duration_s": 0.92,
-      "exit_code": 0,
-      "outcomes": [
-        {
-          "test": "tests.test_workflows_are_manual_only::test_every_workflow_is_started_by_a_person",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_workflows_are_manual_only::test_each_workflow_still_has_its_jobs",
-          "outcome": "passed"
-        }
-      ],
-      "tail": [
-        "2 passed in 0.48s"
-      ]
-    },
-    {
-      "files": 1,
-      "collected": 10,
-      "duration_s": 3.98,
-      "exit_code": 0,
-      "outcomes": [
-        {
-          "test": "tests.test_xlsx_direct::test_dates_money_and_integers_keep_their_types_and_formats",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_text_that_starts_with_equals_stays_text_and_specials_survive",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_empty_cells_are_not_written",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_a_big_table_splits_across_sheets_with_a_header_each",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_the_real_excel_row_limit_is_respected",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_the_two_writers_agree_cell_for_cell",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_the_default_writer_is_unchanged_and_the_key_selects_the_other",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_cancellation_and_a_row_cap_stop_the_direct_writer",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_dates_before_1900_march_are_text_not_a_wrong_serial",
-          "outcome": "passed"
-        },
-        {
-          "test": "tests.test_xlsx_direct::test_the_command_line_picks_the_writer",
-          "outcome": "passed"
-        }
-      ],
-      "tail": [
-        "10 passed in 3.09s"
+        "10 passed in 5.09s"
       ]
     }
   ]

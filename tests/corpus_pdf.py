@@ -27,8 +27,28 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Table, TableStyle
 
-ARABIC_FONT_PATH = "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf"
-LATIN_FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+#: The faces the product itself ships, and a first choice that is not a fact
+#: about one Linux box. A single hardcoded system path was the defect: it does
+#: not exist on Windows, and the fixture that draws the corpus died with
+#: FileNotFoundError before a single document was generated.
+FONT_DIR = Path(__file__).resolve().parents[1] / "src" / "omni" / "ui" / "fonts"
+
+#: The Latin face, best first. DejaVu Sans stays first because the corpus is a
+#: fixture with a measured expectation: the line-item table is recognised by the
+#: extractor with DejaVu's metrics and is NOT recognised with IBM Plex Sans's
+#: (measured: the same invoice loses its items, so `items_sum_to_subtotal` is
+#: never added). That is a real font-metric sensitivity in the extractor, open
+#: and reported, not something this fixture should hide by choosing a face that
+#: happens to pass. Where DejaVu is absent - Windows - the bundled face is used
+#: and the corpus is drawn with the face the product itself ships.
+LATIN_CANDIDATES = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    str(FONT_DIR / "IBMPlexSans-Regular.ttf"),
+)
+ARABIC_FONT_PATH = str(FONT_DIR / "IBMPlexSansArabic-Regular.ttf")
+LATIN_FONT_PATH = next(
+    (path for path in LATIN_CANDIDATES if Path(path).is_file()), LATIN_CANDIDATES[-1]
+)
 ARABIC_CSS = f"@font-face {{font-family: ar; src: url({ARABIC_FONT_PATH});}}"
 
 ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩"

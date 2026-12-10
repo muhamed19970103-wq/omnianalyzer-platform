@@ -72,7 +72,7 @@
 QWidget {
     background: transparent;
     color: #16202C;
-    font-family: "Cairo", "Inter", "Segoe UI", sans-serif;
+    font-family: "Cairo", "IBM Plex Sans", "Segoe UI", sans-serif;
     font-size: 10.5px;
 }
 QMainWindow, QDialog, QWizard, QWizardPage { background: #F7F9FB; }
@@ -246,7 +246,7 @@ QLabel[badge="bad"]  { color: #AC2B25;  background: #F1F4F8; border: 1px solid #
 QLabel[badge="warn"] { color: #9C660F; background: #F1F4F8; border: 1px solid #9C660F; }
 QLabel[badge="info"] { color: #1D6FA5; background: #E7F0F9;    border: 1px solid #1D6FA5; }
 QLabel[faint="true"] { color: #65768A; font-size: 8px; }
-QLabel[role="num"] { font-family: "Inter", monospace; }
+QLabel[role="num"] { font-family: "IBM Plex Sans", monospace; }
 /* tabular figures: QFont.setFeature(QFont.Tag("tnum"), 1) app-side (Qt 6.7+) */
 
 /* ---------- license ---------- */
@@ -255,7 +255,7 @@ QLabel#LicenseState { font-size: 12px; font-weight: 800; }
 QLabel#LicenseState[state="ok"]      { color: #1B7A4B; }
 QLabel#LicenseState[state="trial"]   { color: #9C660F; }
 QLabel#LicenseState[state="expired"] { color: #AC2B25; }
-QLabel#LicenseKey { font-family: "Inter", monospace; font-size: 9.5px; color: #5A6A7D; }
+QLabel#LicenseKey { font-family: "IBM Plex Sans", monospace; font-size: 9.5px; color: #5A6A7D; }
 QFrame#UpdateBanner { background: #E7F0F9; border: 1px solid #1D6FA5; border-radius: 9px; }
 QFrame#UpdateBanner QLabel { color: #16202C; }
 QLabel#EditionFlag { border-radius: 6px; padding: 1px 6px; font-size: 8px; font-weight: 800;

@@ -1,7 +1,44 @@
-sha: 51ebe81f1b5d3bd54144776e302ce63dd3508437
-short: 51ebe81
-tree: e1e2796a604de0d6cb8306ad08b8717cb801a1ec
-oneline: 51ebe81 fix(reporting): a path in a report is written with forward slashes on every platform
-cut_at: 2026-12-10T01:34:13Z
-measured: full suite on this tree — collected 4394 · passed 4366 · failed 0 · error 0 · skipped 28 · complete True (273/273 chunks, scripts/run_suite.py --chunks 400 --resume, Linux, QT_QPA_PLATFORM=offscreen); targeted: 47 passed (storage/project), 37 passed (imports), 4 passed (encoding), 10 passed (reporting paths+golden)
-delta: +14 tests؛ (أ٢) إنشاء المشروع على ويندوز · (أ٦) قفل قارئ Arrow + رسالة ملف مقفول OMNI-IO-016 · (ب) مسار التقرير بـ/ · (أ٣) حماية الترميز (مفيش عيب في src)
+sha: 3e59b970169d2ee8932c8c05fffbc47344cde184
+short: 3e59b97
+tree: e93fdefc754684338bf0ec6a5dd54861fee0da54
+oneline: 3e59b97 test(ui): a window a fixture keeps for the whole module is shown, not swept
+cut_at: 2026-12-10T04:37:14Z
+
+# --- ما تم قياسه على لينكس، على هذه الشجرة بالضبط ---
+measured: full suite on 3e59b97 (Linux, QT_QPA_PLATFORM=offscreen, 275/275 chunks complete):
+  total 4402 - passed 4373 - failed 0 - error 0 - skipped 28 - xfailed 1
+measured: the 28 skips are all tests/test_connectors_integration (no DB server exported:
+  OMNI_DB_POSTGRES_DSN / OMNI_DB_SQLSERVER_DSN / OMNI_DB_ORACLE_DSN); the file documents this
+  in its own header and skips the same way on 51ebe81 - they are not coverage hidden here.
+measured: the 1 xfail is strict, by name:
+  tests.test_extract_pipeline::test_the_invoice_items_are_found_with_the_face_the_build_ships
+  the extractor does not find the invoice line-item table when the Latin face is IBM Plex Sans
+  (DejaVu Sans works). strict=True, so it turns into a failure the day it starts passing.
+  This is an open product defect, not a passing feature.
+measured: token_lint.find_hardcoded() == []
+measured: theme switch over 689 widgets: setStyleSheet 165/227 ms + restyle loop 53/54 ms,
+  missing families: none (before: IBM Plex Sans Arabic was never registered with Qt)
+measured: window accumulation, same test both ways:
+  without the fix 0.478 s -> 3.403 s and 0 -> 4086 live widgets;
+  with the fix 0.401-0.405 s flat, widgets flat
+measured: 6 interface files in one process: 47 passed in 98.81 s (before the fix the same
+  selection did not finish in 118 s)
+
+delta: صفر في اللون والحجم والمسافة ونصف القطر.
+  In the .qss sheets and the token files only font family names changed: 49 lines removed,
+  49 added, and the two sides are identical after blanking the family names.
+  Inter -> IBM Plex Sans, Noto Sans Arabic -> IBM Plex Sans Arabic.
+  The theme digest moved because the generated sheet carries those names; the contrast
+  numbers did not move.
+
+# --- ما لم يُختبر على ويندوز ---
+not_tested_on_windows: the freeze fix itself. The cause found here is accumulation across
+  windows in one process (46 tests in 5 processes 89.17 s vs one process 332.32 s, setup
+  growing 0.27 s -> 6.66 s). It is NOT fully fixed: the accumulation test bounds the 10th
+  window to <= 1.5x the 2nd, which is a bound, not a proof that nothing accumulates.
+not_tested_on_windows: the job object memory cap, the icacls permission check, the
+  spawn-path shim, and the 8 registry failures (KeyError 'probe_returns', OMNI-IO-003 .brk x3)
+  that 00c53ac and b166ff0 are meant to fix - those two commits are in this tree, but the
+  Windows run that would confirm them has not happened.
+not_tested_on_windows: the font-metric finding (the face the build ships changes which tables
+  the extractor finds) was measured on Linux only.
