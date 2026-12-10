@@ -5,6 +5,11 @@ name: Windows build and gates
 # minutes at 2x. Start it from the Actions tab or with `gh workflow run windows.yml`.
 on:
   workflow_dispatch:
+    inputs:
+      package_installer:
+        description: "Also build a one-file Inno Setup installer and a 7z archive of dist/"
+        type: boolean
+        default: false
 
 concurrency:
   group: windows-${{ github.ref }}
@@ -362,6 +367,135 @@ jobs:
             gate-logs/**
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Package a one-file installer (Inno Setup)
+        if: ${{ inputs.package_installer }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "gate-logs" | Out-Null
+          $dist = Join-Path (Get-Location) "dist\OmniAnalyzer"
+          if (-not (Test-Path (Join-Path $dist "OmniAnalyzer.exe"))) { throw "dist\OmniAnalyzer\OmniAnalyzer.exe is missing, so there is nothing to package" }
+
+          # The version the app itself reported in the gates, so the installer
+          # and the product cannot drift apart.
+          $version = "0.1.0"
+          if (Test-Path "gate-logs/gate-summary.txt") {
+            $summary = Get-Content "gate-logs/gate-summary.txt" -Raw -Encoding UTF8
+            if ($summary -match "OmniAnalyzer (\d+\.\d+\.\d+)") { $version = $Matches[1] }
+          }
+          Write-Host "packaging version: $version"
+
+          $isccCandidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "ISCC.exe was not found, so no installer can be built" }
+          Write-Host "ISCC: $iscc"
+
+          $out = Join-Path (Get-Location) "installer"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $iss = @"
+          [Setup]
+          AppName=OmniAnalyzer
+          AppVersion=$version
+          AppVerName=OmniAnalyzer $version
+          AppPublisher=OmniAnalyzer
+          DefaultDirName={autopf}\OmniAnalyzer
+          DefaultGroupName=OmniAnalyzer
+          DisableProgramGroupPage=yes
+          OutputDir=$out
+          OutputBaseFilename=OmniAnalyzer-Setup-$version
+          Compression=lzma2/ultra64
+          SolidCompression=yes
+          WizardStyle=modern
+          PrivilegesRequired=lowest
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
+          UninstallDisplayIcon={app}\OmniAnalyzer.exe
+          UninstallDisplayName=OmniAnalyzer $version
+          AllowNoIcons=yes
+
+          [Languages]
+          Name: "english"; MessagesFile: "compiler:Default.isl"
+
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+
+          [Files]
+          Source: "$dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{group}\OmniAnalyzer"; Filename: "{app}\OmniAnalyzer.exe"; WorkingDir: "{app}"
+          Name: "{group}\Uninstall OmniAnalyzer"; Filename: "{uninstallexe}"
+          Name: "{autodesktop}\OmniAnalyzer"; Filename: "{app}\OmniAnalyzer.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+          [Run]
+          Filename: "{app}\OmniAnalyzer.exe"; Description: "Launch OmniAnalyzer"; Flags: nowait postinstall skipifsilent
+          "@
+          $iss = ($iss -split "`n" | ForEach-Object { $_.TrimStart() }) -join "`n"
+          $iss | Set-Content -Path "installer.iss" -Encoding ascii
+          & $iscc "/Qp" "installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          $setup = Get-ChildItem -Path $out -Filter "*.exe" | Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $setup) { throw "Inno Setup wrote no installer into $out" }
+
+      - name: Archive dist as a 7z LZMA file
+        if: ${{ inputs.package_installer }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = Join-Path (Get-Location) "dist\OmniAnalyzer"
+          $candidates = @("C:\Program Files\7-Zip\7z.exe", "C:\Program Files (x86)\7-Zip\7z.exe")
+          $sevenZip = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $sevenZip) {
+            choco install 7zip --no-progress -y
+            $sevenZip = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $sevenZip) { throw "7z.exe was not found, so the archive cannot be built" }
+          Write-Host "7z: $sevenZip"
+
+          $archive = Join-Path (Get-Location) "dist-omnianalyzer.7z"
+          if (Test-Path $archive) { Remove-Item $archive -Force }
+          & $sevenZip a -t7z -m0=lzma2 -mx=9 -mmt=on $archive $dist | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z failed with exit code $LASTEXITCODE" }
+
+          $setup = Get-ChildItem -Path (Join-Path (Get-Location) "installer") -Filter "*.exe" | Sort-Object Length -Descending | Select-Object -First 1
+          $files = Get-ChildItem -Path $dist -Recurse -File
+          $distBytes = ($files | Measure-Object -Property Length -Sum).Sum
+          $archiveBytes = (Get-Item $archive).Length
+          $lines = @(
+            "installer_name=$($setup.Name)",
+            "installer_bytes=$($setup.Length)",
+            "archive_name=$(Split-Path $archive -Leaf)",
+            "archive_bytes=$archiveBytes",
+            "dist_files=$($files.Count)",
+            "dist_bytes=$distBytes"
+          )
+          $lines | Set-Content -Path "gate-logs/packaging.txt" -Encoding utf8
+          $lines | ForEach-Object { Write-Host $_ }
+          Write-Host ("installer MB: " + [math]::Round($setup.Length / 1MB, 1))
+          Write-Host ("archive MB: " + [math]::Round($archiveBytes / 1MB, 1))
+          Write-Host ("dist MB: " + [math]::Round($distBytes / 1MB, 1))
+          Write-Host ("archive ratio: " + [math]::Round(100 * $archiveBytes / $distBytes, 1) + "% of dist")
+          Write-Host ("installer ratio: " + [math]::Round(100 * $setup.Length / $distBytes, 1) + "% of dist")
+
+      - name: Upload the one-file installer and the archive
+        if: ${{ inputs.package_installer }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: omnianalyzer-windows-installer
+          path: |
+            installer/*.exe
+            dist-omnianalyzer.7z
+            gate-logs/packaging.txt
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Summary
         if: always()
