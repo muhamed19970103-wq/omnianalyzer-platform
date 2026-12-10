@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "note_ar": "الفهرس الوحيد لحزم التدقيق والضريبة والمعاينة. كل حزمة في الشجرة لازم تكون هنا أو في not_packs بسبب مكتوب.",
+  "packs": [
+    {
+      "id": "audit-benford",
+      "kind": "audit",
+      "module": "src/omni/assurance/benford.py",
+      "signoff": "docs/signoff/audit-benford.md"
+    },
+    {
+      "id": "audit-sequence",
+      "kind": "audit",
+      "module": "src/omni/assurance/sequence.py",
+      "signoff": "docs/signoff/audit-sequence.md"
+    },
+    {
+      "id": "audit-roundness",
+      "kind": "audit",
+      "module": "src/omni/assurance/roundness.py",
+      "signoff": "docs/signoff/audit-roundness.md"
+    },
+    {
+      "id": "audit-journal",
+      "kind": "audit",
+      "module": "src/omni/assurance/journal.py",
+      "signoff": "docs/signoff/audit-journal.md"
+    },
+    {
+      "id": "audit-threeway",
+      "kind": "audit",
+      "module": "src/omni/assurance/threeway.py",
+      "signoff": "docs/signoff/audit-threeway.md"
+    },
+    {
+      "id": "audit-aging",
+      "kind": "audit",
+      "module": "src/omni/assurance/aging.py",
+      "signoff": "docs/signoff/audit-aging.md"
+    },
+    {
+      "id": "audit-vendors",
+      "kind": "audit",
+      "module": "src/omni/assurance/vendors.py",
+      "signoff": "docs/signoff/audit-vendors.md"
+    },
+    {
+      "id": "audit-sod",
+      "kind": "audit",
+      "module": "src/omni/assurance/sod.py",
+      "signoff": "docs/signoff/audit-sod.md"
+    },
+    {
+      "id": "audit-workingpaper",
+      "kind": "audit",
+      "module": "src/omni/assurance/workingpaper.py",
+      "signoff": "docs/signoff/audit-workingpaper.md"
+    },
+    {
+      "id": "audit-holidays",
+      "kind": "audit",
+      "module": "src/omni/assurance/holidays.py",
+      "signoff": "docs/signoff/audit-holidays.md"
+    },
+    {
+      "id": "sampling-mus",
+      "kind": "sampling",
+      "module": "src/omni/assurance/sampling.py",
+      "signoff": "docs/signoff/sampling-mus.md"
+    },
+    {
+      "id": "sampling-attributes",
+      "kind": "sampling",
+      "module": "src/omni/assurance/sampling.py",
+      "signoff": "docs/signoff/sampling-attributes.md"
+    },
+    {
+      "id": "sampling-projection",
+      "kind": "sampling",
+      "module": "src/omni/assurance/sampling.py",
+      "signoff": "docs/signoff/sampling-projection.md"
+    },
+    {
+      "id": "tax-eg-vat",
+      "kind": "tax",
+      "module": "src/omni/fiscal/vat.py",
+      "pack_file": "config/packs/eg-vat-2026.json",
+      "signoff": "docs/signoff/tax-eg-vat.md"
+    },
+    {
+      "id": "tax-eg-wht",
+      "kind": "tax",
+      "module": "src/omni/fiscal/withholding.py",
+      "pack_file": "config/packs/eg-wht-2026.json",
+      "signoff": "docs/signoff/tax-eg-wht.md"
+    }
+  ],
+  "not_packs": [
+    {
+      "module": "src/omni/assurance/engine.py",
+      "why": "المشغّل: بيستدعي الفحوص ويجمع النتائج، ومافيهوش صيغة من عند نفسه"
+    },
+    {
+      "module": "src/omni/assurance/config.py",
+      "why": "قراءة إعدادات العميل (عتبات، أيام عطلة، منطقة زمنية) — الإعداد نفسه هو المدخل، مش الصيغة"
+    },
+    {
+      "module": "src/omni/assurance/corpus.py",
+      "why": "بناء بيانات مولّدة ببذرة معلنة للاختبار، مش حزمة تُسلَّم"
+    },
+    {
+      "module": "src/omni/assurance/reproduce.py",
+      "why": "بصمة SHA-256 لصورة قانونية — أداة إثبات إعادة، مش صيغة تدقيق"
+    },
+    {
+      "module": "src/omni/assurance/__init__.py",
+      "why": "واجهة الحزمة: بتعيد تصدير الفحوص، ومافيش فيها صيغة"
+    }
+  ]
+}
