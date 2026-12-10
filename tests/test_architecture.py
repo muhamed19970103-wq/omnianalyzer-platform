@@ -141,3 +141,33 @@ def test_imports_point_downwards_only(path: Path) -> None:
         f"{path.relative_to(SRC)} is in layer {own_layer} ({package}) but imports "
         f"higher layers {violations}"
     )
+
+
+def test_no_class_defines_the_same_method_twice() -> None:
+    """A class may not define the same method name twice.
+
+    Python keeps the last definition and drops the first without a word, so a
+    merge that leaves two copies of a method compiles, imports and runs, and the
+    behaviour of the copy that lost simply disappears. Measured 2026-12-11: the
+    UI patch merged into this tree left ``DashboardScreen`` with two
+    ``resizeEvent`` methods, one moving the resize grips and one scaling the
+    engine picture. Nothing failed; the grips just stopped following the window.
+    The AST sees both definitions, which is why this is checked here and not by
+    a runtime test.
+    """
+    duplicates: list[str] = []
+    for path in _modules():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            counts: dict[str, int] = {}
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    counts[item.name] = counts.get(item.name, 0) + 1
+            duplicates.extend(
+                f"{path.relative_to(SRC)}::{node.name}.{name} defined {count} times"
+                for name, count in counts.items()
+                if count > 1
+            )
+    assert not duplicates, duplicates

@@ -112,6 +112,12 @@
       "kind": "tax",
       "module": "src/omni/fiscal/incometax.py",
       "signoff": "docs/signoff/tax-eg-income-91.md"
+    },
+    {
+      "id": "audit-depreciation",
+      "kind": "audit",
+      "module": "src/omni/assurance/depreciation.py",
+      "signoff": "docs/signoff/audit-depreciation.md"
     }
   ],
   "not_packs": [
@@ -138,10 +144,6 @@
     {
       "module": "src/omni/assurance/reviewers.py",
       "why": "قائمة الخبراء اللي بيوقّعوا: بيانات تُقرأ وتُحفظ، ومافيهاش صيغة تدقيق"
-    },
-    {
-      "module": "src/omni/assurance/depreciation.py",
-      "why": "فحص إهلاك الأصول: بيقارن الأرقام بقواعد المادة 25-27 في حزمة tax-eg-accounting، ومافيهوش نسبة مكتوبة من عنده — الصيغة نفسها في الحزمة المسجّلة"
     }
   ]
 }

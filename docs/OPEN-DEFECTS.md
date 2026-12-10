@@ -301,7 +301,14 @@ CI run 48587884002 is green with 5,435 passed.
 **Status:** غير مُحقَّق. The cause is not known; the local environment is the likely difference but
 that is a guess. Nothing was changed for it.
 
-**Recorded:** 2026-12-10.
+**Boundary, as of 2026-12-11:** the boundary is the box, not the product. The full suite completes on
+the CI runner (`ubuntu-latest`, 2 cores) and the four tests above pass there; they fail only on this
+2 GB box, where they run beside a Qt offscreen platform and a smaller memory ceiling. So: no user has
+been shown this failure, and it is not a product defect until one of the four fails on a real machine.
+What is *not* known is which of the four would fail on a user's own machine, so a user with 2 GB and
+no swap may meet it. Closing it needs a run on a real Windows desktop, not another local attempt.
+
+**Recorded:** 2026-12-10. Boundary recorded: 2026-12-11.
 
 ## DF-17 — A numeric x on a scatter or a line is treated as a list of categories
 
@@ -405,3 +412,32 @@ on disk, the export folder has the same name in every run, and a week-old export
 today's export and a rendered picture are left alone.
 
 **Recorded and fixed:** 2026-12-11.
+
+---
+
+## DF-20 — 117 type errors across the whole tree, outside the CI gate's reach
+
+**Where:** the whole of `src/omni`, found by `mypy --strict`-level settings run over the tree rather
+than over the changed files. The CI gate runs mypy on the files a push touches
+(`mypy --follow-imports=silent` over the changed modules), so it is green while these 117 sit
+untouched in modules no recent patch has opened.
+
+**Count:** **117** errors tree-wide, measured 2026-12-11 on `68291be` with the same flags the gate
+uses plus the whole `src/omni` tree as input. The changed-file gate at the same commit:
+`Success: no issues found in 63 source files` (run 48668131657), and the nine files of the batch
+before it: `Success: no issues found in 9 source files`. So the two numbers are not in conflict:
+one measures a push, the other measures the product.
+
+**Why it is a defect and not a preference:** each of the 117 is a place where a value's type is not
+what the code around it assumes. Some are annotation gaps, but the class also hides real ones: an
+`Optional` used without a check, a `dict[str, Any]` passed where a dataclass is expected. A type
+error that no gate reads is a false green of the same family as DF-13: the gate reports success over
+a scope narrower than the claim «the code type-checks».
+
+**What "fixed" means:** the 117 reach zero, and the gate's scope grows to the tree so the number
+cannot climb back. No `# type: ignore` is added to reach zero: an ignore that hides an error is the
+same false green in a smaller box.
+
+**Decision (2026-12-11):** not now. Recorded with its count, and scheduled last before the sale.
+
+**Recorded:** 2026-12-11.
