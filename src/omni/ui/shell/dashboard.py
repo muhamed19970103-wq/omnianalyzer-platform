@@ -40,6 +40,7 @@ from omni.ui.components.cards import Card
 from omni.ui.components.fields import Switch
 from omni.ui.shell.b_shell import KpiCard
 from omni.viz.axis import axis_ticks
+from omni.viz.dashboard import Bookmark
 
 __all__ = ["BarChart", "DashboardScreen"]
 
@@ -1015,6 +1016,42 @@ class DashboardScreen(QWidget):
         count = self.restore_state(filters=saved["filters"], chart=saved["chart"])
         self.bookmark_status.setText(t("shell.dashboard.bookmark_applied", name=name))
         return count
+
+    def bookmarks_state(self) -> list[Bookmark]:
+        """العروض المحفوظة في الشكل اللي ملف المشروع بيكتبه.
+
+        العرض اللي الشاشة بتحفظه = الفلاتر + إعدادات الرسم. الشكل في
+        ``viz.dashboard.Bookmark`` بيسمّي الفلاتر ``selections`` (قيمة لكل
+        عمود) وإعدادات الرسم ``parameters``، فالنقل بينهم مباشر.
+        """
+        saved: list[Bookmark] = []
+        for name, view in self._views.items():
+            filters = dict(view.get("filters", {}))
+            chart = dict(view.get("chart", {}))
+            saved.append(
+                Bookmark(
+                    name=name,
+                    selections={str(field): [str(value)] for field, value in filters.items()},
+                    parameters={str(key): str(value) for key, value in chart.items()},
+                )
+            )
+        return saved
+
+    def set_bookmarks(self, bookmarks: list[Bookmark]) -> int:
+        """حمّل العروض اللي جاية من ملف المشروع، وحدّث القايمة اللي القارئ بيختار منها."""
+        self._views.clear()
+        for bookmark in bookmarks:
+            filters = {
+                str(field): str(values[0])
+                for field, values in bookmark.selections.items()
+                if values
+            }
+            self._views[bookmark.name] = {
+                "filters": filters,
+                "chart": {str(key): str(value) for key, value in bookmark.parameters.items()},
+            }
+        self._rebuild_bookmark_box()
+        return len(self._views)
 
     def delete_bookmark(self, name: str) -> bool:
         """Forget a saved view, and take it out of the list the reader picks from."""

@@ -24,6 +24,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from omni.viz.dashboard import Bookmark
+
 __all__ = [
     "FORMAT",
     "ProjectFile",
@@ -68,6 +70,9 @@ class ProjectFile:
     decisions: list[Decision] = field(default_factory=list)
     filters: dict[str, str] = field(default_factory=dict)
     chart: dict[str, Any] = field(default_factory=dict)
+    #: العروض اللي القارئ حفظها على الداشبورد. ملف قديم اتكتب قبل المفتاح ده
+    #: بيقرا بقائمة فاضية، فمشروع شغال مايتكسرش لما يتفتح بنسخة فيها العروض.
+    bookmarks: list[Bookmark] = field(default_factory=list)
     saved_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -81,6 +86,7 @@ class ProjectFile:
             "filters": dict(self.filters),
             "chart": dict(self.chart),
             "saved_at": self.saved_at or _now(),
+            "bookmarks": [bookmark.model_dump(mode="json") for bookmark in self.bookmarks],
             "decisions": [asdict(decision) for decision in self.decisions],
             "audit": [
                 {
@@ -146,6 +152,7 @@ def load_project(path: str | Path) -> ProjectFile:
         for item in payload.get("decisions", [])
     ]
     return ProjectFile(
+        bookmarks=_bookmarks(payload.get("bookmarks")),
         source=str(payload.get("source", "")),
         source_hash=str(payload.get("source_hash", "")),
         dataset=str(payload.get("dataset", "")),
@@ -155,6 +162,23 @@ def load_project(path: str | Path) -> ProjectFile:
         chart=dict(payload.get("chart", {})),
         saved_at=str(payload.get("saved_at", "")),
     )
+
+
+def _bookmarks(raw: Any) -> list[Bookmark]:
+    """العروض المحفوظة، والمشروع مايتكسرش بسبب عرض واحد بايظ.
+
+    المفتاح مش موجود في الملفات القديمة، والقيمة اللي مش على شكل ``Bookmark``
+    بتتخطى: عرض واحد تالف مايضيّعش المشروع كله.
+    """
+    if not isinstance(raw, list):
+        return []
+    found: list[Bookmark] = []
+    for item in raw:
+        try:
+            found.append(Bookmark.model_validate(item))
+        except Exception:  # noqa: BLE001 - a broken bookmark is skipped, not fatal
+            continue
+    return found
 
 
 def verify_source(project: ProjectFile) -> tuple[bool, str]:
