@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import re
 import time
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
@@ -65,6 +66,8 @@ class ColumnarFile:
     columns: int
     bytes: int
     seconds: float
+    #: The columns whose type was changed after the import, and to what.
+    retyped: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         """Serialise for the oplog and the report."""
@@ -74,6 +77,7 @@ class ColumnarFile:
             "columns": self.columns,
             "bytes": self.bytes,
             "seconds": round(self.seconds, 3),
+            "retyped": dict(self.retyped),
         }
 
 
@@ -110,6 +114,86 @@ def quote_path(path: Path) -> str:
     return "'" + str(path).replace("'", "''") + "'"
 
 
+#: The most decimal places an amount is retyped with. Beyond this the column is
+#: not money but a measurement, and DECIMAL(38, scale) would round it silently.
+MAX_MONEY_SCALE: Final[int] = 12
+
+
+def _money_columns(connection: Any, source: Path, delimiter: str, encoding: str) -> dict[str, str]:
+    """The columns of a delimited file that are amounts, and the type that holds them exactly.
+
+    DuckDB types a column of decimals as ``DOUBLE``: a hundred thousand rows of
+    0.07 summed to 13999.999999963004 instead of 14000.00. Asking for
+    ``DECIMAL`` in the type candidates is worse, because the scale DuckDB picks
+    is three and 1.234567890123456789 becomes 1.235. So the scale is measured
+    from the file: the most decimals any value carries, and only when every
+    value converts at that scale.
+    """
+    probe = (
+        f"read_csv({quote_path(source)}, delim=?, header=true, all_varchar=true, "
+        f"sample_size=-1, encoding=?)"
+    )
+    described = connection.execute(
+        f"DESCRIBE SELECT * FROM {probe}", [delimiter, encoding]
+    ).fetchall()
+    names = [str(row[0]) for row in described]
+    if not names:
+        return {}
+    measures = []
+    for index, name in enumerate(names):
+        column = _quote(name)
+        measures.extend(
+            (
+                f"count({column}) AS c{index}",
+                f"max({_decimals(name)}) AS s{index}",
+                f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
+                f"{_numeric_text(name)} IS NULL) AS n{index}",
+            )
+        )
+    row = connection.execute(
+        f"SELECT {', '.join(measures)} FROM {probe}", [delimiter, encoding]
+    ).fetchone()
+    if row is None:
+        return {}
+    candidates: dict[str, int] = {}
+    for index, name in enumerate(names):
+        filled, scale, failed = row[index * 3 : index * 3 + 3]
+        if not filled or failed:
+            continue
+        decimals = int(scale or 0)
+        # A column with no decimal point at all is an id or a count: DuckDB's own
+        # BIGINT is the right type, and turning it into DECIMAL(38,0) would change
+        # every downstream reader for nothing.
+        if 1 <= decimals <= MAX_MONEY_SCALE:
+            candidates[name] = decimals
+    if not candidates:
+        return {}
+    guards = [
+        f"count(*) FILTER (WHERE {_quote(name)} IS NOT NULL AND "
+        f"try_cast({_unformatted(name)} AS DECIMAL(38,{decimals})) IS NULL) AS g{index}"
+        for index, (name, decimals) in enumerate(candidates.items())
+    ]
+    checked = connection.execute(
+        f"SELECT {', '.join(guards)} FROM {probe}", [delimiter, encoding]
+    ).fetchone()
+    chosen: dict[str, str] = {}
+    for index, (name, decimals) in enumerate(candidates.items()):
+        if checked and checked[index]:
+            continue
+        chosen[name] = f"DECIMAL(38,{decimals})"
+    return chosen
+
+
+def _types_clause(money: dict[str, str]) -> str:
+    """The ``types=`` argument for ``read_csv``, or nothing when there is none."""
+    if not money:
+        return ""
+    pairs = ", ".join(
+        f"'{name.replace(chr(39), chr(39) * 2)}': '{kind}'" for name, kind in money.items()
+    )
+    return f", types={{{pairs}}}"
+
+
 def write_parquet(
     connection: Any,
     *,
@@ -133,13 +217,17 @@ def write_parquet(
     started = time.perf_counter()
     connection.execute(
         f"COPY (SELECT * FROM read_csv({quote_path(Path(source))}, delim=?, header=true, "
-        f"all_varchar=false, sample_size={int(sample_size)}, encoding=?)) "
+        f"all_varchar=false, sample_size={int(sample_size)}, encoding=?"
+        f"{_types_clause(_money_columns(connection, Path(source), delimiter, encoding))})) "
         f"TO {quote_path(target)} (FORMAT PARQUET, COMPRESSION {compression}, "
         f"ROW_GROUP_SIZE {ROW_GROUP})",
         [delimiter, encoding],
     )
     if cancellation is not None:
         cancellation.raise_if_cancelled()
+    # Text columns the amounts probe could not type are handled after the copy, and
+    # a column that is already DECIMAL needs no second pass.
+    retyped = retype_parquet(connection, target, compression=compression)
     seconds = time.perf_counter() - started
     return ColumnarFile(
         path=target,
@@ -147,6 +235,7 @@ def write_parquet(
         columns=len(parquet_columns(target)),
         bytes=target.stat().st_size,
         seconds=seconds,
+        retyped=retyped,
     )
 
 
@@ -155,15 +244,52 @@ def _quote(name: str) -> str:
     return '"' + str(name).replace('"', '""') + '"'
 
 
-def _numeric_text(name: str) -> str:
-    """One text column read as a number: thousands separators, (900) as minus."""
+def _unformatted(name: str) -> str:
+    """One text value with the accounting decorations removed, still text."""
     column = _quote(name)
+    return f"replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '')"
+
+
+def _numeric_text(name: str, kind: str = "DOUBLE") -> str:
+    """One text column read as a number: thousands separators, (900) as minus."""
+    return f"try_cast({_unformatted(name)} AS {kind})"
+
+
+def _money_text(name: str, kind: str) -> str:
+    """One text column read as exact decimal money, not as a binary float."""
+    return _numeric_text(name, kind)
+
+
+def _probe_expressions(names: Sequence[str]) -> list[str]:
+    """The per-column measurements a retype needs, in one pass."""
+    expressions: list[str] = []
+    for index, name in enumerate(names):
+        column = _quote(name)
+        expressions.extend(
+            (
+                f"count({column}) AS c{index}",
+                f"max({_decimals(name)}) AS s{index}",
+                f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
+                f"{_numeric_text(name)} IS NULL) AS n{index}",
+                f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
+                f"try_cast(trim({column}) AS DATE) IS NULL) AS d{index}",
+                f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
+                f"try_cast(trim({column}) AS TIMESTAMP) IS NULL) AS t{index}",
+            )
+        )
+    return expressions
+
+
+def _decimals(name: str) -> str:
+    """The decimal places a cleaned text value carries, as a number."""
+    cleaned = _unformatted(name)
     return (
-        f"try_cast(replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '') AS DOUBLE)"
+        f"CASE WHEN position('.' IN {cleaned}) > 0 "
+        f"THEN length({cleaned}) - position('.' IN {cleaned}) ELSE 0 END"
     )
 
 
-def retype_parquet(  # noqa: PLR0912 - one branch per type it finds
+def retype_parquet(  # noqa: PLR0912 - one branch and one counter per type it finds
     connection: Any, path: Path, *, compression: str = "zstd"
 ) -> dict[str, str]:
     """Type the text columns of a Parquet file that only hold numbers, dates or times.
@@ -173,7 +299,11 @@ def retype_parquet(  # noqa: PLR0912 - one branch per type it finds
     a text amount means no total, no correlation and a scan that cannot run. A
     column is cast only when *every* value it holds converts; one stray note
     leaves the column text, because guessing there would turn a real value into
-    nothing. The file is rewritten once, and only when a column needs it.
+    nothing. Amounts become ``DECIMAL`` with the scale the column actually
+    carries, never ``DOUBLE`` (a float column of 0.07 summed to
+    13999.999999963004 instead of 14000.00) and never a fixed scale (three
+    decimals turned 1.234567890123456789 into 1.235). The file is rewritten
+    once, and only when a column needs it.
     """
     path = Path(path)
     source = f"read_parquet({quote_path(path)})"
@@ -182,34 +312,45 @@ def retype_parquet(  # noqa: PLR0912 - one branch per type it finds
     texts = [name for name, kind in columns if kind.upper() == "VARCHAR"]
     if not texts:
         return {}
-    checks: list[str] = []
-    for index, name in enumerate(texts):
-        column = _quote(name)
-        checks.extend(
-            (
-                f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
-                f"{_numeric_text(name)} IS NULL) AS n{index}",
-                f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
-                f"try_cast(trim({column}) AS DATE) IS NULL) AS d{index}",
-                f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
-                f"try_cast(trim({column}) AS TIMESTAMP) IS NULL) AS t{index}",
-                f"count({column}) AS c{index}",
-            )
-        )
-    row = connection.execute(f"SELECT {', '.join(checks)} FROM {source}").fetchone()
+    row = connection.execute(
+        f"SELECT {', '.join(_probe_expressions(texts))} FROM {source}"
+    ).fetchone()
     if row is None:
         return {}
     chosen: dict[str, str] = {}
+    money: dict[str, int] = {}
     for index, name in enumerate(texts):
-        failed_number, failed_date, failed_time, filled = row[index * 4 : index * 4 + 4]
+        filled, scale, failed_number, failed_date, failed_time = row[index * 5 : index * 5 + 5]
         if not filled:
             continue
         if not failed_number:
-            chosen[name] = "DOUBLE"
+            decimals = int(scale or 0)
+            if decimals == 0:
+                chosen[name] = "BIGINT"
+            elif decimals <= MAX_MONEY_SCALE:
+                money[name] = decimals
+            else:
+                chosen[name] = "DOUBLE"
         elif not failed_date:
             chosen[name] = "DATE"
         elif not failed_time:
             chosen[name] = "TIMESTAMP"
+    if money:
+        # A scale taken from the data can still overflow DECIMAL's 38 digits, and
+        # a cast that fails must leave the column a float rather than lose a value.
+        guards = []
+        for index, (name, decimals) in enumerate(money.items()):
+            guards.append(
+                f"count(*) FILTER (WHERE {_quote(name)} IS NOT NULL AND "
+                f"try_cast({_unformatted(name)} AS DECIMAL(38,{decimals})) IS NULL) AS g{index}"
+            )
+        checked = connection.execute(f"SELECT {', '.join(guards)} FROM {source}").fetchone()
+        failures = checked or ()
+        for index, (name, decimals) in enumerate(list(money.items())):
+            if failures[index]:
+                chosen[name] = "DOUBLE"
+                continue
+            chosen[name] = f"DECIMAL(38,{decimals})"
     if not chosen:
         return {}
     select: list[str] = []
@@ -217,6 +358,8 @@ def retype_parquet(  # noqa: PLR0912 - one branch per type it finds
         column = _quote(name)
         if name not in chosen:
             select.append(f"{column} AS {column}")
+        elif chosen[name].startswith("DECIMAL"):
+            select.append(f"{_money_text(name, chosen[name])} AS {column}")
         elif chosen[name] == "DOUBLE":
             select.append(f"{_numeric_text(name)} AS {column}")
         else:

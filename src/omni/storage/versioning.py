@@ -18,6 +18,7 @@ import pyarrow as pa
 from omni.core.exceptions import OmniError
 from omni.storage.cache import ipc_to_table, table_to_ipc
 from omni.storage.catalog import Catalog, VersionRow
+from omni.storage.schema import require_unique_columns
 from omni.storage.store import ContentAddressedStore
 
 
@@ -108,6 +109,7 @@ class VersionStore:
                 code="OMNI-STORE-061",
                 context={"dataset_id": dataset_id},
             )
+        require_unique_columns(table, where="a saved table")
         payload = table_to_ipc(table)
         entry = self.store.put_bytes(payload, media_type="application/vnd.apache.arrow.file")
         self.catalog.register_object(
