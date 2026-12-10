@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
     QFileDialog,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -24,27 +26,29 @@ from PySide6.QtWidgets import (
 from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
 from omni.commercial.demo import DemoSession
+from omni.reporting.table_report import VatEvidence, build_from_table, write_report
+from omni.reporting.templates import PROFESSIONS
 from omni.samples import materialise
 from omni.samples.projects import app_data_dir
 from omni.trust import Provenance, kind_from_origin
 from omni.ui.components.badges import Badge
 from omni.ui.components.kpi import Kpi, KpiStrip
 from omni.ui.jobs import JobCancelledError, TaskRunner
+from omni.ui.project_file import (
+    Decision,
+    ProjectFile,
+    file_sha256,
+    load_project,
+    reviewer,
+    save_project,
+    verify_source,
+)
 from omni.ui.shell.analysis import AnalysisScreen
 from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
 from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.dashboard import DashboardScreen
 from omni.ui.shell.failures import explain
-from omni.ui.project_file import (
-    Decision,
-    file_sha256,
-    ProjectFile,
-    load_project,
-    reviewer,
-    save_project,
-    verify_source,
-)
 from omni.ui.shell.home import HomeScreen
 from omni.ui.shell.import_screen import ImportScreen
 from omni.ui.shell.jobs_center import JobCenter
@@ -58,11 +62,29 @@ from omni.ui.shell.tour import GuidedTour
 from omni.ui.shell.trust import ProvenancePopover
 from omni.viz.models import MarkType
 
+#: مطابقة ض.ق.م بتقارن تلات مصادر بالظبط.
+_VAT_SOURCES = ("ledger", "filed", "invoices")
+
+
 __all__ = ["Shell"]
 
 
 #: Under this many seconds the elapsed figure keeps two decimals: "0.0" reads as unmeasured.
 TENTH_DECIMAL_BELOW_S = 10.0
+
+
+def ask_template(parent: Any, titles: list[str]) -> str | None:
+    """اسأل عن نوع التقرير في قايمة، وزراراتها عربي زي باقي الشاشة."""
+    dialog = QInputDialog(parent)
+    dialog.setWindowTitle(t("shell.controller.report_title"))
+    dialog.setLabelText(t("shell.controller.report_pick"))
+    dialog.setComboBoxItems(titles)
+    dialog.setComboBoxEditable(False)
+    dialog.setOkButtonText(t("shell.controller.report_ok"))
+    dialog.setCancelButtonText(t("shell.controller.report_cancel"))
+    if not dialog.exec():
+        return None
+    return str(dialog.textValue())
 
 
 class Shell(QObject):
@@ -322,6 +344,11 @@ class Shell(QObject):
         table.add_button(
             "export", t("shell.ribbon.export_excel"), t("shell.ribbon.export_excel_tip")
         )
+        table.add_button(
+            "export_report",
+            t("shell.ribbon.export_report"),
+            t("shell.ribbon.export_report_tip"),
+        )
         move = ribbon.add_group("data", t("shell.ribbon.move"))
         move.add_button("top", t("shell.ribbon.first_row"), t("shell.ribbon.first_row_tip"))
         move.add_button("bottom", t("shell.ribbon.last_row"), t("shell.ribbon.bottom_tip"))
@@ -494,6 +521,7 @@ class Shell(QObject):
             "provenance": lambda: self.show_provenance(self.provenance_for_selection()),
             "notices": self._show_left_column,
             "export": self.export_table,
+            "export_report": self.export_report,
             "home_screen": lambda: self.show_tab(self.home),
             "templates_screen": lambda: self.show_tab(getattr(self, "templates", None)),
             "import_screen": lambda: self.show_tab(getattr(self, "import_screen", None)),
@@ -597,6 +625,75 @@ class Shell(QObject):
         )
         self.notify(t("shell.controller.exported", rows=f"{rows:,}", name=target.name), "success")
         return target
+
+    def _report_findings(self) -> list[Any]:
+        """نتائج الفحص اللي اتشغّل على الجدول، لو الشاشة شغّلت فحص."""
+        screen = getattr(self, "assurance", None)
+        if screen is None or not getattr(screen, "has_run", lambda: False)():
+            return []
+        return list(screen.findings())
+
+    def _report_vat(self) -> VatEvidence | None:
+        """نتيجة مطابقة ض.ق.م لو الشاشة طلّعتها، وإلا مفيش قسم خالص."""
+        screen = getattr(self, "assurance", None)
+        if screen is None:
+            return None
+        result = getattr(screen, "vat_result", None)
+        if result is None:
+            result = getattr(screen, "_vat_result", None)
+        sources = getattr(screen, "_vat_sources", None)
+        if result is None or sources is None or len(sources) != len(_VAT_SOURCES):
+            return None
+        return VatEvidence(result=result, views=tuple(str(item.view) for item in sources))
+
+    def export_report(self) -> Path | None:
+        """صدّر تقرير من الجدول المفتوح: القالب اللي يتختار، وورد أو HTML.
+
+        PDF مش هنا بقصد: بيحتاج LibreOffice متسطّب على الجهاز، وده مش مقيس على
+        ويندوز، ومحمد مش هيشوف زرار بيفشل عنده.
+        """
+        window = cast(Any, self.window)
+        grid = getattr(window, "grid", None)
+        if grid is None:
+            return None
+        model = grid.model()
+        titles = [template.title_ar for template in PROFESSIONS]
+        chosen = ask_template(self.window, titles)
+        if not chosen:
+            return None
+        template = PROFESSIONS[titles.index(chosen)]
+        label = str(getattr(window, "_dataset_label", "") or t("shell.controller.dataset_fallback"))
+        stamp = datetime.now().astimezone().strftime("%Y-%m-%d")
+        suggested = str(Path.home() / f"{label} - {template.title_ar} - {stamp}.docx")
+        chosen_path, _selected = QFileDialog.getSaveFileName(
+            self.window,
+            t("shell.controller.report_save"),
+            suggested,
+            t("shell.controller.report_filters"),
+        )
+        if not chosen_path:
+            return None
+        target = Path(chosen_path)
+        if target.suffix.lower() not in {".docx", ".html", ".htm"}:
+            target = target.with_suffix(".docx")
+        try:
+            built = build_from_table(
+                model.connection,
+                model.source,
+                template=template,
+                out=target,
+                findings=self._report_findings(),
+                vat=self._report_vat(),
+            )
+            written = write_report(built.report, target)
+        except Exception as error:
+            self.notify(t("shell.controller.report_failed", reason=str(error)), "danger")
+            return None
+        window.statusBar().showMessage(
+            t("shell.controller.report_exported", name=written.name)
+        )
+        self.notify(t("shell.controller.report_exported", name=written.name), "success")
+        return written
 
     def _focus_filter(self, grid: Any) -> bool:
         """Put the cursor in the first column's filter field."""

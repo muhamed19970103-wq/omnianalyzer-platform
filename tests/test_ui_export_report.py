@@ -1,0 +1,113 @@
+"""زرار «تصدير تقرير»: من الشاشة لملف وورد فيه عربي وأرقام الجدول.
+
+الاختبار بيمشي من النافذة الكاملة زي ما محمد بيشتغل: جدول مفتوح، زرار في الشريط،
+اختيار القالب، وحفظ. وبيقرا الملف الناتج نفسه — النص العربي والأرقام لازم يكونوا
+جواه، مش بس إن الملف اتعمل.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QFileDialog
+
+from omni.reporting.templates import PROFESSIONS
+from omni.ui.app import create_app, main_window
+from omni.ui.grid import DuckTableModel
+from omni.ui.shell import controller
+
+
+@pytest.fixture(scope="module", autouse=True)
+def app():
+    """تطبيق واحد للملف كله."""
+    return create_app([])
+
+
+@pytest.fixture
+def window():
+    """نافذة كاملة على جدول مبيعات فيه نص عربي وأعمدة مبالغ."""
+    import duckdb
+
+    frame = pd.DataFrame(
+        {
+            "العميل": ["شركة النيل", "مصنع الدلتا", "مكتب الجيزة"],
+            "المبلغ": [1000.0, 2500.0, 4000.0],
+            "الكمية": [3, 5, 8],
+        }
+    )
+    connection = duckdb.connect()
+    connection.register("src", frame)
+    win = main_window(DuckTableModel(connection, "src"), dataset_label="مبيعات", with_shell=True)
+    yield win
+    win.close()
+
+
+def _choose(monkeypatch, template_index: int, target: Path) -> None:
+    monkeypatch.setattr(
+        controller, "ask_template", lambda parent, titles: PROFESSIONS[template_index].title_ar
+    )
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(target), ""))
+    )
+
+
+def test_the_button_sits_beside_the_excel_export(window) -> None:
+    """الزرار في نفس مجموعة «الجدول» جنب تصدير الإكسل."""
+    keys = list(window.shell.ribbon.buttons())
+    assert "export" in keys and "export_report" in keys
+    assert keys.index("export_report") == keys.index("export") + 1
+
+
+def test_exporting_writes_a_word_file_with_arabic_and_the_table_numbers(
+    window, monkeypatch, tmp_path: Path
+) -> None:
+    """التصدير الفعلي: ملف وورد، عنوانه عربي، وفيه مجموع المبالغ 7,500."""
+    import docx
+
+    target = tmp_path / "تقرير.docx"
+    _choose(monkeypatch, 0, target)
+
+    written = window.shell.export_report()
+
+    assert written is not None and written.exists()
+    document = docx.Document(str(written))
+    text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+    cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    assert PROFESSIONS[0].title_ar in text
+    # «الجدول المقروء» وكلمة عربي تانية جوه الملف نفسه.
+    assert "الجدول المقروء" in text
+    assert "المبلغ · المجموع" in cells
+    assert "7500" in cells
+    assert "العميل" not in cells, "عمود نصي مش رقمي ما لوش مجموع"
+
+
+def test_html_is_written_when_the_name_ends_with_html(window, monkeypatch, tmp_path: Path) -> None:
+    """نفس الزرار بيكتب HTML لو الاسم كده، والاتجاه RTL."""
+    target = tmp_path / "تقرير.html"
+    _choose(monkeypatch, 2, target)
+
+    written = window.shell.export_report()
+
+    assert written is not None and written.suffix == ".html"
+    text = written.read_text(encoding="utf-8")
+    assert 'dir="rtl"' in text
+    assert "7500" in text
+
+
+def test_the_source_workbook_lands_beside_the_report(window, monkeypatch, tmp_path: Path) -> None:
+    """الملف اللي الأرقام بتشاور عليه بيتكتب جنب التقرير، ومش ناقص."""
+    target = tmp_path / "تقرير.docx"
+    _choose(monkeypatch, 0, target)
+
+    written = window.shell.export_report()
+
+    sources = list(tmp_path.glob("*-source.xlsx"))
+    assert written is not None
+    assert len(sources) == 1 and sources[0].stat().st_size > 0

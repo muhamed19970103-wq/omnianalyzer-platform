@@ -33,6 +33,13 @@ def _set_bidi(paragraph: Paragraph) -> None:
     properties.append(OxmlElement("w:bidi"))
 
 
+def _ref_words(ref: object) -> str:
+    """اسم المصدر، ورقم الصفحة لو المرجع على صفحة — مش «pNone» لما مفيش صفحة."""
+    page = getattr(ref, "page", None)
+    source_id = getattr(ref, "source_id", "")
+    return f"{source_id} p{page}" if page is not None else str(source_id)
+
+
 def _set_rtl(run: Run, *, arabic: bool = True) -> None:
     """Mark a run as right-to-left, in the complex-script font."""
     run.font.rtl = arabic
@@ -71,7 +78,8 @@ def _paragraph(
     """A right-to-left paragraph in the body font."""
     paragraph = document.add_paragraph()
     _set_bidi(paragraph)
-    paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    # مفيش `jc="right"` هنا بقصد: الفقرة معلّمة bidi، فبدايتها على اليمين لوحدها.
+    # و«right» مع bidi بتطلع في LibreOffice على الشمال، فالسطر بيبان مقلوب.
     run = paragraph.add_run(text)
     run.bold = bold
     run.font.size = size
@@ -101,6 +109,7 @@ def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
     addresses: dict[str, str] = {}
     for offset, cells in enumerate(table.rows, start=2):
         row = grid.add_row().cells
+        refs: list[object] = []
         for index, cell in enumerate(cells):
             target = row[index].paragraphs[0]
             if isinstance(cell, (NumberCell, FormulaCell)):
@@ -121,16 +130,24 @@ def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
                     run.font.name = "Consolas"
                 run.font.size = BODY_SIZE
                 _set_rtl(run, arabic=False)
-                target.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                link = row[-1].paragraphs[0]
-                link.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                _hyperlink(link, cell.ref.href(), f"{cell.ref.source_id} p{cell.ref.page}")
+                # تقرير عربي: الرقم يقف على يمين خانته زي النص العربي جنبه.
+                target.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                if all(item.source_id != cell.ref.source_id for item in refs):
+                    refs.append(cell.ref)
             else:
                 _set_bidi(target)
                 run = target.add_run(str(cell))
                 run.font.size = BODY_SIZE
                 run.font.name = ARABIC_FONT
                 _set_rtl(run)
+        # خانة المصدر بتتكتب مرة واحدة للصف: صف فيه تلات أرقام من نفس الملف
+        # كان بيطبع اسم المصدر تلات مرات ورا بعض.
+        link = row[-1].paragraphs[0]
+        link.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        for position, item in enumerate(refs):
+            if position:
+                _hyperlink(link, item.href(), " · ")
+            _hyperlink(link, item.href(), _ref_words(item))
 
 
 def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
@@ -172,7 +189,7 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         line = document.add_paragraph()
         line.alignment = WD_ALIGN_PARAGRAPH.LEFT
         run = line.add_run(
-            f"{source.source_id} | {source.path} | p{source.page} | sha256 {source.sha256}"
+            f"{_ref_words(source)} | {source.path} | sha256 {source.sha256}"
         )
         run.font.name = "Consolas"
         run.font.size = Pt(9)
