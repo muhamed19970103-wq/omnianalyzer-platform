@@ -370,6 +370,11 @@ class Target:
         return f"{self.name}{self.suffix}"
 
 
+#: There is no ``xlsm`` seed here on purpose: an ``.xlsm`` is the same container
+#: as an ``.xlsx`` with a different content type on the workbook part and a macro
+#: part beside it, so ``test_fuzz_workbook_reports.py`` feeds its xlsm cases from
+#: the xlsx seed and keeps the suffix. A hand-built .xlsm seed would be a fixture
+#: nobody has measured, and adding one is not a fix for anything.
 SEEDS: dict[str, Callable[[Path], None]] = {
     "xlsx": seed_xlsx,
     "ods": seed_fixture("seed.ods"),

@@ -183,9 +183,11 @@ ignore = [
   "PLC0415", "SIM108",
 ]
 "src/omni/schema_export.py" = ["T201"]
-# The frozen entry points write their startup marker straight to stderr, before
-# any log file exists: when the log cannot be opened, that print is the only
-# record that the process started at all.
+# The two frozen entry points print their startup marker straight to stderr,
+# before any log file exists: if the log cannot be opened, that line is the only
+# record that the process started at all. print() rather than logging because
+# there is nothing to log through yet, and a windowed build has no console - which
+# is exactly why the line goes to stderr and nowhere else.
 "src/omni/desktop.py" = ["T201"]
 "src/omni/launcher.py" = ["T201"]
 # These modules build SQL from identifiers they quote themselves and import

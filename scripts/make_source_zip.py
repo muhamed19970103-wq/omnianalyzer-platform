@@ -27,7 +27,10 @@ def main() -> int:
     short = git("rev-parse", "--short", "HEAD")
     commit = (ROOT / "COMMIT").read_text(encoding="utf-8")
     name = f"source-{short}.zip"
-    prefix = f"{ROOT.name}-{sha}/"
+    # The folder inside the archive is the first thing a reader sees when they
+    # open it: `OmniAnalyzer-e3d0de3/`, not the name of the folder this happened
+    # to be checked out into and not the full 40-character hash.
+    prefix = f"OmniAnalyzer-{short}/"
     raw = ROOT / f".{name}.raw"
     subprocess.run(
         ["git", "archive", "--format=zip", f"--prefix={prefix}", "HEAD", "-o", str(raw)],
