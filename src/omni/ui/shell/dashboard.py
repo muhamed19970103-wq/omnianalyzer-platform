@@ -14,11 +14,22 @@ it. The chips above the chart say what is narrowing and take it back.
 
 from __future__ import annotations
 
+import hashlib
+import tempfile
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QPaintEvent, QPalette, QPen
+from PySide6.QtGui import (
+    QColor,
+    QFontMetrics,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+    QPalette,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
     QComboBox,
@@ -53,6 +64,24 @@ _TEMPLATES: tuple[tuple[str, str, str], ...] = (
     ("spc", "shell.dashboard.template_spc", "avg"),
     ("eda", "shell.dashboard.template_eda", "avg"),
 )
+
+#: المارك اللي كل قالب في الكتالوج بيرسمه. القوالب مش أعمدة بس: كل واحد
+#: بيسمّي مارك من ماركات المحرك الـ28، والكارت بيرسمه بـ`viz.render`، فاختيار
+#: القالب معناه اختيار شكل الرسم مش تجميع بس.
+_TEMPLATE_MARKS: dict[str, str] = {
+    "audit": "bar",
+    "tax": "column",
+    "statements": "line",
+    "kpi": "bar",
+    "spc": "control_chart",
+    "eda": "area",
+}
+
+
+def template_marks() -> dict[str, str]:
+    """مارك كل قالب في الكتالوج، بمفتاح القالب نفسه اللي في `_TEMPLATES`."""
+    return dict(_TEMPLATE_MARKS)
+
 
 #: How many categories a bar chart shows before the rest are folded into «أخرى».
 MAX_BARS = 12
@@ -489,6 +518,15 @@ class DashboardScreen(QWidget):
         # الرسم بيملا جسم الكارت بدل ما يقعد على ارتفاع محتواه ويسيب فراغ تحته.
         self.chart.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.chart_card.add(self.chart)
+        # مسار المحرك: لما الكتالوج يطلب مارك مش أعمدة، الرسم بيتعمل بـviz.render
+        # وبيتعرض هنا. `BarChart` بيفضل هو المسار الافتراضي وكل تفاعله زي ما هو.
+        self.picture = QLabel(self.chart_card)
+        self.picture.setObjectName("engineChart")
+        self.picture.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.picture.setVisible(False)
+        self.picture.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.chart_card.add(self.picture)
+        self._mark: str = "bar"
         for button in (self.export_png_button, self.export_svg_button):
             self.chart_card.add_header_widget(button)
         # اللوحة بتزحزح الشبكة: الرسم بيفضل مرن والمحتوى بيضيق بمقدار عرض اللوحة،
@@ -530,8 +568,13 @@ class DashboardScreen(QWidget):
             button.setObjectName(f"template-{key}")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setMinimumHeight(56)
+            # القالب بيختار تجميعه **وماركه**: اختيار القالب معناه اختيار شكل
+            # الرسم، مش تجميع بس. «bar» بيرجّع المسار التفاعلي زي ما هو.
             button.clicked.connect(
-                lambda _checked=False, chosen=aggregation: self.apply_template(chosen)
+                lambda _checked=False, chosen=aggregation, mark=_TEMPLATE_MARKS[key]: (
+                    self.apply_template(chosen),
+                    self.show_mark(mark),
+                )
             )
             gallery_grid.addWidget(button, position // 3, position % 3)
             self.template_buttons[key] = button
@@ -890,6 +933,53 @@ class DashboardScreen(QWidget):
                 card.setMinimumWidth(0)
         self._rebuild_chips()
         return len(series)
+
+    def show_mark(self, mark: str) -> bool:
+        """ارسم سلسلة الكارت بمارك من ماركات المحرك. ارجّع True لو الرسم حصل.
+
+        المسار ده هو اللي الكتالوج بيطلبه. `BarChart` بيفضل للتفاعل: المارك
+        الافتراضي «bar» بيرجّع الشاشة ليه بالكامل (hover واختيار وتحجيم)، وأي
+        مارك تاني بيرسم صورة من `viz.render` في نفس الكارت. لو المحرك رفض
+        المارك، الكارت بيرجع لأعمدة ومش بيسكت: الرسالة بتتحط في التلميح.
+        """
+        from omni.viz.models import MarkType  # noqa: PLC0415 - ثقيل، بيتحمّل عند الطلب
+        from omni.viz.render import RenderError, render  # noqa: PLC0415
+
+        from omni.ui.shell.dashboard_export import _chart  # noqa: PLC0415
+
+        series = self.chart.series()
+        if mark == "bar" or not series:
+            self._mark = "bar"
+            self.picture.setVisible(False)
+            self.picture.clear()
+            self.chart.setVisible(True)
+            return False
+        try:
+            # البصمة لازم تكون ٦٤ خانة سداسية عشرية زي ما العقد بيقول؛ بصمة
+            # الشاشة الحقيقية بتتحسب من بياناتها، وهنا بنستخدم اللي عندها.
+            digest = getattr(getattr(self, "_model", None), "dataset_hash", "") or ""
+            if not (len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)):
+                digest = hashlib.sha256(repr(series).encode("utf-8")).hexdigest()
+            spec = _chart(self, series, digest)
+            spec = spec.model_copy(update={"mark": MarkType(mark)})
+            target = Path(tempfile.mkdtemp(prefix="omni-dash-")) / "card.png"
+            render(spec, [{"label": label, "value": value} for label, value in series], target)
+        except (RenderError, ValueError) as error:
+            self._mark = "bar"
+            self.picture.setVisible(False)
+            self.chart.setVisible(True)
+            self.picture.setToolTip(str(error))
+            return False
+        self._mark = mark
+        self.picture.setPixmap(QPixmap(str(target)))
+        self.picture.setToolTip("")
+        self.chart.setVisible(False)
+        self.picture.setVisible(True)
+        return True
+
+    def mark(self) -> str:
+        """المارك اللي الكارت بيرسمه دلوقتي."""
+        return self._mark
 
     def apply_template(self, aggregation: str) -> int:
         """قالب = اختيار تجميع جاهز على البيانات المفتوحة، وبيرسم على طول."""
