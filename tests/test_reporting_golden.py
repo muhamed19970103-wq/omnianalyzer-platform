@@ -17,6 +17,15 @@ GOLDEN = Path("tests/golden/report_golden.json")
 SOURCE = Path("docs/sources/nist-sp811-2008.pdf")
 
 
+def _shown(value: object) -> str:
+    """الرقم زي ما بيتعرض في الصفحة: ست خانات عشرية بحد أقصى، بلا أصفار زايدة."""
+    number = Decimal(str(value))
+    text = f"{number:,.6f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
+
+
 def _report() -> Report:
     """The report the golden file was taken from."""
     ref = ProvenanceRef(
@@ -113,7 +122,8 @@ def test_html_keeps_every_number_isolated_and_linked() -> None:
     page = html.to_html(_report())
     assert 'dir="rtl"' in page
     for cell in _report().numbers():
-        assert f'dir="ltr">{cell.value}' in page
+        # الرقم بيتقصّر لست خانات عشرية مع حذف الأصفار الزايدة (قرار محمد).
+        assert f'dir="ltr">{_shown(cell.value)}' in page
         assert cell.ref.href() in page
 
 

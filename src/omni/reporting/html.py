@@ -11,6 +11,9 @@ from __future__ import annotations
 from html import escape
 from pathlib import Path
 
+from decimal import Decimal
+from typing import Final
+
 from omni.reporting.model import Figure, NumberCell, Paragraph, Report, ReportError, Table
 
 __all__ = ["to_html", "write_html"]
@@ -30,13 +33,49 @@ figure { margin: 1rem 0; padding: 0.6rem; border: 1px dashed #999; }
 """
 
 
+#: الوحدات اللي الرقم جنبها فلوس: خانتان عشريتان زي باقي البرنامج.
+#: كلمات في اسم العمود بتقول إن الرقم فلوس، حتى لو الخانة ملهاش وحدة.
+_MONEY_WORDS: Final[tuple[str, ...]] = (
+    "مبلغ", "مبالغ", "سعر", "قيمة", "إجمالي", "اجمالي", "تكلفة", "رصيد",
+    "مدين", "دائن", "صافي", "خصم", "ضريبة", "amount", "price", "total",
+    "cost", "debit", "credit", "balance", "vat", "tax",
+)
+
+MONEY_UNITS: Final[frozenset[str]] = frozenset(
+    {"جنيه", "ريال", "دولار", "درهم", "دينار", "يورو", "ج.م", "ر.س", "EGP", "SAR", "USD", "AED", "EUR"}
+)
+
+
+def _is_money(unit: str, column: str = "") -> bool:
+    """الرقم فلوس؟ إما الوحدة عملة، أو اسم العمود بيقول كده."""
+    if unit.strip() in MONEY_UNITS:
+        return True
+    name = column.strip().lower()
+    return any(word in name for word in _MONEY_WORDS)
+
+
+def _number_text(value: Any, unit: str = "", column: str = "") -> str:
+    """رقم في التقرير: فاصلة آلاف دايماً، والدقة على حسب الوحدة.
+
+    الفلوس بخانتين، وأي وحدة تانية بدقتها (لحد ست خانات) مع حذف الأصفار
+    الزايدة من الآخر: 0.003785412 تظهر 0.003785، مش 0.00.
+    """
+    number = Decimal(str(value))
+    if _is_money(unit, column):
+        return f"{number:,.2f}"
+    text = f"{number:,.6f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
+
+
 def _number_cell(cell: NumberCell, lang: str) -> str:
     """One figure: the value in an LTR island, the unit, and the source link."""
     label = cell.label_ar if lang == "ar" else cell.label_en
     unit = f' <span class="unit" dir="ltr">{escape(cell.unit)}</span>' if cell.unit else ""
     return (
         f'<td class="num" title="{escape(label)}">'
-        f'<span class="num" dir="ltr">{escape(str(cell.value))}</span>{unit}'
+        f'<span class="num" dir="ltr">{escape(_number_text(cell.value, cell.unit, cell.note_ar))}</span>{unit}'
         f'<a class="src" href="{escape(cell.ref.href())}">[{escape(cell.ref.source_id)}]</a>'
         "</td>"
     )

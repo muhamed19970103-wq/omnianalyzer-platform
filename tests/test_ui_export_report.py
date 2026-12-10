@@ -84,7 +84,8 @@ def test_exporting_writes_a_word_file_with_arabic_and_the_table_numbers(
     # «الجدول المقروء» وكلمة عربي تانية جوه الملف نفسه.
     assert "الجدول المقروء" in text
     assert "المبلغ · المجموع" in cells
-    assert "7500" in cells
+    # صيغة الأرقام الجديدة: فاصلة آلاف (قرار محمد).
+    assert "7,500.00" in cells
     assert "العميل" not in cells, "عمود نصي مش رقمي ما لوش مجموع"
 
 
@@ -98,7 +99,7 @@ def test_html_is_written_when_the_name_ends_with_html(window, monkeypatch, tmp_p
     assert written is not None and written.suffix == ".html"
     text = written.read_text(encoding="utf-8")
     assert 'dir="rtl"' in text
-    assert "7500" in text
+    assert "7,500.00" in text
 
 
 def test_the_source_workbook_lands_beside_the_report(window, monkeypatch, tmp_path: Path) -> None:

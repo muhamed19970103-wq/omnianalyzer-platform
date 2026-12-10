@@ -169,7 +169,7 @@ QLabel#StepPercent { color: #A7B6C7; font-size: 10px; }
 /* ---------- بطاقات KPI ---------- */
 QFrame#KpiCard { background-color: #141C28; border: 1px solid #24303F; border-radius: 6px; }
 QFrame#KpiDivider { background-color: #1C2734; max-width: 1px; min-width: 1px; }
-QLabel#KpiLabel { color: #A7B6C7; font-size: 10px; }
+QLabel#KpiLabel { color: #A7B6C7; font-size: 12.5px; }
 QLabel#KpiValue { font-size: 16px; font-weight: bold; }
 QLabel#KpiDeltaUp { color: #4ADE80; font-size: 9.5px; font-weight: bold; }
 QLabel#KpiDeltaDown { color: #F26D6D; font-size: 9.5px; font-weight: bold; }

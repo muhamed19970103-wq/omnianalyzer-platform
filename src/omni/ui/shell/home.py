@@ -11,9 +11,14 @@ from omni.branding.catalog import t
 from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
+from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.states import EmptyState
 from omni.ui.shell.b_shell import KpiStrip
 from omni.ui.tokens import load_tokens
+
+#: عدد الصفوف اللي المعاينة بتوريها: قد اللي يشوف منه القارئ شكل البيانات
+#: من غير ما يفتح شاشة البيانات.
+PREVIEW_ROWS = 8
 
 QUICK_ACTIONS = (
     ("open", t("shell.common.open_file"), "primary"),
@@ -107,10 +112,52 @@ class HomeScreen(QWidget):
         if self.empty.action is not None:
             self.empty.action.clicked.connect(lambda: self.action_chosen.emit("open"))
         grid.addWidget(self.empty, 5, 0, 1, 2)
+        # تحت الكروت كان بيقعد فراغ لآخر الشاشة. المعاينة بتملا المكان بصفوف
+        # حقيقية من الجدول المفتوح: مساحة الشاشة كلها بتشتغل، ومفيش حاجة
+        # مزخرفة بتتملا بيها.
+        self._has_preview = False
+        self.preview_card = Card(t("shell.home.preview"), theme_name, stretch=False)
+        self.preview_table = DataTable(
+            columns=(),
+            rows=(),
+            mode=theme_name,
+            page_size=PREVIEW_ROWS,
+            parent=self.preview_card,
+        )
+        self.preview_card.add(self.preview_table)
+        self.preview_card.setVisible(False)
+        grid.addWidget(self.preview_card, 6, 0, 1, 2)
         grid.setRowStretch(3, 0)
         grid.setRowStretch(4, 0)
+        # المساحة الزيادة بتروح لصف واحد بس: الحالة الفاضية لو مفيش مشروع،
+        # والمعاينة لو فيه. لو الاتنين خدوا stretch الفراغ بيتقسم بينهم.
         grid.setRowStretch(5, 1)
+        grid.setRowStretch(6, 0)
+        self._grid = grid
         grid.setAlignment(self.title, Qt.AlignmentFlag.AlignRight)
+
+    def set_preview(
+        self, columns: list[str], rows: list[tuple[Any, ...]], numeric: set[str] | None = None
+    ) -> int:
+        """أول صفوف الجدول المفتوح: أعمدة حقيقية وصفوف حقيقية، مش صورة."""
+        numbers = numeric or set()
+        built = [
+            Column(
+                key=name,
+                title=name,
+                kind="number" if name in numbers else "text",
+                align="end" if name in numbers else "start",
+            )
+            for name in columns
+        ]
+        # الصفوف القديمة بتتشال الأول: set_columns بيعيد رسم الصفوف اللي عندها
+        # على الأعمدة الجديدة، فصف قديم بأعمدة أقل بيرمي استثناء.
+        self.preview_table.set_rows([])
+        self.preview_table.set_columns(built)
+        self.preview_table.set_rows(rows)
+        self._has_preview = bool(built) and bool(rows)
+        self.preview_card.setVisible(self._has_preview and not self.empty.isVisible())
+        return len(rows) if self._has_preview else 0
 
     def set_project_state(self, text: str, tone: str = "success") -> None:
         """Say what the open project is doing right now."""
@@ -123,3 +170,6 @@ class HomeScreen(QWidget):
         """Show the teaching empty state, or hide it once a project is open."""
         self.empty.setVisible(visible)
         self.project.setVisible(not visible)
+        self.preview_card.setVisible(self._has_preview and not visible)
+        self._grid.setRowStretch(5, 1 if visible else 0)
+        self._grid.setRowStretch(6, 0 if visible else 1)

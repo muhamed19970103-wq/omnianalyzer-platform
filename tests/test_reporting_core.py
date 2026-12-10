@@ -170,7 +170,9 @@ class TestHtml:
     def test_every_number_is_isolated_and_linked(self) -> None:
         """A Latin figure sits in an LTR island and carries its source link."""
         out = html.to_html(_report())
-        assert '<span class="num" dir="ltr">0.003785412</span>' in out
+        # الرقم بيتقصّر لست خانات عشرية مع حذف الأصفار الزايدة (قرار محمد)،
+        # والجزيرة الـLTR بتفضل زي ما هي.
+        assert '<span class="num" dir="ltr">0.003785</span>' in out
         assert f'href="{SOURCE}#page=62"' in out
 
     def test_appendix_lists_the_hash(self) -> None:

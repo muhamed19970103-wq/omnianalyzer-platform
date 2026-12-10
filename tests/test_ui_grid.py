@@ -26,7 +26,7 @@ def test_page_cache_keeps_the_last_pages_only() -> None:
 
 
 def test_numbers_keep_their_sign_at_the_front() -> None:
-    assert display_value(-0.5) == f"{LRM}-0.5"
+    assert display_value(-0.5) == f"{LRM}-0.50"
     assert display_value(-1234) == f"{LRM}-1,234"
     assert display_value("نص") == "نص"
 

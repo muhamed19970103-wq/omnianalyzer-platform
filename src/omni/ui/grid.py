@@ -143,8 +143,9 @@ def display_value(value: Any) -> str:
     if isinstance(value, bool):
         return "نعم" if value else "لا"
     if isinstance(value, float):
-        text = f"{value:,.6f}".rstrip("0").rstrip(".")
-        return LRM + (text or "0")
+        # نفس صيغة الكروت والتقرير: فاصلة الآلاف وخانتين للكسر، عشان رقم
+        # واحد في البرنامج يتقري بشكل واحد في كل مكان.
+        return LRM + f"{value:,.2f}"
     if isinstance(value, int):
         return LRM + f"{value:,}"
     return str(value)
@@ -508,9 +509,9 @@ class FilterRow(QWidget):
             name = model.column_label(column)
             field = QLineEdit(self)
             field.setObjectName("filterField")
-            # A placeholder that ends in an ellipsis reads as cut text. The field
-            # says what it is, and the tooltip names the column it filters.
-            field.setPlaceholderText("فلتر")
+            # الحقل بيفضل بلا كلمة مكتوبة: الكلمة نفسها تحت كل عمود بتتقري
+            # صف ترويسة تاني. الاسم اللي بيفسر الحقل في التلميح وفي قارئ الشاشة.
+            field.setPlaceholderText("")
             field.setToolTip(f"فلترة عمود «{name}»")
             field.setAccessibleName(f"فلترة عمود {name}")
             field.setClearButtonEnabled(True)

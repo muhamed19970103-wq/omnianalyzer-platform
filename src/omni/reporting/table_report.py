@@ -92,6 +92,7 @@ def _looks_like_id(name: str) -> bool:
 
 def numeric_columns(connection: Any, view: str) -> tuple[str, ...]:
     """الأعمدة الرقمية اللي مجموعها ليه معنى: لا فاضية ولا معرّفات."""
+    view = _plain(view)
     described = connection.execute(f'DESCRIBE "{view}"').fetchall()
     rows = int(connection.execute(f'SELECT count(*) FROM "{view}"').fetchone()[0])  # noqa: S608
     keep: list[str] = []
@@ -124,6 +125,18 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _plain(view: str) -> str:
+    """اسم الجدول من غير التنصيص اللي الشاشة بتحطه قبل الاستعلام.
+
+    الموديل بيدي الاسم منصّص وجاهز للاستعلام، والوحدة دي بتنصّصه بنفسها،
+    فالاسم المنصّص مرتين كان بيطلع Parser Error لأي جدول فيه مسافة أو عربي.
+    """
+    name = str(view).strip()
+    if len(name) >= 2 and name.startswith('"') and name.endswith('"'):
+        return name[1:-1].replace('""', '"')
+    return name
+
+
 def _export_source(connection: Any, view: str, target: Path) -> Path:
     """صدّر الجدول لملف، عشان كل رقم يبقى مشاور على حاجة على القرص."""
     from omni.storage.xlsx_stream import export_query  # noqa: PLC0415 - المُصدِّر بيتحمّل عند التصدير
@@ -132,12 +145,14 @@ def _export_source(connection: Any, view: str, target: Path) -> Path:
     return target
 
 
-def _identity(connection: Any, view: str, source: Path, sha: str, moment: datetime) -> str:
+def _identity(
+    connection: Any, view: str, source: Path, sha: str, moment: datetime, name: str = ""
+) -> str:
     rows = int(connection.execute(f'SELECT count(*) FROM "{view}"').fetchone()[0])  # noqa: S608
     columns = len(connection.execute(f'DESCRIBE "{view}"').fetchall())
     return t(
         "report.table.identity",
-        name=view,
+        name=name or view,
         rows=_latin(count_of(rows, "report.rows")),
         columns=_latin(count_of(columns, "report.columns")),
         moment=moment.strftime("%Y-%m-%d %H:%M"),
@@ -171,7 +186,9 @@ def _figures(connection: Any, view: str, columns: Sequence[str], ref: Provenance
                         partial(_decimal, value),
                         unit="",
                         ref=ref,
-                        note_ar=label,
+                        # العدّ مش مبلغ: اسم العمود بيوصف اللي بيتجمّع،
+                        # والخانة دي عدد صحيح مش فلوس.
+                        note_ar="" if measure == "count" else label,
                     ),
                 )
             )
@@ -359,6 +376,7 @@ def build_from_table(
     moment: datetime | None = None,
 ) -> TableReport:
     """ابنِ تقرير الجدول المفتوح بالقالب المختار، واكتبه، ورجّع مكانه."""
+    view = _plain(view)
     target = Path(out)
     target.parent.mkdir(parents=True, exist_ok=True)
     stamp = moment or datetime.now().astimezone()
@@ -376,7 +394,7 @@ def build_from_table(
     headings_en = list(template.sections_en)
     # كل قسم بياخد اللي بيخصه، والقسم اللي ماله حاجة بيتشال بالكامل: تقرير
     # فيه قسم فاضي بيبان ناقص، وتقرير فيه صفر كاذب أسوأ من الاتنين.
-    summary = [paragraph(_identity(connection, view, source, sha, stamp), "")]
+    summary = [paragraph(_identity(connection, view, source, sha, stamp, source.name), "")]
     figures = [_figures(connection, view, columns, ref)] if columns else []
     notes = _findings_block(findings)
     fiscal, vat_source = _vat_block(vat, target) if vat is not None else ([], {})

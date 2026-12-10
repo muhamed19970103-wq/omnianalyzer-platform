@@ -19,6 +19,9 @@ from docx.shared import Inches, Pt
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
+from decimal import Decimal
+from typing import Final
+
 from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
 
 __all__ = ["to_docx"]
@@ -38,6 +41,43 @@ def _ref_words(ref: object) -> str:
     page = getattr(ref, "page", None)
     source_id = getattr(ref, "source_id", "")
     return f"{source_id} p{page}" if page is not None else str(source_id)
+
+
+#: الوحدات اللي الرقم جنبها فلوس: خانتان عشريتان زي باقي البرنامج.
+MONEY_UNITS: Final[frozenset[str]] = frozenset(
+    {"جنيه", "ريال", "دولار", "درهم", "دينار", "يورو", "ج.م", "ر.س", "EGP", "SAR", "USD", "AED", "EUR"}
+)
+
+
+#: كلمات في اسم العمود بتقول إن الرقم فلوس، حتى لو الخانة ملهاش وحدة.
+MONEY_WORDS: Final[tuple[str, ...]] = (
+    "مبلغ", "مبالغ", "سعر", "قيمة", "إجمالي", "اجمالي", "تكلفة", "رصيد",
+    "مدين", "دائن", "صافي", "خصم", "ضريبة", "amount", "price", "total",
+    "cost", "debit", "credit", "balance", "vat", "tax",
+)
+
+
+def _is_money(unit: str, column: str = "") -> bool:
+    """الرقم فلوس؟ إما الوحدة عملة، أو اسم العمود بيقول كده."""
+    if unit.strip() in MONEY_UNITS:
+        return True
+    name = column.strip().lower()
+    return any(word in name for word in MONEY_WORDS)
+
+
+def _number_text(value: Any, unit: str = "", column: str = "") -> str:
+    """رقم في التقرير: فاصلة آلاف دايماً، والدقة على حسب الوحدة.
+
+    الفلوس بخانتين، وأي وحدة تانية بدقتها (لحد ست خانات) مع حذف الأصفار
+    الزايدة من الآخر: 0.003785412 تظهر 0.003785، مش 0.00.
+    """
+    number = Decimal(str(value))
+    if _is_money(unit, column):
+        return f"{number:,.2f}"
+    text = f"{number:,.6f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
 
 
 def _set_rtl(run: Run, *, arabic: bool = True) -> None:
@@ -97,8 +137,20 @@ def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
     grid.style = "Table Grid"
     bidi = OxmlElement("w:bidiVisual")
     grid._tbl.tblPr.append(bidi)
+    # عمود المصدر بيتشال لما كل صفوف القسم بتشاور على نفس الملف: عمود بيكرر
+    # نفس الاسم في كل صف مش بيضيف حاجة، وسطر القسم فوق بيقول الملف والبصمة.
+    refs_all = {
+        cell.ref.source_id
+        for row in table.rows
+        for cell in row
+        if isinstance(cell, (NumberCell, FormulaCell))
+    }
+    one_source = len(refs_all) <= 1
     header_cells = grid.rows[0].cells
-    for index, name in enumerate([*headers, "المصدر" if lang == "ar" else "Source"]):
+    if one_source:
+        header_cells[-1].text = ""
+    column_names = [*headers] if one_source else [*headers, "المصدر" if lang == "ar" else "Source"]
+    for index, name in enumerate(column_names):
         header_cells[index].text = ""
         run = header_cells[index].paragraphs[0].add_run(name)
         run.bold = True
@@ -115,7 +167,7 @@ def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
             if isinstance(cell, (NumberCell, FormulaCell)):
                 if isinstance(cell, NumberCell):
                     addresses[cell.label_ar] = f"B{offset}"
-                    run = target.add_run(str(cell.value))
+                    run = target.add_run(_number_text(cell.value, cell.unit, cell.note_ar))
                     run.font.name = "Consolas"
                 else:
                     expression = cell.expression
@@ -142,12 +194,25 @@ def _write_table(document: DocxDocument, table: Table, lang: str) -> None:
                 _set_rtl(run)
         # خانة المصدر بتتكتب مرة واحدة للصف: صف فيه تلات أرقام من نفس الملف
         # كان بيطبع اسم المصدر تلات مرات ورا بعض.
+        if one_source:
+            row[-1].text = ""
+            continue
         link = row[-1].paragraphs[0]
         link.alignment = WD_ALIGN_PARAGRAPH.LEFT
         for position, item in enumerate(refs):
             if position:
                 _hyperlink(link, item.href(), " · ")
             _hyperlink(link, item.href(), _ref_words(item))
+    if one_source:
+        # العنوان الفاضي بيسيب خط عمود في الترويسة، فبنشيل الخانة نفسها من كل
+        # صف ومن شبكة الجدول، مش بنمسح نصها وبس.
+        for row in grid.rows:
+            cells = row.cells
+            if len(cells) > 1:
+                row._tr.remove(cells[-1]._tc)
+        grid_columns = grid._tbl.tblGrid.findall(qn("w:gridCol"))
+        if grid_columns:
+            grid._tbl.tblGrid.remove(grid_columns[-1])
 
 
 def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
@@ -188,9 +253,10 @@ def to_docx(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     for source in report.sources():
         line = document.add_paragraph()
         line.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        run = line.add_run(
-            f"{_ref_words(source)} | {source.path} | sha256 {source.sha256}"
-        )
+        # اسم المصدر لينك: العمود اللي كان بيحمل اللينك اتشال لما القسم كله
+        # بيشاور على ملف واحد، فلازم يفضل مكان تروح منه للملف.
+        _hyperlink(line, source.href(), _ref_words(source))
+        run = line.add_run(f" | {source.path} | sha256 {source.sha256}")
         run.font.name = "Consolas"
         run.font.size = Pt(9)
         _set_rtl(run, arabic=False)

@@ -85,6 +85,32 @@ def test_a_chip_takes_its_filter_back(screen) -> None:
     assert [card.value.text() for card in screen.cards] == ["475.00", "4", "118.75"]
 
 
+def test_a_date_dimension_is_read_in_time_order() -> None:
+    """عمود تاريخ بيتقري بالزمن، مش بالطول: الترتيب بالمبلغ بيبعتر الشهور."""
+    frame = pd.DataFrame(
+        {
+            "day": ["2026-03-19", "2026-01-12", "2026-02-03"],
+            "amount": [2200.0, 12500.0, 3150.0],
+        }
+    )
+    frame["day"] = pd.to_datetime(frame["day"]).dt.date
+    connection = duckdb.connect()
+    connection.register("src", frame)
+    board = DashboardScreen(model=DuckTableModel(connection, "src"))
+    board.show()
+    QApplication.instance().processEvents()
+    try:
+        board.dimension_box.setCurrentText("day")
+        board.measure_box.setCurrentText("amount")
+        assert [label for label, _value in board.series()] == [
+            "2026-01-12",
+            "2026-02-03",
+            "2026-03-19",
+        ]
+    finally:
+        board.close()
+
+
 def test_another_grouping_redraws_the_bars(screen) -> None:
     """Choosing a different column changes the grouping, not just the title."""
     assert screen.dimension_box.count() >= 2

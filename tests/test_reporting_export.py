@@ -147,10 +147,14 @@ def test_docx_carries_the_numbers_and_their_sources(report, tmp_path: Path) -> N
     document = Document(path)
     text = "\n".join(p.text for p in document.paragraphs)
     cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
-    assert "0.003785412" in cells
+    # الرقم في العرض بيتقصّر لست خانات عشرية مع حذف الأصفار الزايدة (قرار محمد).
+    assert "0.003785" in cells
     formulas = [cell for cell in cells if cell.startswith("=")]
     assert formulas == ["=B2 + B3"]
-    assert any("nist-sp811" in cell for cell in cells)
+    # القسم كله بيشاور على مصدر واحد، فعمود المصدر اتشال من الجدول (قرار
+    # محمد): المصدر بيتكتب في ملحق المصادر وسطر القسم، مش متكرر في كل صف.
+    assert not any("nist-sp811" in cell for cell in cells)
+    assert "nist-sp811" in text
     assert "تقرير اختبار" in text
     links = [r.target_ref for r in document.part.rels.values() if "hyperlink" in r.reltype]
     assert links
@@ -165,7 +169,7 @@ def test_pdf_is_a_real_pdf_with_arabic_text(report, tmp_path: Path) -> None:
     assert document.page_count >= 1
     text = "".join(page.get_text() for page in document)
     assert "nist-sp811" in text
-    assert "0.003785412" in text
+    assert "0.003785" in text
     assert any("\u0600" <= char <= "\u06ff" for char in text)
 
 

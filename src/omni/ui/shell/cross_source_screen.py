@@ -55,6 +55,18 @@ _NO_KEY: Final[str] = t("shell.cross_source.no_key")
 _PICK: Final[str] = t("shell.cross_source.pick_one")
 
 
+def _readable(name: str, number: int) -> str:
+    """اسم مصدر يقراه المستخدم: اسم الملف لو المصدر ملف، وإلا «الجدول N».
+
+    اسم الجدول الخام في الاستعلام («src»، «sales») مش اسم بيقول حاجة، ومينفعش
+    يظهر في ترويسة القارئ بيبص عليها.
+    """
+    text = str(name).strip()
+    if text and "." in text.rsplit("/", 1)[-1]:
+        return text
+    return t("shell.cross_source.columns.table", number=str(number))
+
+
 class CrossSourceScreen(QWidget):
     """شاشتين مصدر جنب بعض، وجدول الفروق بينهم."""
 
@@ -293,8 +305,8 @@ class CrossSourceScreen(QWidget):
         # بيبص على أنهي ملف.
         self._table.set_columns(
             self._table_columns(
-                left.label,
-                right.label,
+                _readable(left.label, 1),
+                _readable(right.label, 2),
                 left.key_column or t("shell.cross_source.columns.key"),
             )
         )

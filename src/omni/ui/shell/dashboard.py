@@ -394,11 +394,20 @@ class DashboardScreen(QWidget):
         where, params = self._where()
         expression = self._expression()
         label = f"CAST({_ident(self._dimension)} AS VARCHAR)"
+        # عمود تاريخ بيتقري بترتيب الزمن: الترتيب بالمبلغ بيبعتر الشهور، والقارئ
+        # يشوف اتجاه مش موجود. أي عمود تاني يفضل الأكبر الأول، لأن ده ترتيب
+        # المقارنة اللي القارئ متوقعه.
+        if self._dimension_is_temporal():
+            grouping = _ident(self._dimension)
+            ordering = f"ORDER BY {_ident(self._dimension)} ASC NULLS LAST"
+        else:
+            grouping = "1"
+            ordering = "ORDER BY 2 DESC NULLS LAST"
         # Every identifier is quoted by _ident and every value is bound.
         sql = (
             f"SELECT {label} AS label, {expression} AS value "
             f"FROM {self._model.source}{where} "
-            f"GROUP BY 1 ORDER BY 2 DESC NULLS LAST LIMIT {MAX_BARS}"
+            f"GROUP BY {grouping} {ordering} LIMIT {MAX_BARS}"
         )
         rows = self._model.query(sql, params)
         bars = [(str(name), float(value or 0)) for name, value in rows]
@@ -406,6 +415,19 @@ class DashboardScreen(QWidget):
         if rest is not None:
             bars.append((t("shell.dashboard.other"), rest))
         return bars
+
+    def _dimension_is_temporal(self) -> bool:
+        """True when the dimension is a date or a timestamp column."""
+        if self._model is None or not self._dimension:
+            return False
+        try:
+            described = self._model.query(f"DESCRIBE SELECT * FROM {self._model.source}")
+        except Exception:  # a table nothing can describe keeps the ranking order
+            return False
+        for row in described:
+            if str(row[0]) == self._dimension:
+                return str(row[1]).upper().startswith(("DATE", "TIMESTAMP"))
+        return False
 
     def _rest_total(
         self, shown: list[str], where: str, params: list[Any], expression: str, label: str
@@ -480,6 +502,7 @@ class DashboardScreen(QWidget):
         self.chart.setVisible(True)
         self.chart.set_series(series)
         if totals:
+            # نفس صيغة الخلية في الجدول: فاصلة الآلاف وخانتين للكسر.
             self.cards[0].set_value(f"{totals['total']:,.2f}", "", "flat")
             self.cards[1].set_value(f"{int(totals['rows']):,}", "", "flat")
             self.cards[2].set_value(f"{totals['average']:,.2f}", "", "flat")

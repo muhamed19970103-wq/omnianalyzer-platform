@@ -51,6 +51,7 @@ from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
 from omni.ui.shell.dashboard_export import export_html
 from omni.ui.shell.failures import explain
+from omni.ui.shell.home import PREVIEW_ROWS as HOME_PREVIEW_ROWS
 from omni.ui.shell.home import HomeScreen
 from omni.ui.shell.import_screen import ImportScreen
 from omni.ui.shell.jobs_center import JobCenter
@@ -62,6 +63,7 @@ from omni.ui.shell.search import GlobalSearch, Hit
 from omni.ui.shell.templates_gallery import TemplateGallery
 from omni.ui.shell.tour import GuidedTour
 from omni.ui.shell.trust import ProvenancePopover
+from omni.viz.aggregate import identifier
 from omni.viz.models import MarkType
 
 #: مطابقة ض.ق.م بتقارن تلات مصادر بالظبط.
@@ -1265,6 +1267,8 @@ class Shell(QObject):
         rows = model.rowCount() if model is not None else 0
         if self.home is not None:
             self.home.show_empty(rows == 0)
+            columns, preview, numeric = self._home_preview(model)
+            self.home.set_preview(columns, preview, numeric)
         cards = [
             Kpi(t("shell.kpi.rows_loaded"), rows),
             # Nothing counts quality notes here yet, and a typed 0 read as a
@@ -1275,6 +1279,24 @@ class Shell(QObject):
         if isinstance(self.load_state.get("elapsed_ms"), (int, float)):
             cards.append(Kpi(t("shell.kpi.elapsed"), self._elapsed_text()))
         return self._set_kpi_cards(cards)
+
+    def _home_preview(
+        self, model: Any
+    ) -> tuple[list[str], list[tuple[Any, ...]], set[str]]:
+        """أول صفوف الجدول المفتوح، عشان الرئيسية تبقى فيها بيانات حقيقية."""
+        if model is None:
+            return [], [], set()
+        try:
+            columns = list(model.columns)
+            # الأعمدة بتتكتب بالاسم زي ما الموديل شايفها: الجدول ممكن يكون
+            # مفتوح على مجموعة أعمدة أقل من اللي في المصدر، و«*» بترجّع
+            # صفوف أعرض من الأعمدة اللي في الشاشة.
+            select = ", ".join(identifier(name) for name in columns)
+            rows = model.query(f"SELECT {select} FROM {model.source} LIMIT {HOME_PREVIEW_ROWS}")
+            numeric = set(model.numeric_columns())
+        except Exception:  # جدول ما اتقراش مش سبب تكسر الرئيسية
+            return [], [], set()
+        return columns, [tuple(row) for row in rows], numeric
 
     def _elapsed_text(self) -> str:
         """How long the last load took, or that it was not measured."""

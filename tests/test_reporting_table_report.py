@@ -54,13 +54,15 @@ def test_every_template_exports_a_word_file_with_the_right_numbers(
     cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
     assert "المبلغ · المجموع" in cells
     # المجموع 100+200+300+400+500 = 1500، والأقل 100، والأكبر 500.
-    assert "1500" in cells
-    assert "100" in cells
-    assert "500" in cells
+    # عمود المبلغ فلوس، فالصيغة بخانتين (قرار محمد: أي وحدة عملة = خانتين).
+    assert "1,500.00" in cells
+    assert "100.00" in cells
+    assert "500.00" in cells
     # عمود كله فاضي ما بيطلعش في التقرير خالص.
     assert "فاضي" not in cells
-    # عمود المصدر بيقول اسم مفهوم، مش معرّف فاضي ولا «pNone».
-    assert "الجدول المصدر" in cells
+    # القسم كله بيشاور على ملف واحد، فعمود المصدر بيتشال (قرار محمد): سطر
+    # القسم فوق بيقول الملف والبصمة، والعمود مكانش بيضيف غير تكرار.
+    assert "الجدول المصدر" not in cells
     assert not [cell for cell in cells if "None" in cell]
 
 
@@ -126,7 +128,7 @@ def test_the_arabic_heading_reaches_the_html_file_too(tmp_path: Path) -> None:
 
     assert 'dir="rtl"' in text
     assert "المبلغ" in text
-    assert "1500" in text
+    assert "1,500.00" in text
 
 
 def _vat_result():
@@ -181,7 +183,8 @@ def test_the_vat_section_carries_the_reconciliation_numbers(tmp_path: Path) -> N
     document = docx.Document(str(written))
     cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
     assert "2026-01" in cells and "2026-02" in cells
-    assert "1500" in cells and "2000" in cells and "500" in cells
+    # أرقام قسم ض.ق.م بتتنسّق في القسم نفسه، مش بصيغة الفلوس دي.
+    assert "1,500" in cells and "2,000" in cells and "500" in cells
     assert "الثلاثة متساوية" in cells and "فيها فرق" in cells
     assert {ref.sha256 for ref in built.report.sources()} >= {
         __import__("hashlib").sha256(record.read_bytes()).hexdigest()
@@ -221,3 +224,25 @@ def test_the_report_uses_latin_digits_only(tmp_path: Path) -> None:
     arabic_indic = set("٠١٢٣٤٥٦٧٨٩")
     assert not (arabic_indic & set(text)), sorted(arabic_indic & set(text))
     assert "5 صفوف" in text
+
+def test_a_table_name_with_a_space_and_arabic_is_not_quoted_twice(tmp_path: Path) -> None:
+    """اسم جدول فيه مسافة وعربي: التقرير بيطلع، مش Parser Error.
+
+    الشاشة بتدي الاسم منصّص وجاهز للاستعلام، والوحدة بتنصّصه بنفسها، فكان
+    الاسم بيتنصّص مرتين وduckdb بيرفضه. الاختبار بيشتغل بالشكل اللي الشاشة
+    بتبعته فعلًا: منصّص.
+    """
+    connection = duckdb.connect()
+    connection.execute(
+        'CREATE TABLE "مبيعات 2026" ("العميل" VARCHAR, "المبلغ" DOUBLE)'
+    )
+    connection.execute("INSERT INTO \"مبيعات 2026\" VALUES ('شركة النور للتجارة', 12500.0)")
+
+    built = build_from_table(
+        connection, '"مبيعات 2026"', template=PROFESSIONS[0], out=tmp_path / "ar.docx"
+    )
+    written = write_report(built.report, built.path)
+
+    assert written.exists() and written.stat().st_size > 0
+    # نفس الاستدعاء بالاسم من غير تنصيص بيشتغل برضه.
+    assert numeric_columns(connection, "مبيعات 2026") == ("المبلغ",)
