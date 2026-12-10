@@ -49,6 +49,8 @@ from omni.ui.project_file import (
 from omni.ui.shell.analysis import AnalysisScreen
 from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
+from omni.ui.shell.reviewers_screen import ReviewersScreen
+from omni.ui.widgets.chrome import ProjectBar
 from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
@@ -202,6 +204,9 @@ class Shell(QObject):
         # «مقارنة المصادر» كانت محرك جاهز ومش موصول: نفس الرقم من إكسل ومن PDF،
         # والفرق بينهم صف بسطر.
         self.cross_source = CrossSourceScreen(self.theme_name, self.window)
+        # «الخبراء المعتمدون»: قائمة الخبراء اللي بتتطبع على تسجيل الحزمة،
+        # بتتقرا وتتعدّل من هنا مش من ملف على القرص.
+        self.reviewers = ReviewersScreen(theme_name=self.theme_name, parent=self.window)
         # بطاقات الأرقام فوق بتعدّ نتائج الضمان، فلازم تتحدّث بعد كل فحص.
         self.assurance.scan_finished.connect(lambda _count: self.update_kpis())
         # The dock's list and the screen show one queue: a decision on the screen
@@ -215,6 +220,7 @@ class Shell(QObject):
             tabs.addTab(self.review_screen, t("shell.nav.review"))
             tabs.addTab(self.assurance, t("shell.assurance.title"))
             tabs.addTab(self.cross_source, t("shell.cross_source.title"))
+            tabs.addTab(self.reviewers, t("shell.reviewers.title"))
             # «اللوحات» opens the dashboard that reads the open table. The
             # design mock's own screen (views.dashboards.DashboardsScreen) is
             # not in this strip: it carried four figures written into the code,
@@ -558,6 +564,7 @@ class Shell(QObject):
             "data": getattr(window, "data_card", None) or getattr(window, "grid", None),
             "import": getattr(self, "import_screen", None),
             "quality": getattr(self, "assurance", None),
+            "reviewers": getattr(self, "reviewers", None),
         }
         return {key: screen for key, screen in screens.items() if screen is not None}
 

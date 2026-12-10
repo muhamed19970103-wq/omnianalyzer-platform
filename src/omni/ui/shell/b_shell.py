@@ -56,6 +56,9 @@ NAV_ITEMS: tuple[tuple[str, str], ...] = (
     ("data", t("shell.nav.data")),
     ("import", t("shell.nav.import")),
     ("quality", t("shell.nav.quality")),
+    # شاشة إعدادات: قائمة الخبراء اللي بتتطبع على تسجيل الحزمة. مش تحليل،
+    # فمكانها آخر القايمة مش جنب «الفحص والضمان».
+    ("reviewers", t("shell.reviewers.title")),
 )
 
 #: Counts beside a destination, once something counts them. Empty until then:
@@ -69,6 +72,7 @@ NAV_ICONS: dict[str, str] = {
     "data": "▤",
     "import": "⇩",
     "quality": "✓",
+    "reviewers": "✎",
 }
 
 #: The account groups the sidebar's tree lists. The counts the design drew beside
