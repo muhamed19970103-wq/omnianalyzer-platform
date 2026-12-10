@@ -19,7 +19,7 @@ from __future__ import annotations
 
 __all__ = ["ENGINE_VERSION", "__version__"]
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
 #: Version stamped into every operation-log entry and lineage node. Changing
 #: computation semantics *must* bump this value, because replay determinism is

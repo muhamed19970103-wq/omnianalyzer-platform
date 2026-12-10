@@ -546,7 +546,7 @@ jobs:
 
           # The version the app itself reported in the gates, so the installer
           # and the product cannot drift apart.
-          $version = "0.1.4"
+          $version = "0.1.5"
           if (Test-Path "gate-logs/gate-summary.txt") {
             $summary = Get-Content "gate-logs/gate-summary.txt" -Raw -Encoding UTF8
             if ($summary -match "OmniAnalyzer (\d+\.\d+\.\d+)") { $version = $Matches[1] }
