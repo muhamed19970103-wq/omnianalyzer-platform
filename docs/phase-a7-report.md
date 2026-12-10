@@ -13,7 +13,7 @@
 | A7-02 | «If it cannot be enforced locally, call it "workflow organization", not "security".» | **قرار مكتوب، واللفظ في الكود لم يُغيَّر** | القرار في ADR-0008 §القرار 1. لا نص واجهة ولا توثيق يقول «تنظيم عمل» بعد، ولا اختبار يثبت اللفظ |
 | A7-03 | «Privacy: PII handling …» | **موجود من قبل + موثَّق** | `src/omni/security/pii.py` (5 أنواع، Luhn/تاريخ ميلاد/mod-97)، `tests/test_security_pii.py`، وADR-0009 §1 |
 | A7-04 | «… retention periods …» | **منفَّذ** | `src/omni/security/retention.py`: `RetentionPolicy` بنافذة لكل صنف، `None` = بلا حذف تلقائي، رفض عدد سالب (`OMNI-SEC-021`) وتاريخ بلا منطقة زمنية (`OMNI-SEC-020`)، و`due()` بترتيب ثابت. `tests/test_privacy_retention.py` = 10 اختبارات |
-| A7-05 | «… "delete this project and all its copies" …» | **منفَّذ في المكتبة والاختبار، والـCLI لم يُنفَّذ** | `src/omni/security/purge.py`: يحذف المشروع والنسخ المسمّاة، يسجل ما لم يمسّه ولماذا (رابط رمزي)، يمسح مدخل «المشاريع الأخيرة»، ويرفض مجلد نظام/مستخدم/مجلدًا بلا `manifest.json` بلا `force` (`OMNI-SEC-030`). `tests/test_privacy_purge.py` = 9 اختبارات، منها **اختبار العلامة** على كل موضع. الربط بـ`omni project delete --purge` في `src/omni/cli/**` خارج نطاقي |
+| A7-05 | «… "delete this project and all its copies" …» | **منفَّذ** | `src/omni/security/purge.py`: يحذف المشروع والنسخ المسمّاة، يسجل ما لم يمسّه ولماذا (رابط رمزي)، يمسح مدخل «المشاريع الأخيرة»، ويرفض مجلد نظام/مستخدم/مجلدًا بلا `manifest.json` بلا `force` (`OMNI-SEC-030`). `tests/test_privacy_purge.py` = 9 اختبارات، منها **اختبار العلامة** على كل موضع. والربط بـ`omni project delete` في `src/omni/cli/main.py` اتنفّذ في `P21-51` (5 اختبارات في `tests/test_privacy_purge_cli.py`، §7) |
 | A7-06 | «… and a data-protection compliance checklist for a qualified professional to review (not a compliance claim).» | **منفَّذ كقائمة أسئلة** | ADR-0009 §4: 8 أسئلة للمراجع، وكل سؤال بلا إجابة منّا، والبند بلا مصدر رسمي معلَّم «لم يُتحقق» |
 | A7-07 | «Licenses: a license report for every component (PySide6 and its linking terms, Tesseract/PaddleOCR and models, Datashader, fonts) in docs/sources/ and shipped with the installer.» | **جزئي** | `docs/sources/licenses.md` مولَّد آليًا: **98 حزمة** بتعبير ترخيصها من `METADATA`. PySide6 وTesseract وPaddleOCR وDatashader **لم يُتحقق** (غير مثبّتة). **الشحن مع المثبّت لم يُنفَّذ**. قرار AGPL في ADR-0010 مسجّل **«بانتظار قرار المالك»** |
 | A7-08 | «Optional local assistant (omni.assistant), opt-in, fully offline …» | **منفَّذ** | `src/omni/assistant/{__init__,settings,commands}.py`. متوقف افتراضيًا: `AssistantSettings(enabled=False)` و`plan()` بيرمي `AssistantDisabledError` (`OMNI-ASSIST-001`) لو مفيش تفعيل صريح. بلا شبكة: فحص AST لكل ملف + اختبار يخطط و`socket` بيرفض. LAYERS: `assistant: 11` في كوميت وكيل الريبو `859142e` |
@@ -81,7 +81,7 @@
 | تكامل المساعد مع الواجهة | **لم يُنفَّذ** | `src/omni/ui/**` خارج نطاق اللين | يحتاج ربطًا من مالك الواجهة لعرض الخطة |
 | أمر مركّب في المساعد («صفّي ثم رتّب») | **لم يُنفَّذ** | جملة واحدة = خطوة واحدة اليوم | مُعلَن في `docs/assistant.md` §5 |
 | لفظ «تنظيم عمل» في الواجهة (A7-02) | **لم يُنفَّذ** | يحتاج كود واجهة + اختبار لفظ | بعد البوابة |
-| أمر الحذف الشامل في الـCLI (A7-05) | **لم يُنفَّذ** | `src/omni/cli/**` خارج نطاقي | يحتاج ربطًا: `omni project delete --purge` ينادي `omni.security.purge` |
+| أمر الحذف الشامل في الـCLI (A7-05) | **منفَّذ** | `P21-51` | `omni project delete` في `src/omni/cli/main.py`: يطبع الخطة أولًا، والحذف يحتاج `--purge` + `--confirm` باسم المشروع |
 | شحن تقرير التراخيص مع المثبّت (A7-07) | **لم يُنفَّذ** | يحتاج تعديل `packaging/**` وهو ممنوع عليّ | يحتاج من المنسّق/لين التغليف |
 | PySide6/Tesseract/PaddleOCR/Datashader | **لم يُتحقق** | غير مثبّتة في بيئة الاختبار | الأوامر مكتوبة في `docs/sources/licenses.md` §«ما ليس في هذا الجدول» |
 | `docs/assistant.md` | **مكتوب** | يوثّق ما بُني فعلاً فقط | — |
@@ -91,7 +91,49 @@
 
 1. `A7-01/02`: تحويل ADR-0008 من «مقترح» إلى «مقبول» بعد موافقة المنسّق، ثم نص
    الواجهة «تنظيم عمل» + اختبار لفظ.
-2. `A7-05`: **المكتبة والاختبار خلصوا** (`omni.security.purge` + 9 اختبارات). المتبقي: ربط `omni project delete --purge` في `src/omni/cli/**` (خارج نطاقي).
+2. `A7-05`: **اكتمل** (`omni.security.purge` + 9 اختبارات، و`omni project delete` في الـCLI + 5 اختبارات، §7).
 3. `A7-07`: بوابة في البناء تفشل عند مكوّن بلا ترخيص أو بترخيص محظور، وشحن
    `licenses.txt` مع المثبّت (يحتاج تنسيقًا مع مالك `packaging/**`).
 4. `A7-08…11`: **اكتمل** (33 اختبارًا). المتبقي: ربط الخطة بالواجهة (خارج نطاقي) والأوامر المركّبة.
+
+## 7. `P21-51` — ربط `omni project delete` في الـCLI (بند مستقل عن A7)
+
+**البند:** `P21-51`.
+**الاقتباس الحرفي (المصدر في المستودع):** `SPEC.md:72` —
+«Privacy: PII handling, retention periods, "delete this project and all its copies",
+and a data-protection compliance checklist for a qualified professional to review
+(not a compliance claim).»
+ونصّ الطلب من المنسّق: «اربط الأمر في الـCLI، بتأكيد صريح قبل الحذف (كتابة اسم المشروع
+مثلًا، مش `-y` بس)، ويطبع اللي هيتحذف قبل ما يحذف.»
+
+**الحالة قبل:** `grep -rn "project delete\|--purge" src/omni/cli` = صفر نتيجة؛ المكتبة
+`omni.security.purge` موجودة ومختبَرة (9 اختبارات) لكن مفيش أمر بينادي عليها.
+
+**ما اتعمل:**
+
+| ملف | التغيير |
+| --- | --- |
+| `src/omni/cli/main.py` | أمر `project delete`: `--purge`، `--confirm <اسم>`، `--exports/--logs/--crashes/--cache` (متعدد)، `--recent-projects`، `--force` |
+| `tests/test_privacy_purge_cli.py` | 5 اختبارات جديدة |
+| `tests/test_privacy_purge.py` | إصلاح مقارنة العلامة: `MARKER.encode() in path.read_bytes()` (الملفات مكتوبة نصًّا) |
+
+**السلوك، بالترتيب:** يطبع اسم المشروع (من `manifest.json`، ولو مفيش يرجع لاسم المجلد)
+وكل مسار هيتحذف وملف «المشاريع الأخيرة»، **وبعدها** يقف. الحذف يحتاج `--purge` **و**
+`--confirm` مساوي لاسم المشروع بالحرف. `--purge` لوحده أو اسم غلط = خروج بكود `2` ورسالة
+فيها الاسم المتوقّع. رفض `omni.security.purge` (`PurgeRefusedError`) بيطبع رسالته ويخرج
+بكود `2`. بعد الحذف بيطبع `PurgeReport` كـJSON فيه `complete`.
+
+**الأحمر قبل / الأخضر بعد** (نفس الملف، على نسخة `5e92912b` بدون الأمر):
+
+| القياس | النتيجة |
+| --- | --- |
+| قبل | `pytest tests/test_privacy_purge_cli.py` = **5 failed** (`No such command 'delete'` / خروج بكود مختلف) |
+| بعد | `pytest tests/test_privacy_purge_cli.py` = **5 passed** |
+| مع المكتبة والـCLI والعمارة | `pytest tests/test_privacy_purge.py tests/test_privacy_retention.py tests/test_privacy_purge_cli.py tests/test_cli_commands.py tests/test_cli_demo.py tests/test_architecture.py` = **429 passed** |
+
+**الجودة:** `ruff check` و`ruff format --check` و`mypy --strict` على
+`src/omni/cli/main.py` + الملفين = نضيف (`PLR0917` على الأمر مكتوم بـ`noqa` مع سبب، زي
+باقي أوامر الـCLI في نفس الملف).
+
+**لم يُختبر:** تشغيل الأمر على مشروع حقيقي فيه بيانات مستخدم (كل الاختبارات على مشاريع
+مؤقتة في `tmp_path`). الأمر: `omni project delete <مجلد> --purge --confirm "<الاسم>"`.
