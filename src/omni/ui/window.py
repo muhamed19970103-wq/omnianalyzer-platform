@@ -320,14 +320,13 @@ class MainWindow(QMainWindow):
         # عدد واحد للصفوف: اللي بعد الفلترة. الكارت في التبويب هو اللي بيقول
         # المدى الظاهر، فالشريط مايكرّرش المدى ويقول الإجمالي بس.
         filtered = " بعد الفلترة" if getattr(self._model, "filters", {}) else ""
-        return (
-            f"{self._model.rowCount():,} صفًا{filtered} • {self._model.columnCount()} عمودًا"
-            f" • آخر جلب صفحة {self._model.last_fetch_ms:.1f} مللي"
-        )
+        # وقت الجلب مللي ثانية كان بيقعد جنب عدد الصفوف، فالقارئ المحاسب بيقرأ رقم
+        # مش بتاعه. التشخيص مكانه السجل، والشريط بيقول اللي القارئ بيسأل عنه بس.
+        return f"{self._model.rowCount():,} صفًا{filtered} • {self._model.columnCount()} عمودًا"
 
     def _build_catalog(self, dataset_label: str) -> None:
         """The project and catalog browser."""
-        dock = QDockWidget("متصفح المشروع", self)
+        dock = QDockWidget("كتالوج المشروع", self)
         dock.setObjectName("catalogDock")
         self.catalog_filter = QLineEdit(dock)
         self.catalog_filter.setPlaceholderText("ابحث عن عنصر أو عمود…")
@@ -536,15 +535,36 @@ class MainWindow(QMainWindow):
         """A toolbar whose every command also has a key."""
         toolbar = self.addToolBar("الأوامر")
         toolbar.setObjectName("commandBar")
-        for text, shortcut, slot in (
-            ("تحديث", QKeySequence.StandardKey.Refresh, self._refresh),
-            ("الانتقال إلى آخر صف", QKeySequence("Ctrl+End"), self.go_to_last_row),
-            ("المظهر", QKeySequence("Ctrl+T"), self.toggle_theme),
-            ("نسخ الخلية", QKeySequence("Ctrl+Shift+C"), self.copy_cell),
-            ("بحث في المتصفح", QKeySequence.StandardKey.Find, self.focus_catalog_filter),
+        # «متصفح» في العربي معناها براوزر الويب، فالأمر ده كان بيتقرأ كأن التطبيق
+        # بيفتح متصفح. الشاشة اللي بيفتحها اسمها كتالوج المشروع، فبقى الأمر باسمها.
+        # وكل أمر بياخد جملة كاملة في التلميح، لأن الأسماء قصيرة والكلمة لوحدها
+        # مش بتقول على إيه بتعمل.
+        for text, shortcut, slot, hint in (
+            ("تحديث", QKeySequence.StandardKey.Refresh, self._refresh, "يقرأ الملف تاني ويحدّث الأرقام والجدول."),
+            (
+                "الانتقال إلى آخر صف",
+                QKeySequence("Ctrl+End"),
+                self.go_to_last_row,
+                "ينزّل الجدول على آخر صف فيه.",
+            ),
+            ("المظهر", QKeySequence("Ctrl+T"), self.toggle_theme, "يبدّل بين الوضع الفاتح والداكن."),
+            (
+                "نسخ الخلية",
+                QKeySequence("Ctrl+Shift+C"),
+                self.copy_cell,
+                "ينسخ قيمة الخلية المحددة كنص جاهز للّصق.",
+            ),
+            (
+                "بحث في الكتالوج",
+                QKeySequence.StandardKey.Find,
+                self.focus_catalog_filter,
+                "يحط المؤشر في مربع بحث كتالوج المشروع، مش في بحث الويب.",
+            ),
         ):
             action = QAction(text, self)
             action.setShortcut(shortcut)
+            action.setToolTip(hint)
+            action.setStatusTip(hint)
             action.triggered.connect(slot)
             toolbar.addAction(action)
         # The tabs are a strip of their own across the top of the window, so naming
