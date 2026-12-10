@@ -320,6 +320,10 @@ class ChartSpec(_Record):
     transforms: list[Transform] = Field(default_factory=list)
     scales: list[Scale] = Field(default_factory=list)
     axes: list[Axis] = Field(default_factory=list)
+    #: اكتب قيمة كل عمود عند نهايته. مقفول افتراضيًا: الشاشة فيها hover، والزحمة
+    #: على الرسم التفاعلي بتضر. التقارير اللي بتتطبع بتفتحه، لأن محدش بيعمل hover
+    #: على ورقة، والرقم على العمود هو اللي بيخلي القارئ يتحقق من الصورة.
+    show_values: bool = False
     legend: Legend = Field(default_factory=Legend)
     integrity: Integrity = Field(default_factory=Integrity)
     theme: Theme = Field(default_factory=Theme)

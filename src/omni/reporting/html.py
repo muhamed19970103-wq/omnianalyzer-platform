@@ -17,7 +17,7 @@ from html import escape
 from pathlib import Path
 from typing import Any, Final
 
-from omni.branding.money import is_money, number_text
+from omni.branding.money import is_money
 from omni.reporting import design
 from omni.reporting.model import (
     Figure,
@@ -29,6 +29,7 @@ from omni.reporting.model import (
     Table,
     column_letter,
 )
+from omni.reporting.numbers import report_number
 
 __all__ = ["stylesheet", "to_html", "write_html"]
 
@@ -59,9 +60,11 @@ td.num, th.num {{ text-align: end; }}
 a.src {{ font-size: {design.size_px("xs")}px;
         margin-inline-start: {design.space("0_5")}px;
         color: {design.colour("--blue")}; }}
+h2.new-page {{ break-before: page; }}
 figure {{ margin: {design.space("3")}px 0;
          padding: {design.space("1_5")}px;
          border: {design.space("px")}px dashed {design.colour("--line")}; }}
+figure img {{ width: 100%; height: auto; display: block; }}
 """
 
 
@@ -122,7 +125,7 @@ def _number_text(value: Any, unit: str = "", column: str = "") -> str:
     الفلوس بخانتين، وأي وحدة تانية بدقتها (لحد ست خانات) مع حذف الأصفار
     الزايدة من الآخر: 0.003785412 تظهر 0.003785، مش 0.00.
     """
-    return number_text(value, unit, column)
+    return report_number(value, unit, column)
 
 
 def _source_name(ref: object) -> str:
@@ -307,7 +310,8 @@ def to_html(report: Report, *, lang: str = "ar", base: str = "") -> str:
     ]
     for section in report.sections:
         heading = section.heading_ar if lang == "ar" else section.heading_en
-        parts.append(f"<h2>{escape(heading)}</h2>")
+        opening = ' class="new-page"' if section.break_before else ""
+        parts.append(f"<h2{opening}>{escape(heading)}</h2>")
         for block in section.blocks:
             if isinstance(block, Table):
                 parts.append(_table(block, lang))

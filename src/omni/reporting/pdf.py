@@ -28,6 +28,10 @@ PROFILE_PREFIX = "omni-libreoffice-"
 #: How long one conversion may take before it is given up on.
 CONVERSION_TIMEOUT_SECONDS = 300
 
+#: أقصر تقرير يستحق صفحة فهرس. تقرير من صفحة أو صفحتين، صفحة الفهرس بتاخد
+#: نصه، والقارئ بيقلب صفحة عشان يقرا فهرس صفحتين.
+TOC_MINIMUM_PAGES = 4
+
 
 def _convert(converter: str, docx: Path, profile: Path) -> Path:
     """Run LibreOffice over one document and hand back the PDF it wrote."""
@@ -60,6 +64,13 @@ def _convert(converter: str, docx: Path, profile: Path) -> Path:
 def _squash(text: str) -> str:
     """الحروف بس: مستخرج الـPDF بيرتّب الأرقام والعلامات في مكان تاني في السطر."""
     return "".join(character for character in text if character.isalpha())
+
+
+def _page_count(pdf: Path) -> int:
+    """عدد صفحات الملف اللي اتولد، عشان الفهرس يتقرر على الورق مش على التوقع."""
+    import pymupdf  # noqa: PLC0415 - a reading dependency of the PDF pass
+
+    return pymupdf.open(pdf).page_count
 
 
 def _headings(report: Report, lang: str) -> list[str]:
@@ -119,6 +130,9 @@ def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         # too, and the copy that was converted is the copy that is removed.
         stem = target.stem
         first = _convert(converter, to_docx(report, profile / f"{stem}.docx", lang=lang), profile)
+        if _page_count(first) < TOC_MINIMUM_PAGES:
+            shutil.move(str(first), str(target))
+            return target
         entries = _table_of_contents(report, first, lang)
         if not entries:
             shutil.move(str(first), str(target))

@@ -27,8 +27,21 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Pt
 from openpyxl import load_workbook
+from tests.factories import chart_spec
 
-from omni.reporting import background, design, engine, html, pdf, provenance, word, xlsx
+from omni.reporting import (
+    background,
+    design,
+    engine,
+    figures,
+    html,
+    numbers,
+    pdf,
+    provenance,
+    statements,
+    word,
+    xlsx,
+)
 from omni.reporting.model import ReportError
 from omni.reporting.project_report import build_from_version
 from omni.reporting.provenance import ProvenanceRef, file_sha256
@@ -36,6 +49,7 @@ from omni.reporting.table_report import build_from_table, write_report
 from omni.reporting.templates import PROFESSIONS
 from omni.storage import xlsx_direct as direct
 from omni.storage.project import Project
+from omni.viz.models import ChartSpec
 
 SOURCE = Path("docs/sources/nist-sp811-2008.pdf")
 
@@ -903,9 +917,9 @@ def test_rp30_the_pdf_opens_with_a_table_of_contents_that_matches_the_pages(
         engine.section(
             f"{index}. قسم {index}",
             f"{index}. section {index}",
-            [_tall_table(ref, 12)],
+            [_tall_table(ref, 40)],
         )
-        for index in range(1, 4)
+        for index in range(1, 5)
     ]
     report = engine.build(
         "تقرير",
@@ -971,7 +985,7 @@ def test_rp31_the_footer_reads_page_n_of_m_in_arabic_order(
 
 @pytest.mark.skipif(shutil.which("fc-match") is None, reason="no font matching here")
 def test_rp32_every_character_of_the_sample_chart_is_a_glyph_in_its_font(
-    tmp_path: Path,
+    ref: ProvenanceRef, tmp_path: Path
 ) -> None:
     import importlib.util  # noqa: PLC0415
 
@@ -983,8 +997,8 @@ def test_rp32_every_character_of_the_sample_chart_is_a_glyph_in_its_font(
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    _, spec_path = module._draw_chart(tmp_path)
-    chart = json.loads(spec_path.read_text(encoding="utf-8"))
+    figure = module._draw_chart(tmp_path, ref)
+    chart = json.loads(Path(figure.spec_path).read_text(encoding="utf-8"))
     finder = ["fc-match", "-f", "%{file}", module.ARABIC_FAMILY]
     font_file = subprocess.run(  # noqa: S603 - fixed argument list, no shell
         finder,
@@ -993,7 +1007,7 @@ def test_rp32_every_character_of_the_sample_chart_is_a_glyph_in_its_font(
         check=False,
     ).stdout.strip()
     covered = set(TTFont(font_file).getBestCmap())
-    written = [*chart["axes"].values(), chart["title"]]
+    written = [axis["title_ar"] for axis in chart["axes"]] + [chart["title_ar"]]
     missing = sorted(
         {character for label in written for character in label if not character.isspace()}
         - {chr(code) for code in covered}
@@ -1016,7 +1030,9 @@ def test_rp33_the_sources_appendix_is_listed_in_the_table_of_contents(
         profession="accountant",
         sections=[
             engine.section("١. الملخص", "1. Summary", [engine.paragraph("نص", "text")]),
-            engine.section("٢. التفاصيل", "2. Details", [_tall_table(ref, 12)]),
+            engine.section("٢. التفاصيل", "2. Details", [_tall_table(ref, 40)]),
+            engine.section("٣. التحليل", "3. Analysis", [_tall_table(ref, 40)]),
+            engine.section("٤. الخلاصة", "4. Conclusion", [_tall_table(ref, 40)]),
         ],
         sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
         root=".",
@@ -1033,3 +1049,480 @@ def test_rp33_the_sources_appendix_is_listed_in_the_table_of_contents(
         if index and needle in "".join(c for c in page.get_text() if c.isalpha())
     )
     assert str(actual) in document[0].get_text(), (actual, toc)
+
+
+# --- RP-34: السالب كان بيتطبع -1,250.00 -------------------------------------
+
+
+def _negative_report(ref: ProvenanceRef) -> engine.Report:  # type: ignore[valid-type]
+    """تقرير فيه رصيد سالب واحد: أرصدة الموردين."""
+    return engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[
+            engine.section(
+                "١. الأرصدة",
+                "1. Balances",
+                [
+                    engine.table(
+                        "أرصدة الموردين",
+                        "Supplier balances",
+                        ["البيان", "الرصيد"],
+                        ["Item", "Balance"],
+                        [
+                            [
+                                "الموردون",
+                                engine.number(
+                                    "رصيد الموردين",
+                                    "supplier balance",
+                                    lambda: Decimal("-1250.00"),
+                                    unit="جنيه",
+                                    ref=ref,
+                                    places=2,
+                                ),
+                            ]
+                        ],
+                    )
+                ],
+            )
+        ],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+
+
+def test_rp34_a_negative_money_figure_prints_in_parentheses(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    report = _negative_report(ref)
+    docx = word.to_docx(report, tmp_path / "negative.docx", lang="ar")
+    cells = [
+        cell.text for table in Document(docx).tables for row in table.rows for cell in row.cells
+    ]
+    assert "(1,250.00)" in cells, cells
+    assert not any("-1,250.00" in text for text in cells), cells
+    page = html.to_html(report, lang="ar")
+    assert "(1,250.00)" in page
+    book = load_workbook(xlsx.to_xlsx(report, tmp_path / "negative.xlsx", lang="ar"))
+    numbers = [
+        (cell.value, cell.number_format)
+        for sheet in book.worksheets
+        for row in sheet.iter_rows()
+        for cell in row
+        if isinstance(cell.value, (int, float))
+    ]
+    assert (-1250, "#,##0.00;(#,##0.00)") in numbers, numbers
+
+
+# --- RP-35: القوس بيتقلب في السطر العربي ------------------------------------
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp35_the_parentheses_of_a_negative_are_not_mirrored_in_the_pdf(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    import pymupdf  # noqa: PLC0415
+
+    path = pdf.to_pdf(_negative_report(ref), tmp_path / "negative.pdf", lang="ar")
+    page = pymupdf.open(path)[0]
+    spans = [
+        span["text"]
+        for block in page.get_text("dict")["blocks"]
+        for line in block.get("lines", [])
+        for span in line["spans"]
+        if "1,250.00" in span["text"]
+    ]
+    assert spans == ["(1,250.00)"], spans
+
+
+# --- RP-36: ميزان المراجعة --------------------------------------------------
+
+
+def _two_accounts() -> list[statements.AccountLine]:
+    return [
+        statements.AccountLine(
+            "1000", "الصندوق", "Cash", Decimal("500.00"), Decimal("0.00"), Decimal("500.00")
+        ),
+        statements.AccountLine(
+            "2000", "الموردون", "Suppliers", Decimal("0.00"), Decimal("400.00"), Decimal("-400.00")
+        ),
+    ]
+
+
+def test_rp36_a_trial_balance_that_does_not_balance_is_refused(ref: ProvenanceRef) -> None:
+    accounts = _two_accounts()
+    # مدين ٥٠٠ ودائن ٤٠٠: ميزان مش متوازن ومفيش تفسير.
+    with pytest.raises(ReportError, match="مش متوازن"):
+        statements.trial_balance(
+            accounts=accounts,
+            debit_total=Decimal("500.00"),
+            credit_total=Decimal("400.00"),
+            balance_total=Decimal("100.00"),
+            ref=ref,
+            root=".",
+        )
+    # ونفس الميزان بتفسير بيتطبع، والتفسير مكتوب تحته.
+    report = statements.trial_balance(
+        accounts=accounts,
+        debit_total=Decimal("500.00"),
+        credit_total=Decimal("400.00"),
+        balance_total=Decimal("100.00"),
+        ref=ref,
+        root=".",
+        unbalanced_ar="فرق ١٠٠ جنيه تحت المراجعة.",
+        unbalanced_en="100 EGP is under review.",
+    )
+    paragraphs = [block for block in report.sections[0].blocks if hasattr(block, "text_ar")]
+    assert any("تحت المراجعة" in block.text_ar for block in paragraphs)
+
+
+def test_rp36b_a_balance_that_is_not_debit_minus_credit_is_refused(ref: ProvenanceRef) -> None:
+    wrong = [
+        statements.AccountLine(
+            "1000", "الصندوق", "Cash", Decimal("500.00"), Decimal("0.00"), Decimal("450.00")
+        )
+    ]
+    with pytest.raises(ReportError, match="مش مدين"):
+        statements.trial_balance(
+            accounts=wrong,
+            debit_total=Decimal("500.00"),
+            credit_total=Decimal("0.00"),
+            balance_total=Decimal("450.00"),
+            ref=ref,
+            root=".",
+        )
+
+
+# --- RP-37: كشف حساب العميل -------------------------------------------------
+
+
+def _statement(customer: str, balance: Decimal) -> statements.CustomerStatement:
+    return statements.CustomerStatement(
+        customer_ar=customer,
+        customer_en=customer,
+        opening=Decimal("0.00"),
+        closing=balance,
+        lines=(
+            statements.StatementLine("2025-01-12", "INV-1041", balance, Decimal("0.00"), balance),
+        ),
+    )
+
+
+def test_rp37_a_running_balance_that_does_not_add_up_is_refused(ref: ProvenanceRef) -> None:
+    good = _statement("شركة الأسكندرية", Decimal("450000.00"))
+    report = statements.customer_statement(customers=[good], ref=ref, root=".")
+    assert report.sections[0].heading_ar == "كشف حساب شركة الأسكندرية"
+    broken = _statement("شركة الأسكندرية", Decimal("450000.00"))
+    broken = statements.CustomerStatement(
+        customer_ar=broken.customer_ar,
+        customer_en=broken.customer_en,
+        opening=broken.opening,
+        closing=Decimal("400000.00"),
+        lines=broken.lines,
+    )
+    with pytest.raises(ReportError, match="مش"):
+        statements.customer_statement(customers=[broken], ref=ref, root=".")
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp37b_each_customer_starts_on_a_new_page(ref: ProvenanceRef, tmp_path: Path) -> None:
+    import pymupdf  # noqa: PLC0415
+
+    report = statements.customer_statement(
+        customers=[
+            _statement("العميل الأول", Decimal("1000.00")),
+            _statement("العميل الثاني", Decimal("2000.00")),
+        ],
+        ref=ref,
+        root=".",
+    )
+    assert [section.break_before for section in report.sections] == [False, True]
+    document = pymupdf.open(pdf.to_pdf(report, tmp_path / "statements.pdf", lang="ar"))
+    assert document.page_count == 2, document.page_count
+    assert "العميل الأول" in document[0].get_text()
+    assert "العميل الثاني" in document[1].get_text()
+
+
+# --- RP-38: فهرس لتقرير من صفحة واحدة ---------------------------------------
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp38_a_one_page_report_has_no_index_page(ref: ProvenanceRef, tmp_path: Path) -> None:
+    import pymupdf  # noqa: PLC0415
+
+    report = statements.trial_balance(
+        accounts=_two_accounts(),
+        debit_total=Decimal("500.00"),
+        credit_total=Decimal("400.00"),
+        balance_total=Decimal("100.00"),
+        ref=ref,
+        root=".",
+        unbalanced_ar="فرق ١٠٠ جنيه تحت المراجعة.",
+        unbalanced_en="100 EGP is under review.",
+    )
+    document = pymupdf.open(pdf.to_pdf(report, tmp_path / "short.pdf", lang="ar"))
+    assert document.page_count == 1, document.page_count
+    assert "الفهرس" not in document[0].get_text()
+
+
+# --- RP-39: العيّنة كلها بتتبني ----------------------------------------------
+
+
+def test_rp39_the_specimen_builds_with_the_accounting_reports_and_edge_charts(
+    tmp_path: Path,
+) -> None:
+    import importlib.util  # noqa: PLC0415
+
+    import pymupdf  # noqa: PLC0415
+
+    script = Path("examples/report-sample/build_sample.py")
+    spec = importlib.util.spec_from_file_location("build_sample", script)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    written = module.build(tmp_path)
+    assert written["pdf"].exists()
+    for name in ("trial-balance", "statements", "charts"):
+        assert written[f"{name}.pdf"].exists(), name
+    assert pymupdf.open(written["trial-balance.pdf"]).page_count == 1
+    assert pymupdf.open(written["statements.pdf"]).page_count == 2
+    assert pymupdf.open(written["charts.pdf"]).page_count == 1
+
+
+# --- RP-40: خلية الإكسل بتعرض نفس الرقم اللي على الورق ----------------------
+
+
+def test_rp40_an_excel_cell_shows_the_same_number_as_the_page(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    values = [
+        Decimal("1234.56"),
+        Decimal("-1250.00"),
+        Decimal("9999999.99"),
+        Decimal("0.30"),
+        Decimal("-0.05"),
+    ]
+    report = engine.build(
+        "أرقام",
+        "numbers",
+        profession="accountant",
+        sections=[
+            engine.section(
+                "١. أرقام",
+                "1. Numbers",
+                [
+                    engine.table(
+                        "أرقام",
+                        "numbers",
+                        ["البيان", "القيمة"],
+                        ["Item", "Value"],
+                        [
+                            [
+                                str(value),
+                                engine.number(
+                                    str(value),
+                                    str(value),
+                                    lambda v=value: v,
+                                    unit="جنيه",
+                                    ref=ref,
+                                    places=2,
+                                ),
+                            ]
+                            for value in values
+                        ],
+                    )
+                ],
+            )
+        ],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    book = load_workbook(xlsx.to_xlsx(report, tmp_path / "numbers.xlsx", lang="ar"))
+    stored = [
+        (cell.value, cell.number_format)
+        for sheet in book.worksheets
+        for row in sheet.iter_rows()
+        for cell in row
+        if isinstance(cell.value, (int, float))
+    ]
+    texts = [cell.value for sheet in book.worksheets for row in sheet.iter_rows() for cell in row]
+    for value in values:
+        # الخلية رقم حقيقي، والصيغة اللي عليها هي اللي بتحدد اللي إكسل بيعرضه.
+        assert (float(value), "#,##0.00;(#,##0.00)") in stored, (value, stored)
+        # والقاعدة اللي إكسل بيشتغل بيها على الصيغة دي لازم تطابق الورق حرف بحرف.
+        shown = f"{float(value):,.2f}"
+        on_paper = numbers.report_number(value, "جنيه")
+        assert (f"({shown[1:]})" if shown.startswith("-") else shown) == on_paper, value
+        # والقيمة المضبوطة كنص جنب الرقم، عشان اللي عايز التدقيق يلاقيها.
+        assert str(value) in texts, value
+
+
+# --- RP-41: تسمية الصفر كانت طايرة عند ٨١٪ من المحور ------------------------
+
+
+def test_rp41_a_zero_label_sits_on_the_zero_line_not_at_a_share_of_the_axis(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    import importlib.util  # noqa: PLC0415
+
+    import numpy as np  # noqa: PLC0415
+    from PIL import Image  # noqa: PLC0415
+
+    script = Path("examples/report-sample/build_sample.py")
+    spec = importlib.util.spec_from_file_location("build_sample", script)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    figure = module._series_chart(
+        tmp_path,
+        "zero-placement",
+        [0.0, 1.2, 0.0, 1.4, 0.0, 1.6, 0.0, 1.8, 0.0, 2.0, 0.0, 2.2],
+        "فروق",
+        "الفرق: جنيه",
+        ref,
+    )
+    picture = Path(figure.image_path or "")
+    dark = np.array(Image.open(picture).convert("L")) < 120
+    rows = dark.sum(axis=1)
+    height = dark.shape[0]
+    axis_row = int(np.argmax(rows[int(height * 0.4) :]) + int(height * 0.4))
+    top_row = int(np.argmax(rows[: int(height * 0.4)]))
+    band = dark[axis_row - 40 : axis_row - 2, :]
+    text_rows = np.where(band.sum(axis=1) > 20)[0]
+    assert len(text_rows), "the zero labels are missing from the chart"
+    label_bottom = int(text_rows[-1]) + axis_row - 40
+    # التسمية على خط الصفر: فرق بسيط عن الخط، مش نسبة من ارتفاع المحور.
+    gap = axis_row - label_bottom
+    assert gap / (axis_row - top_row) < 0.05, gap / (axis_row - top_row)
+
+
+# --- RP-44: العيّنة بقت ترسم بالراسم الحقيقي، مش بـmatplotlib محلي --------
+
+
+def test_rp44_the_sample_charts_are_drawn_by_the_product_renderer(
+    ref: ProvenanceRef, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """العيّنة اللي محمد بيبص عليها لازم تكون من نفس كود الشاشة.
+
+    رسم محلي في سكربت العيّنة معناه إن الورق ممكن يطلع بشكل والمنتج بشكل تاني،
+    وده اللي حصل فعلًا: العيّنة كانت بترسم بنفسها والراسم ماكانش بيكتب أرقام.
+    """
+    import importlib.util  # noqa: PLC0415
+
+    from omni.reporting import figures as reporting_figures  # noqa: PLC0415
+
+    script = Path("examples/report-sample/build_sample.py")
+    spec = importlib.util.spec_from_file_location("build_sample", script)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    drawn: list[str] = []
+    original = reporting_figures.render
+
+    def spy(chart_spec: ChartSpec, rows: object, path: object, **options: object) -> object:
+        drawn.append(chart_spec.chart_id)
+        return original(chart_spec, rows, path, **options)
+
+    monkeypatch.setattr(reporting_figures, "render", spy)
+    module._series_chart(tmp_path, "probe", [0.0] * 12, "فروق", "الفرق: جنيه", ref)
+    assert drawn == ["probe"]
+    written = json.loads((tmp_path / "probe.json").read_text(encoding="utf-8"))
+    assert written["show_values"] is True
+    assert written["provenance_node_id"] == ref.source_id
+    assert "matplotlib" not in script.read_text(encoding="utf-8")
+
+
+# --- RP-46: الرسم كان ٦ بوصة في صفحة ٨.٢٧، وأرقامه مش بتتقري على ورق -----
+
+
+def test_rp46_a_chart_fills_the_text_column_and_prints_at_three_hundred_dpi(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """الرسم بعرض العمود النصي زي الجدول، وبكفاية بكسل للطباعة.
+
+    الرسم اللي بيتحط بعرضه الطبيعي بيطلع نص عرض النص، وأرقامه بتصغر معاه لحد ما
+    تبقى مش مقروءة على ورق. فالتقرير بيحطه بعرض العمود، والراسم بيرسم بالعرض ده
+    بدقة تكفي ٣٠٠ نقطة/بوصة على الورق.
+    """
+    from PIL import Image  # noqa: PLC0415
+
+    rows = [
+        {"month": month, "total": 120.0 + index * 40}
+        for index, month in enumerate(["يناير", "فبراير", "مارس", "أبريل", "مايو"])
+    ]
+    figure = figures.figure_for(chart_spec(), rows, tmp_path / "charts")
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[engine.section("١. الرسم", "1. Chart", [figure])],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    path = word.to_docx(report, tmp_path / "chart.docx", lang="ar")
+    document = Document(path)
+    shape = document.inline_shapes[0]
+    width_inches = shape.width / 914400  # EMU في البوصة
+    assert abs(width_inches - figures.TEXT_WIDTH_INCHES) < 0.02, width_inches
+    with Image.open(figure.image_path or "") as picture:
+        pixels = picture.size[0]
+    assert pixels / width_inches >= 300, pixels / width_inches
+    # والصفحة كمان: نفس العرض في الـHTML، وإلا الصورة بتطلع بمقاسها الطبيعي.
+    page = html.to_html(report, lang="ar")
+    assert "figure img { width: 100%" in page
+
+
+# --- RP-47: صفحة بالعرض كان الحساب بيعتبرها بطول الصفحة الطولية ----------
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")
+def test_rp47_a_wide_page_is_as_tall_as_the_wide_page_so_a_table_never_splits(
+    ref: ProvenanceRef, tmp_path: Path
+) -> None:
+    """الجدول اللي مش داخل في الباقي بينزل صفحة كاملة، مش بيتقطع نصين.
+
+    الحساب كان بياخد ارتفاع الصفحة الطولية (١١.٦٩ بوصة) وهو على صفحة بالعرض
+    (٨.٢٧)، فيفتكر إن في مكان ويبدأ الجدول، والصفوف الباقية تنزل صفحة تانية.
+    """
+    import pymupdf  # noqa: PLC0415
+
+    rows = [
+        {"month": month, "total": 120.0 + index * 40}
+        for index, month in enumerate(["يناير", "فبراير", "مارس", "أبريل", "مايو"])
+    ]
+    figure = figures.figure_for(chart_spec(), rows, tmp_path / "charts")
+    wide_headers = [f"عمود {index}" for index in range(1, 13)]
+    wide_rows = [[f"{row}{column}" for column in range(1, 13)] for row in range(6)]
+    wide_rows[0][0] = "أول صف في الجدول"
+    wide_rows[-1][0] = "آخر صف في الجدول"
+    wide = engine.table("جدول عريض", "wide", wide_headers, wide_headers, wide_rows)
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="accountant",
+        sections=[
+            engine.section("١. الرسم", "1. Chart", [figure]),
+            engine.section("٢. الجدول", "2. Table", [wide]),
+        ],
+        sources={"nist-sp811": {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    # بنحوّل الـdocx بنفسه مش عن طريق `pdf.to_pdf`: الاختبار ده عن تقسيم
+    # الصفحات، وفهرس المحتويات مش جزء من السؤال.
+    docx = word.to_docx(report, tmp_path / "wide.docx", lang="ar")
+    soffice = shutil.which("soffice") or "soffice"
+    subprocess.run(  # noqa: S603 - fixed argument list, no shell
+        [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(tmp_path), str(docx)],
+        check=True,
+        capture_output=True,
+    )
+    document = pymupdf.open(tmp_path / "wide.pdf")
+    pages = [page.get_text() for page in document]
+    first = next(index for index, text in enumerate(pages) if "أول صف في الجدول" in text)
+    last = next(index for index, text in enumerate(pages) if "آخر صف في الجدول" in text)
+    assert first == last, f"the table split: first row on page {first + 1}, last on {last + 1}"

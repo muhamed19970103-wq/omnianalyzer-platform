@@ -281,6 +281,8 @@ class Section:
     heading_ar: str
     heading_en: str
     blocks: tuple[Paragraph | Table | Figure, ...]
+    #: يبدأ القسم صفحة جديدة. كشف حساب عميل ورا عميل: كل واحد في صفحته.
+    break_before: bool = False
 
     def numbers(self) -> Iterator[NumberCell]:
         """Every stored figure in the section."""
@@ -296,11 +298,16 @@ class Section:
 
     def to_dict(self) -> dict[str, Any]:
         """Canonical, JSON-safe form."""
-        return {
+        payload: dict[str, Any] = {
             "heading_ar": self.heading_ar,
             "heading_en": self.heading_en,
             "blocks": [block.to_dict() for block in self.blocks],
         }
+        # الشكل القانوني بياخد الحقل بس لما يكون له معنى، فتقارير اتخزنت قبل
+        # كده بتفضل بنفس البصمة.
+        if self.break_before:
+            payload["break_before"] = True
+        return payload
 
 
 @dataclass(frozen=True)

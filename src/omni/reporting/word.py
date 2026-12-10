@@ -24,7 +24,7 @@ from docx.shared import Cm, Emu, Inches, Pt
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
-from omni.branding.money import is_money, number_text
+from omni.branding.money import is_money
 from omni.reporting import design
 from omni.reporting.model import (
     Figure,
@@ -35,6 +35,7 @@ from omni.reporting.model import (
     Table,
     column_letter,
 )
+from omni.reporting.numbers import report_number
 from omni.reporting.provenance import ProvenanceRef
 
 __all__ = ["to_docx"]
@@ -121,12 +122,12 @@ def _is_money(unit: str, column: str = "") -> bool:
 
 
 def _number_text(value: Any, unit: str = "", column: str = "") -> str:
-    """رقم في التقرير: فاصلة آلاف دايماً، والدقة على حسب الوحدة.
+    """رقم في التقرير: فاصلة آلاف دايماً، والدقة على حسب الوحدة، والسالب بين قوسين.
 
     الفلوس بخانتين، وأي وحدة تانية بدقتها (لحد ست خانات) مع حذف الأصفار
-    الزايدة من الآخر: 0.003785412 تظهر 0.003785، مش 0.00.
+    الزايدة من آخرها: 0.003785412 تظهر 0.003785، مش 0.00.
     """
-    return number_text(value, unit, column)
+    return report_number(value, unit, column)
 
 
 def _set_rtl(run: Run, *, arabic: bool = True) -> None:
@@ -314,6 +315,11 @@ def _text_points(text: str, size: Pt) -> float:
 LINE_FACTOR = 1.42
 #: حشوة الصف فوق وتحت النص.
 CELL_MARGIN = 5.0
+
+#: هامش أمان في تقدير ارتفاع الجدول وقت القرار إنه يبدأ في الصفحة دي ولا لأ.
+#: تقدير ارتفاع الجدول تقريبي، وصف واحد زيادة في الحساب أرخص بكتير من صف بيتقطع
+#: في صفحة تانية: الجدول اللي مش داخل بينزل صفحة كاملة بدل ما يتقسم.
+TABLE_FIT_SAFETY = 20.0
 
 
 def _usable_height(document: DocxDocument) -> float:
@@ -643,7 +649,8 @@ def _block_height(block: object, lang: str, pager: _Pager) -> float:
         return _table_height(prepared, _scaled(widths, sum(widths)), size)
     if isinstance(block, Figure):
         if block.image_path and Path(block.image_path).exists():
-            return _picture_height(block.image_path, 6.0) + 20.0
+            # نفس عرض العمود اللي الجدول بياخده، وإلا الرسم بيطلع نص عرض النص.
+            return _picture_height(block.image_path, pager.usable_width / 72.0) + 20.0
         return 20.0
     text = block.text_ar if lang == "ar" else block.text_en
     return _paragraph_height(text, BODY_SIZE, pager.usable_width)
@@ -796,10 +803,16 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
             and index + 1 < len(report.sections)
         ):
             joins_wide = _joins_the_wide_page(report.sections[index + 1], blocks, lang, pager)
+        # قسم بيبدأ صفحة جديدة: كشف حساب كل عميل في صفحته.
+        if section.break_before and index and not wide_open:
+            pager.break_page()
         if (wide_here or joins_wide) and not wide_open:
             _wide_page(document)
             pager.reset()
             pager.usable_width = pager.landscape_width
+            # وارتفاع الصفحة بيتغيّر مع الاتجاه: صفحة بالعرض ارتفاعها ٨.٢٧ بوصة،
+            # مش ١١.٦٩. من غير السطر ده الحساب بيفتكر إن في مكان، والجدول بيتقطع.
+            pager.usable = pager.landscape_height
             wide_open = True
         # العنوان وشرحه وأول بلوك في القسم وحدة واحدة: القارئ اللي بيقلب صفحة
         # بيلاقي عنوان بلا جدول، أو صفحة فاضية بين الاتنين.
@@ -823,7 +836,8 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
         pager.advance(heading_height)
         for block in blocks:
             height = _block_height(block, lang, pager)
-            if not isinstance(block, Paragraph) and not pager.fits(height) and pager.used > 0:
+            needed = height + (TABLE_FIT_SAFETY if isinstance(block, Table) else 0.0)
+            if not isinstance(block, Paragraph) and not pager.fits(needed) and pager.used > 0:
                 pager.break_page()
             if isinstance(block, Table):
                 if _write_table(document, block, lang, on_wide_page=wide_open):
@@ -832,7 +846,8 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
                     pager.advance(height)
             elif isinstance(block, Figure):
                 if block.image_path and Path(block.image_path).exists():
-                    document.add_picture(block.image_path, width=Inches(6.0))
+                    # الرسم بعرض العمود النصي بالكامل، زي الجدول تحته بالظبط.
+                    document.add_picture(block.image_path, width=Inches(pager.usable_width / 72.0))
                     _paragraph(
                         document,
                         block.caption_ar if lang == "ar" else block.caption_en,
@@ -848,9 +863,11 @@ def to_docx(  # noqa: PLR0912, PLR0915 - one pass over the blocks of a report
             wide_open = False
             pager.reset()
             pager.usable_width = portrait_width
+            pager.usable = _usable_height(document)
     if wide_open:
         _narrow_page(document)
         pager.usable_width = portrait_width
+        pager.usable = _usable_height(document)
     _paragraph(document, APPENDIX_HEADING[lang], bold=True, size=HEADING_SIZE)
     for source in report.sources():
         line = document.add_paragraph()

@@ -239,6 +239,12 @@ class RenderResult:
     axis_titles: tuple[tuple[str, str], ...] = ()
     boxes: tuple[tuple[str, tuple[float, float, float, float]], ...] = ()
     aggregation: CategoryCap = field(default_factory=CategoryCap)
+    #: الأرقام اللي اتكتبت على الأعمدة، بالترتيب المرسوم. فاضية لما يكون الخيار مقفول.
+    value_labels: tuple[str, ...] = ()
+    #: الرسم كله أصفار، والجملة اللي بتقول كده.
+    flat_note: str = ""
+    #: مدى محور القيم كما اترسم فعلًا (أوطى وأعلى قيمة على المحور).
+    value_range: tuple[float, float] = (0.0, 0.0)
 
 
 def _arabic_font() -> FontProperties:
@@ -486,6 +492,127 @@ def _style_axis(
         axes.grid(True, color=foreground, alpha=0.12, linewidth=0.6)
         axes.set_axisbelow(True)
     return applied
+
+
+#: المسافة بين الرقم ونهاية عموده، نسبة من مدى المحور. رقم ثابت بالبيانات كان
+#: بيحط رقم الصفر فوق عند نص المحور بدل ما يلزق في خط الصفر.
+VALUE_LABEL_GAP = 0.03
+
+#: تحت الرقم ده، القيمة عدد صحيح: 1.000000001 مش بتستحق خانتين عشريتين على العمود.
+WHOLE_EPSILON = 1e-9
+
+#: مساحة زيادة فوق وتحت الأعمدة لما الرقم بيتكتب عليها، نسبة من مدى المحور.
+#: الرسم المسطح (نسبة عريضة وارتفاع صغير) كان الرقم فيه بيلزق في تسميات المحور،
+#: لأن المحور بيسيب ٥٪ بس، والرقم محتاج مكانه.
+VALUE_LABEL_ROOM = 0.12
+
+#: جملة الرسم المسطح: رسم كله أصفار مش ممكن تتفرق بينه وبين رسم فشل.
+FLAT_NOTE = {"ar": "لا فروق", "en": "no differences"}
+
+
+def _value_label_text(value: float, spec: ChartSpec) -> str:
+    """رقم العمود كما بيتكتب: الفلوس بخانتين، وغيره بالدقة اللي محتاجها."""
+    dtype = spec.encoding[Channel.Y].dtype.lower()
+    if "money" in dtype or "currency" in dtype:
+        return format_number(value, places=2)
+    if abs(value - round(value)) < WHOLE_EPSILON:
+        return format_number(value, places=0)
+    return format_number(value, places=2)
+
+
+def _label_ink(spec: ChartSpec) -> str:
+    return "#E8EAED" if spec.theme.dark_mode else "#1A1A1A"
+
+
+def _write_value_labels(
+    axes: Axes, positions: Sequence[float], values: Sequence[float], spec: ChartSpec
+) -> tuple[str, ...]:
+    """رقم عند نهاية كل عمود، جوه المحور، وملزوق في نهايته مهما كان مدى القيم."""
+    low, high = min(values), max(values)
+    span = high - low
+    gap = span * VALUE_LABEL_GAP if span else max(abs(high) * VALUE_LABEL_GAP, 0.05)
+    font = _arabic_font()
+    written: list[str] = []
+    for position, value in zip(positions, values, strict=True):
+        text = _value_label_text(value, spec)
+        above = value >= 0
+        axes.text(
+            position,
+            value + (gap if above else -gap),
+            text,
+            ha="center",
+            va="bottom" if above else "top",
+            fontsize=8,
+            color=_label_ink(spec),
+            fontproperties=font,
+            zorder=6,
+        )
+        written.append(text)
+    return tuple(written)
+
+
+def _write_bar_value_labels(
+    axes: Axes, positions: Sequence[float], values: Sequence[float], spec: ChartSpec
+) -> tuple[str, ...]:
+    """نفس الفكرة في الأعمدة الأفقية: الرقم عند طرف العمود."""
+    low, high = min(values), max(values)
+    span = high - low
+    gap = span * VALUE_LABEL_GAP if span else max(abs(high) * VALUE_LABEL_GAP, 0.05)
+    font = _arabic_font()
+    written: list[str] = []
+    for position, value in zip(positions, values, strict=True):
+        text = _value_label_text(value, spec)
+        right = value >= 0
+        axes.text(
+            value + (gap if right else -gap),
+            position,
+            text,
+            ha="left" if right else "right",
+            va="center",
+            fontsize=8,
+            color=_label_ink(spec),
+            fontproperties=font,
+            zorder=6,
+        )
+        written.append(text)
+    return tuple(written)
+
+
+def _expand_for_labels(axes: Axes, values: Sequence[float]) -> None:
+    """توسيع المحور عند الناحية اللي بيتكتب فيها رقم، عشان الرقم ما يلزقش في الحد."""
+    low, high = axes.get_ylim()
+    span = high - low
+    if not span:
+        return
+    room = span * VALUE_LABEL_ROOM
+    top = room if any(value > 0 for value in values) else 0.0
+    bottom = room if any(value < 0 for value in values) else 0.0
+    axes.set_ylim(low - bottom, high + top)
+
+
+def _say_flat(axes: Axes, spec: ChartSpec) -> str:
+    """الرسم المسطح بيقول إنه مسطح، وإلا القارئ مش هيعرف يفرقه عن رسم واقع."""
+    lang = "ar" if spec.theme.direction == "rtl" else "en"
+    note = FLAT_NOTE[lang]
+    axes.text(
+        0.5,
+        0.5,
+        shape(note, direction=spec.theme.direction),
+        transform=axes.transAxes,
+        ha="center",
+        va="center",
+        fontsize=13,
+        color="#4A4A4A" if not spec.theme.dark_mode else "#B0B0B0",
+        fontproperties=_arabic_font(),
+        zorder=7,
+        # خلفية ورا الكلمة، وإلا خط الصفر بيقطعها نصين لأنها بتقع عليه بالظبط.
+        bbox={
+            "facecolor": "#1A1A1A" if spec.theme.dark_mode else "#FFFFFF",
+            "edgecolor": "none",
+            "pad": 5,
+        },
+    )
+    return note
 
 
 def _draw_column_like(
@@ -917,12 +1044,21 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
 
         drawn = 0
         drawn_values: list[float] = []
+        written_values: tuple[str, ...] = ()
+        flat_note = ""
         category_labels: list[str] = []
         if spec.mark in (MarkType.COLUMN,):
             x = frame[spec.encoding[Channel.X].field].tolist()
             y = frame[spec.encoding[Channel.Y].field].astype(float).tolist()
             drawn = _draw_column_like(axes, x, y, colours, spec)
             drawn_values = [float(value) for value in y]
+            # رسم كله أصفار: الجملة في النص بتغني عن اتناشر صفر على الاتناشر عمود،
+            # والصفوف دي كانت بتلزق في عنوان المحور كمان.
+            if spec.show_values and any(drawn_values):
+                _expand_for_labels(axes, drawn_values)
+                written_values = _write_value_labels(
+                    axes, np.arange(len(y)), [float(value) for value in y], spec
+                )
             category_labels = [str(value) for value in x]
         elif spec.mark in (MarkType.PIE, MarkType.DONUT):
             slices = frame[spec.encoding[Channel.COLOR].field].astype(str).tolist()
@@ -948,6 +1084,10 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
                 _thin_labels([shape(str(value)) for value in x]), fontproperties=font, fontsize=9
             )
             axes.invert_yaxis()
+            if spec.show_values and any(y):
+                written_values = _write_bar_value_labels(
+                    axes, positions, [float(value) for value in y], spec
+                )
             drawn = len(y)
             drawn_values = [float(value) for value in y]
             category_labels = [str(value) for value in x]
@@ -1074,6 +1214,8 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
                 ha="left",
                 fontproperties=_arabic_font(),
             )
+        if drawn_values and not any(drawn_values):
+            flat_note = _say_flat(axes, spec)
         rect = (0, 0.04, 1, 0.95) if style is None or style.show_caption else (0, 0, 1, 1)
         figure.tight_layout(rect=rect)
 
@@ -1141,6 +1283,9 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             if theme.direction == "rtl" and spec.mark in VALUE_AXIS_MARKS
             else "left",
             axis_titles=tuple(sorted(axis_titles.items())),
+            value_labels=written_values,
+            flat_note=flat_note,
+            value_range=(float(axes.get_ylim()[0]), float(axes.get_ylim()[1])),
             boxes=tuple(boxes),
             aggregation=cap,
         )

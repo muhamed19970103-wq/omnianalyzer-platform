@@ -122,10 +122,19 @@ def figure(chart_id: str, spec_path: str, caption_ar: str, caption_en: str) -> F
 
 
 def section(
-    heading_ar: str, heading_en: str, blocks: Sequence[Paragraph | Table | Figure]
+    heading_ar: str,
+    heading_en: str,
+    blocks: Sequence[Paragraph | Table | Figure],
+    *,
+    break_before: bool = False,
 ) -> Section:
     """One section with its blocks in order."""
-    return Section(heading_ar=heading_ar, heading_en=heading_en, blocks=tuple(blocks))
+    return Section(
+        heading_ar=heading_ar,
+        heading_en=heading_en,
+        blocks=tuple(blocks),
+        break_before=break_before,
+    )
 
 
 def build(

@@ -16,19 +16,25 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-import matplotlib
-
-matplotlib.use("Agg")
-
-import matplotlib.pyplot as plt
-from matplotlib.font_manager import FontProperties
-
-from omni.reporting import engine, html, pdf, word, xlsx
+from omni.reporting import engine, figures, html, pdf, statements, word, xlsx
+from omni.reporting.model import Figure
 from omni.reporting.provenance import ProvenanceRef, file_sha256
+from omni.reporting.statements import AccountLine, CustomerStatement, StatementLine
+from omni.viz.models import (
+    Axis,
+    Channel,
+    ChartSpec,
+    DataRef,
+    FieldRef,
+    Integrity,
+    MarkType,
+    Theme,
+)
 
 LEDGER_CSV = (
     "month,revenue,vat,expense,customers,invoices,collected,overdue\n"
@@ -53,6 +59,37 @@ VAT_CSV = (
     "2025-Q3,634900.00,634900.00,634900.00,true\n"
     "2025-Q4,688800.00,688800.00,688800.00,true\n"
 )
+
+#: ميزان مراجعة: مدين = دائن = ٣٥٠٥٠٠٠، وفيه أرصدة دائنة (سالبة).
+TRIAL_BALANCE_CSV = (
+    "code,name_ar,name_en,debit,credit\n"
+    "1000,الصندوق,Cash,185000.00,0.00\n"
+    "1100,العملاء,Customers,2380000.00,0.00\n"
+    "1200,المخزون,Inventory,940000.00,0.00\n"
+    "2000,الموردون,Suppliers,0.00,640000.00\n"
+    "2100,ض.ق.م المستحقة,VAT payable,0.00,211600.00\n"
+    "2200,قروض بنكية,Bank loans,0.00,449000.00\n"
+    "3000,رأس المال,Capital,0.00,1200000.00\n"
+    "3100,أرباح مرحلة,Retained earnings,0.00,1004400.00\n"
+)
+
+#: كشف حساب عميلين: حركات بتاريخها، والرصيد التراكمي بيتحسب بره طبقة التقارير.
+STATEMENT_CSV = (
+    "customer,opening,date,document,debit,credit\n"
+    "شركة الأسكندرية للتجارة,0.00,2025-01-12,INV-1041,450000.00,0.00\n"
+    "شركة الأسكندرية للتجارة,0.00,2025-02-03,REC-220,0.00,300000.00\n"
+    "شركة الأسكندرية للتجارة,0.00,2025-03-15,INV-1122,275000.00,0.00\n"
+    "شركة الأسكندرية للتجارة,0.00,2025-04-02,CN-118,0.00,75000.00\n"
+    "توريدات القاهرة,120000.00,2025-01-20,INV-1055,320000.00,0.00\n"
+    "توريدات القاهرة,120000.00,2025-02-18,REC-231,0.00,200000.00\n"
+    "توريدات القاهرة,120000.00,2025-03-30,CN-121,0.00,40000.00\n"
+)
+
+#: التدفق النقدي الشهري: كل القيم سالبة، والرسم لازم يفضل مقروء.
+NET_CASH = [-0.42, -0.31, -0.55, -0.18, -0.61, -0.27, -0.73, -0.35, -0.48, -0.22, -0.66, -0.39]
+
+#: فروق المطابقة الشهرية: كل القيم صفر، وأسوأ حالة لمحور الرسم.
+ZERO_DIFFS = [0.0] * 12
 
 MONTHS = [
     "يناير",
@@ -190,73 +227,101 @@ MONTH_ROWS = [
 #: بيتطبع مربع في الصورة، فاختبار العيّنة بيتأكد إن كل حرف في الرسمة موجود في الـcmap.
 ARABIC_FAMILY = "Noto Naskh Arabic"
 
-
-def _arabic_font() -> FontProperties | None:
-    """The font the pages use, so the chart is not a different typeface."""
-    found = subprocess.run(  # noqa: S603 - fixed argument list, no shell
-        ["fc-match", "-f", "%{file}", ARABIC_FAMILY],
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout.strip()
-    return FontProperties(fname=found, size=10) if found else None
+#: تاريخ العيّنة، والرسم بيحمل نفس التاريخ عشان يتولد تاني بنفس البايتات.
+SAMPLE_STAMP = datetime(2026, 12, 10, tzinfo=UTC)
 
 
-def _draw_chart(out: Path) -> tuple[Path, Path]:
-    """The monthly revenue chart, drawn, with the spec that produced it."""
-    font = _arabic_font()
-    spec = out / "revenue-2025.json"
-    spec.write_text(
-        __import__("json").dumps(
-            {
-                "chart_id": "revenue-2025",
-                "type": "bar",
-                "data": {"months": MONTHS, "revenue_millions": REVENUE},
-                "axes": {"x": "الشهر", "y": "الإيراد: مليون جنيه"},
-                "title": "الإيراد الشهري ٢٠٢٥",
-                "source": "ledger-2025",
-            },
-            ensure_ascii=False,
-            indent=2,
+def _chart_spec(
+    chart_id: str, title: str, y_title: str, ref: ProvenanceRef, row_count: int
+) -> ChartSpec:
+    """مواصفة الرسمة: الشهور على المحور الأفقي، والقيمة على الرأسي.
+
+    كل رسمة بتحمل عنوان محورها هي، مش عنوان رسمة تانية: الرسمة اللي بتتطبع
+    بعنوان «الإيراد» وهي تدفق نقدي بتوقف المحاسب عندها.
+    """
+    return ChartSpec(
+        chart_id=chart_id,
+        title_ar=title,
+        title_en=title,
+        mark=MarkType.COLUMN,
+        data=DataRef(
+            dataset_id=ref.source_id,
+            dataset_hash=ref.sha256,
+            row_count=row_count,
+            columns=["الشهر", "القيمة"],
         ),
-        encoding="utf-8",
+        encoding={
+            Channel.X: FieldRef(field="الشهر", dtype="text"),
+            Channel.Y: FieldRef(field="القيمة", dtype="money"),
+        },
+        axes=[
+            Axis(channel=Channel.X, title_ar="الشهر", title_en="Month"),
+            Axis(channel=Channel.Y, title_ar=y_title, title_en=y_title),
+        ],
+        theme=Theme(direction="rtl"),
+        integrity=Integrity(plotted_row_count=row_count, source_row_count=row_count),
+        created_at=SAMPLE_STAMP,
+        provenance_node_id=ref.source_id,
+        # الرسمة دي للورق: محدش بيعمل hover على ورقة، فالرقم لازم يكون على العمود.
+        show_values=True,
     )
-    picture = out / "revenue-2025.png"
-    figure, axis = plt.subplots(figsize=(7.2, 3.2), dpi=170)
-    # matplotlib shapes Arabic itself; the months read right to left like the page.
-    bars = axis.bar(MONTHS[::-1], REVENUE[::-1], color="#1f5f8b")
-    axis.set_xticks(range(len(MONTHS)))
-    axis.set_xticklabels(MONTHS[::-1], fontproperties=font, fontsize=8)
-    axis.set_ylabel("الإيراد: مليون جنيه", fontproperties=font, fontsize=9)
-    axis.set_title("الإيراد الشهري ٢٠٢٥", fontproperties=font, fontsize=11)
-    for bar, value in zip(bars, REVENUE[::-1], strict=True):
-        axis.text(
-            bar.get_x() + bar.get_width() / 2,
-            value + 0.02,
-            f"{value:.2f}",
-            ha="center",
-            va="bottom",
-            fontsize=7,
-        )
-    axis.set_ylim(0, 2.0)
-    axis.grid(axis="y", color="#dddddd", linewidth=0.6)
-    axis.set_axisbelow(True)
-    for spine in ("top", "right"):
-        axis.spines[spine].set_visible(False)
-    figure.tight_layout()
-    figure.savefig(picture, bbox_inches="tight")
-    plt.close(figure)
-    return picture, spec
 
 
-def _sources(out: Path) -> tuple[dict[str, Any], ProvenanceRef, ProvenanceRef]:
+def _series_chart(  # noqa: PLR0917 - chart id, its numbers, and its labels
+    out: Path,
+    chart_id: str,
+    values: list[float],
+    title: str,
+    ylabel: str,
+    ref: ProvenanceRef,
+    *,
+    caption_ar: str | None = None,
+    caption_en: str | None = None,
+) -> Figure:
+    """رسم أعمدة لسلسلة واحدة، بالراسم الحقيقي بتاع المنتج مش برسم محلي.
+
+    العيّنة بتمشي على نفس الكود اللي الشاشة والتقرير بيمشوا عليه، فأي فرق بين
+    الورق والشاشة بيبان هنا الأول.
+    """
+    rows = [{"الشهر": month, "القيمة": value} for month, value in zip(MONTHS, values, strict=True)]
+    spec = _chart_spec(chart_id, title, ylabel, ref, len(rows))
+    return figures.figure_for(
+        spec,
+        rows,
+        out,
+        caption_ar=caption_ar,
+        caption_en=caption_en,
+    )
+
+
+def _draw_chart(out: Path, ref: ProvenanceRef) -> Figure:
+    """رسم الإيراد الشهري، ومعاه السبيك اللي رسمه."""
+    return _series_chart(
+        out,
+        "revenue-2025",
+        REVENUE,
+        "الإيراد الشهري ٢٠٢٥",
+        "الإيراد: مليون جنيه",
+        ref,
+        caption_ar="الإيراد الشهري ٢٠٢٥ — المصدر: دفتر الأستاذ",
+        caption_en="Monthly revenue 2025 (EGP millions)",
+    )
+
+
+def _sources(
+    out: Path,
+) -> tuple[dict[str, Any], ProvenanceRef, ProvenanceRef, ProvenanceRef, ProvenanceRef]:
     """Two real files on disk, each with the hash the report will check."""
     folder = out / "sources"
     folder.mkdir(parents=True, exist_ok=True)
     ledger = folder / "ledger-2025.csv"
     vat = folder / "vat-return-2025.csv"
+    balance = folder / "trial-balance-2025.csv"
+    statement = folder / "statements-2025.csv"
     ledger.write_text(LEDGER_CSV, encoding="utf-8")
     vat.write_text(VAT_CSV, encoding="utf-8")
+    balance.write_text(TRIAL_BALANCE_CSV, encoding="utf-8")
+    statement.write_text(STATEMENT_CSV, encoding="utf-8")
     declared = {
         "ledger-2025": {
             "path": "sources/ledger-2025.csv",
@@ -269,6 +334,18 @@ def _sources(out: Path) -> tuple[dict[str, Any], ProvenanceRef, ProvenanceRef]:
             "sha256": file_sha256(vat),
             "title": "إقرار ض.ق.م ربع سنوي ٢٠٢٥ — نسخة مقدمة للمصلحة",
             "quote": "2025-Q1,527800.00,527800.00,527800.00,true",
+        },
+        "trial-balance-2025": {
+            "path": "sources/trial-balance-2025.csv",
+            "sha256": file_sha256(balance),
+            "title": "ميزان المراجعة ٢٠٢٥ — تصدير من نظام العميل",
+            "quote": "1100,العملاء,Customers,2380000.00,0.00",
+        },
+        "statements-2025": {
+            "path": "sources/statements-2025.csv",
+            "sha256": file_sha256(statement),
+            "title": "كشوف حساب العملاء ٢٠٢٥ — تصدير من نظام العميل",
+            "quote": "شركة الأسكندرية للتجارة,0.00,2025-01-12,INV-1041,450000.00,0.00",
         },
     }
     ledger_ref = ProvenanceRef(
@@ -285,14 +362,28 @@ def _sources(out: Path) -> tuple[dict[str, Any], ProvenanceRef, ProvenanceRef]:
         title=declared["vat-return-2025"]["title"],
         quote=declared["vat-return-2025"]["quote"],
     )
-    return declared, ledger_ref, vat_ref
+    balance_ref = ProvenanceRef(
+        source_id="trial-balance-2025",
+        path="sources/trial-balance-2025.csv",
+        sha256=declared["trial-balance-2025"]["sha256"],
+        title=declared["trial-balance-2025"]["title"],
+        quote=declared["trial-balance-2025"]["quote"],
+    )
+    statement_ref = ProvenanceRef(
+        source_id="statements-2025",
+        path="sources/statements-2025.csv",
+        sha256=declared["statements-2025"]["sha256"],
+        title=declared["statements-2025"]["title"],
+        quote=declared["statements-2025"]["quote"],
+    )
+    return declared, ledger_ref, vat_ref, balance_ref, statement_ref
 
 
 def build(out: Path) -> dict[str, Path]:
     """Write the specimen and return what it wrote."""
     out.mkdir(parents=True, exist_ok=True)
-    declared, ledger_ref, vat_ref = _sources(out)
-    picture, spec = _draw_chart(out)
+    declared, ledger_ref, vat_ref, balance_ref, statement_ref = _sources(out)
+    chart = _draw_chart(out, ledger_ref)
 
     def money(label: str, value: str) -> Any:
         return engine.number(
@@ -426,22 +517,6 @@ def build(out: Path) -> dict[str, Path]:
         ],
     )
 
-    hook = engine.figure(
-        "revenue-2025",
-        str(spec),
-        "الإيراد الشهري ٢٠٢٥ — المصدر: دفتر الأستاذ",
-        "Monthly revenue 2025 (EGP millions)",
-    )
-    chart = type(hook)(
-        chart_id=hook.chart_id,
-        spec_path=hook.spec_path,
-        caption_ar=hook.caption_ar,
-        caption_en=hook.caption_en,
-        image_path=str(picture),
-        alt_ar="رسم بياني للإيراد الشهري",
-        alt_en="monthly revenue chart",
-    )
-
     report = engine.build(
         "تقرير المراجعة الداخلية — السنة المالية ٢٠٢٥",
         "Internal audit report — financial year 2025",
@@ -522,7 +597,7 @@ def build(out: Path) -> dict[str, Path]:
         "pdf": pdf.to_pdf(report, out / "report.pdf", lang="ar"),
         "xlsx": xlsx.to_xlsx(report, out / "report.xlsx", lang="ar"),
         "html": out / "report.html",
-        "chart": picture,
+        "chart": Path(chart.image_path or ""),
     }
     written["html"].write_text(html.to_html(report, lang="ar"), encoding="utf-8")
     for page in out.glob("page-*.png"):
@@ -531,6 +606,164 @@ def build(out: Path) -> dict[str, Path]:
         ["pdftoppm", "-png", "-r", "110", str(written["pdf"]), str(out / "page")],
         check=True,
     )
+    written.update(_accounting(out, balance_ref, statement_ref, ledger_ref))
+    return written
+
+
+#: أسماء العملاء بالإنجليزي للعناوين، والكشوف بتتطبع بالعربي.
+CUSTOMER_EN = {
+    "شركة الأسكندرية للتجارة": "Alexandria Trading",
+    "توريدات القاهرة": "Cairo Supplies",
+}
+
+
+def _trial_balance(out: Path, ref: ProvenanceRef) -> Any:
+    """ميزان المراجعة من ملفه: الأرقام بتتقري، والرصيد والمجاميع بتتحسب بره التقارير."""
+    accounts = [
+        AccountLine(
+            code,
+            name_ar,
+            name_en,
+            Decimal(debit),
+            Decimal(credit),
+            Decimal(debit) - Decimal(credit),
+        )
+        for code, name_ar, name_en, debit, credit in (
+            line.split(",") for line in TRIAL_BALANCE_CSV.strip().splitlines()[1:]
+        )
+    ]
+    return statements.trial_balance(
+        accounts=accounts,
+        debit_total=sum((line.debit for line in accounts), Decimal(0)),
+        credit_total=sum((line.credit for line in accounts), Decimal(0)),
+        balance_total=sum((line.balance for line in accounts), Decimal(0)),
+        ref=ref,
+        root=out,
+        client_ar="شركة النيل للتجارة والتوزيع",
+        client_en="Nile Trading & Distribution",
+        stamp="2026-12-10",
+        as_of_ar="٣١ ديسمبر ٢٠٢٥",
+        as_of_en="31 December 2025",
+        note_ar="الحسابات الدائنة أرصدتها بين قوسين، والمدين موجب.",
+        note_en="Credit balances are in parentheses.",
+    )
+
+
+def _statements(out: Path, ref: ProvenanceRef) -> Any:
+    """كشف حساب لكل عميل، والرصيد التراكمي بيتحسب هنا بره طبقة التقارير."""
+    grouped: dict[str, tuple[Decimal, list[tuple[str, str, Decimal, Decimal]]]] = {}
+    for customer, opening, date, document, debit, credit in (
+        line.split(",") for line in STATEMENT_CSV.strip().splitlines()[1:]
+    ):
+        _, movements = grouped.setdefault(customer, (Decimal(opening), []))
+        movements.append((date, document, Decimal(debit), Decimal(credit)))
+    customers = []
+    for customer, (opening, movements) in grouped.items():
+        running = opening
+        lines = []
+        for date, document, debit, credit in movements:
+            running = running + debit - credit
+            lines.append(StatementLine(date, document, debit, credit, running))
+        customers.append(
+            CustomerStatement(
+                customer_ar=customer,
+                customer_en=CUSTOMER_EN.get(customer, customer),
+                opening=opening,
+                closing=running,
+                lines=tuple(lines),
+            )
+        )
+    return statements.customer_statement(
+        customers=customers,
+        ref=ref,
+        root=out,
+        client_ar="شركة النيل للتجارة والتوزيع",
+        client_en="Nile Trading & Distribution",
+        stamp="2026-12-10",
+    )
+
+
+def _hard_charts(out: Path, ref: ProvenanceRef) -> Any:
+    """رسمين للحالتين اللي بيكسرا المحور عادةً: كله سالب، وكله صفر."""
+    cash_chart = _series_chart(
+        out,
+        "net-cash-2025",
+        NET_CASH,
+        "صافي التدفق النقدي الشهري ٢٠٢٥",
+        "الصافي: مليون جنيه",
+        ref,
+        caption_ar="صافي التدفق النقدي الشهري ٢٠٢٥ — المصدر: دفتر الأستاذ",
+        caption_en="Monthly net cash flow 2025",
+    )
+    zero_chart = _series_chart(
+        out,
+        "zero-diffs-2025",
+        ZERO_DIFFS,
+        "فروق المطابقة الشهرية ٢٠٢٥",
+        "الفرق: جنيه",
+        ref,
+        caption_ar="فروق المطابقة الشهرية ٢٠٢٥ — المصدر: دفتر الأستاذ",
+        caption_en="Monthly reconciliation differences 2025",
+    )
+
+    return engine.build(
+        "رسوم بيانية — حالات صعبة على المحور",
+        "Charts — axis edge cases",
+        profession="audit",
+        sections=[
+            engine.section(
+                "١. كل القيم سالبة",
+                "1. Every value negative",
+                [
+                    engine.paragraph(
+                        "التدفق النقدي سالب في كل شهور السنة. المحور لازم يفضل مقروء، "
+                        "والأعمدة تحت الصفر، والأرقام فوقها مش جواها.",
+                        "Every month is negative.",
+                    ),
+                    cash_chart,
+                ],
+            ),
+            engine.section(
+                "٢. كل القيم صفر",
+                "2. Every value zero",
+                [
+                    engine.paragraph(
+                        "مفيش فرق في أي شهر. الرسم لازم يطلع بلا خطأ، والمحور يفضل مقروء.",
+                        "Every month is zero.",
+                    ),
+                    zero_chart,
+                ],
+            ),
+        ],
+        sources={ref.source_id: {"path": ref.path, "sha256": ref.sha256, "page": ref.page}},
+        root=out,
+        client_ar="شركة النيل للتجارة والتوزيع",
+        client_en="Nile Trading & Distribution",
+        stamp="2026-12-10",
+    )
+
+
+def _accounting(
+    out: Path, balance_ref: ProvenanceRef, statement_ref: ProvenanceRef, ledger_ref: ProvenanceRef
+) -> dict[str, Path]:
+    """التقريرين المحاسبيين والرسمين، كل واحد بملفاته وصفحاته المصوّرة."""
+    written: dict[str, Path] = {}
+    for name, report in (
+        ("trial-balance", _trial_balance(out, balance_ref)),
+        ("statements", _statements(out, statement_ref)),
+        ("charts", _hard_charts(out, ledger_ref)),
+    ):
+        written[f"{name}.pdf"] = pdf.to_pdf(report, out / f"{name}.pdf", lang="ar")
+        written[f"{name}.docx"] = word.to_docx(report, out / f"{name}.docx", lang="ar")
+        page = out / f"{name}.html"
+        page.write_text(html.to_html(report, lang="ar"), encoding="utf-8")
+        written[f"{name}.html"] = page
+        # الإكسل كمان، عشان الأرقام السالبة بين قوسين تبان في البرنامج مش على الورق بس.
+        written[f"{name}.xlsx"] = xlsx.to_xlsx(report, out / f"{name}.xlsx", lang="ar")
+        subprocess.run(  # noqa: S603 - fixed argument list, no shell
+            ["pdftoppm", "-png", "-r", "110", str(out / f"{name}.pdf"), str(out / name)],
+            check=True,
+        )
     return written
 
 

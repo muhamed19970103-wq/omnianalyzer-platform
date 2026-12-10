@@ -34,7 +34,8 @@ SOURCE_HEADER = {"ar": "المصدر", "en": "Source"}
 
 #: A money figure reads with a thousands separator and two decimals, the way the
 #: Word and HTML exports print it. An integer count carries no decimals.
-MONEY_FORMAT = "#,##0.00"
+#: السالب بين قوسين في الإكسل كمان، زي الورق: الصيغة بتغطي الموجب والسالب.
+MONEY_FORMAT = "#,##0.00;(#,##0.00)"
 COUNT_FORMAT = "#,##0"
 
 #: Excel's own limits: a sheet name is 31 characters and cannot hold these.
