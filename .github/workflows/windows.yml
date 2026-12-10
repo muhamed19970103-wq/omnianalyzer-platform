@@ -975,6 +975,12 @@ jobs:
         # document this machine drew. Uploading it lets the same file be opened
         # somewhere else, which is how a platform question gets answered without
         # another run.
+        #
+        # The profile directory is named, not globbed. `C:/Users/*` also matches
+        # `C:\Users\Default User`, which the runner cannot read, and the whole step
+        # then fails with EPERM: operation not permitted, scandir 'C:\Users\Default
+        # User' - a green suite reported as a red job. GitHub's Windows runners run
+        # as `runneradmin`.
         if: always() && inputs.tests != ''
         uses: actions/upload-artifact@v4
         with:
@@ -983,7 +989,7 @@ jobs:
             /tmp/omni-*.pdf
             D:/tmp/omni-*.pdf
             C:/tmp/omni-*.pdf
-            C:/Users/*/AppData/Local/Temp/omni-*.pdf
+            C:/Users/runneradmin/AppData/Local/Temp/omni-*.pdf
             ${{ runner.temp }}/omni-*.pdf
           if-no-files-found: warn
           retention-days: 3
