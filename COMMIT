@@ -1,32 +1,81 @@
-sha: 1da080444f34e6b23a15b9a0467a85a887e625cb
-short: 1da0804
-tree: a3339d51c6c6cc386b4d1521837fa19062e33294
-oneline: 1da0804 extract: a rule grid that swallows a neighbouring table is refused
-cut_at: 2026-12-10T05:24:48Z
+sha: f09fe50d1d18849866d448f0d5ef7e4eb02b85bd
+short: f09fe50
+packaged_from: f09fe50d1d18849866d448f0d5ef7e4eb02b85bd
+archive_note: the commit that carries this file changes COMMIT only; the product
+  in this archive is byte for byte the tree of f09fe50.
+tree: 1da0804 (a3339d51c6c6cc386b4d1521837fa19062e33294) plus two CI-only edits
+  in .github/workflows/windows.yml: the fixture's font URL is quoted in CSS
+  spelling, and the run now installs the Setup, opens the installed copy and
+  uninstalls it.
+oneline: f09fe50 Quote the fixture's font URL in CSS spelling, and install the built setup in the run
+cut_at: 2026-12-10T06:18:40Z
+built_by: .github/workflows/windows.yml in this archive. It builds the onedir exe,
+  runs the file gates, opens the real window, creates a project in the real user
+  folder and reopens it, runs the whole suite, packages OmniAnalyzer-Setup-0.1.0.exe
+  with Inno Setup, installs that Setup silently, opens the installed copy, and
+  uninstalls it again.
 
 measured:
-  suite: not re-run end to end on this commit. The files touched since the last
-    full run (4402 tests, 4373 passed, 0 failed, 28 skipped, 1 xfailed at 3e59b97)
-    were run on their own: 475 table/grid/rules tests passed, 15 in
-    test_extract_two_tables.py + test_extract_pipeline.py, 10 in
-    test_reporting_export.py, 12 in test_ui_home_wiring.py, 156 under
-    -k "load or broken or dialog or startup or launcher or frozen".
-  two ruled tables on one page: 7x4 twice (both tables holding all fourteen rows)
-    -> 3x4 each, each holding only its own rows.
-  regression, three real Arabic documents: eg-vat-law-149-2026-ar 3x4 IDENTICAL,
-    spc-cran-sixsigma-shewhart-constants 25x10 IDENTICAL,
-    spc-mit-2-810-control-chart-constants 23x7 21x7 15x8 IDENTICAL.
-  regression, all seven corpus documents: IDENTICAL.
-  corpus drawn with the face Windows uses (no DejaVu): receipt_arabic 0 tables ->
-    4x2, invoice_arabic and five others identical to the Linux baseline.
-    tests/test_extract_pipeline.py with that face: 1 failed, 13 passed -> 14 passed.
+  suite, Windows, run 48486316272 on f09fe50:
+    4311 passed, 1 failed, 46 skipped, 0 errors in 717.00s (11:57).
+    4408 collected in total = 4358 in the suite job + 50 in the ui-windows job.
+    The 50 are the seven UI and theme files, run one file per process because
+    Windows has no SIGALRM, so a hung file costs one file instead of the run.
+    All 50 passed.
+  the one failure, verbatim:
+    tests/test_extract_pipeline.py:124 in
+    test_unruled_table_is_detected_without_rules
+        assert tables
+    E   assert ()
+    The unruled-table finder works by word alignment, so the gaps between words
+    are its signal, and the gaps change with the face. The fixture draws that
+    table with whatever "DejaVu" is registered to: DejaVu on Linux, IBM Plex Sans
+    on Windows. This is a reading about the product, not about the fixture: a
+    finder that depends on spacing can miss a real unruled table in a user's
+    file. Recorded as a whole round of work, not a one-line fix.
+  the three extract tests that failed on 0d8be10 now pass on Windows after the
+    fixture's font URL was quoted in CSS spelling (url("<as_posix>")) instead of
+    url(D:\a\...\font.ttf), where the backslashes were read as CSS escapes and
+    the Arabic was never drawn:
+      test_arabic_invoice_fields, test_receipt_fields,
+      test_the_invoice_items_are_found_with_the_face_the_build_ships.
+  measured_install, same run, the Setup installed and removed on the runner:
+    installer exit=0
+    installed to: C:\Users\<user>\AppData\Local\Programs\OmniAnalyzer
+      (PrivilegesRequired=lowest makes {autopf} the per-user Programs folder)
+    installed files: 2149 | installed bytes: 890044752
+    installed --version exit=0 | installed --version said: OmniAnalyzer 0.1.0
+    OMNI-STARTUP-ENTER ... writable=True
+    uninstaller exit=0 | the uninstaller removed the installed exe
+    The Start Menu shortcut is NOT measured by that step. It is always created by
+    [Icons] ({group}\OmniAnalyzer and {group}\Uninstall OmniAnalyzer, with
+    DefaultGroupName=OmniAnalyzer); the optional one is the desktop shortcut
+    (task desktopicon, unticked by default).
+  measured_theme, Windows, same run: a theme switch costs 176, 187, 181, 183 and
+    178 ms over five windows, setStyleSheet 134-140 ms of it, zero SUBSTITUTED
+    lines, 3 named families and 4 available on the machine. setStyleSheet as it
+    ships 22.6 ms against 22.3 ms with no font-family at all.
+  project, Windows, same run: created in the real user folder, manifest.json 275
+    bytes on disk, no .creating-* staging folder left, and a second process
+    reopened it and read 30 rows (datasets=1 objects=1).
+  exe, Windows, same run: OMNI-STARTUP-ENTER writable=True and a window title for
+    --check, for a csv and for a pdf.
+
 delta:
   the corpus now draws Arabic with the bundled Arabic face and Latin text with the
   Latin face, so the fixture is one document on every platform instead of a
-  different one wherever DejaVu is missing.
+  different one wherever DejaVu is missing. The font URL is now written in CSS
+  spelling, so a Windows path no longer loses its separators.
 not_tested_on_windows:
-  every number above is from Linux. Nothing here was run on Windows.
+  nothing in this file is Linux-only any more. What is still unmeasured on Windows
+  is what the run does not touch: a real desktop session (the gates build windows
+  offscreen), the installer's wizard pages as a person sees them, and the Start
+  Menu shortcut as a file on disk.
 known_open:
+  - the unruled-table finder is sensitive to the spacing of the face (see
+    measured). DejaVu on Linux and IBM Plex Sans on Windows draw the same fixture
+    and only the Windows one finds no table. A real user file drawn in a face with
+    tighter spacing can be missed the same way.
   - a page whose rules form two separate grids is now refused the rule grid, but
     the paragraph a heading rule swallows is still swallowed (6x4 instead of 5x4).
     The fix that repaired it also changed a real document from 23x7/21x7 to
@@ -39,4 +88,3 @@ known_open:
     reversed.
   - the temporary-folder notice is not in the interface yet.
   - a table column with no text is not reported to the user as dropped.
-  - theme switch on Windows still costs ~2.7s; only Linux was measured.
