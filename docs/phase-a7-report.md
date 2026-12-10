@@ -12,8 +12,8 @@
 | A7-01 | «RBAC in a local app: write an ADR stating who enforces it and what it actually protects.» | **منفَّذ (مسودة ADR)** | `docs/adr/0008-rbac-local-app.md`: من يفرضه = عملية البرنامج عبر `AccessControl.require`؛ ما يحميه = الخطأ غير المقصود، فصل المهام، الإسناد في سجل التدقيق؛ ما لا يحميه مذكور صراحةً |
 | A7-02 | «If it cannot be enforced locally, call it "workflow organization", not "security".» | **قرار مكتوب، واللفظ في الكود لم يُغيَّر** | القرار في ADR-0008 §القرار 1. لا نص واجهة ولا توثيق يقول «تنظيم عمل» بعد، ولا اختبار يثبت اللفظ |
 | A7-03 | «Privacy: PII handling …» | **موجود من قبل + موثَّق** | `src/omni/security/pii.py` (5 أنواع، Luhn/تاريخ ميلاد/mod-97)، `tests/test_security_pii.py`، وADR-0009 §1 |
-| A7-04 | «… retention periods …» | **مقرَّرة كسلوك منتج، والمدة القانونية «لم يُتحقق»** | ADR-0009 §2: جدول 5 أصناف بافتراضياتها. لا رقم قانوني مكتوب بلا مصدر رسمي |
-| A7-05 | «… "delete this project and all its copies" …» | **لم يُنفَّذ** | ADR-0009 §3 يعرّف **7 مواضع نسخ** ويشترط أمر حذف شامل + اختبار علامة. لا أمر ولا اختبار في الشجرة اليوم |
+| A7-04 | «… retention periods …» | **منفَّذ** | `src/omni/security/retention.py`: `RetentionPolicy` بنافذة لكل صنف، `None` = بلا حذف تلقائي، رفض عدد سالب (`OMNI-SEC-021`) وتاريخ بلا منطقة زمنية (`OMNI-SEC-020`)، و`due()` بترتيب ثابت. `tests/test_privacy_retention.py` = 10 اختبارات |
+| A7-05 | «… "delete this project and all its copies" …» | **منفَّذ في المكتبة والاختبار، والـCLI لم يُنفَّذ** | `src/omni/security/purge.py`: يحذف المشروع والنسخ المسمّاة، يسجل ما لم يمسّه ولماذا (رابط رمزي)، يمسح مدخل «المشاريع الأخيرة»، ويرفض مجلد نظام/مستخدم/مجلدًا بلا `manifest.json` بلا `force` (`OMNI-SEC-030`). `tests/test_privacy_purge.py` = 9 اختبارات، منها **اختبار العلامة** على كل موضع. الربط بـ`omni project delete --purge` في `src/omni/cli/**` خارج نطاقي |
 | A7-06 | «… and a data-protection compliance checklist for a qualified professional to review (not a compliance claim).» | **منفَّذ كقائمة أسئلة** | ADR-0009 §4: 8 أسئلة للمراجع، وكل سؤال بلا إجابة منّا، والبند بلا مصدر رسمي معلَّم «لم يُتحقق» |
 | A7-07 | «Licenses: a license report for every component (PySide6 and its linking terms, Tesseract/PaddleOCR and models, Datashader, fonts) in docs/sources/ and shipped with the installer.» | **جزئي** | `docs/sources/licenses.md` مولَّد آليًا: **98 حزمة** بتعبير ترخيصها من `METADATA`. PySide6 وTesseract وPaddleOCR وDatashader **لم يُتحقق** (غير مثبّتة). **الشحن مع المثبّت لم يُنفَّذ**. قرار AGPL في ADR-0010 مسجّل **«بانتظار قرار المالك»** |
 | A7-08 | «Optional local assistant (omni.assistant), opt-in, fully offline …» | **منفَّذ** | `src/omni/assistant/{__init__,settings,commands}.py`. متوقف افتراضيًا: `AssistantSettings(enabled=False)` و`plan()` بيرمي `AssistantDisabledError` (`OMNI-ASSIST-001`) لو مفيش تفعيل صريح. بلا شبكة: فحص AST لكل ملف + اختبار يخطط و`socket` بيرفض. LAYERS: `assistant: 11` في كوميت وكيل الريبو `859142e` |
@@ -35,6 +35,10 @@
 | `tests/test_assistant_commands_en.py` | 2,618 بايت | 9 اختبارات على 8 جمل إنجليزية |
 | `tests/test_assistant_contract.py` | 5,148 بايت | 13 اختبار عقد: الإيقاف الافتراضي، غياب الشبكة والتنفيذ، الحتمية، رفض المجهول |
 | `docs/assistant.md` | 5,143 بايت | ما يفعله المساعد، الصيغ المدعومة، ما لا يفعله، وقياسه |
+| `src/omni/security/retention.py` | 5,458 بايت | سياسة الاحتفاظ: نافذة لكل صنف، حدّ يوم الحدود، ورفض السالب والتاريخ بلا منطقة |
+| `src/omni/security/purge.py` | 7,257 بايت | حذف المشروع ونسخه المسمّاة، مع حراسات (جذر، مجلد نظام، مجلد مستخدم، بلا manifest) وتقرير بما لم يُحذف |
+| `tests/test_privacy_retention.py` | 4,594 بايت | 10 اختبارات احتفاظ |
+| `tests/test_privacy_purge.py` | 5,708 بايت | 9 اختبارات حذف، منها اختبار العلامة |
 | `docs/sources/gen_licenses.py` | 5,105 بايت | مولّد التقرير نفسه، ليُعاد بنفس الناتج |
 
 ## 3. أهم ثلاث نتائج من القياس
@@ -64,6 +68,10 @@
 | 9 | `ruff check` + `ruff format --check` + `mypy --strict` على `src/omni/assistant` والاختبارات الثلاثة | **كلها نضيفة** (`All checks passed!` · `6 files already formatted` · `Success: no issues found in 3 source files`) |
 | 10 | `pytest tests/test_architecture.py` مع سطر `assistant: 11` مؤقتًا في `LAYERS` | **389 passed** — ثم أُزيل السطر ولم يُدرج في أي كوميت (الملف ملك وكيل الريبو) |
 | 11 | نفس الأمر بدون السطر | **4 فشل، 385 نجاح**: `test_every_package_is_assigned_to_a_layer` + 3 حالات `test_imports_point_downwards_only[assistant/*.py]` — يعني الحزمة سليمة طبقيًا بمجرد وجود السطر |
+| 12 | `pytest` على `tests/test_privacy_*.py` **قبل** وجود الوحدتين (بعد `git stash`) | **خطأا تجميع**: `ModuleNotFoundError: No module named 'omni.security.purge'`، 0 نجاح |
+| 13 | نفس الأمر بعد التنفيذ | **19 passed in 0.59s** |
+| 14 | `ruff check` + `ruff format --check` + `mypy --strict` على `src/omni/security` والاختبارين الجديدين | **نضيفة** (`All checks passed!` · `5 files already formatted` · `Success: no issues found in 2 source files`) |
+| 15 | كل اختبارات اللين معًا (15 ملفًا: قواعد + أمان + خصوصية + مساعد) | **211 passed in 1.64s** |
 
 ## 5. ما لم يُنفَّذ أو لم يُختبر (صريحًا)
 
@@ -73,7 +81,7 @@
 | تكامل المساعد مع الواجهة | **لم يُنفَّذ** | `src/omni/ui/**` خارج نطاق اللين | يحتاج ربطًا من مالك الواجهة لعرض الخطة |
 | أمر مركّب في المساعد («صفّي ثم رتّب») | **لم يُنفَّذ** | جملة واحدة = خطوة واحدة اليوم | مُعلَن في `docs/assistant.md` §5 |
 | لفظ «تنظيم عمل» في الواجهة (A7-02) | **لم يُنفَّذ** | يحتاج كود واجهة + اختبار لفظ | بعد البوابة |
-| أمر الحذف الشامل واختبار العلامة (A7-05) | **لم يُنفَّذ** | يحتاج كودًا | بعد البوابة؛ المواضع السبعة محددة في ADR-0009 |
+| أمر الحذف الشامل في الـCLI (A7-05) | **لم يُنفَّذ** | `src/omni/cli/**` خارج نطاقي | يحتاج ربطًا: `omni project delete --purge` ينادي `omni.security.purge` |
 | شحن تقرير التراخيص مع المثبّت (A7-07) | **لم يُنفَّذ** | يحتاج تعديل `packaging/**` وهو ممنوع عليّ | يحتاج من المنسّق/لين التغليف |
 | PySide6/Tesseract/PaddleOCR/Datashader | **لم يُتحقق** | غير مثبّتة في بيئة الاختبار | الأوامر مكتوبة في `docs/sources/licenses.md` §«ما ليس في هذا الجدول» |
 | `docs/assistant.md` | **مكتوب** | يوثّق ما بُني فعلاً فقط | — |
@@ -83,7 +91,7 @@
 
 1. `A7-01/02`: تحويل ADR-0008 من «مقترح» إلى «مقبول» بعد موافقة المنسّق، ثم نص
    الواجهة «تنظيم عمل» + اختبار لفظ.
-2. `A7-05`: `omni project delete --purge` + اختبار علامة على المواضع السبعة.
+2. `A7-05`: **المكتبة والاختبار خلصوا** (`omni.security.purge` + 9 اختبارات). المتبقي: ربط `omni project delete --purge` في `src/omni/cli/**` (خارج نطاقي).
 3. `A7-07`: بوابة في البناء تفشل عند مكوّن بلا ترخيص أو بترخيص محظور، وشحن
    `licenses.txt` مع المثبّت (يحتاج تنسيقًا مع مالك `packaging/**`).
 4. `A7-08…11`: **اكتمل** (33 اختبارًا). المتبقي: ربط الخطة بالواجهة (خارج نطاقي) والأوامر المركّبة.
