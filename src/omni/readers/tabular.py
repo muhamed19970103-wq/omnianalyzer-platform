@@ -217,12 +217,37 @@ def avro_schema(path: Path) -> Schema:
     return Schema(columns=columns, source=str(path))
 
 
-def iter_avro(path: Path) -> Iterator[dict[str, Any]]:
+def _stream_guard(label: str, code: str, path: Path, source: Iterator[Any]) -> Iterator[Any]:
+    """Stream a reader's rows, and turn a broken file into a refusal with a code.
+
+    Avro reports a damaged file while the records are being pulled, not when the
+    handle is opened, so the guard has to sit around the iteration itself. The
+    code is OMNI-RDR-066: 060 to 065 are already taken by the Parquet and Avro
+    paths above.
+    """
+    try:
+        yield from source
+    except ReaderError:
+        raise
+    except Exception as exc:  # a broken file is reported, not raised raw
+        raise ReaderError(
+            f"the {label} file could not be read",
+            code=code,
+            context={"path": str(path), "reason": type(exc).__name__},
+        ) from exc
+
+
+def _iter_avro_raw(path: Path) -> Iterator[dict[str, Any]]:
     """Iter avro."""
     with path.open("rb") as handle:
         for record in fastavro.reader(handle):
             row = cast("dict[Any, Any]", record)
             yield {str(key): value for key, value in row.items()}
+
+
+def iter_avro(path: Path) -> Iterator[dict[str, Any]]:
+    """Iter avro, refusing a damaged file with a code."""
+    return _stream_guard("Avro", "OMNI-RDR-066", Path(path), _iter_avro_raw(path))
 
 
 def read_avro(path: Path, limit: int | None = None) -> list[dict[str, Any]]:

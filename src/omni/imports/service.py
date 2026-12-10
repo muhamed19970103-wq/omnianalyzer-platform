@@ -803,6 +803,23 @@ def explain_failure(kind: str, error: Exception) -> OmniValueError:
     return OmniValueError(f"{base} — التفصيل: {detail[:300]}", code="OMNI-IO-010", context=context)
 
 
+def _coded(error: Exception, kind: str) -> OmniValueError:
+    """An error that already speaks Arabic still needs a code for the screen to act on.
+
+    A refusal written in Arabic used to be re-raised as it arrived, so the screen
+    got a plain ``ValueError`` with a sentence and no code - nothing to branch on,
+    nothing to look up. The sentence is kept exactly as it is; only the type and
+    the code are added.
+    """
+    if isinstance(error, OmniValueError):
+        return error
+    return OmniValueError(
+        str(error),
+        code="OMNI-IMP-010",
+        context={"kind": kind, "reason": type(error).__name__},
+    )
+
+
 def _guarded(kind: str, call: Callable[[], ImportPreview]) -> ImportPreview:
     """Run a reader, and report a failure as an Arabic sentence, not a traceback."""
     try:
@@ -812,7 +829,7 @@ def _guarded(kind: str, call: Callable[[], ImportPreview]) -> ImportPreview:
         if blocked is not None:
             raise blocked from error
         if isinstance(error, ValueError) and _already_arabic(error):
-            raise
+            raise _coded(error, kind) from error
         raise explain_failure(kind, error) from error
 
 
@@ -1379,7 +1396,7 @@ def execute(
         return _dispatch_execute(request, connection, kind, stream=stream, storage=storage)
     except ValueError as error:
         if _already_arabic(error):
-            raise
+            raise _coded(error, kind) from error
         raise explain_failure(kind, error) from error
     except Exception as error:  # a reader's own exception type is not a user message
         raise explain_failure(kind, error) from error
