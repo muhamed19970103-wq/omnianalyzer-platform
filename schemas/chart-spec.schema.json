@@ -604,6 +604,11 @@
       "title": "Schema Version",
       "type": "string"
     },
+    "show_values": {
+      "default": false,
+      "title": "Show Values",
+      "type": "boolean"
+    },
     "subtitle_ar": {
       "anyOf": [
         {
