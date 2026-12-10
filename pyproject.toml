@@ -238,6 +238,10 @@ ignore = [
 # use long fixture expressions on purpose.
 "tests/corpus_builder.py" = ["PLR0915", "E501", "RUF001", "PLC0415", "S105", "S106", "S607", "SIM105"]
 "tests/test_ingest_corpus.py" = ["SIM105", "PT018", "ARG001", "S106", "PLR2004"]
+# The date-column tests import Qt and duckdb inside the fixtures on purpose: the
+# module must skip cleanly on a machine without them, before any import runs.
+"tests/test_review_date_column.py" = ["PLC0415", "ANN202", "E501"]
+"tests/test_dashboard_time_axis.py" = ["PLC0415", "ANN202"]
 "tests/test_ingest_fuzz.py" = ["PLW0603", "PLC0415", "S106"]
 "tests/test_ingest_streaming.py" = ["RUF001", "RUF015"]
 "tests/test_ingest_formulas.py" = ["RUF001"]

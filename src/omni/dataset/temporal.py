@@ -31,6 +31,11 @@ ISO_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?"
 SAMPLE_ROWS: Final = 50
 
 
+def _ident(name: str) -> str:
+    """Quote one column name the way the query layer does, quotes doubled."""
+    return '"' + str(name).replace('"', '""') + '"'
+
+
 def looks_temporal(values: Iterable[Any]) -> bool:
     """Whether every value is a date, a datetime, or an ISO date written as text.
 
@@ -53,8 +58,8 @@ def looks_temporal(values: Iterable[Any]) -> bool:
 def _kinds(run: Callable[[str], Sequence[Sequence[Any]]], source: str) -> dict[str, str]:
     """Every column's database type name, upper-cased."""
     try:
-        described = run(f"DESCRIBE SELECT * FROM {source}")
-    except Exception:  # a table nothing can describe has no types to read
+        described = run(f"DESCRIBE SELECT * FROM {source}")  # noqa: S608 - source is the model's own registered view
+    except Exception:
         return {}
     return {str(row[0]): str(row[1]).upper() for row in described}
 
@@ -65,12 +70,13 @@ def temporal_columns(run: Callable[[str], Sequence[Sequence[Any]]], source: str)
     dated = {name for name, kind in kinds.items() if kind.startswith(("DATE", "TIMESTAMP"))}
     texts = [name for name, kind in kinds.items() if kind.startswith(("VARCHAR", "TEXT", "STRING"))]
     for name in texts:
+        quoted = _ident(name)
         try:
             rows = run(
-                f'SELECT DISTINCT CAST("{name}" AS VARCHAR) AS value FROM {source} '
-                f'WHERE "{name}" IS NOT NULL LIMIT {SAMPLE_ROWS}'
+                f"SELECT DISTINCT CAST({quoted} AS VARCHAR) AS value FROM {source} "  # noqa: S608 - identifier quoted, values bound
+                f"WHERE {quoted} IS NOT NULL LIMIT {SAMPLE_ROWS}"
             )
-        except Exception:  # a column nothing can read is not a date column
+        except Exception:  # noqa: S112 - a column nothing can read is not a date column
             continue
         if looks_temporal(row[0] for row in rows):
             dated.add(name)
@@ -89,10 +95,11 @@ def is_temporal_column(
         return True
     if kind and not kind.startswith(("VARCHAR", "TEXT", "STRING")):
         return False
+    quoted = _ident(column)
     try:
         rows = run(
-            f'SELECT DISTINCT CAST("{column}" AS VARCHAR) AS value FROM {source} '
-            f'WHERE "{column}" IS NOT NULL LIMIT {SAMPLE_ROWS}'
+            f"SELECT DISTINCT CAST({quoted} AS VARCHAR) AS value FROM {source} "  # noqa: S608 - identifier quoted, values bound
+            f"WHERE {quoted} IS NOT NULL LIMIT {SAMPLE_ROWS}"
         )
     except Exception:
         return False

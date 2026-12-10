@@ -72,4 +72,6 @@ def test_a_table_with_no_dates_raises_no_period_finding() -> None:
     from omni.ui.review import review_queue
 
     model = _model({"البند": ["توريد", "خدمات"], "المبلغ": [10.0, 20.0]})
-    assert [item.code for item in review_queue(model, period=(date(2026, 1, 1), date(2026, 1, 31)))] == []
+    assert [
+        item.code for item in review_queue(model, period=(date(2026, 1, 1), date(2026, 1, 31)))
+    ] == []

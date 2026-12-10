@@ -14,9 +14,8 @@ it. The chips above the chart say what is narrowing and take it back.
 
 from __future__ import annotations
 
-import re
-
 import hashlib
+import re
 from pathlib import Path
 from typing import Any
 
