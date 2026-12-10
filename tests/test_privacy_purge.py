@@ -46,7 +46,9 @@ def _markers_left(where: Path) -> list[Path]:
     """Every file under ``where`` whose bytes contain the marker."""
     if not where.exists():
         return []
-    return [path for path in where.rglob("*") if path.is_file() and MARKER in path.read_bytes()]
+    return [
+        path for path in where.rglob("*") if path.is_file() and MARKER.encode() in path.read_bytes()
+    ]
 
 
 def test_purge_removes_the_project_and_every_named_copy(tmp_path: Path) -> None:

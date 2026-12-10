@@ -341,6 +341,79 @@ def project_info(root: Path = typer.Argument(...)) -> None:
     project.close()
 
 
+def _project_name(root: Path) -> str:
+    """The name in the manifest, or the directory name when there is no manifest.
+
+    The name is what the person types to confirm a delete, so it has to come from
+    the project itself and not from a flag: a wrong path with the right flag would
+    otherwise confirm the wrong project.
+    """
+    manifest = root / "manifest.json"
+    if manifest.exists():
+        try:
+            payload = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return root.name
+        if isinstance(payload, dict):
+            name = payload.get("name")
+            if isinstance(name, str) and name:
+                return name
+    return root.name
+
+
+@project_app.command("delete")
+def project_delete(  # noqa: PLR0917 - the arguments are the parts of one delete
+    root: Path = typer.Argument(..., help="مسار المشروع"),
+    purge_now: bool = typer.Option(False, "--purge", help="احذف المشروع وكل النسخ المعروفة"),
+    confirm: str = typer.Option("", "--confirm", help="اكتب اسم المشروع بالحرف للتأكيد"),
+    exports: list[Path] = typer.Option([], "--exports", help="مجلد تصدير أنشأه البرنامج"),
+    logs: list[Path] = typer.Option([], "--logs", help="مجلد سجلات التشغيل"),
+    crashes: list[Path] = typer.Option([], "--crashes", help="مجلد ملفات الأعطال"),
+    cache: list[Path] = typer.Option([], "--cache", help="مجلد الكاش والصور المصغّرة"),
+    recent_projects: Path | None = typer.Option(
+        None, "--recent-projects", help="ملف قائمة المشاريع الأخيرة"
+    ),
+    force: bool = typer.Option(False, "--force", help="اسمح بحذف مجلد بلا manifest.json"),
+) -> None:
+    """Say what a delete would remove; remove it only with --purge and the name.
+
+    The plan is printed first and nothing is touched: a person reads the list, then
+    types the project's own name. ``--purge`` alone is not consent, and neither is
+    a directory that happens to be on the command line.
+    """
+    from omni.security.purge import PurgeRefusedError, PurgeRequest, purge  # noqa: PLC0415
+
+    name = _project_name(root)
+    extras = (*exports, *logs, *crashes, *cache)
+    typer.echo(f"المشروع: {name} — {root}")
+    for path in (root, *extras):
+        typer.echo(f"هيتم حذفه: {path}")
+    if recent_projects is not None:
+        typer.echo(f"هيتم مسح مدخل المشروع من: {recent_projects}")
+    if not purge_now:
+        typer.echo("لسه محصلش حذف. أضف --purge واكتب اسم المشروع في --confirm.")
+        return
+    if confirm != name:
+        typer.echo(
+            f"التأكيد مطلوب: اكتب اسم المشروع «{name}» بالحرف في --confirm.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    try:
+        report = purge(
+            PurgeRequest(
+                project_root=root,
+                extra_paths=extras,
+                recent_projects_file=recent_projects,
+                force=force,
+            )
+        )
+    except PurgeRefusedError as refusal:
+        typer.echo(f"مرفوض: {refusal.message}", err=True)
+        raise typer.Exit(code=2) from refusal
+    typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+
+
 @project_app.command("commit-csv")
 def project_commit_csv(
     root: Path = typer.Argument(...),
