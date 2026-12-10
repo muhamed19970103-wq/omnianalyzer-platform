@@ -41,6 +41,26 @@ class TestSeparators:
         assert read_number("1.234.567").value == Decimal("1234567")
 
 
+class TestInvisibleMarks:
+    """A direction mark is not part of the number and must not hide it."""
+
+    @pytest.mark.parametrize(
+        "mark",
+        [
+            "\u061c",  # ARABIC LETTER MARK
+            "\u200e",  # LEFT-TO-RIGHT MARK
+            "\u200f",  # RIGHT-TO-LEFT MARK
+            "\u202b",  # RIGHT-TO-LEFT EMBEDDING
+            "\u2067",  # RIGHT-TO-LEFT ISOLATE
+        ],
+        ids=["alm", "lrm", "rlm", "rle", "rli"],
+    )
+    def test_a_direction_mark_does_not_hide_a_number(self, mark: str) -> None:
+        """The same amount with a mark on either side reads the same either way."""
+        assert read_number(f"{mark}12,345.67{mark}").value == Decimal("12345.67")
+        assert read_number(f"{mark}١٢٬٣٤٥٫٦٧{mark}").value == Decimal("12345.67")
+
+
 class TestNegatives:
     """Parentheses, a trailing minus, and the Unicode minus signs."""
 

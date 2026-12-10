@@ -128,7 +128,7 @@ def parse_amount(text: str | None, *, decimal_hint: str | None = None) -> Decima
 
     These are the same rules ``omni.normalization.numbers`` applies; the two
     readers are held against each other in
-    ``tests/test_normalization_number_agreement.py``.
+    ``tests/test_extract_and_normalization_agree.py``.
     """
     if text is None:
         return None

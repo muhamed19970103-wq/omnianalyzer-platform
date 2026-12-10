@@ -19,7 +19,10 @@ from omni.core.exceptions import OmniError
 from omni.rules.evaluator import FxTable
 
 ARABIC_DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]")
-INVISIBLES = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+#: Zero-width, direction and byte-order marks. U+061C ARABIC LETTER MARK belongs
+#: with them: it is invisible, it carries no value, and leaving it in made a
+#: written amount read as "not a number".
+INVISIBLES = re.compile(r"[\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 TATWEEL = "\u0640"
 ARABIC_INDIC = "٠١٢٣٤٥٦٧٨٩"
 EXTENDED_ARABIC_INDIC = "۰۱۲۳۴۵۶۷۸۹"
