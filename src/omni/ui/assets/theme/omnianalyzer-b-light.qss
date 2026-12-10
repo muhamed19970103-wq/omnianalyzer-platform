@@ -176,6 +176,9 @@ QLabel#KpiDeltaDown { color: #AC2B25; font-size: 9.5px; font-weight: bold; }
 QLabel#KpiDeltaNeutral { color: #8A5A0D; font-size: 9.5px; font-weight: bold; }
 
 /* ---------- البطاقات ---------- */
+QPushButton[compact="true"] { min-height: 20px; max-height: 24px; padding: 0px 8px; }
+QFrame#dashElementFrame { border: 1px solid transparent; border-radius: 6px; }
+QFrame#dashElementFrame[selected="true"] { border: 2px solid #1D6FA5; border-radius: 6px; }
 QFrame#Card { background-color: #FFFFFF; border: 1px solid #C7D1DC; border-radius: 10px; }
 QFrame#CardHeader {
     background-color: #F7F9FB;
