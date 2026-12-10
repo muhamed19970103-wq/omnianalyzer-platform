@@ -16,30 +16,49 @@ SITE = pathlib.Path(".venv/lib/python3.12/site-packages")
 OUT = pathlib.Path("docs/sources/licenses.md")
 
 #: Components this environment cannot check, with the command that would.
-UNCHECKED: tuple[tuple[str, str, str], ...] = (
+# مكوّنات غير بايثونية: الترخيص المعلن في مصدره الرسمي، والسبب في أن البيئة لا تثبته.
+# العمود الثالث هو المصدر الذي يُقرأ منه الترخيص، والرابع ما يترتب على الترخيص عند التوزيع.
+UNCHECKED: tuple[tuple[str, str, str, str, str], ...] = (
     (
         "PySide6 / Qt",
-        "إضافة `ui` غير مثبّتة في بيئة الاختبار (24 خطأ تجميع في اختبارات الواجهة)",
+        "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (أو ترخيص تجاري من Qt)",
+        "https://pypi.org/project/PySide6/ + https://doc.qt.io/qtforpython-6/licenses.html",
+        "إضافة `ui` غير مثبّتة في بيئة الاختبار؛ الترخيص أعلاه مقروء من المصدر الرسمي لا من `METADATA`",
         '`.venv/bin/pip install -e ".[ui]"` ثم قراءة `License` من `PySide6-*.dist-info/METADATA`',
     ),
     (
         "Tesseract + `tessdata`",
+        "Apache License 2.0",
+        "https://raw.githubusercontent.com/tesseract-ocr/tesseract/main/LICENSE",
         "برنامج نظام لا حزمة بايثون؛ غير مثبّت هنا",
         "`tesseract --version` وقراءة `LICENSE` المرفق بحزمة النظام",
     ),
     (
-        "PaddleOCR / PaddlePaddle + الموديلات",
+        "PaddleOCR",
+        "Apache License 2.0",
+        "https://pypi.org/project/paddleocr/",
         "إضافة `ocr` غير مثبّتة",
-        '`.venv/bin/pip install -e ".[ocr]"` ثم نفس قراءة `METADATA`',
+        '`.venv/bin/pip install -e ".[ocr]"` ثم قراءة `License` من `METADATA`',
+    ),
+    (
+        "PaddlePaddle + الموديلات",
+        "Apache Software License",
+        "https://pypi.org/project/paddlepaddle/",
+        "إضافة `ocr` غير مثبّتة؛ ترخيص الموديلات المسحوبة يُقرأ من صفحة كل موديل",
+        '`.venv/bin/pip install -e ".[ocr]"` ثم قراءة `License` من `METADATA`',
     ),
     (
         "Datashader",
-        "غير معلن في `pyproject.toml` وغير مثبّت",
-        "لا شيء يثبته اليوم: الحزمة غير موجودة في الشجرة، فالبند «لم يُتحقق»",
+        "BSD-3-Clause",
+        "https://pypi.org/project/datashader/",
+        "غير معلن في `pyproject.toml` وغير مثبّت، فهو ليس مكوّنًا في هذا الإصدار؛ يُسجَّل هنا للسجل فقط",
+        "لا شيء يثبته اليوم: الحزمة غير موجودة في الشجرة",
     ),
     (
         "الخطوط المشحونة",
-        "مسجّلة منفصلة في `docs/sources/fonts-ibm-plex.md`",
+        "SIL Open Font License 1.1",
+        "`docs/sources/fonts-ibm-plex.md` وملفات `OFL-*.txt` بجوار الخطوط",
+        "مسجّلة بالبايت وبصمة SHA-256 في ملفها، لا في جدول الحزم",
         "—",
     ),
 )
@@ -111,10 +130,14 @@ def rows() -> list[tuple[str, str, str, str]]:
 def main() -> None:
     """Write the report next to its generator."""
     data = rows()
+    if not data:
+        # كتابة تقرير فارغ تمسح الجدول الكامل بصمت؛ نرفض بدل ما نمسح.
+        raise SystemExit("لا حزم مقروءة من هذه البيئة: لم يُكتب الملف. شغّله من بيئة المشروع (.venv).")
     lines: list[str] = [*HEADER, f"- عدد الحزم: **{len(data)}**.", ""]
-    lines += ["## ما ليس في هذا الجدول (لم يُتحقق)", "", "| المكوّن | لماذا | الأمر |"]
-    lines += ["| --- | --- | --- |"]
-    lines += [f"| {name} | {why} | {how} |" for name, why, how in UNCHECKED]
+    lines += ["## ما ليس في جدول الحزم: مرجعه الرسمي (لم يُتحقق داخل هذه البيئة)", ""]
+    lines += ["| المكوّن | الترخيص المعلن | المصدر الرسمي | لماذا لم يُتحقق هنا | الأمر الذي يثبته |"]
+    lines += ["| --- | --- | --- | --- | --- |"]
+    lines += [f"| {n} | {lic} | {src} | {why} | {how} |" for n, lic, src, why, how in UNCHECKED]
     lines += ["", "## الجدول الكامل", ""]
     lines += ["| # | الحزمة | النسخة | الترخيص كما تعلنه الحزمة | ملف ترخيص |"]
     lines += ["| --- | --- | --- | --- | --- |"]

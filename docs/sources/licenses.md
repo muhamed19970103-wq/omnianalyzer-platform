@@ -7,15 +7,16 @@
 - تاريخ التوليد: 2026-12-10.
 - عدد الحزم: **98**.
 
-## ما ليس في هذا الجدول (لم يُتحقق)
+## ما ليس في جدول الحزم: مرجعه الرسمي (لم يُتحقق داخل هذه البيئة)
 
-| المكوّن | لماذا | الأمر |
-| --- | --- | --- |
-| PySide6 / Qt | إضافة `ui` غير مثبّتة في بيئة الاختبار (24 خطأ تجميع في اختبارات الواجهة) | `.venv/bin/pip install -e ".[ui]"` ثم قراءة `License` من `PySide6-*.dist-info/METADATA` |
-| Tesseract + `tessdata` | برنامج نظام لا حزمة بايثون؛ غير مثبّت هنا | `tesseract --version` وقراءة `LICENSE` المرفق بحزمة النظام |
-| PaddleOCR / PaddlePaddle + الموديلات | إضافة `ocr` غير مثبّتة | `.venv/bin/pip install -e ".[ocr]"` ثم نفس قراءة `METADATA` |
-| Datashader | غير معلن في `pyproject.toml` وغير مثبّت | لا شيء يثبته اليوم: الحزمة غير موجودة في الشجرة، فالبند «لم يُتحقق» |
-| الخطوط المشحونة | مسجّلة منفصلة في `docs/sources/fonts-ibm-plex.md` | — |
+| المكوّن | الترخيص المعلن | المصدر الرسمي | لماذا لم يُتحقق هنا | الأمر الذي يثبته |
+| --- | --- | --- | --- | --- |
+| PySide6 / Qt | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (أو ترخيص تجاري من Qt) | https://pypi.org/project/PySide6/ + https://doc.qt.io/qtforpython-6/licenses.html | إضافة `ui` غير مثبّتة في بيئة الاختبار؛ الترخيص أعلاه مقروء من المصدر الرسمي لا من `METADATA` | `.venv/bin/pip install -e ".[ui]"` ثم قراءة `License` من `PySide6-*.dist-info/METADATA` |
+| Tesseract + `tessdata` | Apache License 2.0 | https://raw.githubusercontent.com/tesseract-ocr/tesseract/main/LICENSE | برنامج نظام لا حزمة بايثون؛ غير مثبّت هنا | `tesseract --version` وقراءة `LICENSE` المرفق بحزمة النظام |
+| PaddleOCR | Apache License 2.0 | https://pypi.org/project/paddleocr/ | إضافة `ocr` غير مثبّتة | `.venv/bin/pip install -e ".[ocr]"` ثم قراءة `License` من `METADATA` |
+| PaddlePaddle + الموديلات | Apache Software License | https://pypi.org/project/paddlepaddle/ | إضافة `ocr` غير مثبّتة؛ ترخيص الموديلات المسحوبة يُقرأ من صفحة كل موديل | `.venv/bin/pip install -e ".[ocr]"` ثم قراءة `License` من `METADATA` |
+| Datashader | BSD-3-Clause | https://pypi.org/project/datashader/ | غير معلن في `pyproject.toml` وغير مثبّت، فهو ليس مكوّنًا في هذا الإصدار؛ يُسجَّل هنا للسجل فقط | لا شيء يثبته اليوم: الحزمة غير موجودة في الشجرة |
+| الخطوط المشحونة | SIL Open Font License 1.1 | `docs/sources/fonts-ibm-plex.md` وملفات `OFL-*.txt` بجوار الخطوط | مسجّلة بالبايت وبصمة SHA-256 في ملفها، لا في جدول الحزم | — |
 
 ## الجدول الكامل
 
