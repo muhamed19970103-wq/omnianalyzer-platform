@@ -188,6 +188,65 @@ def _arabic_period(text: str) -> str:
     return period if day is None else f"{arabic_digits(str(int(day)))} {period}"
 
 
+def _label_formatter(pattern: str) -> Any:
+    """A tick formatter for an axis's ``label_format``, or a refusal.
+
+    The spec asks for the shape the reader needs: ``#,##0.00`` for an amount,
+    ``#,##0`` for a count. A pattern this renderer cannot honour is refused
+    rather than quietly drawn as a bare number, because a chart whose labels
+    ignore the format it asked for is a chart that misreports its own numbers.
+    """
+    text = pattern.strip()
+    percent = text.endswith("%")
+    if percent:
+        text = text[:-1]
+    whole, _, fraction = text.partition(".")
+    if not text or set(text) - set("#,0.") or text.count(".") > 1 or set(fraction) - set("0"):
+        raise RenderError(f"label_format {pattern!r} is not a format this renderer knows")
+    grouped = "," in whole
+    places = len(fraction)
+
+    def _format(value: float, _position: Any = None) -> str:
+        if math.isnan(value) or math.isinf(value):
+            return ""
+        shown = format_number(value * 100 if percent else value, places=places, thousands=grouped)
+        return f"{shown}%" if percent else shown
+
+    return FuncFormatter(_format)
+
+
+def _caption_parts(
+    spec: ChartSpec,
+    style: ChartStyle | None,
+    aggregation_labels: Sequence[str],
+    integrity: str,
+) -> list[str]:
+    """The line under a chart: where the numbers came from, and what was done to them.
+
+    A card that names its source in its own header drops the source here, and
+    then the line carries only the aggregation and integrity notes. With none of
+    the three there is no line at all.
+    """
+    parts: list[str] = []
+    if style is None or style.show_source:
+        parts.append(f"مصدر البيانات: {spec.provenance_node_id}")
+    if aggregation_labels:
+        parts.append(", ".join(aggregation_labels))
+    if integrity:
+        parts.append(integrity)
+    return parts
+
+
+def _apply_label_formats(axes: Axes, spec: ChartSpec) -> None:
+    """Install every axis's own ``label_format`` on the ticks that axis draws."""
+    x_channel, y_channel = _channel_axes(spec)
+    for axis in spec.axes:
+        if not axis.label_format:
+            continue
+        target = axes.xaxis if axis.channel is x_channel else axes.yaxis
+        target.set_major_formatter(_label_formatter(axis.label_format))
+
+
 class RenderError(ValueError):
     """Raised when a spec cannot be drawn faithfully."""
 
@@ -1335,6 +1394,8 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             # Grouped labels are wider than bare numbers, so the axis needs
             # fewer of them; without this they overlap into one grey smear.
             value_axis.set_major_locator(MaxNLocator(nbins=4))
+        # An axis that names its own format wins over the style's default.
+        _apply_label_formats(axes, spec)
         if spec.mark in VALUE_AXIS_MARKS and value_axis.get_scale() == "linear":
             # عدد العلامات بيتحسب من المدى، مش من ارتفاع الرسمة: نفس البيانات
             # كانت بتطلع بعلامتين على رسمة عريضة قصيرة وبخمسة على طويلة.
@@ -1357,11 +1418,8 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
                 value_axis.set_ticks(ticks)
         _arabic_period_ticks(axes)
         integrity = integrity_label(spec.integrity, lang="ar" if theme.direction == "rtl" else "en")
-        caption_parts = [f"مصدر البيانات: {spec.provenance_node_id}"]
-        if aggregation_labels:
-            caption_parts.append(", ".join(aggregation_labels))
+        caption_parts = _caption_parts(spec, style, aggregation_labels, integrity)
         if integrity:
-            caption_parts.append(integrity)
             _draw_integrity_notice(
                 axes,
                 integrity,
@@ -1369,7 +1427,8 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
                 background="#101418" if theme.dark_mode else "#FFFFFF",
                 side="left" if theme.direction == "rtl" else "right",
             )
-        if style is None or style.show_caption:
+        drawn_caption = bool(caption_parts) and (style is None or style.show_caption)
+        if drawn_caption:
             figure.text(
                 0.01,
                 0.015,
@@ -1381,7 +1440,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             )
         if drawn_values and not any(drawn_values):
             flat_note = _say_flat(axes, spec)
-        rect = (0, 0.04, 1, 0.95) if style is None or style.show_caption else (0, 0, 1, 1)
+        rect = (0, 0.04, 1, 0.95) if drawn_caption else (0, 0, 1, 1)
         figure.tight_layout(rect=rect)
 
         boxes: list[tuple[str, tuple[float, float, float, float]]] = []

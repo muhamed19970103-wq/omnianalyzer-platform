@@ -111,3 +111,71 @@ def test_the_engine_picture_is_scaled_to_the_card_and_not_cropped() -> None:
         assert shown.height() <= screen.picture.height() + 1, "الصورة أطول من الكارت فبتتقصّ"
     finally:
         screen.close()
+
+
+def _screen(dataset_label: str = "") -> object:
+    """شاشة داشبورد على بيانات صغيرة، بنفس اللي القالب بيرسمه."""
+    import duckdb
+    import pandas as pd
+
+    from omni.ui.grid import DuckTableModel
+    from omni.ui.shell.dashboard import DashboardScreen
+
+    connection = duckdb.connect()
+    connection.register(
+        "src",
+        pd.DataFrame({"البند": ["إيجار", "رواتب", "كهرباء"], "المبلغ": [1200.0, 3400.0, 410.0]}),
+    )
+    screen = DashboardScreen(DuckTableModel(connection, "src"), "light")
+    if dataset_label:
+        # الشاشة مش جوه نافذة في الاختبار، فـ`window()` بيرجّعها هي؛ اسم الملف
+        # في البرنامج الحقيقي بيتحط على النافذة بنفس الاسم ده.
+        screen._dataset_label = dataset_label
+    return screen
+
+
+def _spy_on_the_engine(monkeypatch) -> dict[str, object]:
+    """نسجّل الspec والستايل اللي الشاشة بتبعتهم للمحرك."""
+    import omni.viz.render as engine
+
+    captured: dict[str, object] = {}
+    real = engine.render
+
+    def spy(spec, rows, path, **kwargs):
+        captured["spec"] = spec
+        captured["style"] = kwargs.get("style")
+        return real(spec, rows, path, **kwargs)
+
+    monkeypatch.setattr(engine, "render", spy)
+    return captured
+
+
+@pytest.mark.usefixtures("app")
+def test_the_card_picture_does_not_repeat_the_title_the_card_already_shows(monkeypatch) -> None:
+    """العنوان على هيدر الكارت، فالصورة مش بتعيده جواها."""
+    captured = _spy_on_the_engine(monkeypatch)
+    screen = _screen("مصروفات")
+    assert screen.show_mark("line") is True
+    style = captured["style"]
+    assert style is not None, "الصورة اترسمت من غير ستايل، فالعنوان هيتكرر"
+    assert style.show_title is False
+
+
+@pytest.mark.usefixtures("app")
+def test_the_card_names_the_source_file_instead_of_the_hash(monkeypatch) -> None:
+    """سطر المصدر على الشاشة اسم ملف؛ البصمة مكانها التقرير."""
+    captured = _spy_on_the_engine(monkeypatch)
+    screen = _screen("مصروفات")
+    assert screen.show_mark("line") is True
+    assert captured["spec"].provenance_node_id == "مصروفات"
+    assert captured["style"].show_source is True
+
+
+@pytest.mark.usefixtures("app")
+def test_a_screen_without_a_source_name_shows_no_source_line_at_all(monkeypatch) -> None:
+    """مفيش اسم مصدر؟ السطر بيتشال، ومفيش بصمة بتاخد مكانه."""
+    captured = _spy_on_the_engine(monkeypatch)
+    screen = _screen()
+    assert screen.show_mark("line") is True
+    assert captured["style"].show_source is False
+    assert len(str(captured["spec"].provenance_node_id)) == 64

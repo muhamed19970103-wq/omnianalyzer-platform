@@ -175,9 +175,14 @@ def test_the_side_bar_follows_its_token_width_and_filters_the_accounts() -> None
     metrics = b_theme.tokens()["metrics"]
     assert nav.width() == metrics["sidebar_width"]
     # The sidebar carries only the destinations that open a screen: home,
-    # dashboards, tables, import, quality. «الضرائب» and «التقارير» are out until
-    # their screens exist, because a button that does nothing is worse than none.
-    assert len(nav.buttons) == 5
+    # dashboards, tables, import, quality, and the reviewers settings screen.
+    # «الضرائب» and «التقارير» are out until their screens exist, because a
+    # button that does nothing is worse than none. The count comes from
+    # NAV_ITEMS so adding a destination with a screen behind it is one edit.
+    from omni.ui.shell.b_shell import NAV_ITEMS
+
+    assert len(nav.buttons) == len(NAV_ITEMS)
+    assert "reviewers" in [key for key, _label in NAV_ITEMS]
     assert nav.set_accounts(["1101 الصندوق", "1102 البنك", "2101 الموردون"]) == 3
     assert nav.filter_accounts("البنك") == 1
     assert nav.filter_accounts("") == 3

@@ -954,7 +954,8 @@ class DashboardScreen(QWidget):
         المارك، الكارت بيرجع لأعمدة ومش بيسكت: الرسالة بتتحط في التلميح.
         """
         from omni.ui.shell.dashboard_export import _chart  # noqa: PLC0415
-        from omni.viz.models import MarkType  # noqa: PLC0415 - ثقيل، بيتحمّل عند الطلب
+        from omni.viz.design_style import ChartStyle  # noqa: PLC0415 - ثقيل، بيتحمّل عند الطلب
+        from omni.viz.models import MarkType  # noqa: PLC0415
         from omni.viz.render import RenderError, render  # noqa: PLC0415
 
         series = self.chart.series()
@@ -972,8 +973,21 @@ class DashboardScreen(QWidget):
                 digest = hashlib.sha256(repr(series).encode("utf-8")).hexdigest()
             spec = _chart(self, series, digest)
             spec = spec.model_copy(update={"mark": MarkType(mark)})
+            # سطر المصدر على الشاشة اسم ملف، مش بصمة: المحاسب مش هيقدر يعمل
+            # حاجة بـ`21d53c4e...`. البصمة مكانها التقرير اللي بيتصدّر.
+            source_name = self._source_name()
+            if source_name:
+                spec = spec.model_copy(update={"provenance_node_id": source_name})
             target = scratch_folder("dash") / f"card-{scratch_number()}.png"
-            render(spec, [{"label": label, "value": value} for label, value in series], target)
+            # الكارت بيعرض العنوان فوق الصورة، فالصورة مش بتعيده؛ وسطر المصدر
+            # بيتشال لو مفيش اسم، وأرقام المحور بتتجمّع بفاصلة زي كروت الإجمالي.
+            style = ChartStyle(show_title=False, show_caption=True, show_source=bool(source_name))
+            render(
+                spec,
+                [{"label": label, "value": value} for label, value in series],
+                target,
+                style=style,
+            )
         except (RenderError, ValueError) as error:
             self._mark = "bar"
             self.picture.setVisible(False)
@@ -990,6 +1004,14 @@ class DashboardScreen(QWidget):
         self.picture.setVisible(True)
         self._fit_picture()
         return True
+
+    def _source_name(self) -> str:
+        """اسم الملف المفتوح، أو نص فاضي لما الشاشة مش عارفة مصدرها."""
+        window = self.window()
+        label = str(getattr(window, "_dataset_label", "") or "")
+        if label == t("shell.controller.dataset_fallback"):
+            return ""
+        return label
 
     def _fit_picture(self) -> None:
         """حجّم صورة المحرك على قد الكارت من غير ما تقصّ محاورها."""

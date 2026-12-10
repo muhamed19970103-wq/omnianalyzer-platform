@@ -95,6 +95,9 @@ class ChartStyle:
     colours: tuple[str, ...] = ()
     show_title: bool = False
     show_caption: bool = False
+    # A card already names the source beside the picture; a page handed to a
+    # client has nothing else, so it keeps the line.
+    show_source: bool = True
     grouped_numbers: bool = True
     font_family: str | None = None
 

@@ -85,7 +85,9 @@ def _chart(screen: Any, series: list[tuple[str, float]], dataset_hash: str) -> C
         },
         axes=[
             Axis(channel=Channel.X, title_ar=dimension, title_en=dimension),
-            Axis(channel=Channel.Y, title_ar=measure, title_en=measure),
+            # المحور بيعلن صيغته: الرقم المالي بفاصلة آلاف وخانتين، زي كروت
+            # الإجمالي فوقه بالظبط. الصيغة بتتنفّذ في المحرك مش في الشاشة.
+            Axis(channel=Channel.Y, title_ar=measure, title_en=measure, label_format="#,##0.00"),
         ],
         integrity=Integrity(
             aggregated=False,
