@@ -154,8 +154,17 @@ def join(
     how: JoinHow = "inner",
     validate: Validation | None = None,
 ) -> pl.DataFrame:
-    """Join two frames, optionally refusing a key that is not unique as promised."""
+    """Join two frames, optionally refusing a key that is not unique as promised.
+
+    Every value of ``validate`` is enforced, on the side it names: ``many_to_one``
+    and ``one_to_one`` read the right side, ``one_to_many`` and ``one_to_one`` read
+    the left. A promise the function does not check is worse than no promise, so an
+    unknown value is refused rather than silently ignored.
+    """
+    if validate not in {None, "one_to_one", "many_to_one", "one_to_many"}:
+        raise ValueError(f"unknown join validation {validate!r}")
     keys = [on] if isinstance(on, str) else list(on)
+    left_frame = left if isinstance(left, pl.DataFrame) else collect(left)
     right_frame = right if isinstance(right, pl.DataFrame) else collect(right)
     if validate in {"one_to_one", "many_to_one"}:
         duplicates = right_frame.group_by(keys).len().filter(pl.col("len") > 1)
@@ -163,8 +172,7 @@ def join(
             raise DuplicateKeyError(
                 f"right side key {keys} has {duplicates.height} duplicated values"
             )
-    left_frame = left if isinstance(left, pl.DataFrame) else collect(left)
-    if validate == "one_to_one":
+    if validate in {"one_to_one", "one_to_many"}:
         duplicates = left_frame.group_by(keys).len().filter(pl.col("len") > 1)
         if duplicates.height:
             raise DuplicateKeyError(

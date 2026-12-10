@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import zipfile
 from datetime import date, datetime
 from pathlib import Path
@@ -32,6 +33,13 @@ def _the_export_gate_is_open_here(monkeypatch: pytest.MonkeyPatch) -> None:
 def rows_of(path: Path, sheet: int = 0) -> list[tuple]:
     workbook = openpyxl.load_workbook(path)
     return list(workbook.worksheets[sheet].iter_rows())
+
+
+def raw_values(path: Path) -> list[str]:
+    """The ``<v>`` strings exactly as the writer put them in the sheet XML."""
+    with zipfile.ZipFile(path) as archive:
+        xml = archive.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    return [text for text in re.findall(r"<v>([^<]*)</v>", xml) if text]
 
 
 @pytest.fixture()
@@ -233,3 +241,53 @@ def test_the_command_line_picks_the_writer(tmp_path: Path) -> None:
     assert refused.exit_code == 2
     sheet = openpyxl.load_workbook(direct).active
     assert [c.value for c in sheet[2]][2] == "=SUM(A1)" and sheet[2][2].data_type == "s"
+
+
+class TestCellNumbersArePlainDecimal:
+    """قيمة الخلية رقم بصيغة عشرية عادية، مش صيغة أسّية.
+
+    العيب المقاس: `repr` للـfloat و`str` للـDecimal بيرجعوا `1e+20` و`1.5e-07`
+    و`1.23E+3`، والقيم دي كانت بتتكتب جوه `<v>` كده. الصيغة الصح للخلية رقم
+    عشري كامل، فالتصدير بيتقرا بنفس القيمة في أي أداة، مش أداة بتحب الأس.
+    """
+
+    def test_a_big_and_a_small_number_are_written_in_full(self, connection, tmp_path: Path) -> None:
+        """1e+20 و1.5e-07 بيتكتبوا 100000000000000000000 و0.00000015."""
+        connection.execute(
+            "CREATE TABLE t AS SELECT * FROM (VALUES (1e20::DOUBLE), (1.5e-7::DOUBLE), "
+            "(100.0::DOUBLE)) x(v)"
+        )
+        target = tmp_path / "numbers.xlsx"
+        export_query(connection, "SELECT v FROM t", target, writer="direct")
+        cells = raw_values(target)
+
+        assert cells == ["100000000000000000000", "0.00000015", "100.0"]
+        assert all("e" not in cell.lower() for cell in cells)
+
+    def test_the_workbook_still_reads_back_the_same_values(
+        self, connection, tmp_path: Path
+    ) -> None:
+        """وبنفس القيم لما الملف يتقرا تاني."""
+        connection.execute(
+            "CREATE TABLE t AS SELECT * FROM (VALUES (1e20::DOUBLE), (1.5e-7::DOUBLE), "
+            "(0.1::DOUBLE + 0.2::DOUBLE)) x(v)"
+        )
+        target = tmp_path / "numbers2.xlsx"
+        export_query(connection, "SELECT v FROM t", target, writer="direct")
+        values = [row[0].value for row in rows_of(target)[1:]]
+
+        assert values == [1e20, 1.5e-07, 0.30000000000000004]
+
+    def test_a_decimal_amount_and_a_small_time_are_plain_too(
+        self, connection, tmp_path: Path
+    ) -> None:
+        """والمبلغ الـDECIMAL والوقت بعد نص الليل: 1.23E+3 و1.15e-05 مش صيغة خلية."""
+        connection.execute(
+            "CREATE TABLE t AS SELECT 1234.50::DECIMAL(18,2) AS amount, TIME '00:00:01' AS t"
+        )
+        target = tmp_path / "amount.xlsx"
+        export_query(connection, "SELECT amount, t FROM t", target, writer="direct")
+        cells = raw_values(target)
+
+        assert cells[0] == "1234.50"
+        assert all("e" not in cell.lower() for cell in cells)

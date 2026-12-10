@@ -94,7 +94,9 @@ ENGLISH_STOPWORDS = frozenset(
 MIN_PHRASE_TOKENS = 2
 
 _TOKEN = re.compile(r"[0-9A-Za-z\u0600-\u06FF]+")
-_ARABIC_RANGE = re.compile(r"[\u0600-\u06FF]")
+#: Arabic letters only: the block also holds the Arabic-Indic digits, the comma and
+#: the question mark, so a cell of numbers was counted as Arabic text.
+_ARABIC_RANGE = re.compile(r"[\u0621-\u063A\u0641-\u064A]")
 _LATIN_RANGE = re.compile(r"[A-Za-z]")
 
 

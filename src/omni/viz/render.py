@@ -327,6 +327,9 @@ CAPPED_MARKS: tuple[MarkType, ...] = (
 
 MAX_TICK_LABELS = 14
 
+#: More decimals than this on an axis is noise, not precision.
+MAX_TICK_PLACES = 6
+
 
 def _thin_labels(labels: list[str], limit: int = MAX_TICK_LABELS) -> list[str]:
     """Keep every k-th label when there are too many to read side by side.
@@ -343,8 +346,31 @@ def _thin_labels(labels: list[str], limit: int = MAX_TICK_LABELS) -> list[str]:
 def _tick_text(values: Sequence[Any], *, numeric: bool) -> list[str]:
     """Axis labels: numbers stay Latin and grouped, text is shaped."""
     if numeric:
-        return [format_number(float(value), places=0) for value in values]
+        numbers = [float(value) for value in values]
+        places = _tick_places(numbers)
+        return [format_number(number, places=places) for number in numbers]
     return [shape(str(value)) for value in values]
+
+
+def _tick_places(numbers: Sequence[float]) -> int:
+    """How many decimals the axis needs to keep its ticks apart.
+
+    Rounding every tick to a whole number turned an axis of 0.25, 0.5, 0.75 into
+    «0, 0, 1»: four different heights, three labels saying zero. The places come
+    from the values themselves, so a share axis reads 0.25 and an amount axis of
+    thousands still reads 250.
+    """
+    places = 0
+    for number in numbers:
+        if float(number).is_integer():
+            continue
+        text = repr(float(number))
+        if "e" in text or "E" in text:
+            places = MAX_TICK_PLACES
+            continue
+        if "." in text:
+            places = max(places, len(text.split(".", 1)[1]))
+    return min(places, MAX_TICK_PLACES)
 
 
 VALUE_AXIS_MARKS: frozenset[MarkType] = frozenset(

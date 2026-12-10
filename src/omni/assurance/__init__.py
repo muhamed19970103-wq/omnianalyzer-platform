@@ -14,6 +14,9 @@ from omni.assurance.benford import (
     benford_test,
     expected_distribution,
     leading_digits,
+    second_digit_distribution,
+    second_digit_test,
+    second_digits,
 )
 from omni.assurance.engine import (
     RULES,
@@ -24,17 +27,27 @@ from omni.assurance.engine import (
     run_assurance,
     summarise,
 )
-from omni.assurance.journal import Entry, JournalReport, run_journal_tests
+from omni.assurance.journal import (
+    Entry,
+    JournalReport,
+    reversals,
+    run_journal_tests,
+    split_entries,
+)
 from omni.assurance.roundness import (
     RoundnessReport,
     roundness,
     threshold_clustering,
 )
 from omni.assurance.sampling import (
+    ProjectionReport,
     Sample,
+    StratumProjection,
+    StratumSample,
     attribute_upper_limit,
     mus_sample,
     mus_upper_limit,
+    project_strata,
     random_sample,
     reliability_factor,
 )
@@ -74,6 +87,7 @@ __all__ = [
     "MatchReport",
     "OpenItem",
     "PoLine",
+    "ProjectionReport",
     "ReceiptLine",
     "Reference",
     "RelatedPartyIndicator",
@@ -84,6 +98,8 @@ __all__ = [
     "Severity",
     "SodReport",
     "SodViolation",
+    "StratumProjection",
+    "StratumSample",
     "Vendor",
     "VendorMatch",
     "View",
@@ -103,12 +119,18 @@ __all__ = [
     "mus_upper_limit",
     "next_index",
     "parse_numbers",
+    "project_strata",
     "random_sample",
     "related_party_indicators",
     "reliability_factor",
+    "reversals",
     "roundness",
     "run_assurance",
     "run_journal_tests",
+    "second_digit_distribution",
+    "second_digit_test",
+    "second_digits",
+    "split_entries",
     "summarise",
     "threshold_clustering",
 ]

@@ -94,7 +94,7 @@ def _only(findings: list, rule_id: str) -> list:
 
 
 def test_the_engine_carries_every_rule_in_the_registry() -> None:
-    assert len(RULES) == 23
+    assert len(RULES) == 24
     assert {rule_id for rule_id, _ in RULES} >= {
         "SINGLE_SIDED_ENTRY",
         "LATE_POSTING",
@@ -106,6 +106,7 @@ def test_the_engine_carries_every_rule_in_the_registry() -> None:
         "DUPLICATE_DOCUMENT",
         "ZERO_AMOUNT",
         "BENFORD_DEVIATION",
+        "TOTAL_CONFLICT",
         "SEQUENCE_DUPLICATE",
         "OUT_OF_ORDER",
         "OFF_HOURS_POSTING",

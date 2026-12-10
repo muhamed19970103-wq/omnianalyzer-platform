@@ -375,3 +375,44 @@ def test_the_chart_caption_names_its_source_in_arabic(tmp_path: Path, monkeypatc
     assert written
     assert not any("provenance" in text for text in written)
     assert any("مصدر البيانات" in text for text in written)
+
+
+class TestAxisLabelsKeepTicksApart:
+    """محور الأرقام لازم يفرّق بين العلامات، مش يقرّبها لصفر.
+
+    العيب المقاس: العلامات كانت بتتنسّق دائمًا بصفر منازل، فمحور عليه
+    0.25 و0.5 و0.75 كان بيتكتب «0, 0, 1» — أربع قيم مختلفة وثلاث علامات
+    بتقول صفر. ومحور أسهم 0.02 و0.04 و0.06 كان كله «0».
+    """
+
+    def test_small_ticks_get_enough_decimals_to_stay_distinct(self) -> None:
+        """0.25/0.5/0.75 تظهر 0.25/0.50/0.75، و0.02/0.04/0.06 كذلك."""
+        assert render._tick_text([0.25, 0.5, 0.75, 1.0], numeric=True) == [
+            "0.25",
+            "0.50",
+            "0.75",
+            "1.00",
+        ]
+        assert render._tick_text([0.0, 0.02, 0.04, 0.06], numeric=True) == [
+            "0.00",
+            "0.02",
+            "0.04",
+            "0.06",
+        ]
+
+    def test_a_thousands_axis_keeps_its_whole_numbers(self) -> None:
+        """محور بالآلاف يفضل «250, 500, 750» من غير منازل زيادة."""
+        assert render._tick_text([250, 500, 750, 1000], numeric=True) == [
+            "250",
+            "500",
+            "750",
+            "1,000",
+        ]
+
+    def test_money_ticks_keep_their_cents(self) -> None:
+        """ومحور فلوس بيحتفظ بالقروش."""
+        assert render._tick_text([1234.56, 2469.12], numeric=True) == ["1,234.56", "2,469.12"]
+
+    def test_a_negative_tick_keeps_its_sign(self) -> None:
+        """والسالب ما يبقاش «-0»."""
+        assert render._tick_text([-0.5, 0.0, 0.5], numeric=True) == ["-0.5", "0.0", "0.5"]

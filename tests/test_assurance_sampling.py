@@ -2,20 +2,29 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from scipy import stats as scipy_stats
 from statsmodels.stats.proportion import proportion_confint
 
+from omni.analysis.stats import normal_ppf
 from omni.assurance.sampling import (
     Sample,
+    StratumSample,
     attribute_upper_limit,
     mus_sample,
     mus_upper_limit,
     poisson_cdf,
+    project_strata,
     random_sample,
     reliability_factor,
     stratified_sample,
+    stratum_seed,
 )
 
 
@@ -149,3 +158,137 @@ class TestDrawing:
         """The same sample object always hashes the same."""
         sample = Sample(method="random", size=2, seed=1, indexes=(1, 2))
         assert sample.fingerprint() == sample.fingerprint()
+
+
+class TestStratifiedReproducibility:
+    """A recorded seed has to draw the same sample in the next process.
+
+    The per-stratum seed used to be ``seed + hash(name) % 1000``. Python salts
+    ``hash()`` on a string per process, so the same seed drew a different sample in
+    every run: three runs of the same call produced three different samples. The
+    tests below run the draw in fresh interpreters, which is the only way to see it.
+    """
+
+    SCRIPT = """
+import json
+import sys
+sys.path.insert(0, {src!r})
+from omni.assurance.sampling import stratified_sample
+
+strata = {{"alpha": list(range(500)), "beta": list(range(500)), "gamma": list(range(500))}}
+sizes = {{"alpha": 10, "beta": 10, "gamma": 10}}
+drawn = stratified_sample(strata, sizes, seed=11)
+print(json.dumps({{name: sample.fingerprint() for name, sample in drawn.items()}}, sort_keys=True))
+"""
+
+    def _draw_in_a_fresh_process(self) -> str:
+        source = str(Path(__file__).resolve().parents[1] / "src")
+        environment = dict(os.environ)
+        # The interpreter's default: a random salt, which is what a user's run gets.
+        environment["PYTHONHASHSEED"] = "random"
+        finished = subprocess.run(  # noqa: S603 - a fixed script, no user input
+            [sys.executable, "-c", self.SCRIPT.format(src=source)],
+            capture_output=True,
+            text=True,
+            check=True,
+            env=environment,
+        )
+        return finished.stdout.strip()
+
+    def test_two_processes_draw_the_same_strata_from_the_same_seed(self) -> None:
+        """The fingerprints match across processes, not only inside one."""
+        first = self._draw_in_a_fresh_process()
+        second = self._draw_in_a_fresh_process()
+        assert first == second
+
+    def test_the_recorded_seed_redraws_the_stratum(self) -> None:
+        """The seed printed on the sample is the seed that produces its indexes."""
+        drawn = stratified_sample(
+            {"كبيرة": list(range(200)), "صغيرة": list(range(200))},
+            {"كبيرة": 8, "صغيرة": 8},
+            seed=5,
+        )
+        for name, sample in drawn.items():
+            again = random_sample(sample.size, 200, seed=sample.seed)
+            assert again.indexes == sample.indexes
+            assert sample.seed == stratum_seed(5, name)
+
+
+class TestStratifiedProjection:
+    """The sample's result is projected onto the population it stands for.
+
+    The audit prompt asks for sampling *and* the evaluation of its results. A sample
+    with no projection answers "what did I look at", not "what does the ledger hold",
+    and the strata are weighted by their size, not averaged as if they were equal.
+    """
+
+    def test_a_uniform_error_projects_to_the_population(self) -> None:
+        """5 per item over 100 audited items, in a stratum of 1,000, is 5,000."""
+        report = project_strata(
+            [StratumSample("كبيرة", 1000, tuple([Decimal("5")] * 100))], confidence=0.95
+        )
+        assert report.projected_misstatement == Decimal("5000.00")
+        assert report.strata[0].standard_error == Decimal("0.00")
+
+    def test_the_standard_error_is_the_hand_calculation(self) -> None:
+        """200 items, 100 audited, errors of plus and minus two: 28.43 by hand."""
+        errors = tuple([Decimal("-2"), Decimal("2")] * 50)
+        report = project_strata([StratumSample("صغيرة", 200, errors)])
+        assert report.strata[0].standard_error == Decimal("28.43")
+        assert report.lower == Decimal("-55.72")
+        assert report.upper == Decimal("55.72")
+
+    def test_strata_are_added_not_averaged(self) -> None:
+        """Two strata of different sizes add up, so the total is the ledger's total."""
+        report = project_strata(
+            [
+                StratumSample("أ", 1000, tuple([Decimal("5")] * 100)),
+                StratumSample("ب", 200, tuple([Decimal("-2"), Decimal("2")] * 50)),
+            ]
+        )
+        assert report.projected_misstatement == Decimal("5000.00")
+        assert len(report.strata) == 2
+        assert report.to_dict()["projected_misstatement"] == "5000.00"
+
+    def test_a_fully_audited_stratum_carries_no_sampling_error(self) -> None:
+        """Every item looked at means nothing left to extrapolate."""
+        report = project_strata([StratumSample("كامل", 4, tuple([Decimal("1")] * 4))])
+        assert report.strata[0].standard_error == Decimal("0.00")
+        assert any("audited in full" in note for note in report.notes)
+
+    def test_the_confidence_widens_the_interval(self) -> None:
+        """99% is a wider interval than 90% on the same sample."""
+        errors = tuple([Decimal("-2"), Decimal("2")] * 50)
+        narrow = project_strata([StratumSample("صغيرة", 200, errors)], confidence=0.90)
+        wide = project_strata([StratumSample("صغيرة", 200, errors)], confidence=0.99)
+        assert wide.upper > narrow.upper
+
+    def test_every_number_carries_the_method_that_produced_it(self) -> None:
+        """The client-facing report explains each figure instead of only showing it."""
+        report = project_strata(
+            [
+                StratumSample("أ", 1000, tuple([Decimal("5")] * 100)),
+                StratumSample("كاملة", 3, (Decimal("1"), Decimal("2"), Decimal("3"))),
+            ]
+        )
+        assert len(report.basis) == 2
+        assert "mean-per-unit" in report.basis[0]
+        assert "audited in full" in report.basis[1]
+        assert [stratum.method for stratum in report.strata] == ["mean-per-unit", "full-audit"]
+        assert report.to_dict()["basis"] == list(report.basis)
+
+    def test_impossible_input_is_refused(self) -> None:
+        """A stratum with one item, or more items than it holds, is not a sample."""
+        with pytest.raises(ValueError, match="at least two"):
+            project_strata([StratumSample("أ", 100, (Decimal("1"),))])
+        with pytest.raises(ValueError, match="more items than it holds"):
+            project_strata([StratumSample("أ", 2, tuple([Decimal("1")] * 3))])
+        with pytest.raises(ValueError, match="at least one stratum"):
+            project_strata([])
+
+    def test_the_normal_quantile_matches_scipy(self) -> None:
+        """The z the interval is built on comes from our own distribution function."""
+        for probability in (0.5, 0.9, 0.95, 0.975, 0.995):
+            assert normal_ppf(probability) == pytest.approx(
+                scipy_stats.norm.ppf(probability), abs=1e-9
+            )
