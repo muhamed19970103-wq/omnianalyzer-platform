@@ -589,3 +589,23 @@ three DPI settings, and a screenshot at each setting is attached to the fix.
 **Recorded:** 2026-12-11. Not fixed before the current CI run: it is a layout
 change and the UI lane owns it.
 
+---
+
+## DF-22 — التقرير بيتصدّر وورد أو HTML بس: مفيش PDF من الواجهة
+
+(The patch that added this entry numbered it DF-15, which the raw-exception entry
+above already holds. Renumbered on merge, 2026-12-11.)
+
+**Where:** `src/omni/ui/shell/controller.py` — `export_report`.
+
+**What it does:** `write_report` بيكتب `.pdf` كمان، والـPDF هو الملف اللي بيروح
+للعميل. الشاشة بتعرض وورد وHTML بس، لأن مسار الـPDF بيحوّل مستند الوورد عن
+طريق LibreOffice، والتحويل ده **مش مقيس على ويندوز**. زرار بيفشل عند المستخدم
+أسوأ من زرار مش موجود، فالزرار مش موجود — واللي عايز PDF بيصدّر وورد ويفتحه.
+
+**What "fixed" means:** زرار PDF يظهر لما بناء ويندوز يبقى معاه مسار تحويل
+مقيس (محوّل مضمّن، أو فحص وجود LibreOffice قبل العرض)، واختبار يغطي الرفض لما
+المحوّل مش موجود. لحد ساعتها البند ده مفتوح.
+
+**Recorded:** 2026-12-11. Target: v0.1.6. Owner: the UI builder (`controller.py`).
+
