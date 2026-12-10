@@ -21,6 +21,7 @@ MANIFEST = HERE / "manifest.json"
 REQUIRED = ("name", "path", "bytes", "sha256", "type", "source", "license", "labels", "split")
 TYPES = {"synthetic", "real"}
 SPLITS = ("train", "dev", "test")
+ANONYMISATION_DOC = "docs/anonymization.md"
 
 # القاعدة الوحيدة للتقسيم: بايتات أول ٨ حروف من البصمة % 100.
 # 0-69 → train، 70-84 → dev، 85-99 → test. مفيش قائمة تُحفظ ولا عشوائية،
@@ -70,8 +71,17 @@ def check(manifest_path: Path = MANIFEST, root: Path = ROOT) -> list[str]:
             problems.append(
                 f"{where}: التقسيم المسجّل {entry.get('split')!r} مش مطابق للقاعدة ({expected}) — التقسيم مقفول بالهاش"
             )
-        if entry.get("type") == "real" and entry.get("anonymised") is not True:
-            problems.append(f"{where}: ملف حقيقي لازم يكون معاه anonymised: true (docs/anonymization.md)")
+        if entry.get("type") == "real":
+            # ملف حقيقي ما يدخلش الريبو العام إلا بإخفاء هوية موثّق ومتحقَّق.
+            if entry.get("anonymised") is not True:
+                problems.append(f"{where}: ملف حقيقي لازم يكون معاه anonymised: true (docs/anonymization.md)")
+            record = entry.get("anonymisation")
+            if not isinstance(record, dict) or record.get("procedure") != ANONYMISATION_DOC:
+                problems.append(f"{where}: ملف حقيقي لازم يشاور على إجراء إخفاء الهوية {ANONYMISATION_DOC}")
+            elif record.get("re_detect_findings") != 0:
+                problems.append(
+                    f"{where}: ملف حقيقي لازم يكون re_detect_findings = 0 بعد الإخفاء (المقيس: {record.get('re_detect_findings')!r})"
+                )
         if not str(entry.get("source", "")).strip():
             problems.append(f"{where}: المصدر فاضي")
         if not str(entry.get("license", "")).strip():
