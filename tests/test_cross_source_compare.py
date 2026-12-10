@@ -19,6 +19,7 @@ from omni.analysis.cross_source.compare import (
     STATUS_UNREADABLE,
     SourceSpec,
     compare_sources,
+    gap_lines,
     normalise_key,
 )
 
@@ -282,3 +283,23 @@ def test_the_total_covers_rows_that_exist_in_one_source() -> None:
     assert totals.right == Decimal("100.00")
     assert totals.difference == Decimal("400.00")
     assert (totals.rows_left, totals.rows_right) == (2, 1)
+
+
+def test_the_gap_lines_add_up_to_the_total_difference() -> None:
+    """الصفوف اللي بتكوّن الفرق: مجموع أثرها = الفرق الكلي، والأكبر أثرًا الأول."""
+    connection = _connection(
+        [("F-1", "شركة النور", "1,000.00"), ("F-2", "مكتب", "400.00")],
+        [("F-1", "شركة النور", "900.00"), ("F-3", "الدلتا", "150.00")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    lines = gap_lines(comparison)
+
+    assert sum(line.contribution for line in lines) == comparison.totals.difference
+    assert [line.key for line in lines] == ["F-2", "F-3", "F-1"]
+    assert [line.contribution for line in lines] == [
+        Decimal("400.00"),
+        Decimal("-150.00"),
+        Decimal("100.00"),
+    ]
+    # الصف المطابق مش في القايمة: أثره صفر ومش بيفسّر أي فرق.
+    assert all(line.key != "F-9" for line in lines)

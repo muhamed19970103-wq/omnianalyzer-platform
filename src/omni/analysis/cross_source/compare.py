@@ -105,6 +105,16 @@ class RowComparison:
 
 
 @dataclass(frozen=True)
+class GapLine:
+    """صف واحد وأثره في الفرق الكلي: بالموجب لو زوّد، بالسالب لو نقّص."""
+
+    key: str
+    contribution: Decimal
+    status: str
+    where: str
+
+
+@dataclass(frozen=True)
 class Totals:
     """إجمالي مصدرين والفرق بينهم، بعدد الصفوف اللي دخلت في كل إجمالي."""
 
@@ -459,6 +469,37 @@ def compare_sources(
         unmapped_left=_unmapped(left_rows, left),
         unmapped_right=_unmapped(right_rows, right),
     )
+
+
+def gap_lines(comparison: SourceComparison) -> tuple[GapLine, ...]:
+    """الصفوف اللي بتكوّن الفرق الكلي، الأكبر أثرًا الأول.
+
+    مجموع الأثر بيساوي الفرق الكلي بالظبط: الصف اللي في ناحية واحدة بيزوّد
+    بمبلغه أو ينقّص بمبلغه، والصف المتزوج بيفرقه. الصف اللي مبلغه مش مقروء
+    أثرُه صفر — بيظهر في الجدول بتحذيره، ومش بيتحسب في رقم مش مقروء.
+    """
+    lines: list[GapLine] = []
+    for row in comparison.rows:
+        if row.difference is not None:
+            contribution = row.difference
+        elif row.left is not None:
+            contribution = row.left
+        elif row.right is not None:
+            contribution = -row.right
+        else:
+            continue
+        if contribution == 0:
+            continue
+        lines.append(
+            GapLine(
+                key=row.key,
+                contribution=contribution,
+                status=row.status,
+                where=row.where,
+            )
+        )
+    lines.sort(key=lambda line: (-abs(line.contribution), line.key))
+    return tuple(lines)
 
 
 def summary_counts(comparison: SourceComparison) -> Iterable[tuple[str, int]]:

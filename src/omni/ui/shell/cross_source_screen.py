@@ -105,6 +105,12 @@ _MODE_WIDTH: Final[int] = 240
 #: العدد اللي العربية بتاخد معاه صيغة المثنى.
 _DUAL: Final[int] = 2
 
+#: عرض خانة في سطر المقارنة: ٨ خانات و«قارن» بيدخلوا في كارت 829 بكسل.
+_COMPARE_FIELD_WIDTH: Final[int] = 84
+
+#: المسافة بين خانات سطر المقارنة.
+_FIELD_SPACING: Final[int] = 6
+
 #: أقصى عدد مصادر على الشاشة الواحدة، عشان القايمة ما تبقاش سكريول بلا آخر.
 _MAX_LINKED_SOURCES: Final[int] = 4
 
@@ -251,13 +257,6 @@ class CrossSourceScreen(QWidget):
 
         self._run = Button(t("shell.cross_source.run"), "primary", parent=self._card)
         self._run.clicked.connect(self.compare)
-        # مفتاح تاني اختياري: ظاهر بس لما المستخدم يطلبه، عشان الشاشة تفضل
-        # على مساحتها الافتراضية.
-        self._second_key_toggle = Button(
-            t("shell.cross_source.key_second_toggle"), "ghost", "sm", parent=self._card
-        )
-        self._second_key_toggle.setCheckable(True)
-        self._second_key_toggle.toggled.connect(self._show_second_key)
 
         self._table = DataTable(
             columns=self._table_columns(
@@ -272,27 +271,19 @@ class CrossSourceScreen(QWidget):
         )
 
         first_row = QHBoxLayout()
-        first_row.setSpacing(12)
-        for field in (self._left, self._left_amount, self._left_key):
+        first_row.setSpacing(_FIELD_SPACING)
+        # المفتاح التاني جنب المفتاح الأساسي لنفس المصدر، في نفس السطر: سطر
+        # زيادة بياخد صف من الجدول، والمستخدم مش محتاج يشوفه من غير ما يطلبه.
+        for field in (self._left, self._left_amount, self._left_key, self._left_key2):
+            field.setMaximumWidth(_COMPARE_FIELD_WIDTH)
             first_row.addWidget(field)
-        for field in (self._right, self._right_amount, self._right_key):
+        for field in (self._right, self._right_amount, self._right_key, self._right_key2):
+            field.setMaximumWidth(_COMPARE_FIELD_WIDTH)
             first_row.addWidget(field)
         first_row.addWidget(self._run)
-        first_row.addWidget(self._second_key_toggle)
-        # المفاتيح التانية في سطر لوحدها، ومخفية لحد ما تتطلب: ٨ خانات في سطر
-        # واحد مش بتدخل على 1366، وسطر دايم ظاهر بياكل صف من الجدول.
-        self._second_key_row = QWidget(self._card)
-        second_row = QHBoxLayout(self._second_key_row)
-        second_row.setContentsMargins(0, 0, 0, 0)
-        second_row.setSpacing(12)
-        for field in (self._left_key2, self._right_key2):
-            second_row.addWidget(field)
-        second_row.addStretch(1)
-        self._second_key_row.hide()
         controls = QVBoxLayout()
         controls.setSpacing(8)
         controls.addLayout(first_row)
-        controls.addWidget(self._second_key_row)
         # مسار المقارنة القديم بيفضل شغال ورا مفتاح تبديل: اللي اتشال من الشاشة
         # ما بيتشالش من المنتج، ومحمد يقدر يرجع له في أي وقت.
         self._compare_controls = QWidget(self._card)
@@ -543,10 +534,6 @@ class CrossSourceScreen(QWidget):
             key_columns=tuple(keys) if len(keys) > 1 else (),
             kind=SourceKind.DATABASE,
         )
-
-    def _show_second_key(self, shown: bool) -> None:
-        """اظهر أو اخفي سطر المفاتيح التانية."""
-        self._second_key_row.setVisible(shown)
 
     def _ready(self) -> bool:
         """هل الاختيارات حقيقية؟ «— اختر —» مش اختيار، فالزرار بيقفل عليها."""
