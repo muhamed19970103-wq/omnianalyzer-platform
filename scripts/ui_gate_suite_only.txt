@@ -1,0 +1,44 @@
+# UI test files that run inside the suite job instead of the fast UI job.
+# A new tests/test_ui_*.py has to be added here or to the UI job's list in
+# .github/workflows/windows.yml; scripts/check_ui_gate_lists.py fails until it is.
+tests/test_ui_analysis_screen.py
+tests/test_ui_assurance_sample.py
+tests/test_ui_assurance_screen.py
+tests/test_ui_automation.py
+tests/test_ui_benchmark.py
+tests/test_ui_brand.py
+tests/test_ui_components.py
+tests/test_ui_components_filterbar.py
+tests/test_ui_components_kpi.py
+tests/test_ui_components_shots.py
+tests/test_ui_components_status.py
+tests/test_ui_components_table.py
+tests/test_ui_cross_source_screen.py
+tests/test_ui_dashboard.py
+tests/test_ui_dashboard_export.py
+tests/test_ui_db_connect.py
+tests/test_ui_demo_mode.py
+tests/test_ui_designer.py
+tests/test_ui_export_report.py
+tests/test_ui_failure_messages.py
+tests/test_ui_grid.py
+tests/test_ui_grid_odd_columns.py
+tests/test_ui_grid_pinned_total.py
+tests/test_ui_home_wiring.py
+tests/test_ui_import_sheets.py
+tests/test_ui_inspector.py
+tests/test_ui_jobs.py
+tests/test_ui_keyboard.py
+tests/test_ui_load_offthread.py
+tests/test_ui_nav_entries.py
+tests/test_ui_nav_opens_what_it_lights.py
+tests/test_ui_onboarding.py
+tests/test_ui_pipeline.py
+tests/test_ui_ribbon.py
+tests/test_ui_ribbon_tabs.py
+tests/test_ui_screenshots.py
+tests/test_ui_shadow.py
+tests/test_ui_shell.py
+tests/test_ui_trust.py
+tests/test_ui_vat_three_way.py
+tests/test_ui_window.py

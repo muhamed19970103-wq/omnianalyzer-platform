@@ -787,6 +787,15 @@ jobs:
           python -m pip install pytest-timeout
           if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
 
+      - name: Every UI test file is in one of the two gate lists
+        shell: pwsh
+        run: |
+          # The two lists decide which UI file runs where. A file in neither is a
+          # file no gate was chosen for, and a name that drifted between them is a
+          # file that runs twice or not at all.
+          python scripts/check_ui_gate_lists.py
+          if ($LASTEXITCODE -ne 0) { throw "a UI test file has no gate: fix the lists named above" }
+
       - name: UI and theme files, one process each
         shell: pwsh
         env:
