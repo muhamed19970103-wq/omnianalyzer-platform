@@ -552,7 +552,7 @@ QLabel#emptyHint {{ color: {c["text_faint"]}; font-size: {size["caption"]}px;
 QLabel#stepLabel {{ color: {c["text_faint"]}; font-size: {size["caption"]}px;
     padding: {z[0]} {z[2]}; }}
 QFrame#dashElementFrame {{ border: {z[0]}px solid transparent; border-radius: {z[3]}; }}
-QFrame#dashElementFrame[selected="true"] {{ border: 2px solid {c["accent_primary"]};
+QFrame#dashElementFrame[selected="true"] {{ border: {z[2]} solid {c["accent_primary"]};
     border-radius: {z[3]}; }}
 QLabel#stepLabel[state="current"] {{ color: {c["accent_text"]}; font-weight: 600; }}
 QLabel#stepLabel[state="done"] {{ color: {c["success"]}; }}
