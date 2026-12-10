@@ -93,6 +93,13 @@
       "module": "src/omni/fiscal/withholding.py",
       "pack_file": "config/packs/eg-wht-2026.json",
       "signoff": "docs/signoff/tax-eg-wht.md"
+    },
+    {
+      "id": "tax-eg-accounting",
+      "kind": "tax",
+      "module": "src/omni/fiscal/depreciation.py",
+      "pack_file": "config/packs/accounting-eg-2026.json",
+      "signoff": "docs/signoff/tax-eg-accounting.md"
     }
   ],
   "not_packs": [

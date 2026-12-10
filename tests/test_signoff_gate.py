@@ -106,7 +106,9 @@ def check_record(path: Path, pack_id: str, kind: str) -> None:
             "the printed name must be the one the id stands for"
         )
     else:
-        assert reference == "—", "an unreviewed record points at nobody"
+        assert reference in {"", "—"}, (
+            f"{path.name} is unreviewed and still points at a reviewer: {reference!r}"
+        )
     assert A9_QUOTE in text, f"{path.name} does not quote A9 verbatim"
     assert DISCLAIMER in text, f"{path.name} does not say what a passing test proves"
     for section in SECTIONS:
@@ -213,3 +215,53 @@ def test_every_record_is_marked_unreviewed_until_a_professional_signs_it() -> No
         fields = record(SIGNOFF / f"{pack['id']}.md")
         assert fields["الحالة"] == "unreviewed", pack["id"]
         assert fields["راجعها"] == "—"
+
+
+def _mutated(tmp_path: Path, changes: dict[str, str]) -> Path:
+    """A copy of the accounting record with some of its fields replaced."""
+    source = (SIGNOFF / "tax-eg-accounting.md").read_text(encoding="utf-8")
+    for label, value in changes.items():
+        pattern = re.compile(rf"^- \*\*{re.escape(label)}:\*\*.*$", re.M)
+        assert pattern.search(source), label
+        source = pattern.sub(f"- **{label}:** {value}".rstrip(), source)
+    path = tmp_path / "record.md"
+    path.write_text(source, encoding="utf-8")
+    return path
+
+
+def test_the_gate_accepts_an_unreviewed_record_with_no_reviewer_id(tmp_path: Path) -> None:
+    """Nobody signed it, so there is no id, and that is not a failure."""
+    path = _mutated(tmp_path, {"الحالة": "unreviewed", "راجعها": "—", "معرّف المراجع": ""})
+    check_record(path, "tax-eg-accounting", "tax")
+
+
+def test_the_gate_refuses_a_reviewed_record_with_no_reviewer_id(tmp_path: Path) -> None:
+    """A record that says reviewed has to name an id from the registry."""
+    path = _mutated(
+        tmp_path,
+        {
+            "الحالة": "reviewed",
+            "راجعها": "محمد حسين",
+            "معرّف المراجع": "",
+            "تاريخ المراجعة": "2026-12-10",
+        },
+    )
+    with pytest.raises(AssertionError, match="free text"):
+        check_record(path, "tax-eg-accounting", "tax")
+
+
+def test_the_gate_refuses_a_reviewed_record_pointing_at_an_unknown_reviewer(
+    tmp_path: Path,
+) -> None:
+    """An id that matches the shape but is not in the list is still refused."""
+    path = _mutated(
+        tmp_path,
+        {
+            "الحالة": "reviewed",
+            "راجعها": "محمد حسين",
+            "معرّف المراجع": "reviewer-nobody",
+            "تاريخ المراجعة": "2026-12-10",
+        },
+    )
+    with pytest.raises(AssertionError, match="unknown reviewer"):
+        check_record(path, "tax-eg-accounting", "tax")
