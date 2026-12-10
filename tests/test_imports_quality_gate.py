@@ -34,7 +34,9 @@ def test_a_cell_with_diacritics_is_normalized_before_the_grid(tmp_path: Path) ->
     # مكان النص الأصلي نبقى غيّرنا بيانات المستخدم عشان اختبار يعدّي.
     assert result.rows[0][0] == "أحمَد  علي"
     quality = check_rows(result.columns, result.rows)
-    assert quality.rows[0][0] != "أحمَد  علي", "مفتاح التطبيع ما اتكوّنش"
+    # الصف اللي بيتعرض بيفضل نص الملف، والمفتاح اللي بيتكوّن للمطابقة حاجة تانية.
+    assert quality.rows[0][0] == "أحمَد  علي"
+    assert quality.keys[0][0] != "أحمَد  علي", "مفتاح التطبيع ما اتكوّنش"
 
 
 def test_a_column_with_a_hole_is_reported_by_validation(tmp_path: Path) -> None:

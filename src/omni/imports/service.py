@@ -42,6 +42,7 @@ from omni.ingest import IngestOptions, ingest
 from omni.ingest.encoding import EncodingGuess, detect_encoding
 from omni.ingest.readers import iter_text_rows
 from omni.ingest.streaming import StreamError, stream_text_to_arrow
+from omni.normalization.numbers import read_number
 from omni.plugins import extensions as plugin_extensions
 from omni.readers import isolate, read_docx, read_pptx
 from omni.readers.mail import read_eml
@@ -330,20 +331,23 @@ def sniff_delimiter(path: Path, encoding: str | None = None) -> str:
 
 
 def _coerce(value: Any) -> Any:
-    """Read a text field the way a reader would: a number stays a number."""
+    """Read a text field the way the product reads it: a number stays a number.
+
+    ``int()`` then ``float()`` made 12.5 a binary float inside a money column, and
+    left «1,234.50», «1.000,25» and «(120.00)» as text because none of them is what
+    ``float`` accepts. The product already has a reader that knows thousands
+    separators, the European order, parentheses for a negative and Arabic-Indic
+    digits, and it reads an amount exactly; the preview goes through it.
+    """
     if not isinstance(value, str):
         return value
     text = value.strip()
     if text == "":
         return ""
-    try:
-        return int(text)
-    except ValueError:
-        pass
-    try:
-        return float(text)
-    except ValueError:
+    reading = read_number(text)
+    if reading.value is None or reading.percent:
         return value
+    return reading.value
 
 
 def _line_count(path: Path, encoding: str | None = None) -> int:
@@ -382,6 +386,16 @@ def _preview_text(request: ImportRequest, limit: int) -> ImportPreview:
         warning = _encoding_warning(request.path, guess.encoding)
         if warning:
             notes.append(warning)
+    # A value like 1,234.50 written without quotes splits on the comma, so the row
+    # arrives with more cells than the header has. Saying so is the whole point:
+    # guessing that «1» and «234.50» are one amount would be inventing a number.
+    for position, row in enumerate(data, start=1):
+        if len(row) != len(columns):
+            notes.append(
+                f"الصف {position} فيه {len(row)} خلية والهيدر {len(columns)} — غالبًا قيمة "
+                f"فيها فاصلة آلاف مش مقتبسة (زي 1,234.50) اتقسمت لعمودين. "
+                f"صحّح الملف أو اقتبس القيمة."
+            )
     row_count = max(_line_count(request.path, guess.encoding) - 1 - request.header_row, 0)
     if not data:
         notes.append("الملف بلا صفوف")
