@@ -946,3 +946,18 @@ jobs:
           path: suite-results.xml
           if-no-files-found: warn
           retention-days: 1
+
+      - name: Upload the fixture PDFs a diagnostic run wrote
+        # A test that writes its own document to /tmp leaves the only copy of the
+        # document this machine drew. Uploading it lets the same file be opened
+        # somewhere else, which is how a platform question gets answered without
+        # another run.
+        if: always() && inputs.tests != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: unruled-fixture-pdf
+          path: |
+            /tmp/omni-*.pdf
+            ${{ runner.temp }}/omni-*.pdf
+          if-no-files-found: warn
+          retention-days: 3
