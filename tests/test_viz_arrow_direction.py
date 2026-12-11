@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from omni.viz.shaping import LEFTWARDS, RIGHTWARDS, arrow_for, shape
+from omni.viz.shaping import LEFTWARDS, RIGHTWARDS, _arrow_for, shape
 
 ROOT = Path(__file__).resolve().parents[1]
 VIZ = ROOT / "src" / "omni" / "viz"
@@ -36,8 +36,8 @@ def test_an_arabic_label_without_an_arrow_is_untouched() -> None:
 
 def test_the_helper_reads_the_text_and_not_the_caller() -> None:
     """القرار على النص نفسه: عربي ← ، لاتيني →."""
-    assert arrow_for("الإيرادات→الخدمات") == "الإيرادات←الخدمات"
-    assert arrow_for("Revenue→Services") == "Revenue→Services"
+    assert _arrow_for("الإيرادات→الخدمات") == "الإيرادات←الخدمات"
+    assert _arrow_for("Revenue→Services") == "Revenue→Services"
 
 
 def test_no_literal_rightwards_arrow_is_left_in_the_drawing_code() -> None:

@@ -53,7 +53,11 @@ def _frame(rows: int, *, ordered: bool = False) -> pl.DataFrame:
 def test_a_large_scatter_is_binned_and_the_image_says_so(tmp_path: Path) -> None:
     result = render(_spec(MarkType.POINT, ROWS), _frame(ROWS), tmp_path / "scatter.png")
     assert f"{ROWS:,}" in result.integrity_text
-    assert "→" in result.integrity_text
+    # The caption separates the two counts with an arrow, and the arrow points
+    # the way the sentence is read: leftwards in Arabic, rightwards in Latin.
+    # Asserting the meaning keeps this from pinning one glyph forever.
+    assert any(arrow in result.integrity_text for arrow in ("\u2190", "\u2192"))
+    assert "\u2190" in result.integrity_text
     assert 0 < result.marks_drawn <= 160 * 120
 
 

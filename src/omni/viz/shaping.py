@@ -25,7 +25,6 @@ __all__ = [
     "LEFTWARDS",
     "RIGHTWARDS",
     "arabic_month",
-    "arrow_for",
     "format_number",
     "has_arabic",
     "integrity_label",
@@ -53,7 +52,7 @@ RIGHTWARDS: Final = "\u2192"
 LEFTWARDS: Final = "\u2190"
 
 
-def arrow_for(text: str) -> str:
+def _arrow_for(text: str) -> str:
     """The arrow that points forward in the direction ``text`` is read in.
 
     Arabic reads right to left, so the arrow that means "leads to" is the
@@ -83,7 +82,7 @@ def shape(text: str, *, direction: str = "rtl") -> str:
         raise ValueError(
             "text already contains Arabic presentation forms; shaping it twice reverses it"
         )
-    return arrow_for(text) if direction == "rtl" else text
+    return _arrow_for(text) if direction == "rtl" else text
 
 
 def format_number(value: Decimal | float | int, *, places: int = 2, thousands: bool = True) -> str:
@@ -115,7 +114,7 @@ def integrity_label(integrity: Integrity, *, lang: str = "ar") -> str:
         method = downsample.method.upper()
         arrow = RIGHTWARDS
         if lang == "ar":
-            parts.append(arrow_for(f"اختزال {method}: {source} {arrow} {target} نقطة"))
+            parts.append(_arrow_for(f"اختزال {method}: {source} {arrow} {target} نقطة"))
         else:
             parts.append(f"{method} downsampled: {source} {arrow} {target} points")
     if not parts:
