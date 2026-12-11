@@ -341,7 +341,7 @@ def draw_sunburst(
                     radius * math.cos(middle),
                     radius * math.sin(middle),
                     path[-1],
-                    size=8,
+                    size=7,
                 )
             drawn += 1
             plotted.append(total)
@@ -744,8 +744,10 @@ def draw_radar(
         )
         series.append(("", [float(lookup.get(category, 0.0)) for category in categories]))
 
-    axes.set_xlim(-1.3, 1.3)
-    axes.set_ylim(-1.3, 1.3)
+    # Room for the category names: at ±1.3 the label of a full-length spoke sat
+    # on the polygon edge and read as part of the line.
+    axes.set_xlim(-1.42, 1.42)
+    axes.set_ylim(-1.42, 1.42)
     axes.set_aspect("equal")
     axes.axis("off")
     peak = max((max(values) for _, values in series), default=1.0) or 1.0
@@ -756,7 +758,7 @@ def draw_radar(
         axes.plot(
             [0.0, math.cos(spoke)], [0.0, math.sin(spoke)], color=_rule_for(axes), linewidth=0.6
         )
-        _label(axes, 1.12 * math.cos(spoke), 1.12 * math.sin(spoke), category, size=8.5)
+        _label(axes, 1.17 * math.cos(spoke), 1.17 * math.sin(spoke), category, size=8.5)
     for position, (name, values) in enumerate(series):
         colour = colours[position % len(colours)]
         points = [

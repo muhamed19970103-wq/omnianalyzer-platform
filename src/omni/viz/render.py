@@ -243,6 +243,16 @@ def _label_formatter(pattern: str) -> Any:
     return FuncFormatter(_format)
 
 
+def _axis_carries_words(axis: Any) -> bool:
+    """True when the axis labels are words, not numbers the formatter may rewrite."""
+    digits = "-.,٪%٠١٢٣٤٥٦٧٨٩"
+    for label in axis.get_ticklabels():
+        text = label.get_text().strip()
+        if text and not any(character.isdigit() or character in digits for character in text):
+            return True
+    return False
+
+
 def _value_axis_numbers(axes: Axes, spec: ChartSpec, style: ChartStyle | None) -> None:
     """أرقام محور القيم من نفس قاعدة البرنامج، مش من صيغة matplotlib.
 
@@ -252,6 +262,12 @@ def _value_axis_numbers(axes: Axes, spec: ChartSpec, style: ChartStyle | None) -
     """
     x_channel, _y_channel = _channel_axes(spec)
     axis = axes.yaxis if x_channel is Channel.X else axes.xaxis
+    # A mark may have already put words on that axis: the calendar heatmap names
+    # the weekdays there, and a number formatter installed on top replaces
+    # «الأحد» with «0». An axis whose labels carry no digit is a words axis and
+    # keeps what the mark wrote; a value axis still gets the program's numbers.
+    if _axis_carries_words(axis):
+        return
     grouped = bool(style is not None and style.grouped_numbers)
 
     def _formatted(value: float, _position: Any = None) -> str:

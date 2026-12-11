@@ -1262,3 +1262,21 @@ this machine. The next step is still to find what kills the offscreen worker
 here (segfault in one UI test, or memory pressure with `-n auto`), but no code
 change is owed for it, and a red local suite with a `node down` line should be
 read as this defect, not as a failing build.
+
+## DF-36 — the golden tolerance accepts a chart that changed a third of its pixels
+
+`tests/test_viz_golden_images.py::test_a_mark_matches_its_golden_image` بيقارن
+متوسط الفرق المطلق للبكسل، وسقفه `GOLDEN_TOLERANCE = 2.0` من ٢٥٥.
+
+**المقاس:** الصور التسعة اتغيّرت في `e43ad54` (مساحة رسم أكبر + تسميات)، والفرق
+المقيس بعد توحيد الحجم بين **4.95** و**34.16**، ونسبة البكسلات المتفاوتة بين
+**4.28٪** و**37.15٪**. التست عدّى على الرسم الجديد لأنه بيقارن الصورة بالنسخة
+الملتزمة الجديدة، **لكنه كان هيقبل رسم بيختلف في تلت الصورة** لو الحجمين متساويين.
+
+وفي نفس الدفعة اتكسرت تسميات محورين: `calendar_heatmap` بقى بيحط «٠..٦» مكان
+أسماء الأيام، و`bullet` بقى بيحط «٠..٣» مكان أسماء البنود — بسبب
+`_value_axis_numbers` اللي كانت بتحط formatter أرقام على أي محور مش محور X.
+البوابة اللي لقطتها هي `check_baseline.py` (بصمة sha256)، مش تست الرسم.
+
+**الحل المقترح:** إما `GOLDEN_TOLERANCE` ينزل لرقم بيفرّق فعلاً، أو تست الرسم
+يعتمد على البصمة زي `check_baseline.py` وميقارنش بتفاوت. **القرار مفتوح.**
