@@ -408,3 +408,31 @@ def test_a_shipped_copy_reads_the_baked_flag_not_the_environment(
     monkeypatch.setenv("OMNI_COMMERCIAL", "0")
     assert commercial_build() is True
     assert allows("ocr") is False
+
+
+@pytest.mark.usefixtures("machine")
+def test_a_shipped_copy_ignores_every_variable_that_loosens_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """النسخة المثبتة ما تفتحش بالمتغيرات: guards.py:8-10 وعدت بكده.
+
+    `production_mode` كانت بتقرا `OMNI_LICENCE_MODE=development/off` و
+    `OMNI_ALLOW_UNLICENSED=1` في بناء مجمّد كمان، فأي حد على الجهاز يقدر يفتح
+    كل المدفوع. التست بيثبت إن البناء المجمّد بيقفل دايمًا.
+    """
+    import types  # noqa: PLC0415 - a stand-in for the module the build bakes in
+
+    flags = types.ModuleType("omni_build_flags")
+    flags.COMMERCIAL = True
+    monkeypatch.setitem(sys.modules, "omni_build_flags", flags)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+
+    from omni.core.licence import production_mode  # noqa: PLC0415 - reads the patched state
+
+    for variable, value in (
+        ("OMNI_LICENCE_MODE", "development"),
+        ("OMNI_LICENCE_MODE", "off"),
+        ("OMNI_ALLOW_UNLICENSED", "1"),
+    ):
+        monkeypatch.setenv(variable, value)
+        assert production_mode() is True, f"{variable}={value} opened a shipped build"

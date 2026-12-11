@@ -88,12 +88,21 @@ def production_mode() -> bool:
     """Whether this run must fail closed on a licence that does not verify."""
     if not commercial_build():
         return False
+    if getattr(sys, "frozen", False):
+        # The packaged application is what a customer runs, and the promise in
+        # guards.py is that it fails closed: no flag, no argument and no
+        # environment variable turns a paid surface on. Reading the variables
+        # below in a frozen build broke that promise — anyone with the machine
+        # could set OMNI_LICENCE_MODE=development or OMNI_ALLOW_UNLICENSED=1 and
+        # open every paid feature.
+        return True
     mode = os.environ.get(LICENCE_MODE_ENV, "").strip().lower()
     if mode in {"production", "prod", "strict"}:
         return True
-    if mode in {"development", "dev", "off"}:
-        return False
-    if os.environ.get(UNLICENSED_ENV, "").strip() == "1":
+    lenient = mode in {"development", "dev", "off"} or (
+        os.environ.get(UNLICENSED_ENV, "").strip() == "1"
+    )
+    if lenient:
         return False
     if os.environ.get(PRODUCTION_ENV, "").strip() == "1":
         return True
