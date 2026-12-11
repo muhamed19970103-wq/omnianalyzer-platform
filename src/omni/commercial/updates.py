@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Final
@@ -65,6 +66,7 @@ class UpdateStatus(StrEnum):
     UNTRUSTED_KEY = "untrusted_key"
     BAD_SIGNATURE = "bad_signature"
     INCOMPATIBLE = "incompatible"
+    EXPIRED = "expired"
 
 
 @dataclass(frozen=True)
@@ -141,10 +143,13 @@ class UpdateManifest:
     min_version: str = ""
     file_name: str = ""
     key_id: str = ""
+    #: آخر يوم يُقبل فيه المانيفست (ISO). فاضي يعني بلا تاريخ انتهاء، وده سلوك كل
+    #: مانيفست اتنشر قبل ما الحقل ده يتولد، فالتوقيعات القديمة بتفضل زي ما هي.
+    expires: str = ""
 
     def to_payload(self) -> dict[str, Any]:
         """The payload exactly as it is signed, in a stable key order."""
-        return {
+        payload = {
             "version": self.version,
             "channel": self.channel,
             "released": self.released,
@@ -155,6 +160,11 @@ class UpdateManifest:
             "sha256": self.sha256.lower(),
             "min_version": self.min_version,
         }
+        if self.expires:
+            # مفتاح بيتضاف بس لما يكون فيه تاريخ: مانيفست بلا تاريخ بيفضل بنفس
+            # البايتات اللي اتوقّعت، فالتوقيع القديم ما بيتكسرش.
+            payload["expires"] = self.expires
+        return payload
 
 
 @dataclass(frozen=True)
@@ -216,6 +226,7 @@ def _manifest_from_payload(payload: dict[str, Any], key_id: str) -> UpdateManife
         min_version=str(payload.get("min_version", "")),
         file_name=str(payload.get("file_name", "")),
         key_id=key_id,
+        expires=str(payload.get("expires", "")),
     )
 
 
@@ -224,6 +235,7 @@ def verify_signed_manifest(  # noqa: PLR0911, PLR0912 - one refusal per reason
     trusted: TrustedKeys,
     *,
     current: str,
+    today: date | None = None,
 ) -> SignedUpdate:
     """Verify a signed manifest and compare it with the running version.
 
@@ -295,6 +307,26 @@ def verify_signed_manifest(  # noqa: PLR0911, PLR0912 - one refusal per reason
     manifest = _manifest_from_payload(payload, key_id)
     if isinstance(manifest, str):
         return _refused(UpdateStatus.MALFORMED, f"المانيفست مرفوض: {manifest}.", current, key_id)
+    if manifest.expires:
+        try:
+            deadline = date.fromisoformat(manifest.expires)
+        except ValueError:
+            return _refused(
+                UpdateStatus.MALFORMED,
+                f"تاريخ انتهاء المانيفست «{manifest.expires}» مش تاريخ صحيح (YYYY-MM-DD).",
+                current,
+                key_id,
+            )
+        if deadline < (today or datetime.now(UTC).date()):
+            return _refused(
+                UpdateStatus.EXPIRED,
+                (
+                    f"المانيفست ده انتهت صلاحيته في {deadline.isoformat()}؛ "
+                    "التنزيل اتوقف واطلب مانيفست جديد من الموزّع."
+                ),
+                current,
+                key_id,
+            )
     mine = parse_version(current)
     theirs = parse_version(manifest.version)
     if mine is None or theirs is None:
@@ -336,6 +368,7 @@ def read_signed_manifest(
     trusted: TrustedKeys,
     *,
     current: str,
+    today: date | None = None,
 ) -> SignedUpdate:
     """Verify the signed manifest at ``path``; a missing file is a named state."""
     if not path.is_file():
@@ -350,7 +383,7 @@ def read_signed_manifest(
         return _refused(
             UpdateStatus.MALFORMED, f"ملف التحديث مش مقروء: {error.strerror or error}.", current
         )
-    return verify_signed_manifest(document, trusted, current=current)
+    return verify_signed_manifest(document, trusted, current=current, today=today)
 
 
 def sign_manifest(

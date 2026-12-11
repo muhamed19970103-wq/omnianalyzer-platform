@@ -34,6 +34,7 @@ from omni.core.licence import commercial_build
 from omni.imports import ImportRequest, execute, preview
 from omni.samples import list_projects, materialise, open_demo_project
 from omni.samples import payloads as sample_payloads
+from omni.security import crashdump
 from omni.templates import as_payload as template_payloads
 from omni.ui.app import apply_theme, create_app, main_window
 from omni.ui.grid import DuckTableModel
@@ -210,11 +211,18 @@ def log_target_report() -> dict[str, Any]:
 
 
 def _install_excepthook() -> None:
-    """Record an unhandled exception instead of leaving only a traceback."""
+    """Record an unhandled exception instead of leaving only a traceback.
+
+    A dump file goes beside the startup log as well, and ``faulthandler`` covers
+    the hard crashes the interpreter never gets to report. Both are best effort:
+    a machine where the folder cannot be written still logs exactly as before.
+    """
+    crashdump.install()
 
     def hook(kind: type[BaseException], error: BaseException, tb: Any) -> None:
         log_startup(f"{FAILED_MARKER} {kind.__name__}: {error}")
         log_startup("".join(traceback.format_exception(kind, error, tb)))
+        crashdump.write_dump(kind, error, tb)
         # A traceback is for the log, not for the person in front of the window.
         sys.stderr.write(f"خطأ: {UNEXPECTED_ARABIC} ({UNEXPECTED_CODE})\n")
 

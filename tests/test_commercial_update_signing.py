@@ -10,6 +10,7 @@ on the other end to two different places.
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -227,3 +228,56 @@ def test_a_signature_that_is_not_base64_is_a_mismatch_not_a_crash() -> None:
     payload = {"version": "1.0.0"}
     assert signature_matches(payload, "not base64!!", b"0" * 32) is False
     assert signature_matches(payload, "", b"0" * 32) is False
+
+
+def _signed(tmp_path: Path, *, expires: str, version: str = "0.2.0") -> tuple[dict, object]:
+    material = signing_material()
+    manifest = manifest_for(_archive(tmp_path), version=version, expires=expires)
+    return sign_manifest(manifest, material.private_pem, key_id=KEY_ID), material
+
+
+def test_an_expired_manifest_is_refused_by_name(tmp_path: Path) -> None:
+    """مانيفست عدّى تاريخ انتهائه بيترفض بالاسم، مش يتنزّل ويبان تحديثًا."""
+    document, material = _signed(tmp_path, expires="2026-12-01")
+    checked = verify_signed_manifest(
+        json.dumps(document), material.trusted, current="0.1.0", today=date(2026, 12, 9)
+    )
+    assert checked.state is UpdateStatus.EXPIRED
+    assert checked.available is False
+    assert "2026-12-01" in checked.message_ar
+
+
+def test_an_expired_manifest_is_refused_even_when_it_is_newer(tmp_path: Path) -> None:
+    """الانتهاء بيغلب «فيه إصدار أحدث»: 0.2.0 أحدث من 0.1.0 وبيترفض برضه."""
+    document, material = _signed(tmp_path, expires="2026-12-01")
+    checked = verify_signed_manifest(
+        json.dumps(document), material.trusted, current="0.1.0", today=date(2026, 12, 2)
+    )
+    assert checked.state is UpdateStatus.EXPIRED
+    assert checked.manifest is None
+
+
+def test_a_manifest_that_expires_later_is_still_an_update(tmp_path: Path) -> None:
+    """آخر يوم في المستقبل مقبول، واليوم نفسه لسه مقبول (الانتهاء بعد اليوم)."""
+    document, material = _signed(tmp_path, expires="2026-12-31")
+    same_day = verify_signed_manifest(
+        json.dumps(document), material.trusted, current="0.1.0", today=date(2026, 12, 31)
+    )
+    assert same_day.state is UpdateStatus.AVAILABLE
+    assert same_day.available is True
+
+
+def test_a_manifest_without_an_expiry_signs_the_same_bytes_as_before(tmp_path: Path) -> None:
+    """مانيفست بلا تاريخ انتهاء ما بيكسبش مفتاح جديد، فتوقيعه القديم ما بيتكسرش."""
+    document, _material = _signed(tmp_path, expires="")
+    assert "expires" not in document["payload"]
+    with_expiry, _ = _signed(tmp_path, expires="2026-12-31")
+    assert with_expiry["payload"]["expires"] == "2026-12-31"
+
+
+def test_an_expiry_that_is_not_a_date_is_malformed(tmp_path: Path) -> None:
+    """تاريخ انتهاء مش تاريخ = مانيفست مش سليم، مش «متاح» ولا انهيار."""
+    document, material = _signed(tmp_path, expires="31/12/2026")
+    checked = verify_signed_manifest(json.dumps(document), material.trusted, current="0.1.0")
+    assert checked.state is UpdateStatus.MALFORMED
+    assert "31/12/2026" in checked.message_ar

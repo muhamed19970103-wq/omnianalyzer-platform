@@ -23,6 +23,7 @@ import json
 import os
 import platform
 import resource
+import shutil
 import subprocess
 import sys
 import time
@@ -30,6 +31,9 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.ops import OPS, Workload
+
+#: Bytes in a megabyte: the unit every memory and disk figure here is in.
+MIB = 1024 * 1024
 
 #: The ceiling the sampler enforces. This machine has 2 GB; a run that needs
 #: more than this is a run that would die on the laptop the app ships to.
@@ -76,8 +80,24 @@ def machine() -> dict[str, Any]:
         "machine": platform.machine(),
         "cpu_count": os.cpu_count(),
         "memory_mb": round(_total_memory_mb(), 1),
+        "disk_total_mb": round(_disk_mb()[0], 1),
+        "disk_free_mb": round(_disk_mb()[1], 1),
         "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
+
+
+def _disk_mb(path: Path = RESULTS) -> tuple[float, float]:
+    """Total and free space, in megabytes, on the disk the results land on.
+
+    A timing is not a result without the machine, and a run that spills to disk
+    is not the same run on a full disk as on an empty one. The path is the one
+    this script writes to, so the number describes the disk the numbers came off.
+    """
+    try:
+        usage = shutil.disk_usage(path)
+    except OSError:  # pragma: no cover - a path that vanished
+        return 0.0, 0.0
+    return usage.total / MIB, usage.free / MIB
 
 
 def _total_memory_mb() -> float:

@@ -92,6 +92,7 @@ def manifest_for(
     url: str = "https://updates.example.invalid/app.zip",
     min_version: str = "0.1.0",
     notes: str = "إصلاح الطباعة وتحسين الفتح",
+    expires: str = "",
 ) -> UpdateManifest:
     """The manifest that describes ``archive`` exactly as the tests serve it."""
     payload = archive.read_bytes()
@@ -104,6 +105,7 @@ def manifest_for(
         released="2026-12-09",
         min_version=min_version,
         file_name=archive.name,
+        expires=expires,
     )
 
 
