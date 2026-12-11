@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from omni.personas import Criterion, PersonaTask, run, run_all, tasks
+from omni.personas import Criterion, PersonaTask, run_all, run_task, tasks
 from omni.personas import tasks as build_tasks
 from omni.samples.projects import SampleProject, list_projects
 from omni.templates import PERSONAS, templates_for
@@ -96,7 +96,7 @@ def test_a_wrong_number_fails_its_criterion() -> None:
             check for check in _checks_for("sales-manager") if check.__name__ == "_revenue_matches"
         ),
     )
-    result = run(task)
+    result = run_task(task)
     assert not result.passed
     assert len(result.failed) == 1
     assert "1 صفًا" in result.failed[0].detail

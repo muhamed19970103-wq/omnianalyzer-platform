@@ -47,8 +47,17 @@ class TestTheKeyfileIsDurable:
             EncryptionKey.load(tmp_path / "nope.key")
         assert raised.value.code == "OMNI-STORE-020"
 
-    def test_a_written_keyfile_survives_being_read_back(self, tmp_path: Path) -> None:
-        """The bytes are flushed before the rename, so what is read back is the whole file."""
+    def test_a_written_keyfile_survives_being_read_back(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The bytes are flushed before the rename, so what is read back is the whole file.
+
+        `plain_backend` is called the way its siblings call it: without it the test
+        asserts the plain scheme on a machine that wraps the key with DPAPI, and
+        Windows run 48855195281 failed with «'dpapi-v1' == 'plain-v1'». Which scheme
+        the machine really uses is the product's business, not this test's.
+        """
+        plain_backend(monkeypatch)
         key = EncryptionKey.generate()
         path = tmp_path / "project.key"
         key.save(path)

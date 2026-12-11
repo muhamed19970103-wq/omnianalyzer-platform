@@ -164,7 +164,7 @@ def test_the_reader_imports_without_a_home_directory(monkeypatch: pytest.MonkeyP
 
     real_expanduser = Path.expanduser
 
-    def no_home(self: Path) -> Path:
+    def no_home(self: Path) -> Path:  # noqa: ARG001 - the signature Path.expanduser has
         raise RuntimeError("Could not determine home directory.")
 
     for name in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "HOME", "USERPROFILE"):

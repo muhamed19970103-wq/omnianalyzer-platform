@@ -22,7 +22,7 @@ import pandas as pd
 from omni.samples.projects import MONTHS, SampleProject, list_projects
 from omni.templates import MARKS, PERSONAS, Template, templates_for, validate_design
 
-__all__ = ["Criterion", "PersonaTask", "TaskResult", "run", "run_all", "tasks"]
+__all__ = ["Criterion", "PersonaTask", "TaskResult", "run_all", "run_task", "tasks"]
 
 
 @dataclass(frozen=True)
@@ -276,7 +276,7 @@ def tasks() -> tuple[PersonaTask, ...]:
     return tuple(built)
 
 
-def run(task: PersonaTask) -> TaskResult:
+def run_task(task: PersonaTask) -> TaskResult:
     """نفّذ مهمة واحدة وارجع ناتج كل معيار مع الزمن."""
     started = time.perf_counter()
     criteria = tuple(check(task) for check in task.checks)
@@ -285,4 +285,4 @@ def run(task: PersonaTask) -> TaskResult:
 
 def run_all() -> tuple[TaskResult, ...]:
     """نفّذ مهام كل الشخصيات."""
-    return tuple(run(task) for task in tasks())
+    return tuple(run_task(task) for task in tasks())

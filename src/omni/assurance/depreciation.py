@@ -23,6 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 
 from omni.core.exceptions import OmniError
+from omni.format.numbers import percent_signs
 
 #: Two places, because a piastre is the smallest unit a register holds.
 PIECE: Final[Decimal] = Decimal("0.01")
@@ -46,7 +47,9 @@ def _money(value: Any, *, field: str) -> Decimal:
 
 def _rate(value: Any) -> Decimal:
     """A register rate as a fraction: «25%», «25» and «0.25» all mean a quarter."""
-    text = str(value).strip().replace("%", "").replace("٪", "").replace(",", "")
+    text = str(value).strip().replace(",", "")
+    for sign in percent_signs():
+        text = text.replace(sign, "")
     rate = _money(text, field="rate")
     return rate / 100 if rate > 1 else rate
 

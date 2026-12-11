@@ -6,9 +6,9 @@ from omni.personas.tasks import (
     Criterion,
     PersonaTask,
     TaskResult,
-    run,
     run_all,
+    run_task,
     tasks,
 )
 
-__all__ = ["Criterion", "PersonaTask", "TaskResult", "run", "run_all", "tasks"]
+__all__ = ["Criterion", "PersonaTask", "TaskResult", "run_all", "run_task", "tasks"]

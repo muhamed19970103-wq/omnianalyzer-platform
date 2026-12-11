@@ -128,6 +128,9 @@ def measure_report(rows: int, folder: Path) -> dict[str, Any]:
     from omni.storage.project import Project
 
     root = folder / "project"
+    # Closed in the finally at the end of the measurement: on Windows an open
+    # connection keeps catalog.db locked, and the temporary folder could not be
+    # removed (WinError 32 in run 48855195281).
     project = Project.create(root, "قياس")
     dataset_id = project.versions.create_dataset("قياس", dataset_id="measure")
     table = pa.table(
@@ -136,17 +139,20 @@ def measure_report(rows: int, folder: Path) -> dict[str, Any]:
             "amount": [index % 1000 for index in range(rows)],
         }
     )
-    project.commit_table(dataset_id, table)
-    seconds, built = _timed(
-        lambda: build_from_version(root, dataset_id, out=folder / "report.json")
-    )
-    return {
-        "path": "report.build_from_version",
-        "rows": rows,
-        "seconds": round(seconds, 3),
-        "numbers": built["numbers"],
-        "report_bytes": Path(built["report"]).stat().st_size,
-    }
+    try:
+        project.commit_table(dataset_id, table)
+        seconds, built = _timed(
+            lambda: build_from_version(root, dataset_id, out=folder / "report.json")
+        )
+        return {
+            "path": "report.build_from_version",
+            "rows": rows,
+            "seconds": round(seconds, 3),
+            "numbers": built["numbers"],
+            "report_bytes": Path(built["report"]).stat().st_size,
+        }
+    finally:
+        project.close()
 
 
 def measure_licence(count: int = 50) -> dict[str, Any]:

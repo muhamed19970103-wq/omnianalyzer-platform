@@ -161,11 +161,13 @@ def build_corpus(root: Path) -> dict[str, Path]:
     paths["arabic_utf8_bom"] = utf8_bom
 
     euro = root / "euro.csv"
-    euro.write_text("region;qty;price\ncairo;3;1.234,56\ngiza;2;7,25\n", encoding="utf-8")
+    euro.write_text(
+        "region;qty;price\ncairo;3;1.234,56\ngiza;2;7,25\n", encoding="utf-8", newline=""
+    )
     paths["euro"] = euro
 
     no_header = root / "noheader.csv"
-    no_header.write_text("1,2,3\n4,5,6\n7,8,9\n", encoding="utf-8")
+    no_header.write_text("1,2,3\n4,5,6\n7,8,9\n", encoding="utf-8", newline="")
     paths["no_header"] = no_header
 
     side_by_side = root / "side_by_side.xlsx"

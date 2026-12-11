@@ -70,6 +70,13 @@ def test_a_heavy_hostile_file_is_bounded(reader: str, case: str) -> None:
     for carried in ("POLARS_SKIP_CPU_CHECK",):
         if os.environ.get(carried):
             environment[carried] = os.environ[carried]
+    # A library that resolves its data folder from the home directory while it
+    # imports has to find one: ezdxf raises «Could not determine home directory»
+    # on a Windows child with none, which killed the reader before it ran. The
+    # child is still scrubbed of everything else; these four are the home.
+    for carried in ("USERPROFILE", "APPDATA", "HOME", "SYSTEMROOT"):
+        if os.environ.get(carried):
+            environment[carried] = os.environ[carried]
     try:
         done = subprocess.run(  # noqa: S603 - a fixed argv, no shell
             [sys.executable, "-m", "tests.fuzz._child", reader, case, str(CEILING_MB)],

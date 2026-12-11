@@ -47,6 +47,7 @@ LAYERS: dict[str, int] = {
     "extract": 3,  # extract: raw bytes into values
     "normalization": 3,  # normalization: a raw value into a comparable one, from dated tables
     "oplog": 3,  # oplog: executes datasets
+    "personas": 3,  # personas: the five tasks a persona runs over a sample project
     "samples": 3,  # samples: small deterministic frames for the first screens
     "storage": 3,  # storage: bytes for datasets and versions
     "viz": 3,  # viz: charts over a table

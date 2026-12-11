@@ -33,6 +33,16 @@ NUMERALS: str = "latin"
 #: الأنواع اللي بيفهمها ``number_text``.
 KINDS: Final[tuple[str, ...]] = ("money", "number", "percent", "count")
 
+
+def percent_signs() -> tuple[str, ...]:
+    """The signs a percentage is written with, for code that has to strip one.
+
+    A rate read from a register arrives as «25%» or «25٪», and the cast needs the
+    number alone. The signs live here so no other module writes one by hand.
+    """
+    return tuple(_PERCENT_SIGN.values())
+
+
 #: الأرقام العربية-الهندية، والعلامة اللي بتربط بين النظامين.
 _ARABIC_DIGITS: Final[str] = "٠١٢٣٤٥٦٧٨٩"
 _LATIN_DIGITS: Final[str] = "0123456789"
