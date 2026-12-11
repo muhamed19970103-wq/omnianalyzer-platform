@@ -132,3 +132,24 @@ def test_the_nav_lights_the_screen_in_front_not_the_home_entry(window) -> None:
     assert shell.side_nav.current() == "data", "التحليل مش مضوّي على «الجداول والتحليل»"
     shell.show_tab(shell.home)
     assert shell.side_nav.current() == "home"
+
+
+def test_the_reason_line_names_the_reason_once(window) -> None:
+    """سطر السبب بيكتب «مبلغ شاذ» مرة واحدة، مش مرة في العنوان ومرة في الجملة."""
+    shell = window.shell
+    frame = pd.DataFrame(
+        {
+            "المبلغ": [10.0, 10.0, 10.0, 10.0, 10.0, 500.0],
+            "الحساب": ["أ", "ب", "ج", "د", "هـ", "و"],
+        }
+    )
+    connection = duckdb.connect()
+    connection.register("shaz", frame)
+    shell.review_screen.set_model(DuckTableModel(connection, "shaz"))
+
+    table = shell.review_screen._table
+    cells = [str(value) for row in table._data for value in row.values()]
+    reasons = [cell for cell in cells if "مبلغ شاذ" in cell]
+    assert reasons, "الطابور مالقاش المبلغ الشاذ أصلًا"
+    for reason in reasons:
+        assert reason.count("مبلغ شاذ") == 1, reason

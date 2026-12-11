@@ -88,6 +88,11 @@ else:
 
 hiddenimports = [
     "omni_build_flags",
+    # hijridate is reached through importlib.import_module in
+    # omni/values/temporal.py, so PyInstaller never sees it. collect_data_files
+    # below adds its data, not the module: without this line the packaged build
+    # answers "the Umm al-Qura calendar is unavailable".
+    "hijridate",
     "omni.launcher",
     "omni.desktop",
     "omni.readers.worker",
@@ -137,6 +142,52 @@ hiddenimports = [
     "duckdb",
     "pyarrow",
     "polars",
+]
+
+# The domain packs name their modules as strings and resolve them with
+# importlib.import_module (omni/domain/registry.py), so nothing imports these at
+# start-up and PyInstaller leaves them out. A package name in the list above
+# brings in its ``__init__`` only: these are the modules that are imported by
+# name and by nothing else.
+hiddenimports += [
+    "omni.business.budget",
+    "omni.business.cashflow",
+    "omni.business.cohorts",
+    "omni.business.kpi",
+    "omni.business.scenarios",
+    "omni.datasci.automl",
+    "omni.datasci.baseline",
+    "omni.datasci.explain",
+    "omni.datasci.leakage",
+    "omni.datasci.tracking",
+    "omni.engineering.bom",
+    "omni.engineering.reliability",
+    "omni.engineering.series",
+    "omni.engineering.spc",
+    "omni.engineering.tolerance",
+    "omni.engineering.units",
+    "omni.fiscal.auditfile",
+    "omni.fiscal.bank",
+    "omni.fiscal.brackets",
+    "omni.fiscal.classify",
+    "omni.fiscal.consolidation",
+    "omni.fiscal.depreciation",
+    "omni.fiscal.einvoice",
+    "omni.fiscal.framework",
+    "omni.fiscal.fx",
+    "omni.fiscal.incometax",
+    "omni.fiscal.ledger",
+    "omni.fiscal.mapping",
+    "omni.fiscal.packlock",
+    "omni.fiscal.ratios",
+    "omni.fiscal.recompute",
+    "omni.fiscal.risk",
+    "omni.fiscal.settings",
+    "omni.fiscal.sourcecheck",
+    "omni.fiscal.transferpricing",
+    "omni.fiscal.variance",
+    "omni.fiscal.vat",
+    "omni.fiscal.withholding",
 ]
 
 # numpy 2.5 moved its compiled modules under ``numpy._core``; PyInstaller 6.11.1

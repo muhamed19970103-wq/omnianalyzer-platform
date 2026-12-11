@@ -18,7 +18,9 @@ from omni.analysis.cross_source.compare import (
     STATUS_SAME,
     STATUS_UNREADABLE,
     SourceSpec,
+    _read_warnings,
     compare_sources,
+    declared_totals,
     gap_lines,
     normalise_key,
 )
@@ -337,3 +339,86 @@ def test_the_difference_column_adds_up_to_the_total_difference() -> None:
     column = sum(row.difference for row in comparison.rows if row.difference is not None)
     assert column == Decimal("1280.00")
     assert column == comparison.totals.difference
+
+
+def test_the_gap_line_names_the_file_and_the_row_not_an_internal_id() -> None:
+    """سطر «الفرق جاي من» بيقول اسم الملف ورقم الصف، مش `اكسل#1`.
+
+    التزويج من غير مفتاح بيسمّي الصفوف بأرقام داخلية (`العرض#رقمه`). الرقم ده
+    لما بيتسرّح للشاشة، المحاسب بيقرا «اكسل#1 +400.00» وما يعرفش الفرق جاي من
+    أنهي ملف ولا أنهي صف. الـid بيفضل للبرنامج، والاسم اللي بيتقال هو المكان.
+    """
+    connection = _connection(
+        [("F-1", "شركة النور", "1,000.00"), ("F-2", "مكتب", "400.00")],
+        [("F-1", "شركة النور", "1,000.00")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل", key=""), _spec("بي دي اف", key=""))
+    lines = gap_lines(comparison)
+
+    assert [line.key for line in lines] == ["اكسل#0", "بي دي اف#0", "اكسل#1"]
+    assert [line.label for line in lines] == ["اكسل صف 2", "بي دي اف صف 2", "اكسل صف 3"]
+    assert all("#" not in line.label for line in lines)
+
+    keyed = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+    assert [line.label for line in gap_lines(keyed)] == ["F-2"]
+
+
+def test_a_total_row_inside_the_source_is_read_as_a_suggestion() -> None:
+    """الإجمالي المكتوب جوه المصدر بيتقرا، والقيمة اللي مش إجمالي ما تتقراش."""
+    connection = _connection(
+        [("F-1", "شركة النور", "1,000.00"), ("", "الإجمالي", "1,000.00")],
+        [("F-1", "شركة النور", "900.00"), ("", "الإجمالي", "900.00")],
+    )
+    found = declared_totals(connection, _spec("اكسل"))
+
+    assert found == (("اكسل", Decimal("1000.00")),)
+
+
+def test_reading_warnings_are_split_by_whether_a_key_was_used() -> None:
+    """قراءة الحقول بتيجي مع المفتاح، وباقي تحذيرات المحوّل بتيجي في وضع المحرك.
+
+    التزويج بالمفتاح مش بيستخدم المحوّل، فتحذيراته عن التزويج بتدفن الفرق
+    الحقيقي؛ وقراءة الحقول (عمود اتخمّن، رقم مش مقروء) بتخص الرقم نفسه.
+    """
+    warnings = (
+        "inferred_column:الرقم=tax_id",
+        "amount:المبلغ=مش رقم",
+        "float:المبلغ",
+        "cluster:س",
+    )
+    assert _read_warnings(warnings, everything=False) == (
+        "inferred_column:الرقم=tax_id",
+        "amount:المبلغ=مش رقم",
+        "float:المبلغ",
+    )
+    assert _read_warnings(warnings, everything=True) == warnings
+
+
+def test_a_repeated_key_is_reported_in_the_words_the_user_reads() -> None:
+    """مفتاح متكرر: التنبيه بيسمّي المفتاح زي ما هو في الملف، مش مفتاح المحرك.
+
+    التزويج بيمشي على مفتاح داخلي مطبَّع، وعمودين بيتوصلوا فيه بحرف فاصل
+    (0x1F). التنبيه لو اتبنى من المفتاح ده، الشاشة بتعرض حرف تحكم ورقم
+    فاتورة بحروف صغيرة — والمراجع مش عارف عن أنهي صف بيتكلم.
+    """
+    connection = _connection(
+        [("F-1", "شركة النور", "1,000.00")],
+        [("F-1", "شركة النور", "1000"), ("F-1", "شركة النور", "1000")],
+    )
+    two_keys = SourceSpec(
+        label="اكسل",
+        view="اكسل",
+        amount_column="المبلغ",
+        key_columns=("رقم الفاتورة", "العميل"),
+    )
+    other = SourceSpec(
+        label="بي دي اف",
+        view="بي دي اف",
+        amount_column="المبلغ",
+        key_columns=("رقم الفاتورة", "العميل"),
+    )
+    comparison = compare_sources(connection, two_keys, other)
+    notes = [note for note in comparison.notes if note.startswith("duplicate:")]
+    assert notes, comparison.notes
+    assert notes[0] == "duplicate:F-1 · شركة النور"
+    assert "\x1f" not in notes[0]

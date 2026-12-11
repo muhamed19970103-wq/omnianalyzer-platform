@@ -22,6 +22,7 @@ from omni.assurance.engine import Finding, Severity, View, run_assurance, summar
 from omni.assurance.sampling import random_sample
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
+from omni.branding.money import number_text
 from omni.fiscal.money import as_decimal
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN, ThreeWayVat, VatDoc, reconcile_three_way
 from omni.fiscal.vat_sources import SourceChoice, VatProposal, detect_sources
@@ -118,12 +119,43 @@ def view_for(columns: list[str] | tuple[str, ...], name: str = "src") -> View:
 
 
 def _in_readers_words(finding: Any, aliases: dict[str, str]) -> Any:
-    """One finding, with every role name replaced by the column it stands for."""
+    """One finding, with every role name replaced by the column it stands for.
+
+    The reference line carries a role too ("amount", "posting_date"), and it
+    used to be printed exactly as the rule wrote it: an English key the reader
+    never typed, next to a number without the thousands separator every other
+    number in the program has. Both now come out the way the reader sees them.
+    """
     text = finding.detail_ar
     for role, column in aliases.items():
         if column and column != role:
             text = text.replace(f"«{role}»", f"«{column}»")
-    return replace(finding, detail_ar=text)
+    reference = getattr(finding, "reference", None)
+    if reference is None:
+        return replace(finding, detail_ar=text)
+    column = _reference_column(reference.column, aliases)
+    # The engine writes money and nothing else into `amount`, always with two
+    # decimals, so the money shape is the right one even when the reader's own
+    # name for the column carries no money word.
+    amount = number_text(reference.amount, column=column or "مبلغ") if reference.amount else ""
+    return replace(
+        finding, detail_ar=text, reference=replace(reference, column=column, amount=amount)
+    )
+
+
+def _reference_column(column: str, aliases: dict[str, str]) -> str:
+    """اسم العمود اللي القارئ سمّاه، أو لا شيء.
+
+    القاعدة بتشير للدور اللي قراه («amount»، «posting_date») والقارئ عمره ما
+    كتب الكلمات دي. الدور اللي مالوش اسم عند القارئ بيتشال خالص بدل ما يظهر
+    بالإنجليزي، والاسم اللي القارئ كتبه فعلًا بيفضل زي ما هو.
+    """
+    if not column:
+        return ""
+    named = aliases.get(column, "")
+    if named:
+        return named
+    return "" if column.isascii() else column
 
 
 #: أطول ارتفاع لحاوية نتايج القواعد جوه كارت الفحص. اللي أطول منها بيتسكرول.

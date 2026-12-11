@@ -43,7 +43,9 @@ from omni.analysis.cross_source.compare import (
     SourceComparison,
     SourceSpec,
     compare_sources,
+    declared_totals,
     gap_lines,
+    row_label,
 )
 from omni.analysis.cross_source.linked import (
     FIELD_ORDER,
@@ -64,6 +66,7 @@ from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.fields import Field, SelectField
 from omni.ui.components.numbers import format_amount
+from omni.ui.widgets.chrome import Chip
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +123,14 @@ _DECLARED_WIDTH: Final[int] = 220
 
 #: كام صف من اللي بيكوّنوا الفرق يتكتبوا بالاسم.
 _GAP_SHOWN: Final[int] = 3
+
+#: أكواد المحوّل اللي معناها «الحقل ده اتقرا بالشمارة، مش من عنوان واضح».
+#: السطر فوق الجدول بيتبني من الأكواد دي، مش من نص إنجليزي.
+_INFERRED_PREFIXES: Final[tuple[str, ...]] = (
+    "inferred_column:",
+    "inferred_shape:",
+    "duplicate_field:",
+)
 
 #: أقصى عدد مصادر على الشاشة الواحدة، عشان القايمة ما تبقاش سكريول بلا آخر.
 _MAX_LINKED_SOURCES: Final[int] = 4
@@ -216,6 +227,15 @@ class CrossSourceScreen(QWidget):
         self._connection: Any = None
         self._open_view = ""
         self._comparison: SourceComparison | None = None
+        #: الصفوف اللي فيها حقل مقروء بالشمارة، لكل مصدر.
+        self._inferred_keys: list[tuple[str, list[str]]] = []
+        #: الحقول اللي فيها قيمة مقروءة بالشمارة في وضع السجل: عليها علامة.
+        self._inferred_fields: set[str] = set()
+        #: السطر ده بيتكلم عن أنهي وضع: المقارنة ولا السجل.
+        self._inferred_mode: str = _MODE_COMPARE
+        #: الجدول مقتصر على الصفوف المتأثرة؟ و«راجعت» اتضغط؟
+        self._inferred_only = False
+        self._inferred_reviewed = False
         self._last_error: BaseException | None = None
 
         self._card = Card(
@@ -420,17 +440,57 @@ class CrossSourceScreen(QWidget):
         declared_row.addWidget(self._totals, 1)
         declared_row.addWidget(self._declared_line, 1)
         body.addLayout(declared_row)
+        # إجمالي مقروء جوه مصدر: اقتراح بيتأكد بزرار، مش تعبئة صامتة. الرقم ده
+        # هو اللي الشاشة كلها بتتبني عليه، فلو اتكتب لوحده غلط محدش هيعرف.
+        self._hints = QVBoxLayout()
+        self._hints.setSpacing(4)
+        self._hint_widgets: list[QWidget] = []
+        body.addLayout(self._hints)
         # الصفوف اللي بتكوّن الفرق: أكبر تلاتة، والباقي بعدد.
         self._gap = QLabel("", self._card)
         self._gap.setObjectName("CardSub")
         self._gap.hide()
         body.addWidget(self._gap)
+        # الحقول اللي اتقرت بالشمارة: سطر لكل مصدر فوق الجدول، وزرار بيفلتر
+        # الجدول على الصفوف المتأثرة، وزرار «راجعت» هو اللي بيشيله — مش تغيير
+        # تاب، عشان التحذير ما يختفيش قبل ما حد يشوفه.
+        self._inferred = QLabel("", self._card)
+        self._inferred.setObjectName("CardTitle")
+        self._inferred.setWordWrap(True)
+        self._inferred.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._inferred.hide()
+        inferred_row = QHBoxLayout()
+        inferred_row.setSpacing(12)
+        inferred_row.addWidget(self._inferred, 1)
+        self._inferred_toggle = Button(
+            t("shell.cross_source.inferred_show"), kind="ghost", size="sm", parent=self._card
+        )
+        self._inferred_toggle.clicked.connect(self._toggle_inferred)
+        self._inferred_toggle.hide()
+        inferred_row.addWidget(self._inferred_toggle)
+        self._inferred_done = Button(
+            t("shell.cross_source.inferred_reviewed"), kind="ghost", size="sm", parent=self._card
+        )
+        self._inferred_done.clicked.connect(self._review_inferred)
+        self._inferred_done.hide()
+        inferred_row.addWidget(self._inferred_done)
+        self._inferred_row = inferred_row
+        self._body = body
+        body.addLayout(inferred_row)
         body.addWidget(self._table, 1)
         # اتجاه الفرق لازم يتقال: «الفرق» لوحده مش بيقول مين ناقص مين.
         self._note = QLabel(t("shell.cross_source.note"), self._card)
         self._note.setObjectName("CardSub")
         self._note.hide()
         body.addWidget(self._note)
+        # التزويج اللي مش واضح: شارة تحذير بلون البرنامج، مش سطر باهت. صفّين
+        # بنفس المفتاح بيتزوّجوا بأول واحد، والمراجع لازم يشوفها قبل ما يعتمد.
+        self._pairing_row = QHBoxLayout()
+        self._pairing_row.setContentsMargins(0, 0, 0, 0)
+        self._pairing_row.setSpacing(6)
+        self._pairing_row.addStretch(1)
+        self._pairing_chips: list[Chip] = []
+        body.addLayout(self._pairing_row)
         # المحتوى جوه جسم الكارت مش في لايوت الكارت نفسه: جسم الكارت فاضي وله
         # سترتش، فحط المحتوى جنبه بيخلي نص المساحة الزيادة تروح لصندوق فاضي.
         self._card.body.addLayout(body, 1)
@@ -628,6 +688,8 @@ class CrossSourceScreen(QWidget):
             self._summary.setText(t("shell.cross_source.failed", reason=str(error)))
             self._table.set_rows([])
             self._unmapped.hide()
+            self._inferred_keys = []
+            self._hide_inferred()
             return None
         self._comparison = comparison
         self._last_error = None
@@ -643,10 +705,16 @@ class CrossSourceScreen(QWidget):
                 warnings=any(row.warnings for row in comparison.rows),
             )
         )
-        self._table.set_rows(self._rows(comparison))
+        self._inferred_reviewed = False
+        self._inferred_only = False
+        self._inferred_toggle.setText(t("shell.cross_source.inferred_show"))
+        self._show_inferred(comparison)
+        self._show_total_hints(self._totals_suggestions(left, right, comparison))
+        self._refresh_rows()
         self._show_totals(comparison)
         self._update_declared()
         self._note.show()
+        self._show_pairing(comparison)
         return comparison
 
     def comparison(self) -> SourceComparison | None:
@@ -790,6 +858,21 @@ class CrossSourceScreen(QWidget):
         self._table.setVisible(not linked)
         self._unmapped.setVisible(not linked and bool(self._unmapped.text()))
         self._note.setVisible(not linked and self._comparison is not None)
+        for chip in self._pairing_chips:
+            chip.setVisible(not linked)
+        self._place_inferred_row(linked)
+
+    def _place_inferred_row(self, linked: bool) -> None:
+        """مكان السطر فوق الجدول في الوضعين.
+
+        في المقارنة مكانه بعد سطر الفرق، وفي السجل قبل جدول السجل — «فوق
+        الجدول» يعني فوق الجدول اللي المستخدم بيبص عليه، مش تحت اللوحة.
+        """
+        self._body.removeItem(self._inferred_row)
+        index = (
+            self._body.indexOf(self._linked_split) if linked else self._body.indexOf(self._gap) + 1
+        )
+        self._body.insertLayout(max(0, index), self._inferred_row)
 
     def mode(self) -> str:
         """الوضع الحالي: ``linked`` أو ``compare``."""
@@ -830,9 +913,18 @@ class CrossSourceScreen(QWidget):
             ),
         ]
         columns.extend(
-            Column(field, self._field_label(field), kind="text", align="start") for field in fields
+            Column(field, self._marked_field(field), kind="text", align="start") for field in fields
         )
         return columns
+
+    def _marked_field(self, field: str) -> str:
+        """اسم الحقل، ومعاه علامة صغيرة لو القيمة اللي تحته اتقرت بالشمارة.
+
+        العلامة جنب اسم الحقل مش جنب الصف: اللي بيقرا بيعرف أنهي رقم بالظبط
+        محتاج مراجعة، والصف كله ما يتلخبطش.
+        """
+        label = self._field_label(field)
+        return f"{label} •" if field in self._inferred_fields else label
 
     def _linked_cell(self, row: Any, field: str) -> str:
         """قيمة واحدة ومصدرها في الخلية، والباقي عدد في اللوحة.
@@ -848,7 +940,10 @@ class CrossSourceScreen(QWidget):
         if len(values) > 1:
             # قيمة واحدة وعدد الباقي: المصادر التلاتة كلها في اللوحة تحت الجدول،
             # وسردهم في الخلية بيفيض على العمود اللي جنبه.
-            text = f"{first.value}{t('shell.cross_source.linked.more', count=str(len(values) - 1))}"
+            # «1+» جنب الرقم شكل علامة تقنية في جدول محاسب؛ الكلمة بتقول إن
+            # فيه قيمة تانية من مصدر تاني، والعدد بيقول كام.
+            more = count_of(len(values) - 1, "shell.cross_source.linked.more_word")
+            text = f"{first.value} — {more}"
         else:
             text = f"{first.value} ({first.source} {first.location})"
         if field in row.conflicts:
@@ -872,6 +967,10 @@ class CrossSourceScreen(QWidget):
                 continue
             mark = f"{t('shell.cross_source.linked.conflict')} " if field in row.conflicts else ""
             label = f"{mark}{self._field_label(field)}"
+            if field in self._inferred_fields:
+                # نفس علامة الحقل في ترويسة الجدول: الحقل اللي قيمته اتقرت
+                # بالشمارة معلّم هنا كمان، فاللي بيقرا التفاصيل يشوفه.
+                label = f"{label} •"
             for item in values:
                 rows.append(
                     {
@@ -903,12 +1002,27 @@ class CrossSourceScreen(QWidget):
         for row in linked.rows:
             cells: dict[str, Any] = {
                 "state": t(f"shell.cross_source.linked.state.{row.state}"),
-                "difference": "" if row.difference is None else str(row.difference),
+                "difference": self._linked_difference(row),
             }
             for field in fields:
                 cells[field] = self._linked_cell(row, field)
             rows.append(cells)
         return rows
+
+    def _linked_difference(self, row: Any) -> str:
+        """الفرق ومعناه بكلمة جنبه: الرقم لوحده مش بيقول إيه نوع الفرق.
+
+        نفس اللي سطر الاتجاه بيعمله في الملف: الرقم مرة واحدة، والكلمة بتقول
+        حالته — «في مصدر واحد بس»، «مختلف»، «مطابق». الكيان اللي في مصدر واحد
+        مالوش فرق يتقارن، فبنتكلم عن المبلغ اللي عنده.
+        """
+        word = t(f"shell.cross_source.linked.difference.{row.state}")
+        if row.difference is not None:
+            return f"{_money(row.difference)} — {word}"
+        known = [amount for _source, amount in row.amounts if amount is not None]
+        if len(known) == 1:
+            return f"{_money(known[0])} — {word}"
+        return word
 
     def _linked_summary_text(self, linked: LinkedReconciliation) -> str:
         """سطر واحد بيقول كام كيان وكام مصدر وكام واحد محتاج مراجعة."""
@@ -948,8 +1062,12 @@ class CrossSourceScreen(QWidget):
         self._last_error = None
         self._linked = linked
         fields = self._linked_fields(linked)
+        self._inferred_reviewed = False
+        self._inferred_only = False
+        self._inferred_toggle.setText(t("shell.cross_source.inferred_show"))
+        self._show_inferred_linked(linked)
         self._linked_table.set_columns(self._linked_columns(fields))
-        self._linked_table.set_rows(self._linked_rows_data(linked, fields))
+        self._refresh_linked_rows()
         self._linked_summary.setText(self._linked_summary_text(linked))
         self._linked_split.setSizes([190, 155])
         if not getattr(self, "_linked_wired", False):
@@ -1080,7 +1198,12 @@ class CrossSourceScreen(QWidget):
         declared = self._declared_amount()
         if comparison is None or declared is None:
             self._declared_line.hide()
-            self._gap.hide()
+            # سطر «الفرق جاي من» مش محتاج رقم معلن: الفرق بين المصدرين موجود
+            # لوحده، والمستخدم لازم يعرف جاي منين قبل ما يكتب أي حاجة.
+            if comparison is None:
+                self._gap.hide()
+            else:
+                self._show_gap(comparison)
             if comparison is not None and self._declared.text.strip():
                 self._declared.set_error(t("shell.cross_source.declared_unreadable"))
             else:
@@ -1096,6 +1219,20 @@ class CrossSourceScreen(QWidget):
                 source=_readable(comparison.left.label, 1),
                 ledger=_money(totals.left),
                 difference=_money(difference),
+                direction=(
+                    t(
+                        "shell.cross_source.declared_same",
+                        source=_readable(comparison.left.label, 1),
+                    )
+                    if not difference
+                    else t(
+                        "shell.cross_source.declared_less"
+                        if difference < 0
+                        else "shell.cross_source.declared_more",
+                        amount=_money(abs(difference)),
+                        source=_readable(comparison.left.label, 1),
+                    )
+                ),
             )
         )
         self._declared_line.show()
@@ -1110,16 +1247,272 @@ class CrossSourceScreen(QWidget):
         shown = [
             t(
                 "shell.cross_source.gap_line",
-                row=line.key,
+                row=line.label or line.key,
                 amount=_signed(line.contribution),
             )
             for line in lines[:_GAP_SHOWN]
         ]
         text = t("shell.cross_source.gap_head", lines=" · ".join(shown))
         if len(lines) > _GAP_SHOWN:
-            text = f"{text} {t('shell.cross_source.gap_more', count=str(len(lines) - _GAP_SHOWN))}"
+            rest = count_of(len(lines) - _GAP_SHOWN, "shell.cross_source.rows")
+            text = f"{text} {t('shell.cross_source.gap_more', count=rest)}"
         self._gap.setText(text)
         self._gap.show()
+
+    def _totals_suggestions(
+        self, left: SourceSpec, right: SourceSpec, comparison: SourceComparison
+    ) -> list[tuple[str, Decimal, Decimal, str]]:
+        """إجماليات مقروءة في المصادر: المبلغ، مجموع صفوف المصدر، ومكان الصف المفسّر.
+
+        الملف بيكتب إجماليه بنفسه، ومجموع صفوفه بيتحسب من الصفوف. لو الاتنين
+        مختلفين، بندوّر على صف مبلغه بالظبط هو الفرق — لو لقينا واحد بس نقول
+        اسمه، ولو ملقيناش بنقول الفرق بس. تخمين سبب مش قراءة.
+        """
+        found: list[tuple[str, Decimal, Decimal, str]] = []
+        for spec, row_sum, side in (
+            (left, comparison.totals.left, "left"),
+            (right, comparison.totals.right, "right"),
+        ):
+            try:
+                totals = declared_totals(self._connection, spec) if self._connection else ()
+            except Exception:
+                # مصدر مش مقروء ما يمنعش الشاشة؛ بيتسجل، والمقارنة بتقول سببها.
+                logger.exception("reading a declared total failed: %s", spec.view)
+                continue
+            if not totals:
+                continue
+            label, declared = totals[0]
+            difference = abs(declared - row_sum)
+            place = ""
+            if difference:
+                matches = [
+                    row
+                    for row in comparison.rows
+                    if getattr(row, side) == difference
+                    and (row.left_location if side == "left" else row.right_location)
+                ]
+                if len(matches) == 1:
+                    place = (
+                        matches[0].left_location if side == "left" else matches[0].right_location
+                    )
+            found.append((label, declared, row_sum, place))
+        return found
+
+    def _show_total_hints(self, suggestions: Sequence[tuple[str, Decimal, Decimal, str]]) -> None:
+        """سطر واحد لكل مصدر: الإجمالي، مجموع صفوفه، والفرق — وينتهي بالسؤال.
+
+        الزرار بيظهر بس لما الفرق اتفسّر بصف واحد بعينه، أو لما مفيش فرق أصلًا.
+        فرق مش مفسّر معناه إن البرنامج مش عارف سببه، و«حطه» وقتها بتدخّل رقم
+        مش متأكد منه.
+        """
+        for widget in self._hint_widgets:
+            widget.setParent(None)
+            widget.deleteLater()
+        self._hint_widgets.clear()
+        for source, amount, row_sum, place in suggestions:
+            same = amount == row_sum
+            line = QWidget(self._card)
+            row = QHBoxLayout(line)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(12)
+            if same:
+                text = t("shell.cross_source.total_hint", source=source, amount=_money(amount))
+            else:
+                text = t(
+                    "shell.cross_source.total_line",
+                    source=source,
+                    declared=_money(amount),
+                    rows=_money(row_sum),
+                    difference=_money(abs(amount - row_sum)),
+                    where=t("shell.cross_source.total_where", place=place) if place else "",
+                    ask=t(
+                        "shell.cross_source.total_ask"
+                        if place
+                        else "shell.cross_source.total_review"
+                    ),
+                )
+            label = QLabel(text, line)
+            label.setObjectName("CardSub")
+            label.setWordWrap(True)
+            row.addWidget(label, 1)
+            if same or place:
+                button = Button(
+                    t("shell.cross_source.total_use"), kind="ghost", size="sm", parent=line
+                )
+                button.clicked.connect(lambda _checked=False, value=amount: self._use_total(value))
+                row.addWidget(button)
+            self._hints.addWidget(line)
+            self._hint_widgets.append(line)
+
+    def _use_total(self, amount: Decimal) -> None:
+        """حط الإجمالي المقترح في خانة المعلن، وبعدها المستخدم بيشوف الفرق."""
+        self._declared.edit.setText(_money(amount))
+        self._update_declared()
+
+    def _inferred_side_rows(self, comparison: SourceComparison) -> list[tuple[str, list[str]]]:
+        """الصفوف اللي فيها حقل اتقرا بالشمارة، لكل مصدر على حدة.
+
+        التحذيرات بتيجي من المحوّل مع كل ناحية، فالسطر بيعدّ صفوف المصدر
+        الواحد مش مجموع الاتنين: «sales: ٣ صفوف» معناه إن اللي في sales
+        محتاج مراجعة، مش إن الاتنين خلصوا. والعدّ بالصفوف مش بالحقول: صف فيه
+        تلات حقول مخمّنة بيتحسب صف واحد.
+        """
+        found: list[tuple[str, list[str]]] = []
+        for label, attribute in (
+            (_readable(comparison.left.label, 1), "left_warnings"),
+            (_readable(comparison.right.label, 2), "right_warnings"),
+        ):
+            keys = [
+                row.key
+                for row in comparison.rows
+                if any(
+                    warning.startswith(_INFERRED_PREFIXES)
+                    for warning in getattr(row, attribute, ())
+                )
+            ]
+            if keys:
+                found.append((label, keys))
+        return found
+
+    def _show_inferred(self, comparison: SourceComparison) -> None:
+        """سطر تحذير فوق الجدول، مرة واحدة لكل مصدر، والعداد بعدد الصفوف."""
+        self._inferred_mode = _MODE_COMPARE
+        self._inferred_fields = set()
+        self._inferred_keys = self._inferred_side_rows(comparison)
+        if not self._inferred_keys or self._inferred_reviewed:
+            self._hide_inferred()
+            return
+        lines = [
+            t(
+                "shell.cross_source.inferred_line",
+                source=label,
+                count=count_of(len(keys), "shell.cross_source.rows_word"),
+            )
+            for label, keys in self._inferred_keys
+        ]
+        self._inferred.setText("\n".join(lines))
+        self._inferred.show()
+        self._inferred_toggle.show()
+        self._inferred_done.show()
+
+    def _hide_inferred(self) -> None:
+        """شيل السطر وأزراره من الشاشة."""
+        self._inferred.hide()
+        self._inferred_toggle.hide()
+        self._inferred_done.hide()
+
+    def _affected_keys(self) -> set[str]:
+        """مفاتيح الصفوف اللي فيها حقل مقروء بالشمارة، من أي مصدر."""
+        return {key for _label, keys in self._inferred_keys for key in keys}
+
+    def _toggle_inferred(self) -> None:
+        """اقصر الجدول على الصفوف المتأثرة، أو رجّعه كله."""
+        self._inferred_only = not self._inferred_only
+        self._inferred_toggle.setText(
+            t(
+                "shell.cross_source.inferred_show_all"
+                if self._inferred_only
+                else "shell.cross_source.inferred_show"
+            )
+        )
+        self._refresh_current()
+
+    def _review_inferred(self) -> None:
+        """«راجعت»: السطر يختفي لحد المقارنة الجاية، والجدول يرجع كله."""
+        self._inferred_reviewed = True
+        self._inferred_only = False
+        self._hide_inferred()
+        self._refresh_current()
+
+    def _refresh_rows(self) -> None:
+        """املأ الجدول، واقصره على الصفوف المتأثرة لو المستخدم طلب كده."""
+        comparison = self._comparison
+        if comparison is None:
+            return
+        rows = self._rows(comparison)
+        if self._inferred_only:
+            affected = self._affected_keys()
+            rows = [row for row in rows if row["key"] in affected]
+        self._table.set_rows(rows)
+
+    @staticmethod
+    def _inferred_field(warning: str) -> str:
+        """الحقل اللي التحذير بيتكلم عنه، من الكود نفسه.
+
+        العلامة لازم تتحط على الحقل المتأثر مش على كل حقول الصف: الكود بيقول
+        اسم الحقل، فبناخده منه بدل ما نعلّم الصف كله.
+        """
+        code = warning.partition(" | ")[0]
+        kind, _, detail = code.partition(":")
+        if kind == "inferred_column":
+            return detail.partition("=")[2]
+        if kind in ("inferred_shape", "duplicate_field"):
+            return detail.partition("=")[0]
+        return ""
+
+    def _show_inferred_linked(self, linked: LinkedReconciliation) -> None:
+        """سطر التحذير في وضع السجل، وعلامة على الحقل اللي فيه قيمة متخمّنة."""
+        self._inferred_mode = _MODE_LINKED
+        self._inferred_fields = {
+            self._inferred_field(warning)
+            for row in linked.rows
+            for value in row.values
+            for warning in value.warnings
+            if warning.startswith(_INFERRED_PREFIXES)
+        } - {""}
+        found: list[tuple[str, list[str]]] = []
+        for source in linked.sources:
+            entities = [
+                row.entity_id
+                for row in linked.rows
+                if any(
+                    value.source == source
+                    and any(warning.startswith(_INFERRED_PREFIXES) for warning in value.warnings)
+                    for value in row.values
+                )
+            ]
+            if entities:
+                found.append((source, entities))
+        self._inferred_keys = found
+        if not found or self._inferred_reviewed:
+            self._hide_inferred()
+            return
+        self._inferred.setText(
+            "\n".join(
+                t(
+                    "shell.cross_source.inferred_line",
+                    source=label,
+                    count=count_of(len(keys), "shell.cross_source.rows_word"),
+                )
+                for label, keys in found
+            )
+        )
+        self._inferred.show()
+        self._inferred_toggle.show()
+        self._inferred_done.show()
+
+    def _refresh_linked_rows(self) -> None:
+        """املأ جدول السجل، واقصره على الكيانات المتأثرة لو المستخدم طلب."""
+        linked = self._linked
+        if linked is None:
+            return
+        fields = self._linked_fields(linked)
+        rows = self._linked_rows_data(linked, fields)
+        if self._inferred_only:
+            affected = self._affected_keys()
+            rows = [
+                cells
+                for row, cells in zip(linked.rows, rows, strict=True)
+                if row.entity_id in affected
+            ]
+        self._linked_table.set_rows(rows)
+
+    def _refresh_current(self) -> None:
+        """حدّث جدول الوضع اللي المستخدم واقف فيه."""
+        if self._inferred_mode == _MODE_LINKED:
+            self._refresh_linked_rows()
+        else:
+            self._refresh_rows()
 
     def _show_unmapped(self, comparison: SourceComparison) -> None:
         """اكتب سطر الأعمدة المش مفهومة، وخلّيه مختفي لو مفيش حاجة تتقال."""
@@ -1155,8 +1548,16 @@ class CrossSourceScreen(QWidget):
         فبيتشال لما مفيش ولا صف عليه تحذير.
         """
         columns = [
-            Column("key", key, kind="text", align="start"),
-            Column("state", t("shell.cross_source.columns.state"), kind="text", align="start"),
+            # عرض كل عمود مكتوب: العمود اللي بيسيب عرضه للشبكة بياخد 71 بكسل
+            # بس، فالمفتاح المركّب «F-1 · شركة النيل» كان بيتقصّر لـ«…F-1».
+            Column("key", key, kind="text", align="start", width=160),
+            Column(
+                "state",
+                t("shell.cross_source.columns.state"),
+                kind="text",
+                align="start",
+                width=90,
+            ),
             # عنوان العمود بقى اسم المصدر، فمش بيقول إنه فلوس: العمود نفسه بيقول.
             Column("left", left, kind="number", money=True),
             Column("right", right, kind="number", money=True),
@@ -1171,7 +1572,7 @@ class CrossSourceScreen(QWidget):
                 t("shell.cross_source.columns.where"),
                 kind="text",
                 align="start",
-                width=220,
+                width=140,
             ),
         ]
         if warnings:
@@ -1181,7 +1582,7 @@ class CrossSourceScreen(QWidget):
                     t("shell.cross_source.columns.warning"),
                     kind="text",
                     align="start",
-                    width=320,
+                    width=190,
                 )
             )
         return columns
@@ -1245,6 +1646,8 @@ class CrossSourceScreen(QWidget):
                 words.append(t("shell.cross_source.warn.float", column=detail))
             elif kind == "unreadable":
                 words.append(t("shell.cross_source.warn.unreadable", reason=detail))
+            elif kind == "lines_unread":
+                words.append(t("shell.cross_source.warn.lines_unread", lines=detail))
             elif kind in ("duplicate", "cluster"):
                 words.append(t("shell.cross_source.warn.pairing", pair=detail))
             else:
@@ -1284,13 +1687,32 @@ class CrossSourceScreen(QWidget):
             STATUS_UNREADABLE: t("shell.cross_source.state.unreadable"),
         }.get(status, status)
 
+    def _show_pairing(self, comparison: SourceComparison) -> None:
+        """تنبيهات التزويج: شارة تحذير تحت الجدول، بكلام البرنامج نفسه.
+
+        المحرك بيحسب `duplicate:` و`cluster:` ويحطهم في `comparison.notes`،
+        والشاشة كانت بتسيبه: صفّين بنفس المفتاح بيتزوّجوا بأول واحد، والمراجع
+        بيشوف «مطابق» ومفيش كلمة تقول إن التزويج مش واضح.
+
+        الشارة من نفس مكوّن البرنامج (`Chip` بنبرة `warn`)، مش لون جديد:
+        التحذير ده بيمنع اعتماد رقم، ومش زينة في سطر باهت.
+        """
+        for chip in self._pairing_chips:
+            chip.setParent(None)
+            chip.deleteLater()
+        self._pairing_chips.clear()
+        for note in comparison.notes:
+            chip = Chip(self._warning_words((note,)), "warn", self._card)
+            self._pairing_row.insertWidget(self._pairing_row.count() - 1, chip)
+            self._pairing_chips.append(chip)
+
     def _rows(self, comparison: SourceComparison) -> list[dict[str, Any]]:
         """صفوف الجدول: القيمة من كل مصدر، والفرق، والتحذير."""
         rows: list[dict[str, Any]] = []
         for row in comparison.rows:
             rows.append(
                 {
-                    "key": row.key,
+                    "key": row_label(comparison, row),
                     "state": self._state_word(row.status, comparison),
                     "left": "" if row.left is None else _money(row.left),
                     "right": "" if row.right is None else _money(row.right),

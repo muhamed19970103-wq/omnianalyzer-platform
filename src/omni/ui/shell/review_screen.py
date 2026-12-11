@@ -227,11 +227,24 @@ class ReviewScreen(TokenWidget):
                     "index": position,
                     "row": item.row + 1,
                     "column": item.column,
-                    "why": f"{self._reason_label(item.code)} — {item.why}",
+                    "why": self._why_text(item),
                 }
                 for position, item in enumerate(rows, start=1)
             ]
         )
+
+    def _why_text(self, item: ReviewItem) -> str:
+        """السبب مكتوب مرة واحدة.
+
+        كل سبب بيكتب اسمه في أول جملته («مبلغ شاذ: 125,000.00 والحد…»)،
+        فلما الشاشة كانت بتحطّ اسم السبب قبله كانت الجملة تبدأ بنفس الكلمتين
+        مرتين. الاسم بيتحطّ بس لو الجملة مش بادئة بيه.
+        """
+        label = self._reason_label(item.code)
+        why = item.why.strip()
+        if not label or why.startswith(label):
+            return why
+        return f"{label} — {why}"
 
     def restore(self, decisions: list[ReviewDecision]) -> int:
         """Put decisions a saved project holds back into the log they came from.

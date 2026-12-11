@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from decimal import Decimal
 
 import duckdb
@@ -18,6 +19,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from omni.branding.catalog import t
 from omni.ui.app import create_app, main_window
+from omni.ui.components.buttons import Button
 from omni.ui.components.data_table import Column, DataTable
 from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
@@ -458,3 +460,128 @@ def test_an_unknown_warning_code_is_shown_and_logged_not_swallowed(
 
     assert words == "something the screen has never seen"
     assert "mystery:7" in caplog.text
+
+
+def test_the_screen_says_when_the_pairing_is_not_clear() -> None:
+    """مفتاح متكرر في مصدر: التنبيه بيوصل لسطر تحت الجدول، مش بيتحسب ويترمي.
+
+    المحرك بيقول `duplicate:` في `comparison.notes`، والشاشة كانت بتحسبه وتسيبه:
+    صفّين ليهم نفس المفتاح بيتزوّجوا بأول واحد، والمراجع بيشوف «مطابق» ومفيش
+    كلمة تقول إن التزويج مش واضح.
+    """
+    connection = duckdb.connect()
+    for name in ("sales", "invoice"):
+        connection.execute(
+            f'CREATE TABLE "{name}" ("inv" VARCHAR, "customer" VARCHAR, "amount" DOUBLE)'
+        )
+    connection.execute('INSERT INTO "sales" VALUES (?, ?, ?)', ["F-1", "النور", 1000.0])
+    for _ in range(2):
+        connection.execute('INSERT INTO "invoice" VALUES (?, ?, ?)', ["F-1", "النور", 1000.0])
+    win = main_window(DuckTableModel(connection, "sales"), dataset_label="s", with_shell=True)
+    try:
+        win.shell.ribbon.button("cross_source").click()
+        screen = win.shell.cross_source
+        screen.set_mode("compare")
+        for field, value in (
+            (screen._left, "sales"),
+            (screen._right, "invoice"),
+            (screen._left_amount, "amount"),
+            (screen._right_amount, "amount"),
+            (screen._left_key, "inv"),
+            (screen._right_key, "inv"),
+            (screen._left_key2, "customer"),
+            (screen._right_key2, "customer"),
+        ):
+            field.combo.setCurrentText(value)
+
+        comparison = screen.compare()
+
+        assert comparison is not None, screen.last_error()
+        assert comparison.notes, "السيناريو ده المفروض يطلع تنبيه تزويج"
+        texts = [chip.text() for chip in screen._pairing_chips]
+        assert texts == [t("shell.cross_source.warn.pairing", pair="F-1 · النور")]
+        assert "\x1f" not in "".join(texts)
+        # الشارة بستايل البرنامج الموجود: نفس مكوّن التحذير، مش لون جديد.
+        assert screen._pairing_chips[0].objectName() == "Badge"
+        assert screen._pairing_chips[0].property("tone") == "warn"
+    finally:
+        win.close()
+
+
+def test_the_inferred_line_counts_rows_not_fields(window) -> None:
+    """العدّ بالصفوف: صف فيه تلات حقول مخمّنة بيتحسب صف واحد.
+
+    السطر بيقول للمراجع كام صف محتاج مراجعة، مش كام حقل. صف واحد فيه تلات
+    حقول مخمّنة مش تلات صفوف، والعدد الغلط بيخلّي المراجع يدوّر على شغل أكتر
+    من اللي موجود.
+    """
+    screen = _open(window)
+    comparison = screen.compare()
+    assert comparison is not None, screen.last_error()
+    first = replace(
+        comparison.rows[0],
+        left_warnings=("inferred_column:a=b", "inferred_shape:c=d", "inferred_column:e=f"),
+    )
+    second = replace(comparison.rows[1], left_warnings=("inferred_column:x=y",))
+    patched = replace(comparison, rows=(first, second, *comparison.rows[2:]))
+    found = screen._inferred_side_rows(patched)
+    assert len(found) == 1, found
+    _label, keys = found[0]
+    assert len(keys) == 2
+
+
+def test_reviewed_stays_until_a_new_comparison_not_a_tab_change(window) -> None:
+    """«راجعت» بيمشي بمقارنة جديدة بس، وتغيير التاب مش بيرجّعه."""
+    screen = _open(window)
+    comparison = screen.compare()
+    assert comparison is not None, screen.last_error()
+    first = replace(comparison.rows[0], left_warnings=("inferred_column:a=b",))
+    patched = replace(comparison, rows=(first, *comparison.rows[1:]))
+    screen._comparison = patched
+    screen._inferred_reviewed = False
+    screen._show_inferred(patched)
+    assert screen._inferred.isVisibleTo(screen)
+
+    screen._review_inferred()
+    assert not screen._inferred.isVisibleTo(screen)
+
+    screen.set_mode("linked")
+    screen.set_mode("compare")
+    screen._show_inferred(patched)
+    assert screen._inferred_reviewed
+    assert not screen._inferred.isVisibleTo(screen)
+
+    # مقارنة جديدة بترجّعه.
+    screen.compare()
+    assert not screen._inferred_reviewed
+
+
+def test_the_use_button_only_appears_when_one_row_explains_the_difference(window) -> None:
+    """«حطه» بيظهر لما الفرق مفسّر بصف واحد، أو لما مفيش فرق — مش على التخمين."""
+    screen = _open(window)
+    screen._show_total_hints([("sales", Decimal("1000"), Decimal("600"), "sales صف 3")])
+    explained = screen._hint_widgets[0].findChildren(Button)
+    assert explained, "فرق مفسّر بصف واحد لازم يبقى معاه زرار"
+
+    screen._show_total_hints([("sales", Decimal("1000"), Decimal("600"), "")])
+    unexplained = screen._hint_widgets[0].findChildren(Button)
+    assert not unexplained, "فرق من غير سبب معروف ما يدخلش رقم في خانة المعلن"
+
+
+def test_a_line_the_reader_could_not_read_gets_a_sentence_not_a_code(window) -> None:
+    """كود `lines_unread` من المحوّل بيتكتب جملة عربي، مش كود خام."""
+    screen = _open(window)
+    words = screen._warning_words(("lines_unread:3 | 3 line(s) named no known field",))
+    assert "lines_unread" not in words
+    assert "3" in words
+    assert t("shell.cross_source.warn.lines_unread", lines="3") == words
+
+
+def test_the_key_cell_says_the_key_the_way_the_file_writes_it(window) -> None:
+    """المفتاح المركّب في الخلية: «رقم · عميل»، من غير حرف فاصل داخلي."""
+    screen = _open(window, left_key="رقم الفاتورة", right_key="رقم الفاتورة")
+    comparison = screen.compare()
+    assert comparison is not None, screen.last_error()
+    rows = screen._rows(comparison)
+    assert rows
+    assert all("\x1f" not in row["key"] for row in rows)

@@ -17,10 +17,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
 
-from omni.analysis.cross_source.adapters import from_mapping
+from omni.analysis.cross_source.adapters import from_mapping, report_warnings
 from omni.analysis.cross_source.engine import MatchEngine, Reconciliation
 from omni.analysis.cross_source.entities import Entity
 from omni.analysis.cross_source.records import EntityRecord, SourceKind, SourceStamp
+from omni.branding.catalog import t
 from omni.core.exceptions import OmniValueError
 
 #: حالة الصف: كل المصادر بتقول نفس الحاجة، أو بتختلف، أو الكيان ظهر في مصدر واحد،
@@ -67,8 +68,11 @@ class LinkedValue:
     source: str
     location: str
     sha256: str = ""
+    #: تحذيرات المحوّل على الصف اللي جابت القيمة دي: حقل اتقرا بالشمارة أو
+    #: عمود مش مفهوم. قبل كده كانت بتترمي، فوضع السجل كان مالوش تحذير خالص.
+    warnings: tuple[str, ...] = ()
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, str | list[str]]:
         """تمثيل للتصدير والاختبارات، بالحقول اللي الشاشة بتعرضها."""
         return {
             "field": self.field,
@@ -76,6 +80,7 @@ class LinkedValue:
             "source": self.source,
             "location": self.location,
             "sha256": self.sha256,
+            "warnings": list(self.warnings),
         }
 
 
@@ -174,7 +179,8 @@ def _location(source: LinkedSource, row: Mapping[str, Any], index: int) -> str:
         marked = _text(row.get(source.location_column))
         if marked:
             return marked
-    return f"row {index + 1}"
+    # «row 1» إنجليزي ومش مكان بيفهمه المحاسب؛ المكان بيتقال زي باقي الشاشة.
+    return t("shell.cross_source.place.row", number=str(index + 2))
 
 
 def _field_values(record: EntityRecord) -> list[tuple[str, str]]:
@@ -247,13 +253,15 @@ def link_sources(
     labels = [source.label or source.view for source in chosen]
     records: list[EntityRecord] = []
     locations: dict[str, tuple[str, str]] = {}
+    row_warnings: dict[str, tuple[str, ...]] = {}
     for source in chosen:
         label = source.label or source.view
         for index, row in enumerate(_view_rows(connection, source.view)):
             place = _location(source, row, index)
             record_id = f"{source.view}#{index}"
-            record, _report = from_mapping(row, source=source.stamp(place), record_id=record_id)
+            record, report = from_mapping(row, source=source.stamp(place), record_id=record_id)
             records.append(record)
+            row_warnings[record_id] = report_warnings(report)
             locations[record_id] = (label, place)
     reconciliation = (engine or MatchEngine()).reconcile(records)
     by_id = {record.record_id: record for record in records}
@@ -274,6 +282,7 @@ def link_sources(
                         source=label,
                         location=place,
                         sha256=record.source.sha256,
+                        warnings=row_warnings.get(record_id, ()),
                     )
                 )
                 bucket = seen.setdefault(field, [])

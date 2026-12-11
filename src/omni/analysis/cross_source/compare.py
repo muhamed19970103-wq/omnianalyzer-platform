@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from omni.analysis.cross_source.adapters import from_mapping
+from omni.analysis.cross_source.adapters import from_mapping, report_warnings
 from omni.analysis.cross_source.amounts import parse_amount
 from omni.analysis.cross_source.engine import MatchEngine
 from omni.analysis.cross_source.records import SourceKind, SourceStamp
@@ -87,6 +87,10 @@ class RowComparison:
     right: Decimal | None = None
     difference: Decimal | None = None
     warnings: tuple[str, ...] = ()
+    #: تحذيرات كل ناحية لوحدها: السطر فوق الجدول بيعدّ صفوف المصدر الواحد،
+    #: ومجموع الاتنين في `warnings` بيفضل زي ما هو للعرض في خلية الصف.
+    left_warnings: tuple[str, ...] = ()
+    right_warnings: tuple[str, ...] = ()
     #: مكان الصف في كل مصدر، عشان القارئ يوصله بدل ما يدوّر عليه بنفسه.
     left_location: str = ""
     right_location: str = ""
@@ -112,6 +116,10 @@ class GapLine:
     contribution: Decimal
     status: str
     where: str
+    #: اسم الصف اللي بيتقال للمستخدم. التزويج من غير مفتاح بيسمّي الصفوف بأرقام
+    #: داخلية زي `sales#0`، والاسم ده مالوش معنى بره البرنامج: المحاسب عايز
+    #: يعرف الفرق جاي من أنهي ملف وأنهي صف.
+    label: str = ""
 
 
 @dataclass(frozen=True)
@@ -246,19 +254,75 @@ def _amount(value: object) -> tuple[Decimal | None, str, bool]:
         return None, f"{value}", False
 
 
+#: تحذيرات بتخص قراءة الحقول، مش التزويج. دي بتوصل للمستخدم حتى لما يختار
+#: مفتاح: «الرقم الضريبي اتقرا بالشمارة» مش ضوضاء على التزويج، ده رقم في
+#: الجدول محتاج مراجعة قبل ما يتعتمد.
+_READ_WARNINGS: tuple[str, ...] = (
+    "inferred_column:",
+    "inferred_shape:",
+    "duplicate_field:",
+    "amount:",
+    "float:",
+    "unreadable:",
+)
+
+
+def _read_warnings(warnings: tuple[str, ...], *, everything: bool) -> tuple[str, ...]:
+    """تحذيرات المحوّل اللي بتوصل للمستخدم: كلها من غير مفتاح، وقراءة الحقول بس مع مفتاح."""
+    if everything:
+        return warnings
+    return tuple(warning for warning in warnings if warning.startswith(_READ_WARNINGS))
+
+
+#: كلمات صف الإجمالي. المصدر بيكتبها في عمود مش عمود المبلغ.
+_TOTAL_WORDS: tuple[str, ...] = (
+    "الإجمالي",
+    "الاجمالي",
+    "اجمالي",
+    "إجمالي",
+    "المجموع",
+    "مجموع",
+    "الصافي",
+    "total",
+    "grand total",
+    "sum",
+)
+
+
+def declared_totals(connection: Any, spec: SourceSpec) -> tuple[tuple[str, Decimal], ...]:
+    """إجمالي مكتوب في صف جوه المصدر، لو فيه صف إجمالي مقروء.
+
+    بيرجّع (اسم المصدر، المبلغ) لكل صف إجمالي لقاه. ده **اقتراح** للمستخدم:
+    الرقم اللي الشاشة كلها بتتبني عليه ما يتكتبش في الخانة لوحده، لأن مصدر
+    غلط أو عمود متخمّن بيخلّي الفرق كله غلط من غير ما حد يعرف.
+    """
+    _columns, rows, _places = _rows(connection, spec.view)
+    words = {word.casefold() for word in _TOTAL_WORDS}
+    found: list[tuple[str, Decimal]] = []
+    for row in rows:
+        label = next(
+            (
+                str(value).strip()
+                for name, value in row.items()
+                if name != spec.amount_column and str(value).strip().casefold() in words
+            ),
+            "",
+        )
+        if not label:
+            continue
+        value, _bad, _from_float = _amount(row.get(spec.amount_column))
+        if value is not None:
+            found.append((spec.label or spec.view, value))
+    return tuple(found)
+
+
 def _warnings(row: Mapping[str, Any], spec: SourceSpec) -> tuple[str, ...]:
     """اللي المحوّل شافه ناقص أو غامض، مكتوب على الصف مش متشال."""
     try:
         _record, report = from_mapping(row, source=spec.stamp("row"))
     except Exception as error:  # محوّل رفض الصف: الصف بيفضل ظاهر بسببه
         return (f"unreadable:{error}",)
-    found: list[str] = []
-    if report.missing:
-        found.append("missing:" + ",".join(report.missing))
-    if report.unmapped_columns:
-        found.append("unmapped:" + ",".join(report.unmapped_columns))
-    found.extend(report.warnings)
-    return tuple(found)
+    return report_warnings(report)
 
 
 def _unmapped(rows: Sequence[Mapping[str, Any]], spec: SourceSpec) -> tuple[str, ...]:
@@ -313,7 +377,10 @@ def _pair_by_key(
         partner = matches[0]
         used.add(id(partner))
         if len(matches) > 1:
-            notes.append(f"duplicate:{key}")
+            # التنبيه بيتكلم عن الصف اللي المراجع شايفه. مفتاح التزويج (`key`)
+            # مطبَّع بحروف صغيرة، وبيوصل العمودين بحرف فاصل، فلو اتبنى منه
+            # التنبيه الشاشة بتعرض حرف تحكم ورقم فاتورة بحروف تانية.
+            notes.append(f"duplicate:{raw}")
         pairs.append((raw, row, partner))
     for row in right_rows:
         if id(row) not in used:
@@ -428,20 +495,25 @@ def compare_sources(
             if right_row is not None
             else (None, "", False)
         )
-        warnings: list[str] = []
-        if with_adapters:
-            if left_row is not None:
-                warnings.extend(_warnings(left_row, left))
-            if right_row is not None:
-                warnings.extend(_warnings(right_row, right))
+        left_warnings: list[str] = []
+        right_warnings: list[str] = []
+        if left_row is not None:
+            left_warnings.extend(
+                _read_warnings(_warnings(left_row, left), everything=with_adapters)
+            )
+        if right_row is not None:
+            right_warnings.extend(
+                _read_warnings(_warnings(right_row, right), everything=with_adapters)
+            )
         if left_bad:
-            warnings.append(f"amount:{left.amount_column}={left_bad}")
+            left_warnings.append(f"amount:{left.amount_column}={left_bad}")
         if right_bad:
-            warnings.append(f"amount:{right.amount_column}={right_bad}")
+            right_warnings.append(f"amount:{right.amount_column}={right_bad}")
         if left_float:
-            warnings.append(f"float:{left.amount_column}")
+            left_warnings.append(f"float:{left.amount_column}")
         if right_float:
-            warnings.append(f"float:{right.amount_column}")
+            right_warnings.append(f"float:{right.amount_column}")
+        warnings = [*left_warnings, *right_warnings]
         difference = _difference(left_value, right_value)
         rows.append(
             RowComparison(
@@ -451,6 +523,8 @@ def compare_sources(
                 right=right_value,
                 difference=difference,
                 warnings=tuple(dict.fromkeys(warnings)),
+                left_warnings=tuple(dict.fromkeys(left_warnings)),
+                right_warnings=tuple(dict.fromkeys(right_warnings)),
                 left_location=(
                     _location(left, left_row, left_at.get(id(left_row), ""))
                     if left_row is not None
@@ -508,10 +582,35 @@ def gap_lines(comparison: SourceComparison) -> tuple[GapLine, ...]:
                 contribution=contribution,
                 status=row.status,
                 where=row.where,
+                label=row_label(comparison, row),
             )
         )
     lines.sort(key=lambda line: (-abs(line.contribution), line.key))
     return tuple(lines)
+
+
+def _internal_key(comparison: SourceComparison, key: str) -> bool:
+    """المفتاح id عمله البرنامج: اسم العرض + «#» + رقم الصف.
+
+    `_pair_by_engine` بيسمّي الصفوف كده لما مفيش مفتاح يزوّج بيه، و`adapters`
+    بيكتب نفس الشكل في `record_id`. الشكل ده هو اللي بيتسرّب للشاشة.
+    """
+    for spec in (comparison.left, comparison.right):
+        for prefix in (f"{spec.view}#", f"{spec.kind.value}:{spec.view}#"):
+            if key.startswith(prefix) and key[len(prefix) :].isdigit():
+                return True
+    return False
+
+
+def row_label(comparison: SourceComparison, row: RowComparison) -> str:
+    """اسم الصف للمستخدم: مفتاحه لو مقروء، وإلا مكانه في الملف.
+
+    «sales#0» مش كلام حد. المكان اللي بيتقال بدله هو اللي المستخدم عارفه: اسم
+    الملف ورقم الصف («sales صف 3»)، والاسم ده هو اللي بيفسّر الفرق.
+    """
+    if _internal_key(comparison, row.key):
+        return row.where or row.key
+    return row.key
 
 
 def summary_counts(comparison: SourceComparison) -> Iterable[tuple[str, int]]:

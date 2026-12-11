@@ -24,7 +24,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 
 from omni.analysis.cross_source.amounts import parse_amount
 from omni.analysis.cross_source.records import (
@@ -526,6 +526,21 @@ def _amount(
         )
         return None, currency, False, warnings
     return reading.amount, reading.currency or currency, False, warnings
+
+
+def report_warnings(report: Any) -> tuple[str, ...]:
+    """تحذيرات تقرير المحوّل بأكواد الشاشة: ناقص، عمود مش مفهوم، وتحذيرات الحقول.
+
+    الصيغة في مكان واحد، فمسار المقارنة ومسار السجل بيقروا نفس الأكواد،
+    والشاشة بتترجمها في مكان واحد.
+    """
+    found: list[str] = []
+    if report.missing:
+        found.append("missing:" + ",".join(report.missing))
+    if report.unmapped_columns:
+        found.append("unmapped:" + ",".join(report.unmapped_columns))
+    found.extend(report.warnings)
+    return tuple(dict.fromkeys(found))
 
 
 def from_mapping(

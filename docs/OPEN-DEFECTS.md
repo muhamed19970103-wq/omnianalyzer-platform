@@ -858,3 +858,25 @@ is named in `ui_gate_suite_only.txt` (line 40) and runs in the suite job under
 name it in `ui_gate_suite_only.txt`, or delete the file no gate wants — and then a
 manual Windows run to prove the job reaches the UI step. A bulk add to a list
 would be the wrong fix: the lists are what decides which file runs where.
+
+## XSRC-NOTES-1 — The engine reports an unclear pairing, and the screen never says it
+
+`compare_sources` records what it could not settle in `comparison.notes`:
+`duplicate:` when two rows on one side share a key, `cluster:` when the engine put
+more than one row from the same source in one cluster. `CrossSourceScreen.compare()`
+read `rows`, `counts` and `totals` and never `notes`, so two rows with the same key
+were paired with the first of them and the reviewer saw «مطابق» with nothing saying
+the pairing was a guess. The `duplicate`/`cluster` branches in `_warning_words`
+could not fire either: only `row.warnings` reaches it.
+
+The note itself was built from the engine's pairing key, which is lower-cased and
+joins the key columns with `0x1F`, so printing it as it stood would have put a
+control character in front of the reviewer.
+
+**What "fixed" means:** the note names the key the way the file writes it, and the
+screen shows it as a warning chip under the table. Tests:
+`test_a_repeated_key_is_reported_in_the_words_the_user_reads` and
+`test_the_screen_says_when_the_pairing_is_not_clear`.
+
+**Status: fixed.** The note now names the key the way the file writes it, and the screen
+shows it as a warning chip under the table.

@@ -109,8 +109,9 @@ def test_one_row_per_entity_although_three_sources_saw_it(window) -> None:
     rows = screen._linked_table.rows
     assert len(rows) == 2
     nile = next(row for row in rows if any(NILE in str(cell) for cell in row))
-    # الخلية بتقول القيمة الأولى و«+2»، والتفاصيل التلاتة في اللوحة تحت الجدول.
-    assert any("+2" in str(cell) for cell in nile)
+    # الخلية بتقول القيمة الأولى وبعدها كلمة بالعربي بعدد الباقي — «1+» كانت
+    # شكل علامة تقنية في جدول محاسب — والتفاصيل التلاتة في اللوحة تحت الجدول.
+    assert any("قيمتين تانيتين" in str(cell) for cell in nile)
     detail = _detail_text(screen)
     assert all(source in detail for source in ("sales", "invoice", "ledger"))
 
@@ -177,7 +178,8 @@ def test_the_detail_panel_is_adjustable_and_every_row_is_reachable() -> None:
         QApplication.processEvents()
         last = detail.visualItemRect(detail.item(detail.rowCount() - 1, 0))
         assert last.bottom() <= detail.viewport().height()
-        assert detail.rows[-1] == ["المبلغ", "410.40", "sales", "row 1"]
+        # مكان القراءة بقى بالعربي زي باقي الشاشة: «صف 2» مش `row 1`.
+        assert detail.rows[-1] == ["المبلغ", "410.40", "sales", "صف 2"]
     finally:
         win.close()
 

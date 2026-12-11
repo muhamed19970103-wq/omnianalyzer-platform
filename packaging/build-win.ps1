@@ -40,6 +40,14 @@ $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $root
 Write-Host "repository: $root"
 
+# The version the setup file carries comes from the program itself, so the two
+# cannot drift apart. installer.nsi keeps a fallback for a hand-run makensis.
+$init = Join-Path $root "src\omni\__init__.py"
+$versionMatch = Select-String -Path $init -Pattern '__version__ = "([^"]+)"'
+if (-not $versionMatch) { throw "could not read __version__ from $init" }
+$version = $versionMatch.Matches[0].Groups[1].Value
+Write-Host "version: $version"
+
 Write-Host "== 1/4  build environment in $Venv"
 if (-not (Test-Path $Venv)) {
     & $Python -m venv $Venv
@@ -82,7 +90,7 @@ if (-not $makensis) {
     }
 }
 if (-not $makensis) { throw "makensis not found; install NSIS or pass it on PATH" }
-& $makensis "packaging\installer.nsi"
+& $makensis "/DVERSION=$version" "packaging\installer.nsi"
 if ($LASTEXITCODE -ne 0) { throw "NSIS failed" }
 
 $setup = Get-ChildItem "dist\OmniAnalyzer-Setup-*.exe" | Sort-Object LastWriteTime | Select-Object -Last 1

@@ -161,3 +161,28 @@ def test_no_source_is_a_typed_error(connection: duckdb.DuckDBPyConnection) -> No
     with pytest.raises(OmniValueError) as caught:
         link_sources(connection, ())
     assert caught.value.code == "OMNI-XSRC-010"
+
+
+def test_a_value_carries_the_warnings_of_the_row_it_was_read_from() -> None:
+    """قيمة في وضع السجل بتحمل تحذير المحوّل، مش بتتكتب من غير ما حد يشوفه.
+
+    السجل كان بياخد تقرير المحوّل ويحطّه في `_`، فصف فيه عمود مش مفهوم كان
+    بيوصل كرقم نضيف. التحذير بقى على القيمة نفسها، والشاشة بتعدّه لكل مصدر.
+    """
+    connection = duckdb.connect()
+    connection.execute(
+        'CREATE TABLE "sales" ("name" VARCHAR, "amount" DECIMAL(12,2), "خانة غريبة" VARCHAR)'
+    )
+    connection.execute(
+        'INSERT INTO "sales" VALUES (?, ?, ?)', ["شركة النيل", Decimal("410.40"), "x"]
+    )
+
+    linked = link_sources(
+        connection,
+        (LinkedSource(label="sales", view="sales", amount_column="amount"),),
+    )
+    warnings = {
+        warning for row in linked.rows for value in row.values for warning in value.warnings
+    }
+
+    assert any(warning.startswith("unmapped:") for warning in warnings)

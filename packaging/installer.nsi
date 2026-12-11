@@ -5,7 +5,13 @@
 
 Unicode true
 !define APPNAME "OmniAnalyzer"
-!define VERSION "0.1.5"
+; build-win.ps1 passes /DVERSION= from src/omni/__init__.py, so the setup file
+; and the program cannot disagree about what version they are. The value below
+; is the fallback for a hand-run makensis, and tests/test_packaging_completeness
+; fails when it drifts from __version__.
+!ifndef VERSION
+  !define VERSION "0.1.5"
+!endif
 !define PUBLISHER "Muhamed Shedeed"
 !define EXENAME "OmniAnalyzer.exe"
 
@@ -25,6 +31,14 @@ Section "Install"
   ; The install is machine-wide, so the Start menu entry and the uninstaller
   ; go to the all-users locations rather than the installing user's profile.
   SetShellVarContext all
+  ; An upgrade used to write over the old folder and leave behind every file the
+  ; new version no longer ships, and a leftover module is the one that gets
+  ; imported. The MSI removes the components it no longer has; this does the
+  ; same. It clears only a folder that already holds this program, because the
+  ; directory page lets the user point the install anywhere.
+  IfFileExists "$INSTDIR\${EXENAME}" 0 no_previous_install
+    RMDir /r "$INSTDIR"
+  no_previous_install:
   SetOutPath "$INSTDIR"
   File /r "..\dist\OmniAnalyzer\*.*"
 

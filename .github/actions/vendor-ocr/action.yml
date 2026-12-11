@@ -1,0 +1,58 @@
+name: vendor-ocr
+description: >
+  Fill vendor/tesseract so packaging/omnianalyzer.spec can build. The spec stops
+  the build when the OCR engine is missing, because an installer that advertises
+  OCR and answers "unavailable" is worse than no build at all. The folder sits at
+  the repository root: ocr_bundle.VENDOR_FOLDER is "vendor/tesseract" and the spec
+  calls problems(ROOT) with ROOT = Path(SPECPATH).parent.
+
+runs:
+  using: composite
+  steps:
+    - name: Vendor the OCR engine (tesseract + ara/eng/osd)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = "Stop"
+        choco install tesseract --no-progress -y
+        $install = @("C:\Program Files\Tesseract-OCR", "C:\Program Files (x86)\Tesseract-OCR") |
+          Where-Object { Test-Path (Join-Path $_ "tesseract.exe") } |
+          Select-Object -First 1
+        if (-not $install) {
+          $found = Get-Command tesseract.exe -ErrorAction SilentlyContinue
+          if ($found) { $install = Split-Path $found.Source }
+        }
+        if (-not $install) { throw "tesseract was not found after the install" }
+        Write-Host "tesseract install: $install"
+
+        $tessdata = Join-Path $install "tessdata"
+        New-Item -ItemType Directory -Force -Path $tessdata | Out-Null
+        foreach ($model in @("ara", "osd")) {
+          $file = Join-Path $tessdata "$model.traineddata"
+          if (-not (Test-Path $file)) {
+            Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$model.traineddata" -OutFile $file
+          }
+          if ((Get-Item $file).Length -lt 100000) { throw "$model.traineddata did not download properly" }
+        }
+        # BUNDLED-OCR.md: keep tessdata to the three models the program asks for,
+        # so the build ships no model under another licence.
+        Get-ChildItem -Path $tessdata -Filter *.traineddata |
+          Where-Object { $_.Name -notin @("ara.traineddata", "eng.traineddata", "osd.traineddata") } |
+          Remove-Item -Force
+
+        $env:TESSDATA_PREFIX = $tessdata
+        $langs = & (Join-Path $install "tesseract.exe") --list-langs 2>&1 | Out-String
+        foreach ($language in @("ara", "eng", "osd")) {
+          if ($langs -notmatch "(?m)^$language\s*$") { throw "tesseract does not list $language" }
+        }
+
+        $vendor = "vendor/tesseract"
+        New-Item -ItemType Directory -Force -Path $vendor | Out-Null
+        Copy-Item -Path (Join-Path $install "*") -Destination $vendor -Recurse -Force
+        foreach ($required in @("tesseract.exe", "tessdata/ara.traineddata", "tessdata/eng.traineddata", "tessdata/osd.traineddata")) {
+          if (-not (Test-Path (Join-Path $vendor $required))) { throw "$vendor/$required is missing after the copy" }
+        }
+
+        # Ask the tree's own predicate, so this cannot drift from the spec.
+        $predicate = 'import sys; sys.path.insert(0, "packaging"); from pathlib import Path; from ocr_bundle import problems; found = problems(Path(".")); print("OCR problems:", found); sys.exit(1 if found else 0)'
+        python -c $predicate
+        if ($LASTEXITCODE -ne 0) { throw "ocr_bundle.problems still reports a gap; the build would stop here" }
