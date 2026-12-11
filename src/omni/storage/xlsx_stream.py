@@ -101,6 +101,7 @@ def export_query(
     max_rows: int | None = None,
     numeric_formats: dict[str, str] | None = None,
     writer: str | None = None,
+    right_to_left: bool = True,
 ) -> ExportResult:
     """Write the rows of ``sql`` to a workbook, streaming, splitting sheets.
 
@@ -133,6 +134,34 @@ def export_query(
     if choice != "xlsxwriter":
         raise ExportError(f"unknown workbook writer {choice!r}; use 'xlsxwriter' or 'direct'")
 
+    return _write_workbook(
+        connection,
+        sql,
+        target,
+        title=title,
+        params=params,
+        batch_rows=batch_rows,
+        cancellation=cancellation,
+        max_rows=max_rows,
+        numeric_formats=numeric_formats,
+        right_to_left=right_to_left,
+    )
+
+
+def _write_workbook(
+    connection: Any,
+    sql: str,
+    target: str | Path,
+    *,
+    title: str,
+    params: Any,
+    batch_rows: int,
+    cancellation: Any,
+    max_rows: int | None,
+    numeric_formats: dict[str, str] | None,
+    right_to_left: bool,
+) -> ExportResult:
+    """The xlsxwriter path: stream the rows with one number format per column."""
     import xlsxwriter
 
     target = Path(target)
@@ -145,10 +174,21 @@ def export_query(
     formats = {
         "header": workbook.add_format({"bold": True}),
         "title": workbook.add_format({"bold": True, "font_size": 14}),
-        "number": workbook.add_format({"num_format": "#,##0.00"}),
         "date": workbook.add_format({"num_format": "yyyy-mm-dd"}),
         "datetime": workbook.add_format({"num_format": "yyyy-mm-dd hh:mm:ss"}),
     }
+    # صيغة رقم واحدة لكل عمود، وخاناتها بتتحسب من قيمه: عمود فيه 0.0035
+    # ماينفعش ياخد "#,##0.00" (بتعرضه 0.00)، وعمود فيه 1,234,567 ماينفعش
+    # ياخد General (بلا فواصل).
+    number_formats: dict[int, Any] = {}
+
+    def number_format(places: int) -> Any:
+        """The workbook format for a column that needs ``places`` decimals."""
+        if places not in number_formats:
+            pattern = "#,##0" if places == 0 else "#,##0." + "0" * places
+            number_formats[places] = workbook.add_format({"num_format": pattern})
+        return number_formats[places]
+
     for name, pattern in (numeric_formats or {}).items():
         formats[name] = workbook.add_format({"num_format": pattern})
 
@@ -162,16 +202,23 @@ def export_query(
         columns = [str(description[0]) for description in cursor.description or []]
         if not columns:
             raise ExportError("the query returned no columns to export")
+        places: list[int] = []
         while True:
             batch = cursor.fetchmany(batch_rows)
             if not batch:
                 break
+            if not places:
+                places = _column_places(batch, columns)
             for row in batch:
                 if worksheet is None or next_row >= EXCEL_MAX_ROWS:
-                    worksheet = _new_sheet(workbook, sheets, columns, title, formats)
+                    worksheet = _new_sheet(
+                        workbook, sheets, columns, title, formats, right_to_left=right_to_left
+                    )
                     sheets += 1
                     next_row = 2 if (sheets == 1 and title) else 1
-                _write_cells(worksheet, next_row, row, formats)
+                _write_cells(
+                    worksheet, next_row, row, formats, places=places, number_format=number_format
+                )
                 next_row += 1
                 rows_written += 1
                 if max_rows is not None and rows_written >= max_rows:
@@ -193,7 +240,43 @@ def export_query(
     )
 
 
-def _write_cells(worksheet: Any, row_index: int, row: Any, formats: dict[str, Any]) -> None:
+def _column_places(batch: list[Any], columns: list[str]) -> list[int]:
+    """خانات كل عمود من أول دفعة من الصفوف.
+
+    العمود اللي فيه كسور بياخد خاناته (وبحد أدنى خانتين)، والعمود اللي كله
+    أعداد صحيحة بياخد صفر خانات مع فاصل آلاف. القرار للعمود كله، فمش ممكن
+    رقمين بصيغتين في نفس العمود.
+    """
+    from omni.branding.money import is_money
+    from omni.reporting.numbers import column_places
+
+    places: list[int] = []
+    for column, name in enumerate(columns):
+        values = [
+            row[column]
+            for row in batch
+            if column < len(row) and isinstance(row[column], (int, float, Decimal))
+        ]
+        # اسم العمود هو اللي بيقول فلوس ولا لأ (نفس قاعدة البرنامج)، مش نوع
+        # القيمة: عمود معدّل 0.0035 لازم يبان 0.0035، وعمود مبلغ بياخد خانتين.
+        places.append(column_places(values, money=is_money("", name)))
+    return places
+
+
+def _places_at(places: list[int], column: int) -> int:
+    """خانات عمود، ولو الصف أقصر من الهيدر بترجع صفر بدل ما تقع."""
+    return places[column] if column < len(places) else 0
+
+
+def _write_cells(
+    worksheet: Any,
+    row_index: int,
+    row: Any,
+    formats: dict[str, Any],
+    *,
+    places: list[int],
+    number_format: Any,
+) -> None:
     """Write one row, choosing the writer from the Python type of each value.
 
     ``Worksheet.write_row`` routes every cell through a generic ``write`` that
@@ -212,13 +295,14 @@ def _write_cells(worksheet: Any, row_index: int, row: Any, formats: dict[str, An
         elif value is None:
             continue
         elif kind is int:
-            write_number(row_index, column, value)
+            # العدد الصحيح كان بياخد General: 1,234,567 تظهر بلا فواصل.
+            write_number(row_index, column, value, number_format(_places_at(places, column)))
         elif kind is Decimal or kind is float:
             number = float(value)
             if number != number or number in (_INF, -_INF):  # noqa: PLR0124 - NaN check
                 worksheet.write(row_index, column, value)
             else:
-                write_number(row_index, column, number, formats["number"])
+                write_number(row_index, column, number, number_format(_places_at(places, column)))
         elif kind is date:
             worksheet.write_datetime(row_index, column, value, formats["date"])
         elif kind is datetime:
@@ -233,17 +317,27 @@ def _new_sheet(
     columns: list[str],
     title: str,
     formats: dict[str, Any],
+    *,
+    right_to_left: bool = True,
 ) -> Any:
     """Create the next worksheet and write its header row."""
     name = "data" if index == 0 else f"data {index + 1}"
     worksheet = workbook.add_worksheet(name)
+    if right_to_left:
+        # ملف عربي من غير علامة RTL بيفتح من الشمال، والعنوان اللي في A1
+        # بيقعد على شمال الشاشة في ملف بيتقري من اليمين.
+        worksheet.right_to_left()
+    header_row = 0
     if index == 0 and title:
         worksheet.write(0, 0, title, formats["title"])
         worksheet.write_row(1, 0, columns, formats["header"])
         worksheet.freeze_panes(2, 0)
+        header_row = 1
     else:
         worksheet.write_row(0, 0, columns, formats["header"])
         worksheet.freeze_panes(1, 0)
+    # رؤوس الأعمدة بتتكرر على كل صفحة مطبوعة، مش أول صفحة بس.
+    worksheet.repeat_rows(header_row)
     worksheet.set_column(0, max(0, len(columns) - 1), 18)
     return worksheet
 

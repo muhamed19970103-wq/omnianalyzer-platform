@@ -30,6 +30,7 @@ from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties, fontManager
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
+from omni.format.numbers import number_text
 from omni.viz.axis import axis_ticks
 from omni.viz.categories import OTHER_LABEL, CategoryCap, cap_categories
 from omni.viz.design_style import ChartStyle, thousands
@@ -253,7 +254,7 @@ def _axis_carries_words(axis: Any) -> bool:
     return False
 
 
-def _value_axis_numbers(axes: Axes, spec: ChartSpec, style: ChartStyle | None) -> None:
+def _value_axis_numbers(axes: Axes, spec: ChartSpec) -> None:
     """أرقام محور القيم من نفس قاعدة البرنامج، مش من صيغة matplotlib.
 
     الرسم اللي جنبه «أكتوبر ٢٠٢٦» على المحور الأفقي و«5000» على الرأسي بيقرا
@@ -268,10 +269,13 @@ def _value_axis_numbers(axes: Axes, spec: ChartSpec, style: ChartStyle | None) -
     # keeps what the mark wrote; a value axis still gets the program's numbers.
     if _axis_carries_words(axis):
         return
-    grouped = bool(style is not None and style.grouped_numbers)
 
     def _formatted(value: float, _position: Any = None) -> str:
-        return format_number(value, places=_tick_places([value]), thousands=grouped)
+        # نفس نداء اللوحة بالحرف (`ui/shell/dashboard.py`: number_text(value,
+        # "number", max_places=4)): السلسلة الواحدة لازم تتقري بنفس الشكل على
+        # الشاشة وعلى الورق. قبل كده الورق كان بيسيب فاصل الآلاف (1000 مقابل
+        # 1,000) وبيحسب خانات كل علامة لوحدها (0.2 مقابل 0.20).
+        return number_text(value, "number", max_places=4)
 
     axis.set_major_formatter(FuncFormatter(_formatted))
 
@@ -1505,23 +1509,27 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             # كانت بتطلع بعلامتين على رسمة عريضة قصيرة وبخمسة على طويلة.
             limits = axes.get_xlim() if spec.mark is MarkType.BAR else axes.get_ylim()
             ticks = _nice_value_ticks(min(limits), max(limits))
-            if (
-                spec.mark in (MarkType.COLUMN, MarkType.BAR)
-                and drawn_values
-                and min(drawn_values) >= 0
-            ):
-                # the dashboard draws bars with this ladder; the page handed to a
-                # client must read the same series the same way
+            if drawn_values:
+                # اللوحة بترسم بالسلم المشترك، والورقة اللي بتتسلّم للعميل لازم
+                # تقرا نفس السلسلة بنفس الأرقام. ده كان للأعمدة بس، والخط
+                # والمساحة كانوا بيقروا محور تاني: سلسلة أعلاها ١٢٣٤ كانت
+                # بتطلع [500, 1000] على الورق و[0, 250, … 1250] على الشاشة.
+                #
+                # والسلسلة اللي فيها سالب كانت بتخرج من السلم المشترك خالص
+                # (شرط min >= 0) وتاخد سلم تالت غير اللي على الشاشة. دلوقتي
+                # `axis_ticks` نفسها بتغطي السالب، فالشرط اتشال.
                 ticks = axis_ticks(drawn_values)
                 low, high = sorted(limits)
-                widened = (low, max(high, ticks[-1]))
+                # المدى بيتوسّع للصفر ولآخر علامة: الخط كان بيبدأ من ٥٠٠
+                # فالميل يبان أكبر من حقيقته.
+                widened = (min(low, ticks[0]), max(high, ticks[-1]))
                 if limits[0] > limits[1]:
                     widened = widened[::-1]
                 (axes.set_xlim if spec.mark is MarkType.BAR else axes.set_ylim)(*widened)
             if len(ticks) >= MIN_VALUE_TICKS:
                 value_axis.set_ticks(ticks)
         _arabic_period_ticks(axes)
-        _value_axis_numbers(axes, spec, style)
+        _value_axis_numbers(axes, spec)
         integrity = integrity_label(spec.integrity, lang="ar" if theme.direction == "rtl" else "en")
         caption_parts = _caption_parts(spec, style, aggregation_labels, integrity)
         if integrity:

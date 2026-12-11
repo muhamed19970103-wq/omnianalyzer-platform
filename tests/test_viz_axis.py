@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
 import pytest
 
@@ -76,3 +77,26 @@ def test_the_step_only_grows() -> None:
         step = round_step(tallest / 4)
         assert step >= previous
         previous = step
+
+
+def test_a_loss_series_gets_an_axis_that_reaches_the_loss() -> None:
+    """سلسلة خسائر: المحور بيغطي أوطى قيمة وفيه الصفر، مش ٠…١ (P1-46)."""
+    values = [-50000.0, -20000.0, -100.0]
+    ticks = axis_ticks(values)
+    assert ticks != list(FLAT_TICKS)
+    assert ticks[0] <= min(values)
+    assert ticks[-1] >= 0.0
+    assert 0.0 in ticks
+    steps = [round(second - first, 6) for first, second in pairwise(ticks)]
+    assert len(set(steps)) == 1, ticks
+
+
+def test_a_mixed_series_keeps_zero_inside_the_axis() -> None:
+    """ربح وخسارة مع بعض: الصفر جوّه المحور، والخطوة واحدة على الناحيتين."""
+    values = [-50000.0, 30000.0, -100.0]
+    ticks = axis_ticks(values)
+    assert ticks[0] <= min(values)
+    assert ticks[-1] >= max(values)
+    assert 0.0 in ticks
+    steps = [round(second - first, 6) for first, second in pairwise(ticks)]
+    assert len(set(steps)) == 1, ticks

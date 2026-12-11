@@ -19,18 +19,62 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from omni.branding.money import is_money, number_text
 from omni.format.numbers import LRM
+from omni.format.numbers import number_text as _by_kind
 
-__all__ = ["report_number"]
+__all__ = ["column_places", "report_number"]
+
+#: أقصى خانات عشرية في عمود: نفس سقف القاعدة الموحّدة.
+MAX_COLUMN_PLACES: int = 6
 
 
-def report_number(value: Any, unit: str = "", column: str = "") -> str:
-    """الرقم زي ما بيتطبع على الورق: القاعدة العامة، والسالب بين قوسين لو فلوس."""
+def _shown_places(value: Any, *, money: bool) -> int:
+    """الخانات اللي القاعدة نفسها بتستخدمها للقيمة دي لوحدها.
+
+    مش سقف: ``0.0035`` محتاجة أربع خانات عشان ما تتقريش صفر، و``5.333333``
+    بتاخد خانتين لأن الزيادة مش بتفرق أكتر من ١٪. العمود بياخد أوسع واحدة
+    فيهم، فكل خاناته بتطلع بنفس الشكل.
+    """
+    shown = _by_kind(value, "money" if money else "number", min_places=2)
+    _whole, dot, fraction = shown.partition(".")
+    if not dot:
+        return 0
+    digits = ""
+    for character in fraction:
+        if not character.isdigit():
+            break
+        digits += character
+    return len(digits)
+
+
+def column_places(values: Iterable[Any], *, money: bool = False) -> int:
+    """خانات العمود كله: صيغة واحدة لكل خاناته.
+
+    عمود فيه ``1,250,000`` جنب ``1,249,875.50`` بيقرو كأنهم رقمين من تقريرين،
+    والشاشة بتقول ``1,250,000.00``. الخانات بتتحسب من أوسع قيمة في العمود
+    بقاعدة الورق نفسها، فكل خانات العمود بتطلع بنفس الشكل، والعدد الصحيح
+    بيفضل عدد.
+    """
+    widest = 0
+    for value in values:
+        widest = max(widest, _shown_places(value, money=money))
+    return min(widest, MAX_COLUMN_PLACES)
+
+
+def report_number(
+    value: Any, unit: str = "", column: str = "", *, places: int | None = None
+) -> str:
+    """الرقم زي ما بيتطبع على الورق: القاعدة العامة، والسالب بين قوسين لو فلوس.
+
+    ``places`` بيقفل خانات العمود كله على رقم واحد (`column_places`)، وده اللي
+    بيمنع رقمين بصيغتين في نفس العمود.
+    """
     # خانتين محبوسين على الورق (RP-53)، والفلوس عندها خانتينها أصلًا.
-    text = number_text(value, unit, column, min_places=2)
+    text = number_text(value, unit, column, min_places=2, places=places)
     if not is_money(unit, column):
         return text
     # الإشارة على الشاشة بتيجي بعد علامة اتجاه (`\u200e-`)، والقوسين على الورق

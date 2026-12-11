@@ -167,6 +167,30 @@ class ResizeHandle(QWidget):
         super().mouseMoveEvent(event)
 
 
+def _ltr_number(text: str) -> str:
+    """A number drawn in an Arabic window: the minus stays on its left.
+
+    Qt lays text out in the widget's direction, so ``-20,000`` came out as
+    ``20,000-`` — the sign at the far end, which a reader sees as a positive
+    number with a dash after it. A left-to-right mark makes the number run the
+    way it is written.
+    """
+    return f"\u200e{text}"
+
+
+def _value_y(value: float, *, low: float, high: float, top: int, base: int) -> int:
+    """Where a value sits in the plot box: the axis spans `low`…`high`.
+
+    The bottom of the box is `base` and the top is `top`. Zero is somewhere
+    inside the box when the series has a loss, so the geometry is one line the
+    bars, the gridlines and the zero line all share.
+    """
+    span = high - low
+    if span == 0:
+        return base
+    return round(base - (base - top) * ((value - low) / span))
+
+
 class BarChart(QWidget):
     """Bars drawn from a series, each one pressable."""
 
@@ -219,7 +243,7 @@ class BarChart(QWidget):
         return 56
 
     def grid_values(self) -> list[float]:
-        """The value axis: ticks that land on round numbers, from zero to a top."""
+        """The value axis: round ticks from the lowest loss (or zero) to the top."""
         if not self._series:
             return []
         return axis_ticks([value for _label, value in self._series])
@@ -244,6 +268,53 @@ class BarChart(QWidget):
         slot = self._slot()
         left = self._slot_left(index)
         return QRect(int(left + slot * 0.15), 0, int(slot * 0.7), self.height())
+
+    def _paint_value_axis(
+        self,
+        painter: QPainter,
+        tokens: dict[str, str],
+        values: list[float],
+        *,
+        low: float,
+        high: float,
+        zero_y: int,
+    ) -> None:
+        """خطوط الشبكة وأرقامها، وخط الصفر لما السلسلة فيها خسارة.
+
+        الأرقام والخطوط بيتحسبوا من نفس ``_value_y`` اللي الأعمدة بتستخدمه،
+        فعلامة المحور وطول العمود ما يقدروش يختلفوا.
+        """
+        left, top, right, base = self._plot()
+        grid_pen = QPen(QColor(tokens["border_subtle"]))
+        grid_pen.setStyle(Qt.PenStyle.DashLine)
+        for step_value in values:
+            y = _value_y(step_value, low=low, high=high, top=top, base=base)
+            painter.setPen(grid_pen)
+            painter.drawLine(left, y, right, y)
+            painter.setPen(QPen(QColor(tokens["text_faint"])))
+            text = _ltr_number(_number_text(step_value))
+            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+                painter.drawText(
+                    right + 4,
+                    y - 8,
+                    self.width() - right - 6,
+                    16,
+                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                    text,
+                )
+            else:
+                painter.drawText(
+                    2,
+                    y - 8,
+                    left - 6,
+                    16,
+                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                    text,
+                )
+        if low < 0:
+            # خط الصفر: العمود السالب بيتقاس منه لتحت، والقارئ لازم يشوفه.
+            painter.setPen(QPen(QColor(tokens["border_default"])))
+            painter.drawLine(left, zero_y, right, zero_y)
 
     def bar_at(self, point: QPoint) -> int | None:
         """Which bar a point lands on, or nothing outside the plot."""
@@ -308,42 +379,21 @@ class BarChart(QWidget):
             return
         left, top, right, base = self._plot()
         values = self.grid_values()
-        ceiling = values[-1] if values and values[-1] else 1.0
+        # المحور بيمتد من أوطى قيمة (أو الصفر) لأعلى قيمة، مش من الصفر لأعلى
+        # بس: سلسلة خسائر كان محورها ٠…١ والعمود بيتحسب value/ceiling فبيطلع
+        # بارتفاع سالب، يعني مستطيل بيتعلّق تحت الخط بقيمة مالهاش معنى.
+        low = values[0] if values else 0.0
+        high = values[-1] if values else 1.0
         slot = (right - left) / max(len(self._series), 1)
         metrics = QFontMetrics(self.font())
-        # The value axis: a line and a number at every step, so the bars can be
-        # read without guessing from the tallest one.
-        grid_pen = QPen(QColor(tokens["border_subtle"]))
-        grid_pen.setStyle(Qt.PenStyle.DashLine)
-        painter.setPen(QPen(QColor(tokens["text_faint"])))
-        for step_value in values:
-            y = int(base - (base - top) * (step_value / ceiling))
-            painter.setPen(grid_pen)
-            painter.drawLine(left, y, right, y)
-            painter.setPen(QPen(QColor(tokens["text_faint"])))
-            text = _number_text(step_value)
-            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
-                painter.drawText(
-                    right + 4,
-                    y - 8,
-                    self.width() - right - 6,
-                    16,
-                    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                    text,
-                )
-            else:
-                painter.drawText(
-                    2,
-                    y - 8,
-                    left - 6,
-                    16,
-                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
-                    text,
-                )
+        zero_y = _value_y(0.0, low=low, high=high, top=top, base=base)
+        self._paint_value_axis(painter, tokens, values, low=low, high=high, zero_y=zero_y)
         for index, (label, value) in enumerate(self._series):
             bar_left = int(self._slot_left(index) + slot * 0.15)
             width = int(slot * 0.7)
-            height = int((base - top) * (value / ceiling)) if ceiling else 0
+            value_y = _value_y(value, low=low, high=high, top=top, base=base)
+            bar_top = min(zero_y, value_y)
+            height = abs(zero_y - value_y)
             # سلسلة واحدة = لون واحد. ألوان مختلفة لكل عمود بتتقري كإن كل عمود
             # فئة معناها مختلف، والفرق بين رسم احترافي ورسم تقرير مدرسي هو ده
             # بالظبط. العمود اللي القارئ اختاره بس هو اللي بياخد لون التمييز.
@@ -354,16 +404,18 @@ class BarChart(QWidget):
                 colour = muted
             if index == self._hover:
                 colour = colour.lighter(112)
-            painter.fillRect(bar_left, base - height, width, height, colour)
-            # Every bar carries its own number, not only the tallest.
+            painter.fillRect(bar_left, bar_top, width, height, colour)
+            # Every bar carries its own number, not only the tallest. A loss
+            # carries it under the bar, away from the zero line.
+            label_top = bar_top - 18 if value >= 0 else bar_top + height + 2
             painter.setPen(QPen(QColor(tokens["text_primary"])))
             painter.drawText(
                 bar_left - int(slot * 0.1),
-                base - height - 18,
+                label_top,
                 int(slot * 0.9),
                 16,
                 int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter),
-                self.value_text(index),
+                _ltr_number(self.value_text(index)),
             )
             painter.setPen(QPen(QColor(tokens["text_secondary"])))
             text = metrics.elidedText(label, Qt.TextElideMode.ElideRight, int(slot))

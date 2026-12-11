@@ -60,7 +60,9 @@ def test_dates_money_and_integers_keep_their_types_and_formats(connection, tmp_p
     assert row[1].number_format == "yyyy-mm-dd hh:mm:ss"
     assert row[2].number_format == "#,##0.00" and row[2].value == 12.5
     assert row[3].number_format == "#,##0.00" and row[3].value == 3.25
-    assert row[4].value == 7 and row[4].number_format == "General"
+    # العدد الصحيح بقى عليه فاصل آلاف: كان General فـ1234567 كانت بتطلع بلا
+    # فواصل (عيب مقيس 2026-12-11).
+    assert row[4].value == 7 and row[4].number_format == "#,##0"
     assert row[5].value is True
 
 

@@ -79,13 +79,17 @@ def test_a_value_axis_is_written_in_the_program_digits(tmp_path: Path) -> None:
     العيب اللي الاختبار ده بيحرسه: الرسمة كانت بتطلع «أكتوبر ٢٠٢٦» على المحور
     الأفقي و«5000» على الرأسي من صيغة matplotlib الافتراضية، فالاتنين مش من
     نفس المكان. دلوقتي الاتنين من `omni.format.numbers` (والافتراضي لاتيني).
+
+    النص المتوقع بقى بفاصل آلاف (P13-13): المحور المصدَّر بياخد نفس نداء اللوحة
+    `number_text(value, "number", max_places=4)`، فالـ٥٠٠٠ بتتكتب «5,000» زي
+    الشاشة بالحرف.
     """
     pairs = (("إيجار", 5000.0), ("رواتب", 3000.0))
     rows = [{"month": name, "total": value} for name, value in pairs]
     result = render.render(chart_spec(), rows, tmp_path / "values.png", strict=False)
 
     assert result.value_tick_labels
-    assert "5000" in " ".join(result.value_tick_labels)
+    assert "5,000" in " ".join(result.value_tick_labels)
 
 
 def test_the_value_axis_follows_the_one_numeral_switch(tmp_path: Path) -> None:
@@ -96,9 +100,9 @@ def test_the_value_axis_follows_the_one_numeral_switch(tmp_path: Path) -> None:
     previous = numerals()
     try:
         latin = render.render(spec, rows, tmp_path / "values-latin.png", strict=False)
-        assert "5000" in " ".join(latin.value_tick_labels)
+        assert "5,000" in " ".join(latin.value_tick_labels)
         set_numerals("arabic")
         arabic = render.render(spec, rows, tmp_path / "values-ar.png", strict=False)
-        assert "٥٠٠٠" in " ".join(arabic.value_tick_labels)
+        assert "٥,٠٠٠" in " ".join(arabic.value_tick_labels)
     finally:
         set_numerals(previous)

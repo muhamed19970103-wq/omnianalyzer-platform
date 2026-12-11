@@ -80,7 +80,14 @@ def without_negative_zero(text: str) -> str:
     return text
 
 
-def money_text(value: Any, unit: str = "", column: str = "", *, min_places: int = 0) -> str:
+def money_text(
+    value: Any,
+    unit: str = "",
+    column: str = "",
+    *,
+    min_places: int = 0,
+    places: int | None = None,
+) -> str:
     """رقم بصيغة البرنامج: القاعدة الوحيدة في `omni.format.numbers`.
 
     الاسم هنا `money_text` مش `number_text`: الاسم القديم كان بيلبس على دالة
@@ -93,6 +100,7 @@ def money_text(value: Any, unit: str = "", column: str = "", *, min_places: int 
         unit=unit,
         column=column,
         min_places=min_places,
+        places=places,
     )
 
 

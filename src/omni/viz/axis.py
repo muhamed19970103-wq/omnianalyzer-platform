@@ -45,20 +45,55 @@ def round_step(raw: float, *, integral: bool = False) -> float:
     return 10.0 * magnitude
 
 
+def _signed_ticks(low: float, high: float, *, integral: bool) -> list[float]:
+    """سلم واحد حوالين الصفر لسلسلة فيها سالب: نفس الخطوة فوق وتحت.
+
+    خطوة مختلفة على كل ناحية بتخلي المسافة بين ٠ و٢٠٠٠ غير المسافة بين ٠
+    و-٢٠٠٠، والقارئ بيقارن الخسارة بالربح بالطول. الصفر علامة دايمًا.
+    """
+    span = high - low
+    best: tuple[tuple[float, float, int], list[float]] | None = None
+    for intervals in INTERVAL_CHOICES:
+        step = round_step(span / intervals, integral=integral)
+        down = max(0, math.ceil(-low / step - 1e-12))
+        up = max(0, math.ceil(high / step - 1e-12))
+        ticks = [round(step * (index - down), 6) for index in range(down + up + 1)]
+        if 0.0 not in ticks:
+            continue
+        # أقل فراغ فوق أعلى قيمة، ثم أقل فراغ تحت أوطاها، ثم خطوط أقل.
+        key = (
+            round(ticks[-1] - high, 6),
+            round(ticks[0] - low, 6),
+            down + up,
+        )
+        if best is None or key < best[0]:
+            best = (key, ticks)
+    return best[1] if best is not None else [round(low, 6), 0.0, round(high, 6)]
+
+
 def axis_ticks(values: Sequence[float]) -> list[float]:
     """Tick values whose every label is a round multiple of a round step.
 
     The tick count may be anything from four to six lines, and the choice is the
     one that leaves the least empty plot above the tallest value while keeping
     the labels readable. A series of whole numbers gets whole-number ticks.
+
+    A series with a loss gets a ladder that reaches it: the axis runs from the
+    lowest value to the highest with one step on both sides of zero. Before
+    that, ``axis_ticks([-50000, -20000, -100])`` returned ``0 … 1``, and the
+    dashboard drew those bars from a scale that had nothing to do with them.
     """
     if not values:
         return []
-    tallest = max(values)
-    if tallest <= 0:
+    low = min(values)
+    high = max(values)
+    if low == 0 and high == 0:
         # كل الفئات صفر: محور حقيقي، مش أربع خطوط فوق بعض.
         return list(FLAT_TICKS)
     integral = all(float(value).is_integer() for value in values)
+    if low < 0:
+        return _signed_ticks(low, high, integral=integral)
+    tallest = high
     best: tuple[tuple[float, int], list[float]] | None = None
     for intervals in INTERVAL_CHOICES:
         step = round_step(tallest / intervals, integral=integral)

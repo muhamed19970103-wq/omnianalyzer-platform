@@ -36,7 +36,7 @@ from omni.reporting.model import (
     column_letter,
 )
 from omni.reporting.model import Paragraph as TextBlock
-from omni.reporting.numbers import report_number
+from omni.reporting.numbers import column_places, report_number
 from omni.reporting.provenance import ProvenanceRef
 
 __all__ = ["to_docx"]
@@ -128,13 +128,39 @@ def _is_money(unit: str, column: str = "") -> bool:
     return is_money(unit, column)
 
 
-def _number_text(value: Any, unit: str = "", column: str = "") -> str:
+def _number_text(value: Any, unit: str = "", column: str = "", *, places: int | None = None) -> str:
     """رقم في التقرير: فاصلة آلاف دايماً، والدقة على حسب الوحدة، والسالب بين قوسين.
 
     الفلوس بخانتين، وأي وحدة تانية بدقتها (لحد ست خانات) مع حذف الأصفار
-    الزايدة من آخرها: 0.003785412 تظهر 0.003785، مش 0.00.
+    الزايدة من آخرها: 0.003785412 تظهر 0.003785، مش 0.00. و``places`` بيقفل
+    العمود كله على عدد خانات واحد.
     """
-    return report_number(value, unit, column)
+    return report_number(value, unit, column, places=places)
+
+
+def _places_by_column(
+    table: Table, drawn: Sequence[Sequence[_DrawnCell]], columns: int
+) -> list[int | None]:
+    """صيغة كل عمود: عدد خانات واحد لو خاناته من نوع واحد.
+
+    عمود بيخلط فلوس بعدد (جدول مؤشرات: «المجموع 1,500.00» جنب «عدد القيم 5»)
+    مفيش خانات واحدة تنفع لكل خاناته، فبيرجع للقاعدة لكل قيمة زي الأول.
+    """
+    places: list[int | None] = []
+    for column in range(columns):
+        numbers = _numbers_in_column(drawn, column)
+        if not numbers:
+            places.append(None)
+            continue
+        kinds = {
+            is_money(cell.unit, cell.note_ar)
+            for row in table.rows
+            if column < len(row)
+            for cell in [row[column]]
+            if isinstance(cell, (NumberCell, FormulaCell))
+        }
+        places.append(None if len(kinds) > 1 else column_places(numbers, money=kinds.pop()))
+    return places
 
 
 def _set_rtl(run: Run, *, arabic: bool = True) -> None:
@@ -477,6 +503,64 @@ class _Prepared(NamedTuple):
     has_source: bool
 
 
+def _numbers_in_column(
+    rows: Sequence[Sequence[tuple[str, Decimal, str, str] | str]], column: int
+) -> list[Decimal]:
+    """الأرقام اللي في عمود واحد، عشان خاناته تتحسب مرة واحدة."""
+    numbers: list[Decimal] = []
+    for row in rows:
+        if column >= len(row):
+            continue
+        cell = row[column]
+        if isinstance(cell, tuple):
+            numbers.append(cell[1])
+    return numbers
+
+
+_DrawnCell = tuple[str, Decimal, str, str] | str
+
+
+def _draw_rows(
+    table: Table, one_source: bool
+) -> tuple[list[list[_DrawnCell]], list[str], list[list[ProvenanceRef]], list[str]]:
+    """تمريرة أولى: الناتج المحسوب لكل خانة، ومصدر كل صف، وملاحظات المعادلات."""
+    values: dict[str, Decimal] = {}
+    addresses: dict[str, str] = {}
+    drawn: list[list[_DrawnCell]] = []
+    sources: list[str] = []
+    row_refs: list[list[ProvenanceRef]] = []
+    notes: list[str] = []
+    for row_index, cells in enumerate(table.rows):
+        line: list[_DrawnCell] = []
+        refs: list[ProvenanceRef] = []
+        for column, cell in enumerate(cells):
+            if isinstance(cell, NumberCell):
+                values[cell.label_ar] = cell.value
+                addresses[cell.label_ar] = f"{column_letter(column + 1)}{row_index + 2}"
+                line.append(("number", cell.value, cell.unit, cell.note_ar))
+            elif isinstance(cell, FormulaCell):
+                # المعادلة بتتحسب هنا مرة واحدة، والورق بياخد الناتج.
+                line.append(("number", cell.value_from(values), cell.unit, cell.note_ar))
+                expression = cell.expression
+                for name in cell.dependencies:
+                    expression = expression.replace("{" + name + "}", addresses[name])
+                notes.append(f"{cell.label_ar} = {expression}")
+            else:
+                line.append(str(cell))
+                continue
+            if all(item.source_id != cell.ref.source_id for item in refs):
+                refs.append(cell.ref)
+        title = "" if one_source else " · ".join(_ref_title(ref) for ref in refs)
+        if not one_source:
+            # الخانة الأخيرة في الهيدر اسمها «المصدر»، فلازم يكون ليها خانة في
+            # كل صف، وإلا العروض بتتحسب على هيدر أطول من الصفوف.
+            line.append(title)
+        drawn.append(line)
+        row_refs.append(refs)
+        sources.append(title)
+    return drawn, sources, row_refs, notes
+
+
 def _prepare(table: Table, lang: str) -> _Prepared:
     """حوّل الجدول لنص جاهز للطباعة: القيمة المحسوبة بدل المعادلة، والعنوان بدل الـid."""
     headers = list(table.headers_ar if lang == "ar" else table.headers_en)
@@ -489,47 +573,24 @@ def _prepare(table: Table, lang: str) -> _Prepared:
     one_source = len(cited) <= 1
     if not one_source:
         headers.append("المصدر" if lang == "ar" else "Source")
-    values: dict[str, Decimal] = {}
-    addresses: dict[str, str] = {}
+    drawn, sources, row_refs, notes = _draw_rows(table, one_source)
+    # صيغة واحدة لكل عمود: الخانات العشرية بتتحسب من كل قيم العمود مرة واحدة،
+    # فمش ممكن 1,250,000 تقعد جنب 1,249,875.50 والشاشة تقول 1,250,000.00.
+    places = _places_by_column(table, drawn, len(headers))
     rows: list[list[str]] = []
     numbers: list[list[bool]] = []
-    sources: list[str] = []
-    row_refs: list[list[ProvenanceRef]] = []
-    notes: list[str] = []
-    for row_index, cells in enumerate(table.rows):
+    for row in drawn:
         line: list[str] = []
         kinds: list[bool] = []
-        refs: list[ProvenanceRef] = []
-        for column, cell in enumerate(cells):
-            if isinstance(cell, NumberCell):
-                values[cell.label_ar] = cell.value
-                addresses[cell.label_ar] = f"{column_letter(column + 1)}{row_index + 2}"
-                line.append(_number_text(cell.value, cell.unit, cell.note_ar))
+        for column, cell in enumerate(row):
+            if isinstance(cell, tuple):
+                line.append(_number_text(cell[1], cell[2], cell[3], places=places[column]))
                 kinds.append(True)
-            elif isinstance(cell, FormulaCell):
-                # المعادلة بتتحسب هنا مرة واحدة، والورق بياخد الناتج.
-                line.append(_number_text(cell.value_from(values), cell.unit, cell.note_ar))
-                kinds.append(True)
-                expression = cell.expression
-                for name in cell.dependencies:
-                    expression = expression.replace("{" + name + "}", addresses[name])
-                notes.append(f"{cell.label_ar} = {expression}")
             else:
-                line.append(str(cell))
+                line.append(cell)
                 kinds.append(False)
-                continue
-            if all(item.source_id != cell.ref.source_id for item in refs):
-                refs.append(cell.ref)
-        title = "" if one_source else " · ".join(_ref_title(ref) for ref in refs)
-        if not one_source:
-            # الخانة الأخيرة في الهيدر اسمها «المصدر»، فلازم يكون ليها خانة في
-            # كل صف، وإلا العروض بتتحسب على هيدر أطول من الصفوف.
-            line.append(title)
-            kinds.append(False)
         rows.append(line)
         numbers.append(kinds)
-        row_refs.append(refs)
-        sources.append(title)
     return _Prepared(headers, rows, numbers, sources, row_refs, notes, not one_source)
 
 

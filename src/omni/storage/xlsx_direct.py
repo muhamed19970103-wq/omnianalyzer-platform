@@ -40,14 +40,17 @@ _NEEDS_ESCAPE = re.compile(
 )
 
 _NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
-_STYLE_TEXT, _STYLE_HEADER, _STYLE_TITLE, _STYLE_NUMBER, _STYLE_DATE, _STYLE_DATETIME = (
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-)
+_STYLE_TEXT, _STYLE_HEADER, _STYLE_TITLE = 0, 1, 2
+
+#: صيغة رقم لكل عدد خانات عشرية في العمود، بدل "#,##0.00" واحدة للكل:
+#: العمود اللي فيه 0.0035 كان بيتعرض 0.00، والعدد الصحيح كان بلا فواصل.
+_STYLE_NUMBERS: dict[int, int] = {0: 3, 1: 4, 2: 5, 3: 6, 4: 7}
+_STYLE_DATE, _STYLE_DATETIME = 8, 9
+
+
+def _style_for(places: int) -> int:
+    """The cell style for a value in a column that needs ``places`` decimals."""
+    return _STYLE_NUMBERS[min(max(places, 0), 4)]
 
 
 def _escape_match(match: re.Match[str]) -> str:
@@ -102,7 +105,7 @@ def _plain(value: float | Decimal) -> str:
     return format(Decimal(repr(value)) if isinstance(value, float) else value, "f")
 
 
-def _cell(ref: str, value: Any) -> str:
+def _cell(ref: str, value: Any, places: int = 0) -> str:
     """One data cell, empty string when nothing should be written."""
     kind = type(value)
     if kind is str:
@@ -110,15 +113,15 @@ def _cell(ref: str, value: Any) -> str:
     if value is None:
         return ""
     if kind is int:
-        return f'<c r="{ref}"><v>{value}</v></c>'
+        return f'<c r="{ref}" s="{_style_for(places)}"><v>{value}</v></c>'
     if kind is Decimal:
         if not value.is_finite():
             return f'<c r="{ref}" t="e"><v>#NUM!</v></c>'
-        return f'<c r="{ref}" s="{_STYLE_NUMBER}"><v>{_plain(value)}</v></c>'
+        return f'<c r="{ref}" s="{_style_for(places)}"><v>{_plain(value)}</v></c>'
     if kind is float:
         if value != value or value in (float("inf"), float("-inf")):
             return f'<c r="{ref}" t="e"><v>#NUM!</v></c>'
-        return f'<c r="{ref}" s="{_STYLE_NUMBER}"><v>{_plain(value)}</v></c>'
+        return f'<c r="{ref}" s="{_style_for(places)}"><v>{_plain(value)}</v></c>'
     if kind is bool:
         return f'<c r="{ref}" t="b"><v>{int(value)}</v></c>'
     if kind is date:
@@ -142,8 +145,13 @@ def _cell(ref: str, value: Any) -> str:
 _STYLES = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     f"<styleSheet {_NS}>"
-    '<numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>'
-    '<numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm:ss"/></numFmts>'
+    '<numFmts count="7"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>'
+    '<numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm:ss"/>'
+    '<numFmt numFmtId="166" formatCode="#,##0"/>'
+    '<numFmt numFmtId="167" formatCode="#,##0.0"/>'
+    '<numFmt numFmtId="168" formatCode="#,##0.00"/>'
+    '<numFmt numFmtId="169" formatCode="#,##0.000"/>'
+    '<numFmt numFmtId="170" formatCode="#,##0.0000"/></numFmts>'
     '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font>'
     '<font><b/><sz val="11"/><name val="Calibri"/></font>'
     '<font><b/><sz val="14"/><name val="Calibri"/></font></fonts>'
@@ -151,11 +159,15 @@ _STYLES = (
     '<fill><patternFill patternType="gray125"/></fill></fills>'
     '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-    '<cellXfs count="6">'
+    '<cellXfs count="10">'
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
     '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
     '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-    '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+    '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+    '<xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+    '<xf numFmtId="168" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+    '<xf numFmtId="169" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+    '<xf numFmtId="170" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
     '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
     "</cellXfs>"
@@ -164,12 +176,38 @@ _STYLES = (
 )
 
 
-def _sheet_head(columns: int, titled: bool, first: bool) -> str:
+def _column_places(batch: list[Any], columns: list[str]) -> list[int]:
+    """خانات كل عمود من أول دفعة: صيغة واحدة لخانات العمود كله."""
+    from omni.branding.money import is_money
+    from omni.reporting.numbers import column_places
+
+    places: list[int] = []
+    for column, name in enumerate(columns):
+        values = [
+            row[column]
+            for row in batch
+            if column < len(row) and isinstance(row[column], (int, float, Decimal))
+        ]
+        # اسم العمود هو اللي بيقول فلوس ولا لأ (نفس قاعدة البرنامج)، مش نوع
+        # القيمة: عمود معدّل 0.0035 لازم يبان 0.0035، وعمود مبلغ بياخد خانتين.
+        places.append(column_places(values, money=is_money("", name)))
+    return places
+
+
+def _places_at(places: list[int], column: int) -> int:
+    """خانات عمود، ولو الصف أقصر من الهيدر بترجع صفر بدل ما تقع."""
+    return places[column] if column < len(places) else 0
+
+
+def _sheet_head(columns: int, titled: bool, first: bool, *, right_to_left: bool = True) -> str:
     frozen = 2 if titled else 1
     selected = ' tabSelected="1"' if first else ""
+    # ملف عربي من غير علامة RTL بيفتح من الشمال، والورقة اللي بتتقري من اليمين
+    # لازم الشيت نفسه يقول كده.
+    direction = ' rightToLeft="1"' if right_to_left else ""
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        f'<worksheet {_NS}><sheetViews><sheetView{selected} workbookViewId="0">'
+        f'<worksheet {_NS}><sheetViews><sheetView{selected}{direction} workbookViewId="0">'
         f'<pane ySplit="{frozen}" topLeftCell="A{frozen + 1}" activePane="bottomLeft" state="frozen"/>'
         '<selection pane="bottomLeft"/></sheetView></sheetViews>'
         '<sheetFormatPr defaultRowHeight="15"/>'
@@ -181,7 +219,7 @@ def _sheet_name(index: int) -> str:
     return "data" if index == 0 else f"data {index + 1}"
 
 
-def _package_parts(sheets: int) -> dict[str, str]:
+def _package_parts(sheets: int, titled: bool = False) -> dict[str, str]:
     overrides = "".join(
         f'<Override PartName="/xl/worksheets/sheet{n}.xml" '
         'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
@@ -209,10 +247,18 @@ def _package_parts(sheets: int) -> dict[str, str]:
         f'<sheet name="{_sheet_name(n)}" sheetId="{n + 1}" r:id="rId{n + 1}"/>'
         for n in range(sheets)
     )
+    # رؤوس الأعمدة بتتكرر على كل صفحة مطبوعة، مش أول صفحة بس.
+    titles = "".join(
+        f'<definedName name="_xlnm.Print_Titles" localSheetId="{n}">'
+        f"'{_sheet_name(n)}'!${2 if (n == 0 and titled) else 1}:"
+        f"${2 if (n == 0 and titled) else 1}</definedName>"
+        for n in range(sheets)
+    )
     workbook = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         f'<workbook {_NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        f"<bookViews><workbookView/></bookViews><sheets>{names}</sheets></workbook>"
+        f"<bookViews><workbookView/></bookViews><sheets>{names}</sheets>"
+        f"<definedNames>{titles}</definedNames></workbook>"
     )
     relations = "".join(
         f'<Relationship Id="rId{n}" '
@@ -250,6 +296,7 @@ def export_query_direct(
     max_sheet_rows: int = 1_048_576,
     result_factory: Any = None,
     error_factory: Any = None,
+    right_to_left: bool = True,
 ) -> Any:
     """Stream ``sql`` into a workbook, splitting sheets at ``max_sheet_rows``.
 
@@ -273,6 +320,8 @@ def export_query_direct(
         letters = _column_letters(len(columns))
         titled = bool(title)
 
+        places: list[int] = []
+
         def open_sheet() -> Any:
             nonlocal sheets, next_row
             if sheet_stream is not None:
@@ -281,7 +330,11 @@ def export_query_direct(
             sheets += 1
             stream = archive.open(f"xl/worksheets/sheet{sheets}.xml", "w", force_zip64=True)
             first_titled = sheets == 1 and titled
-            stream.write(_sheet_head(len(columns), first_titled, sheets == 1).encode("utf-8"))
+            stream.write(
+                _sheet_head(
+                    len(columns), first_titled, sheets == 1, right_to_left=right_to_left
+                ).encode("utf-8")
+            )
             row_number = 1
             if first_titled:
                 stream.write(
@@ -300,6 +353,8 @@ def export_query_direct(
             batch = cursor.fetchmany(batch_rows)
             if not batch:
                 break
+            if not places:
+                places = _column_places(batch, columns)
             parts: list[str] = []
             for row in batch:
                 if sheet_stream is None or next_row >= max_sheet_rows:
@@ -308,7 +363,12 @@ def export_query_direct(
                         parts = []
                     sheet_stream = open_sheet()
                 next_row += 1
-                cells = "".join([_cell(f"{letters[i]}{next_row}", v) for i, v in enumerate(row)])
+                cells = "".join(
+                    [
+                        _cell(f"{letters[i]}{next_row}", v, _places_at(places, i))
+                        for i, v in enumerate(row)
+                    ]
+                )
                 parts.append(f'<row r="{next_row}">{cells}</row>')
                 rows_written += 1
                 if max_rows is not None and rows_written >= max_rows:
@@ -325,7 +385,7 @@ def export_query_direct(
         sheet_stream.write(b"</sheetData></worksheet>")
         sheet_stream.close()
         sheet_stream = None
-        for name, body in _package_parts(sheets).items():
+        for name, body in _package_parts(sheets, titled).items():
             archive.writestr(name, body.encode("utf-8"))
     finally:
         if sheet_stream is not None:
