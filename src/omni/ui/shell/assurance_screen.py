@@ -24,6 +24,7 @@ from omni.assurance.signoff import SignoffError, is_reviewed
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.branding.money import money_text
+from omni.core.sql_ident import quote_name
 from omni.fiscal.money import as_decimal
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN, ThreeWayVat, VatDoc, reconcile_three_way
 from omni.fiscal.vat_sources import SourceChoice, VatProposal, detect_sources
@@ -787,7 +788,7 @@ class AssuranceScreen(TokenWidget):
             return []
         connection, _ = self._source
         # الأسماء جاية من `VatSource` اللي بيعملها البرنامج، مش نص محمد.
-        net = f'SUM("{source.net_column}")' if source.net_column else "0"
+        net = f"SUM({quote_name(source.net_column)})" if source.net_column else "0"
         # عمود تاريخ بيتجمّع على الشهر: مطابقة يوم بيوم مش مطابقة ض.ق.م.
         period = (
             f"strftime(\"{source.period_column}\", '%Y-%m')"

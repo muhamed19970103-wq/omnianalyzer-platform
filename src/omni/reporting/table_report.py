@@ -22,6 +22,7 @@ from typing import Any, Final
 
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
+from omni.core.sql_ident import quote_name
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN
 from omni.reporting.engine import build, number, paragraph, section, table
 from omni.reporting.model import Report, ReportError
@@ -97,16 +98,21 @@ def _looks_like_id(name: str) -> bool:
 def numeric_columns(connection: Any, view: str) -> tuple[str, ...]:
     """الأعمدة الرقمية اللي مجموعها ليه معنى: لا فاضية ولا معرّفات."""
     view = _plain(view)
-    described = connection.execute(f'DESCRIBE "{view}"').fetchall()
-    rows = int(connection.execute(f'SELECT count(*) FROM "{view}"').fetchone()[0])  # noqa: S608
+    described = connection.execute(f"DESCRIBE {quote_name(view)}").fetchall()
+    # The name is quoted by quote_name: the quote character is doubled, so a
+    # header that carries one stays one identifier.
+    rows = int(
+        connection.execute(f"SELECT count(*) FROM {quote_name(view)}").fetchone()[0]  # noqa: S608
+    )
     keep: list[str] = []
     for row in described:
         column, kind = str(row[0]), str(row[1])
         if not _is_numeric(kind) or _looks_like_id(column):
             continue
+        quoted = quote_name(column)
         filled, distinct, low, high = connection.execute(
-            f'SELECT count("{column}"), count(DISTINCT "{column}"), '  # noqa: S608
-            f'min("{column}"), max("{column}") FROM "{view}"'
+            f"SELECT count({quoted}), count(DISTINCT {quoted}), "  # noqa: S608
+            f"min({quoted}), max({quoted}) FROM {quote_name(view)}"
         ).fetchone()
         # عمود كله فاضي مش عمود.
         if int(filled) == 0:
@@ -180,9 +186,10 @@ def _figures(connection: Any, view: str, columns: Sequence[str], ref: Provenance
     """صف لكل عمود رقمي: عدد القيم، المجموع، الأقل، الأكبر، المتوسط."""
     rows: list[tuple[object, ...]] = []
     for column in columns:
+        quoted = quote_name(column)
         filled, total, low, high, mean = connection.execute(
-            f'SELECT count("{column}"), sum("{column}"), min("{column}"), '  # noqa: S608
-            f'max("{column}"), avg("{column}") FROM "{view}"'
+            f"SELECT count({quoted}), sum({quoted}), min({quoted}), "  # noqa: S608
+            f"max({quoted}), avg({quoted}) FROM {quote_name(view)}"
         ).fetchone()
         label = str(column)
         for measure, value in (

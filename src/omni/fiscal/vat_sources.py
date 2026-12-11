@@ -18,6 +18,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Final
 
+from omni.core.sql_ident import quote_name
+
 __all__ = [
     "ROLES",
     "SourceChoice",
@@ -157,7 +159,8 @@ def profile_table(connection: Any, name: str) -> TableProfile:
             else:
                 distinct = int(
                     connection.execute(
-                        f'SELECT count(DISTINCT "{column}") FROM "{name}"'  # noqa: S608
+                        f"SELECT count(DISTINCT {quote_name(column)}) "  # noqa: S608
+                        f"FROM {quote_name(name)}"
                     ).fetchone()[0]
                 )
                 # عمود فيه ألف قيمة مش فترة، ده رقم صف أو معرّف.
