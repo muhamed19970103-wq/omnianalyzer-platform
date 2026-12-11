@@ -972,6 +972,14 @@ jobs:
           python -m pip install pytest-timeout
           if ($LASTEXITCODE -ne 0) { throw "pip install pytest-timeout failed" }
 
+      - name: LibreOffice, for the PDF conversion the tests drive
+        # The product shells out to a LibreOffice already on the machine; the
+        # runner has none, so the conversion test skipped there. ~350 MB and 3-5
+        # minutes on the runner, nothing in the installer.
+        timeout-minutes: 12
+        run: |
+          choco install libreoffice-fresh --no-progress -y
+          & "C:\Program Files\LibreOffice\program\soffice.exe" --version
       - name: The PyMuPDF the tests will import
         # Read from the environment that runs the tests, not from a requirements
         # file: the two can disagree, and then every number below is about a

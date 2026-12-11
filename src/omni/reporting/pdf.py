@@ -33,11 +33,23 @@ CONVERSION_TIMEOUT_SECONDS = 300
 TOC_MINIMUM_PAGES = 4
 
 
+def _user_installation(profile: Path) -> str:
+    r"""The ``-env:UserInstallation`` argument: a real file URI, on every platform.
+
+    على لينكس المسار المطلق بيطلع نفس الشكل (`file:///tmp/...`)، فالتغيير ساكت
+    هناك. على ويندوز `file://C:\...` مش URI صالح: لازم `file:///C:/...`. من
+    غيرها LibreOffice بيتجاهل البروفايل اللي إحنا عاملينه ويكتب في بروفايل
+    المستخدم، فتحويلين في نفس الوقت بيتخانقوا على نفس الملف، والتحويل بيفشل
+    برسالة مالهاش علاقة بالسبب.
+    """
+    return f"-env:UserInstallation={profile.as_uri()}"
+
+
 def _convert(converter: str, docx: Path, profile: Path) -> Path:
     """Run LibreOffice over one document and hand back the PDF it wrote."""
     command = [
         converter,
-        f"-env:UserInstallation=file://{profile}",
+        _user_installation(profile),
         "--headless",
         "--norestore",
         "--convert-to",
