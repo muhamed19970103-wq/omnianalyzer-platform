@@ -24,7 +24,7 @@ import io
 import re
 import tempfile
 import zipfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
@@ -358,7 +358,49 @@ def sniff_delimiter(path: Path, encoding: str | None = None) -> str:
         return "\t" if "\t" in sample else ","
 
 
-def _coerce(value: Any) -> Any:
+def _decimal_hint(values: Iterable[Any]) -> str | None:
+    """الفاصل العشري للعمود كله، مرة واحدة، بنفس قاعدة الجدول.
+
+    القرار على العمود مش على الخلية: عمود فيه «48,5678» و«50,1234» كان المعاينة
+    فيه بتقراه 48.5678 والجدول بيدخله 485678 — نفس الملف برقمين. القاعدة هنا
+    مطابقة لقاعدة `storage/columnar.py`:
+
+    - الفاصلتين في نفس القيمة: الأيمن هو العشري، والقرار لكل قيمة (``None``).
+    - فاصلة لوحدها وبعدها ١–٢ منزلة: عشرية (``","``)، وإلا فهي آلاف.
+    - نقطة لوحدها: عشرية (``"."``).
+    - الشكلين في نفس العمود: ``None`` — كل قيمة بتتقرا بقاعدتها.
+    """
+    comma_tails: set[int] = set()
+    point_tails: set[int] = set()
+    both = False
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        text = value.strip()
+        if not text:
+            continue
+        has_comma, has_point = "," in text, "." in text
+        if has_comma and has_point:
+            both = True
+            continue
+        if has_comma:
+            comma_tails.add(len(text) - text.rfind(",") - 1)
+        elif has_point:
+            point_tails.add(len(text) - text.rfind(".") - 1)
+    if both or (comma_tails and point_tails):
+        return None
+    if comma_tails:
+        return "," if max(comma_tails) <= _DECIMAL_TAIL_MAX else "."
+    if point_tails:
+        return "."
+    return None
+
+
+#: أقصى عدد منازل بعد فاصلة لوحدها يعني إنها عشرية. تلاتة أو أكتر = آلاف.
+_DECIMAL_TAIL_MAX = 2
+
+
+def _coerce(value: Any, decimal_hint: str | None = None) -> Any:
     """Read a text field the way the product reads it: a number stays a number.
 
     ``int()`` then ``float()`` made 12.5 a binary float inside a money column, and
@@ -377,7 +419,7 @@ def _coerce(value: Any) -> Any:
         # and it is most of what a wide file holds: 400,000 such cells cost 3.3 s
         # through the reader and 0.2 s here, on a preview the user waits for.
         return Decimal(text)
-    reading = read_number(text)
+    reading = read_number(text, decimal_hint=decimal_hint)
     if reading.value is None or reading.percent:
         return value
     return reading.value
@@ -413,7 +455,18 @@ def _preview_text(request: ImportRequest, limit: int) -> ImportPreview:
         if len(rows) > limit:
             break
     columns = tuple(str(name) for name in rows[0]) if rows else ()
-    data = [tuple(_coerce(cell) for cell in row) for row in rows[1 : limit + 1]]
+    body = rows[1 : limit + 1]
+    hints = [
+        _decimal_hint(row[index] for row in body if index < len(row))
+        for index in range(len(columns))
+    ]
+    data = [
+        tuple(
+            _coerce(cell, hints[index] if index < len(hints) else None)
+            for index, cell in enumerate(row)
+        )
+        for row in body
+    ]
     notes = [f"الفاصل: {delimiter!r}", _encoding_note(guess)]
     if guess.method == "user":
         warning = _encoding_warning(request.path, guess.encoding)
