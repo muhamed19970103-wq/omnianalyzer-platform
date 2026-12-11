@@ -76,6 +76,10 @@ RADAR_SWATCH = 0.035
 
 #: A sunburst wedge narrower than this many degrees is left unlabelled.
 SUNBURST_MIN_LABEL_DEGREES = 18.0
+#: Points for a name outside the ring, and the least vertical room between
+#: two names on the same side.
+SUNBURST_LABEL_POINTS = 7.5
+SUNBURST_LABEL_GAP = 0.24
 
 #: How much room a map leaves around its points, as a share of their span, and
 #: the least padding in degrees so a single point still has a frame.
@@ -309,13 +313,16 @@ def draw_sunburst(
     # والقارئ مش شايف غير قرص واحد من غير تقسيم.
     roots = sorted({path[0] for path in paths})
     branch_colour = {name: colours[index % len(colours)] for index, name in enumerate(roots)}
-    axes.set_xlim(-1.15, 1.15)
-    axes.set_ylim(-1.15, 1.15)
+    # The names sit outside the ring with a leader line: an Arabic label inside a
+    # thin wedge runs over its neighbours, and a rotated one is hard to read.
+    axes.set_xlim(-1.95, 1.95)
+    axes.set_ylim(-1.45, 1.45)
     axes.set_aspect("equal")
     axes.axis("off")
     drawn = 0
     plotted: list[float] = []
     labels: list[str] = []
+    outside: list[tuple[float, float, str]] = []
     for depth in range(1, depth_count + 1):
         start_angle = 90.0
         for path in sorted({path[:depth] for path in paths if len(path) >= depth}):
@@ -335,19 +342,54 @@ def draw_sunburst(
             )
             if span > SUNBURST_MIN_LABEL_DEGREES:
                 middle = math.radians(start_angle - span / 2)
-                radius = (depth - 0.5) / depth_count
-                _label(
-                    axes,
-                    radius * math.cos(middle),
-                    radius * math.sin(middle),
-                    path[-1],
-                    size=7,
-                )
+                outside.append((math.cos(middle), math.sin(middle), path[-1]))
             drawn += 1
             plotted.append(total)
             labels.append("/".join(path))
             start_angle -= span
+    _sunburst_outside_labels(axes, outside)
     return drawn, plotted, labels
+
+
+def _sunburst_outside_labels(axes: Axes, entries: list[tuple[float, float, str]]) -> None:
+    """Name each wedge outside the ring, pushing the names apart so none collide."""
+    if not entries:
+        return
+    placed: list[tuple[float, float, float, float, str]] = []
+    for cosine, sine, text in entries:
+        side = 1.0 if cosine >= 0.0 else -1.0
+        placed.append((side, cosine, sine, sine * 1.18, text))
+    # Names on the same side are laid out top to bottom and pushed apart: a row
+    # that ends up at its neighbour's height would put two leader lines on top
+    # of each other and the reader could not tell which wedge is which.
+    for side in (-1.0, 1.0):
+        column = sorted(
+            (item for item in placed if item[0] == side), key=lambda item: item[3], reverse=True
+        )
+        for index in range(1, len(column)):
+            previous = column[index - 1]
+            side_of, cosine, sine, y, text = column[index]
+            if previous[3] - y < SUNBURST_LABEL_GAP:
+                y = previous[3] - SUNBURST_LABEL_GAP
+            column[index] = (side_of, cosine, sine, y, text)
+        placed = [item for item in placed if item[0] != side] + column
+    for side, cosine, sine, y, text in placed:
+        axes.plot(
+            [cosine, side * 1.10, side * 1.15],
+            [sine, y, y],
+            color=_rule_for(axes),
+            linewidth=0.5,
+            solid_capstyle="butt",
+        )
+        axes.text(
+            side * 1.18,
+            y,
+            shape(text),
+            ha="left" if side > 0 else "right",
+            va="center",
+            fontsize=SUNBURST_LABEL_POINTS,
+            color=_ink_for(axes),
+        )
 
 
 def _edges(
