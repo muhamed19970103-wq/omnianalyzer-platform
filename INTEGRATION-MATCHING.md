@@ -87,3 +87,54 @@ for entity in reconciliation.entity_details:
 ```
 
 **الدمج المرجّح (`MatchPolicy(merge_probable=True)`)**: افتراضيًا مقفول. لما يتفتح، الزوج المرجّح بيتدمج **وبيفضل مكتوب إنه مرجّح**: `binding.decision == "probable"` و`binding.confidence` أقل من `confirm_threshold`، و`entity.needs_review` بيطلع `True`، و`DecisionLog` بيسجل القرار بدرجته زي أي قرار تاني. مفيش دمج بيتخبى ورا كلمة «تم».
+
+## Reading a real client file without a mapping typed by hand
+
+The reader used to know one spelling per column. A workbook that wrote `Company`
+instead of `company`, a header with an extra word (`الرقم الضريبي للعميل`), or a
+scanned page that lost its labels all came back with the column unread, and the user
+had to pass `field_map` by hand or rename a column before the screen would match
+anything. Three changes remove that step.
+
+**Headers are folded before they are compared.** `_folded` now casefolds, so `Company`,
+`COMPANY` and `company` are one header.
+
+**A header nobody spelled as expected is read by resemblance.** When no alias matches
+exactly, `_field_by_resemblance` compares the words of the header with the words of
+every known label for that field and takes the field whose coverage of the header is
+highest. It needs at least `_MIN_ALIAS_COVERAGE` (0.6) of the header's words to be
+accounted for, and it refuses a winner that leads the runner-up by less than
+`_RESEMBLANCE_MARGIN` (0.05): a header that fits two fields is left unread rather than
+guessed. Every column read this way is named in `ExtractionReport.inferred` and in
+`warnings`, so the screen can show it and the decision log records it.
+
+**An identifier with no label is read by its shape.** `from_pdf_text` runs
+`_infer_from_text` after the labelled pass. It only looks for a field no label filled,
+it only accepts a value when exactly one candidate of that shape exists on the page,
+and it skips lines that print money (a nine-digit amount and a nine-digit tax number
+are the same shape). Lines longer than 500 characters are skipped, and the patterns
+are bounded so a hostile page cannot make them backtrack. Each value is reported with
+the line number it came from.
+
+What this does not do: it does not invent a field from nothing. A page with two
+different nine-digit numbers has no tax number as far as this layer is concerned, and
+the record stays without one. The rest of the pipeline is unchanged: the entity
+invariant, the refusal log and the decision rules all work on the record this layer
+produces, and the tests in `tests/test_cross_source_entity_recognition.py` cover the
+reading and its refusals.
+
+### Telling the user, in Arabic, that a field was inferred
+
+A warning the screen cannot read is a warning the user never gets. The three
+warnings this layer raises now start with a code, and keep their English sentence
+behind a ` | ` separator so a reader that does not know the code still has something
+to show:
+
+- `inferred_column:<العمود>=<الحقل> | column '…' was read as … by its resemblance …`
+- `inferred_shape:<الحقل>=<القيمة>@<السطر> | … was read by its shape on line N …`
+- `lines_unread:<عدد> | N line(s) named no known field and were not read`
+
+`adapters.py` owns the codes; the screen owns the Arabic. A screen that knows the
+code splits on ` | ` and translates the payload; one that does not falls through to
+the sentence. Nothing in `ui/` was changed here, and the extraction report's
+`inferred` tuple names the same columns for anything that reads it directly.
