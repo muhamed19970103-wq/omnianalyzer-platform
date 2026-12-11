@@ -29,6 +29,7 @@ import os
 import shutil
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,7 +43,12 @@ from omni.storage.budget import MemoryBudget
 from omni.storage.cache import ParsedResultCache
 from omni.storage.catalog import Catalog
 from omni.storage.crypto import EncryptionKey
-from omni.storage.keyprotect import SCHEME_DPAPI, protection_note
+from omni.storage.keyprotect import (
+    SCHEME_DPAPI,
+    protection_note,
+    protection_note_ar,
+)
+from omni.storage.recovery import RECOVERY_FILE, KeyRecoveryError, seal_entry
 from omni.storage.schema import require_unique_columns
 from omni.storage.store import ContentAddressedStore
 from omni.storage.versioning import DatasetVersion, VersionStore
@@ -164,6 +170,7 @@ class Project:
         store: ContentAddressedStore,
         manifest: dict[str, Any],
         recovery: RecoveryReport,
+        recovery_key: str = "",
     ) -> None:
         """Use :meth:`create` or :meth:`open` instead of this constructor."""
         self.root = Path(root)
@@ -173,6 +180,8 @@ class Project:
         self.recovery = recovery
         self.versions = VersionStore(catalog, store)
         self.cache = ParsedResultCache(catalog, store)
+        #: The recovery key, set only on the project just created: shown once.
+        self.recovery_key = recovery_key
 
     # ---- lifecycle ----------------------------------------------------
     @classmethod
@@ -183,6 +192,7 @@ class Project:
         *,
         encrypt: bool = False,
         key: EncryptionKey | None = None,
+        recovery_proof: Callable[[str], bool] | None = None,
     ) -> Project:
         """Create a new project atomically at ``root``."""
         root = Path(root)
@@ -212,17 +222,33 @@ class Project:
             handle.flush()
             os.fsync(handle.fileno())
         catalog = Catalog(staging / CATALOG_NAME)
+        recovery_text = ""
         if encrypt:
             used_key = key or EncryptionKey.generate()
             keys_dir = staging / "keys"
             keys_dir.mkdir(exist_ok=True)
             keyfile = keys_dir / "project.key"
             used_key.save(keyfile)
+            # The second door: the same data key wrapped under a printed key, so a
+            # lost Windows account or a replaced machine does not mean lost data.
+            recovery_text = seal_entry(used_key, keys_dir / RECOVERY_FILE)
             manifest["encryption"] = {
                 "enabled": True,
                 "key_id": used_key.key_id,
                 "key_protection": EncryptionKey.keyfile_scheme(keyfile),
+                "recovery": True,
             }
+            # A recovery key nobody wrote down is no way back. The project is only
+            # created once the caller has proven the user wrote it down; a failed
+            # proof leaves no project behind, so there is nothing to lose.
+            if recovery_proof is not None and not recovery_proof(recovery_text):
+                catalog.close()
+                shutil.rmtree(staging, ignore_errors=True)
+                raise KeyRecoveryError(
+                    "the recovery key was not typed back correctly, so the project was not "
+                    "created: nothing was written and no data is at risk",
+                    code="OMNI-STORE-121",
+                )
         else:
             used_key = None
         store = ContentAddressedStore(staging, key=used_key)
@@ -252,7 +278,14 @@ class Project:
             journal_entries=2,
             catalog_integrity=catalog.integrity_check(),
         )
-        return cls(root, catalog=catalog, store=store, manifest=manifest, recovery=report)
+        return cls(
+            root,
+            catalog=catalog,
+            store=store,
+            manifest=manifest,
+            recovery=report,
+            recovery_key=recovery_text,
+        )
 
     @staticmethod
     def _key_protection(
@@ -265,15 +298,26 @@ class Project:
         """
         protection = EncryptionKey.keyfile_scheme(keyfile)
         if protection == SCHEME_DPAPI:
+            # The file may have been wrapped by an earlier run that died before it
+            # could record that in the manifest. Reading the file is the truth;
+            # the manifest is only a note about it, and a stale note tells the
+            # user their key is weaker protected than it is.
+            Project._record_protection(manifest, manifest_path, protection)
             return protection
-        upgraded = EncryptionKey.migrate_keyfile(keyfile)
-        if upgraded is None:
-            notes.append(protection_note({"scheme": protection}))
-            return protection
-        if manifest["encryption"].get("key_protection") != upgraded:
-            manifest["encryption"]["key_protection"] = upgraded
-            _write_atomic(manifest_path, json.dumps(manifest, indent=2, ensure_ascii=False))
-        return upgraded
+        # الترحيل مش بيحصل هنا: تحويل اختياري بيمسح المفتاح الصريح مينفعش يمنع
+        # فتح مشروع، ومينفعش يسيب المشروع بلا نسخة صالحة لو الجهاز قفل في نصه
+        # (`_fsync_dir` مش بيعمل حاجة على ويندوز). الفتح بيسجّل المستوى اللي
+        # الملف عليه؛ التحويل أمر يدوي.
+        notes.append(protection_note({"scheme": protection}))
+        return protection
+
+    @staticmethod
+    def _record_protection(manifest: dict[str, Any], manifest_path: Path, scheme: str) -> None:
+        """Write the protection level into the manifest when it disagrees with the file."""
+        if manifest["encryption"].get("key_protection") == scheme:
+            return
+        manifest["encryption"]["key_protection"] = scheme
+        _write_atomic(manifest_path, json.dumps(manifest, indent=2, ensure_ascii=False))
 
     @classmethod
     def open(cls, root: Path, *, key: EncryptionKey | None = None) -> Project:
@@ -423,7 +467,7 @@ class Project:
 
     def info(self) -> dict[str, Any]:
         """Summary for the CLI and the report."""
-        return {
+        payload: dict[str, Any] = {
             "root": str(self.root),
             "project_id": self.manifest["project_id"],
             "name": self.manifest["name"],
@@ -431,10 +475,31 @@ class Project:
             "engine_version": self.manifest["engine_version"],
             "encrypted": bool(self.manifest["encryption"]["enabled"]),
             "key_id": self.manifest["encryption"]["key_id"],
+            "key_protection": self._protection(),
+            "protection_note_ar": protection_note_ar({"scheme": self._protection()}),
+            "protection_note_en": protection_note({"scheme": self._protection()}),
+            "recovery_entry": (self.root / "keys" / RECOVERY_FILE).exists(),
             "catalog": self.catalog.stats(),
             "store": self.store.stats(),
             "recovery": self.recovery.to_dict(),
         }
+        if self.recovery_key:
+            payload["recovery_key"] = self.recovery_key
+            payload["recovery_note_ar"] = (
+                "اكتب المفتاح ده على ورق واحفظه برّه الجهاز. لو الحساب أو الجهاز ضاع، "
+                "ده الطريق الوحيد لفتح المشروع، ومش هيتعرض تاني."
+            )
+            payload["recovery_note_en"] = (
+                "Write this key down and keep it off this machine. If the account or the "
+                "machine is lost, this is the only way back in, and it is shown once."
+            )
+        return payload
+
+    def _protection(self) -> str:
+        """The scheme the keyfile on disk uses; empty when nothing is encrypted."""
+        if not self.manifest["encryption"]["enabled"]:
+            return ""
+        return str(self.manifest["encryption"].get("key_protection", ""))
 
     def destroy(self) -> None:
         """Delete the project directory (used by tests and explicit user action)."""

@@ -241,6 +241,33 @@ def is_os_bound(payload: dict[str, Any]) -> bool:
     return str(payload.get("scheme", "")) == SCHEME_DPAPI
 
 
+#: What the interface tells an Arabic reader, in the same three states.
+NOTE_AR_DPAPI: Final[str] = (
+    "مفتاح المشروع ملفوف بحساب ويندوز بتاعك على الجهاز ده: نسخ مجلد المشروع على جهاز "
+    "تاني أو حساب تاني مش هيفتحه."
+)
+NOTE_AR_PLAIN: Final[str] = (
+    "مفتاح المشروع مخزّن صريح: أي حد يفتح مجلد المشروع يقدر يقراه. "
+    "الجهاز ده مفيهوش DPAPI، فمفيش حماية من نظام التشغيل."
+)
+NOTE_AR_LEGACY: Final[str] = (
+    "مفتاح المشروع مخزّن صريح بالصيغة القديمة: أي حد يفتح مجلد المشروع يقدر يقراه."
+)
+NOTE_AR_NONE: Final[str] = "التخزين غير مشفّر: أي حد يفتح مجلد المشروع يقرا كل حاجة."
+
+
+def protection_note_ar(payload: dict[str, Any]) -> str:
+    """The same statement in Arabic, for the reader the product is written for."""
+    scheme = str(payload.get("scheme", ""))
+    if scheme == SCHEME_DPAPI:
+        return NOTE_AR_DPAPI
+    if scheme == SCHEME_PLAIN:
+        return NOTE_AR_PLAIN
+    if not scheme:
+        return NOTE_AR_NONE
+    return NOTE_AR_LEGACY
+
+
 def protection_note(payload: dict[str, Any]) -> str:
     """Say plainly what the current keyfile protects against."""
     if is_os_bound(payload):
