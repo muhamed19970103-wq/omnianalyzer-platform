@@ -1360,3 +1360,24 @@ width it is drawn with, and the total row draws its figure the same way.
 the last three cells to be the same pixels in every row. On Linux the four rows
 now end at one pixel; before this the right edge moved by a pixel per row
 (853/854 on Windows).
+
+## DF-41 — the Windows suite job spends its whole timeout outside pytest
+
+`windows.yml` gives the "Suite on Windows" job `timeout-minutes: 90`. The pytest
+step itself finishes in 17–19 minutes (`6878 passed, 65 skipped, 1 xfailed, 12
+failed in 1025.65s` in run `48816937715`, `12 failed, 6781 passed … in 1159.77s`
+in run `48774537126`). The job then sits until the timeout fires, and the run is
+reported `cancelled` even though the suite finished: in both runs the last log
+line before the timeout is `##[error]The operation was canceled.` inside
+`Cleaning up orphan processes`.
+
+So roughly seventy minutes of runner time per run go to setup and cleanup, and
+every full Windows run ends as "cancelled" instead of green or red. The suite's
+own summary is still in the log, so the result is readable — but the check on the
+run is not.
+
+**Status: open.** Proposed, not applied: `timeout-minutes: 150` for the suite job
+so cleanup can finish inside it, plus an explicit time limit on the cleanup step
+so a stuck `Cleaning up orphan processes` cannot eat the job. The parent asked
+for this to be scheduled after the 0.1.7 delivery, so it is recorded here and
+not changed in `windows.yml`.
