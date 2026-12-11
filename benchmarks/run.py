@@ -22,7 +22,6 @@ import inspect
 import json
 import os
 import platform
-import resource
 import shutil
 import subprocess
 import sys
@@ -114,6 +113,12 @@ def _total_memory_mb() -> float:
 
 def peak_rss_mb() -> float:
     """Peak resident set of this process, in megabytes."""
+    # `resource` is POSIX-only: importing it at module level made the whole
+    # Windows suite fail at collection, before a single test ran. The import
+    # lives here so the module imports anywhere and only the measurement that
+    # needs it asks for it.
+    import resource
+
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
 
 

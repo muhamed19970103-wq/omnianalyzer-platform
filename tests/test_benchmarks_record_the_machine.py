@@ -9,6 +9,12 @@ from __future__ import annotations
 import pytest
 
 pytest.importorskip("duckdb")
+# `resource` is POSIX-only, and `benchmarks.run` imports it inside the function that
+# needs it. This test reads the machine line, which carries the peak RSS on POSIX
+# only, so it is skipped on Windows by name and with a reason rather than quietly.
+pytest.importorskip(
+    "resource", reason="peak RSS comes from resource.getrusage, which is POSIX-only"
+)
 
 from benchmarks.run import machine
 
