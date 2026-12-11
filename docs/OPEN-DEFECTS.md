@@ -1284,3 +1284,19 @@ read as this defect, not as a failing build.
 **الحل المقترح (مسجّل، مش منفّذ):** التست يقارن **بالبصمة** زي `check_baseline.py`
 (صارم)، ويسيب التفاوت لحالة واحدة بس — الصور اللي فيها رسم مولّد مش قابل
 للتثبيت بايت-ببايت. **القرار مفتوح.**
+
+## DF-37 — the arrow in a chart label points against the Arabic reading direction
+
+The hierarchy column carries ``الإيرادات→الخدمات``, and the label draws it as it
+came. In an RTL paragraph the first word lands on the right, so the reader meets
+«الإيرادات» first and then an arrow that points **right**, back the way they
+came, before «الخدمات». Measured on the rendered image: the arrow glyph is
+U+2192 (RIGHTWARDS ARROW), which the bidi algorithm does not mirror, so the
+picture says «الخدمات ← الإيرادات» while the data says the opposite.
+
+The same string form feeds the edge marks (`source→target` in `_edges`), so a
+sankey or a network label carries the same reversal.
+
+**Status: open.** The fix is to draw U+2190 (or `shape()` the arrow for RTL)
+when the paragraph direction is RTL. Not changed before the 0.1.6 delivery, so
+the drawing behaviour stays what this release was measured on.
