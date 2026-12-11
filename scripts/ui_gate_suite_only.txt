@@ -70,3 +70,4 @@ tests/test_ui_screens_do_not_leak.py
 tests/test_ui_status_bar_text.py
 tests/test_ui_vat_needs_line.py
 tests/test_ui_money_never_cut.py
+tests/test_ui_money_column_metrics.py
