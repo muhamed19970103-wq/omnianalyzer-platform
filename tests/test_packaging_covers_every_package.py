@@ -14,6 +14,8 @@ import re
 from pathlib import Path
 from typing import Final
 
+import pytest
+
 PACKAGE: Final[Path] = Path(__file__).resolve().parents[1] / "src" / "omni"
 SPEC: Final[Path] = Path(__file__).resolve().parents[1] / "packaging" / "omnianalyzer.spec"
 ENTRY: Final[str] = "omni.desktop"
@@ -88,8 +90,15 @@ def test_the_entry_point_is_in_the_package() -> None:
     assert ENTRY in _graph()
 
 
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
 def test_every_package_reaches_the_build() -> None:
-    """A package the app never imports and the spec never names is missing."""
+    """A package the app never imports and the spec never names is missing.
+
+    التحذير المستثنى مش من التست ده: ده بيقرا ملفات ويبني جراف بالـ`ast`، ومش
+    بيفتح مقبس. على ويندوز وقع بـ`PytestUnraisableExceptionWarning` من
+    `<function Socket.__del__>` جاي من تست اشتغل قبله في نفس العملية، و`filterwarnings
+    = error` حوّله لفشل — فالتست كان بيسقط على حاجة مالهاش علاقة بالباكدجات.
+    """
     graph = _graph()
     reachable = _reachable(graph, ENTRY)
     named = _named_in_the_spec()

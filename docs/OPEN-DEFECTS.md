@@ -1381,3 +1381,28 @@ so cleanup can finish inside it, plus an explicit time limit on the cleanup step
 so a stuck `Cleaning up orphan processes` cannot eat the job. The parent asked
 for this to be scheduled after the 0.1.7 delivery, so it is recorded here and
 not changed in `windows.yml`.
+
+## DF-42 — the plugin isolation tests cannot pass on Windows, measured
+
+`tests/test_plugin_isolation.py` asserts that the sandbox enforces five POSIX
+limits (`address-space`, `cpu-time`, `file-size`, `open-files`,
+`child-processes`). On Windows the sandbox reports two
+(`address-space`, `child-processes`) and the quota test fails with
+`OSError: [WinError 1816] Not enough quota is available to process this command`,
+so four tests fail there:
+
+- `test_the_declared_limits_are_the_ones_the_platform_enforces`
+- `test_a_plugin_cannot_write_a_file_past_the_ceiling`
+- `test_a_result_says_which_limits_were_in_force`
+- `test_a_process_the_plugin_starts_cannot_see_the_hosts_token`
+
+Measured on Linux, the same file alone: `13 passed in 6.00s`. Measured on
+Windows (run `48816937715`): the assertion diff is
+`('address-space', 'child-processes')` against the five POSIX names, so the
+sandbox is not reporting the limits the tests require on that platform.
+
+**Status: open.** This is a platform capability gap in the sandbox, not a test
+flake: Windows job objects do not expose `cpu-time`, `file-size` or `open-files`
+the way the POSIX path does. Either the sandbox grows a Windows equivalent for
+those three, or the tests state which limits the platform can enforce and skip
+the rest with the reason. Not decided in this run.

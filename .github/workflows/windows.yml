@@ -900,7 +900,7 @@ jobs:
     # The suite really does take about an hour on Windows: a complete run
     # measured 3447 s (57:27). A 60 minute cap cut the previous one off with
     # pytest still going, so the cap sits above the measured time.
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - name: Report the git line-ending config the runner ships with
         shell: pwsh
@@ -983,6 +983,11 @@ jobs:
 
       - name: Suite (pytest)
         shell: pwsh
+        # A step limit of its own: the suite takes 17-19 minutes, so 45 is a
+        # hang, not a slow run. The job gets 150 so the runner's own cleanup
+        # ("Cleaning up orphan processes") finishes inside the job instead of
+        # turning a finished suite into a cancelled run (DF-41).
+        timeout-minutes: 45
         env:
           # Passed through the environment, never spliced into the script.
           SUITE_PATHS: ${{ inputs.tests != '' && inputs.tests || inputs.suite_paths }}
