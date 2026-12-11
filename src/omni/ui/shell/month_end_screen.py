@@ -34,6 +34,7 @@ from omni.assurance.depreciation import (
     check_depreciation,
     register_from_table,
 )
+from omni.assurance.signoff import SignoffError, is_reviewed
 from omni.branding.catalog import t
 from omni.core.exceptions import OmniError
 from omni.ingest import ingest
@@ -91,7 +92,11 @@ class MonthEndScreen(TokenWidget):
             page_size=50,
             parent=self._assets_card,
         )
+        self._assets_signoff = QLabel("", self._assets_card)
+        self._assets_signoff.setObjectName("CardSub")
+        self._assets_signoff.setWordWrap(True)
         self._assets_card.body.addWidget(self._assets_summary, 0)
+        self._assets_card.body.addWidget(self._assets_signoff, 0)
         self._assets_card.body.addWidget(self._assets_table, 1)
 
         self._accruals_card = Card(
@@ -129,13 +134,39 @@ class MonthEndScreen(TokenWidget):
             page_size=50,
             parent=self._accruals_card,
         )
+        self._accruals_signoff = QLabel("", self._accruals_card)
+        self._accruals_signoff.setObjectName("CardSub")
+        self._accruals_signoff.setWordWrap(True)
         self._accruals_card.body.addWidget(self._accruals_summary, 0)
+        self._accruals_card.body.addWidget(self._accruals_signoff, 0)
         self._accruals_card.body.addWidget(self._accruals_table, 1)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._assets_card, 3)
         layout.addWidget(self._accruals_card, 2)
+        self.show_signoff_notes()
+
+    # --------------------------------------------------------------- sign-off
+
+    def show_signoff_notes(self) -> None:
+        """سطر هادي جنب الأرقام لما قواعد الحزمة لسه ما اتراجعتش من خبير.
+
+        المصدر سجل `docs/signoff` بتاع كل حزمة (`omni.assurance.signoff`)، مش
+        علامة على الحزمة نفسها: الأرقام دي بتتحسب في الكود، والسجل هو اللي
+        بيقول مين راجعه.
+        """
+        self._set_signoff(self._assets_signoff, "audit-depreciation")
+        self._set_signoff(self._accruals_signoff, "audit-accruals")
+
+    def _set_signoff(self, label: QLabel, pack_id: str) -> None:
+        """السطر بيظهر لما التسجيل يقول «غير مراجَع»، وبيختفي أول ما حد يوقّع."""
+        try:
+            reviewed = is_reviewed(pack_id)
+        except SignoffError:
+            reviewed = False  # تسجيل مش مقروء = مش مثبت، فالسطر يفضل
+        label.setText("" if reviewed else t("shell.signoff.unreviewed"))
+        label.setVisible(not reviewed)
 
     # ------------------------------------------------------------------ reading
 

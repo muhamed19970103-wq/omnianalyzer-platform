@@ -23,9 +23,18 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QPainter, QPaintEvent, QPen, QResizeEvent
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QResizeEvent,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QComboBox,
     QHBoxLayout,
     QHeaderView,
@@ -60,6 +69,9 @@ STATUS_ROLE: Final[int] = int(Qt.ItemDataRole.UserRole) + 1
 
 #: The column kinds the grid can draw.
 KINDS: Final[tuple[str, ...]] = ("text", "number", "status", "index")
+
+#: أقل عرض لعمود نصي. أقل من كده الجملة بتتسحق لحد ما تبقى بلا معنى.
+MIN_TEXT_COLUMN_W: Final[int] = 200
 
 #: Where a cell's words sit.
 ALIGNMENTS: Final[tuple[str, ...]] = ("start", "center", "end")
@@ -256,6 +268,43 @@ class TableModel(QAbstractTableModel):
         return align | Qt.AlignmentFlag.AlignTrailing
 
 
+CUT_MARK: Final = "…"
+
+
+def fit_words(words: str, width: float, advance: Callable[[str], float]) -> str:
+    """أطول جزء من النص بيدخل في العرض، والقص باين عليه.
+
+    الخانة كانت بترسم النص كامل والقص بيحصل عند حدّها من غير أي علامة، فمبلغ
+    «5,000.00» كان بيطلع «00.00» — رقم غلط بثقة. دلوقتي الكلمة بتتقص كاملة
+    (رقم متقطّع مش رقم)، والقص معليه علامة (…)، واللي بيفضل هو بداية الجملة:
+    المعنى قبل الأرقام اللي مقطوعة من سياقها.
+    """
+    if advance(words) <= width:
+        return words
+    tokens = words.split()
+    if not tokens:
+        return ""
+    return _head(tokens, width, advance)
+
+
+def _head(tokens: list[str], width: float, advance: Callable[[str], float]) -> str:
+    """أول النص لحد ما العرض يخلص، وبعلامة قص في آخره."""
+    kept = 1
+    while kept < len(tokens) and advance(_range_text(tokens, 0, kept)) <= width:
+        kept += 1
+    return _range_text(tokens, 0, kept - 1)
+
+
+def _range_text(tokens: list[str], start: int, end: int) -> str:
+    """كلمات من `start` لـ`end`، وعلامة قص على كل طرف مش بداية أو آخر النص."""
+    parts = tokens[start : end + 1]
+    if start > 0:
+        parts = [CUT_MARK, *parts]
+    if end < len(tokens) - 1:
+        parts = [*parts, CUT_MARK]
+    return " ".join(parts)
+
+
 class CellDelegate(QStyledItemDelegate):
     """Paints a cell: its wash, its column rule, its number or its state badge."""
 
@@ -342,6 +391,31 @@ class CellDelegate(QStyledItemDelegate):
         painter.setPen(QPen(QColor(ink)))
         painter.drawText(pill, int(Qt.AlignmentFlag.AlignCenter), words)
 
+    def shown_text(
+        self,
+        index: QModelIndex | QPersistentModelIndex,
+        width: float,
+        font: QFont | None = None,
+    ) -> str:
+        """النص اللي هيترسم فعلًا في الخانة بالعرض ده، بعد القص اللي باين عليه."""
+        words = str(index.data(int(Qt.ItemDataRole.DisplayRole)) or "")
+        if not words:
+            return ""
+        return fit_words(words, width, QFontMetricsF(self._text_font(font)).horizontalAdvance)
+
+    def _text_font(self, font: QFont | None) -> QFont:
+        """الخط اللي بنقيس بيه: اللي بيترسم بيه، وإلا خط العنصر، وإلا خط التطبيق.
+
+        `parent()` بترجع `QObject | None`، والرسم الأول ممكن يحصل قبل ما يكون
+        للعنصر أب — الحالتين دول كانوا هيرموا استثناء وقت الرسم.
+        """
+        if font is not None:
+            return QFont(font)
+        parent = self.parent()
+        if isinstance(parent, QWidget):
+            return QFont(parent.font())
+        return QFont(QApplication.font())
+
     def _paint_words(
         self,
         painter: QPainter,
@@ -361,7 +435,7 @@ class CellDelegate(QStyledItemDelegate):
         padding = design.metric("table_cell_padding_x")
         inner = rect.adjusted(padding, 0.0, -padding, 0.0)
         align = int(self._model.data(index, int(Qt.ItemDataRole.TextAlignmentRole)))
-        painter.drawText(inner, align, str(words))
+        painter.drawText(inner, align, self.shown_text(index, float(inner.width()), font))
 
 
 class _TotalRow(QWidget):
@@ -448,10 +522,11 @@ class _TotalRow(QWidget):
                 self._aligns[index] if index < len(self._aligns) else Qt.AlignmentFlag.AlignLeading
             )
             box = QRectF(position, 0.0, width, float(self.height()))
+            inner = box.adjusted(padding, 0.0, -padding, 0.0)
             painter.drawText(
-                box.adjusted(padding, 0.0, -padding, 0.0),
+                inner,
                 int(Qt.AlignmentFlag.AlignVCenter | align),
-                word,
+                fit_words(word, float(inner.width()), QFontMetricsF(font).horizontalAdvance),
             )
         painter.setPen(line)
         for position in positions[1:]:
@@ -751,7 +826,26 @@ class DataTable(ThemedWidget):
             else:
                 header.setSectionResizeMode(index, QHeaderView.ResizeMode.Stretch)
         self._page = 1
+        self._fit_sections()
         self._refresh()
+
+    def _fit_sections(self) -> None:
+        """الأعمدة النصية ليها حد أدنى للعرض، والجدول بيتحرك أفقيًا بدل ما يسحقها.
+
+        عمود نصي بيتسحق لحد ما الجملة تبقى «… 5,000.00 … 0.00 …» مش كلام
+        يتقرأ. الحد الأدنى بيمنع السحق، والمساحة اللي على القصيرة بتتعوّض
+        بتمرير أفقي بدل ما تتوزّع على حساب المعنى.
+        """
+        header = self.view.horizontalHeader()
+        stretch = [index for index, column in enumerate(self.columns) if not column.width]
+        if not stretch:
+            return
+        fixed = sum(column.width for column in self.columns if column.width)
+        available = max(0, self.view.viewport().width() - fixed)
+        share = max(MIN_TEXT_COLUMN_W, available // len(stretch))
+        for index in stretch:
+            header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
+            header.resizeSection(index, share)
 
     def set_rows(self, rows: Sequence[Mapping[str, Any] | Sequence[Any]]) -> None:
         """Replace the data and go back to the first page."""
@@ -890,6 +984,7 @@ class DataTable(ThemedWidget):
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - the name Qt calls
         """Keep the total row lined up with the columns when the grid changes size."""
         super().resizeEvent(event)
+        self._fit_sections()
         self._sync_widths()
         self._snap_view_height()
 

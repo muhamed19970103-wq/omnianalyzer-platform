@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWi
 
 from omni.assurance.engine import Finding, Severity, View, run_assurance, summarise
 from omni.assurance.sampling import random_sample
+from omni.assurance.signoff import SignoffError, is_reviewed
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.branding.money import number_text
@@ -149,6 +150,30 @@ def _in_readers_words(finding: Any, aliases: dict[str, str]) -> Any:
     )
 
 
+def _rule_words(finding: Any) -> str:
+    """اسم القاعدة بالعربي، مش الكود اللي بيكتبه المطوّر.
+
+    العمود ده كان بيطبع `SINGLE_SIDED_ENTRY` و`UNBALANCED_ENTRY` للقارئ. الكود
+    مالوش معنى برّه الكود، والاسم العربي موجود في النتيجة نفسها. كود مالوش اسم
+    بيتشال بدل ما يتطبع بالإنجليزي.
+    """
+    title = str(getattr(finding, "title_ar", "") or "").strip()
+    if title:
+        return title
+    rule_id = str(getattr(finding, "rule_id", "") or "")
+    return "" if rule_id.isascii() else rule_id
+
+
+def _note_words(finding: Any) -> str:
+    """الملاحظة نفسها: اللي القاعدة كتبته عن الصف.
+
+    كانت بتعيد اسم القاعدة، فلما الاسم بقى عربي كان هيظهر مرتين في صف واحد.
+    الشرح هو اللي بيتكتب، والاسم لو الشرح فاضي.
+    """
+    detail = str(getattr(finding, "detail_ar", "") or "").strip()
+    return detail or _rule_words(finding)
+
+
 def _reference_column(column: str, aliases: dict[str, str]) -> str:
     """اسم العمود اللي القارئ سمّاه، أو لا شيء.
 
@@ -200,11 +225,19 @@ class AssuranceScreen(TokenWidget):
         self._table = DataTable(
             columns=[
                 Column("index", "", kind="index", align="center"),
-                Column("severity", t("shell.assurance.columns.severity"), kind="status"),
-                Column("rule", t("shell.assurance.columns.rule"), kind="text", align="start"),
+                Column("severity", t("shell.assurance.columns.severity"), kind="status", width=96),
+                Column(
+                    "rule", t("shell.assurance.columns.rule"), kind="text", align="start", width=150
+                ),
+                # الملاحظة هي اللي فيها الأرقام، فبتاخد اللي فاضل من العرض. لما
+                # كانت بتتساوى مع الأعمدة التانية كان المبلغ بيتقصّ عند حدّها.
                 Column("title", t("shell.assurance.columns.title"), kind="text", align="start"),
                 Column(
-                    "reference", t("shell.assurance.columns.reference"), kind="text", align="start"
+                    "reference",
+                    t("shell.assurance.columns.reference"),
+                    kind="text",
+                    align="start",
+                    width=220,
                 ),
             ],
             rows=[],
@@ -281,6 +314,19 @@ class AssuranceScreen(TokenWidget):
         layout.addWidget(self._card)
         layout.addWidget(self._vat_card)
 
+    def show_signoff_note(self) -> None:
+        """سطر هادي على كارت ض.ق.م لما تسجيل الحزمة لسه ما اتراجعش من خبير.
+
+        المصدر سجل `docs/signoff/tax-eg-vat.md` عن طريق `omni.assurance.signoff`؛
+        الشاشة ما بتخترعش الحالة، وبتسيب السطر ظاهر لو التسجيل مش مقروء.
+        """
+        try:
+            reviewed = is_reviewed("tax-eg-vat")
+        except SignoffError:
+            reviewed = False
+        self._vat_signoff.setText("" if reviewed else t("shell.signoff.unreviewed"))
+        self._vat_signoff.setVisible(not reviewed)
+
     def show_rules(self, evaluation: Any) -> int:
         """اعرض نتائج تقييم القواعد لسجل واحد، وارجّع عدد النتايج اللي اتعرضت.
 
@@ -308,6 +354,9 @@ class AssuranceScreen(TokenWidget):
         self._vat_card = Card(t("shell.assurance.vat.title"), theme_name, self, stretch=False)
         self._vat_summary = QLabel(t("shell.assurance.vat.empty"), self._vat_card)
         self._vat_summary.setObjectName("CardSub")
+        self._vat_signoff = QLabel("", self._vat_card)
+        self._vat_signoff.setObjectName("CardSub")
+        self._vat_signoff.setWordWrap(True)
 
         self._vat_table = DataTable(
             columns=[
@@ -400,9 +449,11 @@ class AssuranceScreen(TokenWidget):
         vat_row.addWidget(self._vat_run)
 
         self._vat_card.body.addWidget(vat_tools, 0)
+        self._vat_card.body.addWidget(self._vat_signoff, 0)
         self._vat_card.body.addWidget(self._vat_selects, 0)
         self._vat_card.body.addWidget(self._vat_choice, 0)
         self._vat_card.body.addWidget(self._vat_table, 1)
+        self.show_signoff_note()
 
     def has_run(self) -> bool:
         """Has a scan run against the table that is open now?
@@ -581,8 +632,8 @@ class AssuranceScreen(TokenWidget):
                 {
                     "index": index,
                     "severity": SEVERITY_STATES.get(str(finding.severity), "note"),
-                    "rule": finding.rule_id,
-                    "title": finding.title_ar,
+                    "rule": _rule_words(finding),
+                    "title": _note_words(finding),
                     "reference": where or t("shell.assurance.reference.unknown"),
                 }
             )

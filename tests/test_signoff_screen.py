@@ -10,8 +10,10 @@ from __future__ import annotations
 import importlib.util
 import os
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -19,10 +21,13 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QPushButton
 
 from omni.assurance import reviewers as registry
 from omni.assurance.reviewers import load_reviewers
-from omni.ui.app import create_app
+from omni.branding.catalog import t
+from omni.ui.app import create_app, main_window
+from omni.ui.grid import DuckTableModel
 from omni.ui.shell.reviewers_screen import ACTIVE_COLUMN, NAME_COLUMN, ReviewersScreen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,8 +52,9 @@ def app():  # type: ignore[no-untyped-def]
 def screen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ReviewersScreen:
     """شاشة على نسخة مؤقتة، والقارئ الافتراضي بيشاور عليها."""
     path = tmp_path / "reviewers.json"
-    shutil.copy(registry.default_path(), path)
+    shutil.copy(registry.shipped_path(), path)
     monkeypatch.setattr(registry, "default_path", lambda: path)
+    monkeypatch.setattr(registry, "user_path", lambda: path)
     widget = ReviewersScreen(path)
     yield widget
     widget.close()
@@ -126,3 +132,48 @@ def test_a_blank_name_from_the_screen_is_refused_and_nothing_is_written(
     assert screen.table.rowCount() == 3
     assert screen.name_field.error.isVisible() or screen.name_field.error.text()
     assert (screen.path or registry.default_path()).read_text(encoding="utf-8") == before
+
+
+@pytest.fixture
+def shell_window() -> Iterator[Any]:
+    """النافذة الكاملة بالشل، عشان التاب والتنقّل يتجرّبوا زي ما المستخدم بيشوفهم."""
+    duckdb = pytest.importorskip("duckdb")
+    pandas = pytest.importorskip("pandas")
+    frame = pandas.DataFrame({"القيد": ["J1"], "المدين": [1.0], "الدائن": [1.0]})
+    connection = duckdb.connect()
+    connection.register("src", frame)
+    window = main_window(DuckTableModel(connection, "src"), dataset_label="قيود", with_shell=True)
+    yield window
+    window.close()
+
+
+def _tab_titles(window: Any) -> list[str]:
+    """عناوين التابات في الشريط، بالترتيب اللي المستخدم شايفه."""
+    return [window.tabs.tabText(index) for index in range(window.tabs.count())]
+
+
+def test_the_reviewers_screen_has_a_tab_in_the_strip(shell_window: Any) -> None:
+    """التاب موجود بعنوانه — من غير التاب الشاشة موجودة ومحدش يقدر يوصلها."""
+    assert t("shell.reviewers.title") in _tab_titles(shell_window)
+
+
+def test_the_tab_opens_the_reviewers_screen_with_the_three_names(shell_window: Any) -> None:
+    """الضغط على التاب بيفتح شاشة الخبراء نفسها، وفيها التلات أسماء."""
+    titles = _tab_titles(shell_window)
+    shell_window.tabs.setCurrentIndex(titles.index(t("shell.reviewers.title")))
+    widget = shell_window.tabs.currentWidget()
+    assert isinstance(widget, ReviewersScreen)
+    assert widget.names() == ("محمد حسين", "خبير مثال ب", "خبير مثال ج")
+    assert widget.table.rowCount() == 3
+
+
+def test_the_side_nav_entry_opens_the_same_tab(shell_window: Any) -> None:
+    """عنصر التنقّل الجانبي بيوصل لنفس التاب، مش لشاشة تانية."""
+    links = [
+        button
+        for button in shell_window.shell.side_nav.findChildren(QPushButton)
+        if button.objectName() == "NavLink" and button.text() == t("shell.reviewers.title")
+    ]
+    assert links, "مفيش عنصر تنقّل للخبراء"
+    links[0].click()
+    assert isinstance(shell_window.tabs.currentWidget(), ReviewersScreen)
