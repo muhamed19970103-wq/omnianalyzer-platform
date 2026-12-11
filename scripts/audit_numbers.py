@@ -54,8 +54,13 @@ SOURCES: dict[str, str] = {
 }
 
 
-def _texts(root: Any) -> list[tuple[str, str, str]]:
-    """Every visible text under a widget: (object name, class name, text)."""
+def _texts(root: Any) -> list[tuple[str, str, str, str]]:
+    """Every visible text under a widget: (object name, class name, text, source).
+
+    ``source`` is the computation the widget declares for its number, when it
+    declares one. A badge that says «٥ صف» carries ``len(rows)``; a number typed
+    into a label carries nothing, and nothing is what keeps it red.
+    """
     from PySide6.QtWidgets import (
         QAbstractButton,
         QLabel,
@@ -63,10 +68,16 @@ def _texts(root: Any) -> list[tuple[str, str, str]]:
         QTreeWidget,
     )
 
-    found: list[tuple[str, str, str]] = []
+    found: list[tuple[str, str, str, str]] = []
+
+    def declared(widget: Any) -> str:
+        return str(widget.property("numberSource") or "")
+
     for widget in root.findChildren(QLabel) + root.findChildren(QAbstractButton):
         if widget.isVisible():
-            found.append((widget.objectName(), type(widget).__name__, widget.text()))
+            found.append(
+                (widget.objectName(), type(widget).__name__, widget.text(), declared(widget))
+            )
     for table in root.findChildren(QTableWidget):
         if not table.isVisible():
             continue
@@ -74,7 +85,7 @@ def _texts(root: Any) -> list[tuple[str, str, str]]:
             for column in range(table.columnCount()):
                 item = table.item(row, column)
                 if item is not None and item.text():
-                    found.append((table.objectName(), "QTableWidgetItem", item.text()))
+                    found.append((table.objectName(), "QTableWidgetItem", item.text(), ""))
     for tree in root.findChildren(QTreeWidget):
         if not tree.isVisible():
             continue
@@ -82,7 +93,7 @@ def _texts(root: Any) -> list[tuple[str, str, str]]:
             item = tree.topLevelItem(index)
             for column in range(tree.columnCount()):
                 if item.text(column):
-                    found.append((tree.objectName(), "QTreeWidgetItem", item.text(column)))
+                    found.append((tree.objectName(), "QTreeWidgetItem", item.text(column), ""))
     return found
 
 
@@ -111,11 +122,18 @@ def _token_numbers(root: Path) -> set[str]:
 ORDINAL = re.compile(r"^\s*\d+\s*[.)]")
 
 
-def _verdict(object_name: str, text: str, tokens: set[str], state: str) -> str:
-    """Who computed this number: a token, a named source, or nobody."""
+def _verdict(object_name: str, text: str, tokens: set[str], state: str, source: str = "") -> str:
+    """Who computed this number: a token, a named source, or nobody.
+
+    A widget that declares its computation is accounted for by the declaration,
+    whatever it is called and whatever the words around the number say. That is
+    the only way a badge can pass: by naming the count it shows.
+    """
     if ORDINAL.match(text) or object_name == "StepLabel":
         # A step's own number is the order of the steps, not a figure about data.
         return "label"
+    if source.strip():
+        return "accounted"
     if object_name in SOURCES:
         return "accounted"
     if state == "empty":
@@ -291,7 +309,7 @@ def audit(root: Path) -> dict[str, Any]:
             if application is not None:
                 application.processEvents()
             screen = tabs.tabText(index)
-            for object_name, kind, text in _texts(window):
+            for object_name, kind, text, source in _texts(window):
                 if not DIGITS.search(text):
                     continue
                 rows.append(
@@ -301,7 +319,7 @@ def audit(root: Path) -> dict[str, Any]:
                         "widget": object_name or kind,
                         "text": text.strip(),
                         "numbers": " ".join(DIGITS.findall(text)),
-                        "verdict": _verdict(object_name, text, tokens, state),
+                        "verdict": _verdict(object_name, text, tokens, state, source),
                     }
                 )
         window.close()

@@ -140,6 +140,10 @@ class FieldRef(_Record):
     field: str = Field(min_length=1, max_length=200)
     dtype: str = Field(min_length=1, max_length=40)
     aggregate: Aggregate | None = None
+    #: اسم العمود اللي القارئ شايفه في الجدول. التعبير الداخلي (`sum(amount)`)
+    #: مش اسم: الجملة اللي على الرسم بتتكوّن من الاسم ده مع كلمة التجميع.
+    label_ar: str | None = Field(default=None, max_length=200)
+    label_en: str | None = Field(default=None, max_length=200)
 
 
 class DataRef(_Record):
@@ -150,6 +154,9 @@ class DataRef(_Record):
     query_id: str | None = Field(default=None, max_length=200)
     row_count: int = Field(ge=0)
     columns: list[str] = Field(min_length=1)
+    #: اسم المجموعة كما بيعرضه البرنامج. `dataset:audit` معرّف داخلي، مش اسم.
+    label_ar: str | None = Field(default=None, max_length=200)
+    label_en: str | None = Field(default=None, max_length=200)
 
 
 class Downsampling(_Record):

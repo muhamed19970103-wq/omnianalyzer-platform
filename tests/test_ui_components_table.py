@@ -130,6 +130,7 @@ def test_a_status_cell_answers_with_its_state_and_no_words() -> None:
     assert model.data(index, STATUS_ROLE) == "tagged"
     assert model.data(index, int(Qt.ItemDataRole.DisplayRole)) == ""
     number = model.index(0, 2)
+    # نظام الأرقام واحد للبرنامج كله (`omni.format.numbers.NUMERALS`) = لاتيني.
     assert model.data(number, int(Qt.ItemDataRole.DisplayRole)) == "1.00"
     assert model.data(model.index(0, 0), int(Qt.ItemDataRole.DisplayRole)) == "1"
 

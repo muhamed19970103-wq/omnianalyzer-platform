@@ -45,8 +45,9 @@ def test_a_computed_number_is_grouped_and_a_missing_one_is_a_dash() -> None:
     assert card.is_empty is True
 
 
-def test_a_float_keeps_its_one_decimal_and_a_whole_float_loses_it() -> None:
-    assert KpiCard("س", 4.8).value_text == "4.8"
+def test_a_float_takes_the_program_number_format_and_a_whole_float_loses_it() -> None:
+    """القاعدة الوحيدة (`omni.format.numbers`): خانتين لغير العدد الصحيح، والعدد صحيح بلا خانات."""
+    assert KpiCard("س", 4.8).value_text == "4.80"
     assert KpiCard("س", 4.0).value_text == "4"
 
 

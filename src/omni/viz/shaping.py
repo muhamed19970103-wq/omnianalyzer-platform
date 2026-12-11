@@ -17,6 +17,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Final
 
+from omni.format.numbers import number_text as _unified
 from omni.viz.models import Integrity
 
 __all__ = [
@@ -64,13 +65,11 @@ def shape(text: str, *, direction: str = "rtl") -> str:
 
 
 def format_number(value: Decimal | float | int, *, places: int = 2, thousands: bool = True) -> str:
-    """A Latin-digit number for a chart label, with a plain minus sign."""
-    if isinstance(value, Decimal):
-        quantised = value.quantize(Decimal(1).scaleb(-places)) if places else value
-        text = f"{quantised:,}" if thousands else f"{quantised}"
-    else:
-        text = f"{value:,.{places}f}" if thousands else f"{value:.{places}f}"
-    return text.replace("\u2212", "-")
+    """رقم على رسم: القاعدة الوحيدة في `omni.format.numbers`.
+
+    الاسم القديم فاضل عشان الرسم بينده عليه؛ الأرقام ونظامها مش هنا.
+    """
+    return _unified(value, "number", places=places, grouped=thousands)
 
 
 def integrity_label(integrity: Integrity, *, lang: str = "ar") -> str:
@@ -100,6 +99,39 @@ def integrity_label(integrity: Integrity, *, lang: str = "ar") -> str:
     return " • ".join(parts)
 
 
+#: كلمة التجميع زي ما القارئ بيقراها، والاسم بيدخل جوّاها. المفتاح هو اسم
+#: الدالة في التعبير (`sum`)، والقيمة جملة فيها `{name}`.
+AGGREGATE_WORDS: dict[str, tuple[str, str]] = {
+    "sum": ("مجموع {name}", "sum of {name}"),
+    "mean": ("متوسط {name}", "average of {name}"),
+    "median": ("وسيط {name}", "median of {name}"),
+    "min": ("أصغر قيمة في {name}", "smallest value in {name}"),
+    "max": ("أكبر قيمة في {name}", "largest value in {name}"),
+    "count": ("عدد القيم في {name}", "count of values in {name}"),
+    "count_distinct": ("عدد القيم الفريدة في {name}", "distinct values in {name}"),
+    "stddev": ("الانحراف المعياري في {name}", "standard deviation of {name}"),
+    "var": ("التباين في {name}", "variance of {name}"),
+    "p01": ("الشريحة المئوية ١ من {name}", "1st percentile of {name}"),
+    "p05": ("الشريحة المئوية ٥ من {name}", "5th percentile of {name}"),
+    "p95": ("الشريحة المئوية ٩٥ من {name}", "95th percentile of {name}"),
+    "p99": ("الشريحة المئوية ٩٩ من {name}", "99th percentile of {name}"),
+}
+
+
+def aggregate_label(aggregate: object, name: str, *, lang: str = "ar") -> str:
+    """جملة التجميع اللي بتتكتب على الرسم: كلمة عربية + اسم العمود.
+
+    التعبير الداخلي `sum(amount)` بيتكتب للآلة، مش للقارئ. الاسم بيجي من
+    العمود اللي في الجدول، وكلمة التجميع من المحرك.
+    """
+    key = getattr(aggregate, "value", aggregate)
+    words = AGGREGATE_WORDS.get(str(key))
+    if words is None:
+        return f"{key}({name})"
+    phrase = words[0] if lang == "ar" else words[1]
+    return phrase.format(name=name)
+
+
 #: The Gregorian months as they are written in an Arabic interface.
 ARABIC_MONTHS = (
     "يناير",
@@ -125,23 +157,14 @@ MONTH_LABEL_PARTS = 2
 MONTHS_IN_YEAR = 12
 
 
-def to_arabic_digits(text: str) -> str:
-    """A string's Western digits rewritten in Eastern Arabic digits.
-
-    الاسم `to_arabic_digits` مش `arabic_digits`: كان فيه دالة تانية بنفس الاسم
-    في `omni.branding.counts` بتاخد int، فأي ملف بيستورد الاسم كان ممكن ياخد
-    التانية. الاتنين مختلفين، فالاسمين مختلفين.
-    """
-    return "".join(
-        ARABIC_DIGITS[int(character)] if character.isdigit() else character for character in text
-    )
-
-
 def arabic_month(month: str) -> str:
-    """``2026-10`` as ``أكتوبر ٢٠٢٦``; anything else is returned unchanged.
+    """``2026-10`` as ``أكتوبر 2026``; anything else is returned unchanged.
 
     A chart drawn in an Arabic interface is read by someone who says أكتوبر, not
     "2026-10", and mixing the two inside one axis label reads as a bug.
+
+    الرقم في الملصق بيمشي على `NUMERALS` زي أي رقم تاني في البرنامج: لاتيني
+    (`أكتوبر 2026`) على الشاشة، وعربي-هندي لو المفتاح اتقلب للتقرير المطبوع.
     """
     parts = month.split("-")
     if len(parts) < MONTH_LABEL_PARTS:
@@ -153,7 +176,3 @@ def arabic_month(month: str) -> str:
     if not 1 <= number <= MONTHS_IN_YEAR:
         return month
     return f"{ARABIC_MONTHS[number - 1]} {parts[0]}"
-
-
-#: الاسم القديم، محفوظ عشان أي مستورد قديم ما يتكسرش.
-arabic_digits = to_arabic_digits  # deprecated: use to_arabic_digits

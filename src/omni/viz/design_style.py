@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from omni.format.numbers import number_text as _unified
 from omni.viz import palettes
 
 #: One palette id per mode, registered from the token file.
@@ -78,12 +79,13 @@ WHOLE_TOLERANCE = 0.005
 
 
 def thousands(value: float, _position: Any = None) -> str:
-    """A grouped plain number: no 1e7 offset and no scientific notation."""
+    """A grouped plain number: no 1e7 offset and no scientific notation.
+
+    الشكل من `omni.format.numbers`، فمفيش تقريب لصفر ولا نظام أرقام تاني هنا.
+    """
     if math.isnan(value) or math.isinf(value):
         return ""
-    if abs(value - round(value)) < WHOLE_TOLERANCE:
-        return f"{round(value):,}"
-    return f"{value:,.2f}"
+    return _unified(value, "number")
 
 
 @dataclass(frozen=True)

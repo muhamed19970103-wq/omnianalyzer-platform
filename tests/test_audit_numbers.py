@@ -69,3 +69,36 @@ def test_the_source_pass_sees_what_the_tab_walk_cannot() -> None:
     files = {row["file"] for row in report["unwired_findings"]}
     assert "design/reference/widgets/license.py" in files
     assert any(row["kind"] == "company" for row in report["unwired_findings"])
+
+
+def test_a_declared_computation_accounts_for_the_number() -> None:
+    """A badge that names its count passes; the same text without a name does not.
+
+    The badge «٥ صف» is `len(rows)` at the moment it is drawn. What makes it
+    accounted for is the declaration, not the word «صف»: a hand-written «٥ صف»
+    in a label is still a number nobody computed.
+    """
+    module = _module()
+
+    assert module._verdict("Badge", "٥ صف", set(), "loaded", "len(rows)") == "accounted"
+    assert module._verdict("Badge", "٤ عمود", set(), "loaded", "len(columns)") == "accounted"
+    assert module._verdict("Badge", "٥ صف", set(), "loaded", "") == "unaccounted"
+    assert module._verdict("QLabel", "٥ صفوف مطابقة", set(), "loaded", "") == "unaccounted"
+
+
+def test_every_badge_with_a_number_declares_where_it_came_from() -> None:
+    """The project bar's counts are `len(rows)` and `len(columns)`, and they say so."""
+    pytest.importorskip("PySide6", reason="the bar is built in the real window")
+    window = _module()._window(ROOT, loaded=True)
+    from omni.ui.widgets.chrome import Chip  # noqa: PLC0415 - beside the claim it makes
+
+    counted = [chip for chip in window.findChildren(Chip) if _has_digit(chip.text())]
+    assert counted, "no chip with a number in it: the bar changed shape"
+    assert all(chip.source() for chip in counted), [
+        (chip.text(), chip.source()) for chip in counted if not chip.source()
+    ]
+    window.close()
+
+
+def _has_digit(text: str) -> bool:
+    return any(character.isdigit() for character in text)

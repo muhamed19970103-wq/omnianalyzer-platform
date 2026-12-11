@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
-import numpy as np
 import pandas as pd
 from PySide6.QtCore import QMimeData, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QDrag, QPixmap
@@ -35,6 +34,8 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
+from omni.dataset.temporal import looks_temporal
+from omni.format.numbers import number_text
 from omni.ui.inspector import SourceInspector
 from omni.ui.jobs import JobCancelledError, TaskRunner
 from omni.ui.scratch import scratch_folder, scratch_number
@@ -78,21 +79,11 @@ def first_numeric_column(frame: pd.DataFrame) -> str:
 def date_columns(frame: pd.DataFrame) -> list[str]:
     """The columns whose every value the calendar grid can read as a day.
 
-    The renderer takes a day as ``value[:10]`` parsed as a date, so a column is a
-    date column exactly when every value parses that way. Nothing is inferred from
-    the column's name.
+    السؤال بيتسأل في مكان واحد (`omni.dataset.temporal.looks_temporal`): تاريخ
+    أو datetime، أو نص ISO — لأن ملفات Excel وCSV بتوصل تواريخها كنص. مفيش
+    استنتاج من اسم العمود، ومفيش نسخة محلية تانية من نفس الفحص.
     """
-    found: list[str] = []
-    for name in frame.columns:
-        values = [str(value) for value in frame[name].tolist()]
-        if not values:
-            continue
-        try:
-            [np.datetime64(value[:10]) for value in values]
-        except (TypeError, ValueError):
-            continue
-        found.append(str(name))
-    return found
+    return [str(name) for name in frame.columns if looks_temporal(frame[name].tolist())]
 
 
 def first_date_column(frame: pd.DataFrame) -> str:
@@ -505,7 +496,6 @@ class ChartEditor(QWidget):
             y_title=(y_name, y_name),
             theme=Theme(),
             aggregated=bool(aggregate),
-            labels=[f"{aggregate}({y_name})"] if aggregate else None,
         )
 
     def refresh(self) -> QPixmap | None:
@@ -527,7 +517,7 @@ class ChartEditor(QWidget):
                 t(
                     "viz.cap.notice",
                     hidden=f"{cap.hidden:,}",
-                    total=f"{cap.total_value:,.2f}",
+                    total=number_text(cap.total_value, "money"),
                     categories=f"{cap.total_categories:,}",
                     limit=f"{cap.limit:,}",
                 )

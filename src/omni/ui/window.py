@@ -108,6 +108,9 @@ class MainWindow(QMainWindow):
         # وحد وظل وحواف 10px حوالين الشبكة (كان الجدول ملزوق في التاب).
         self.data_card = Card(dataset_label, theme_name, header=True, stretch=False)
         self.data_card.add(self.grid)
+        # فاصل بين صف الإجمالي (جوه الشبكة) وسطر المدى تحته: الاتنين كانا
+        # بيلزقوا في شريط واحد، والقارئ بيقرا 12,066 كأنه جزء من «عرض 1 إلى 12».
+        self.data_card.body.addSpacing(8)
         # سطر المدى تحت الشبكة: «عرض 1 إلى 18 من 148». صف الإجمالي جوه الشبكة،
         # والمدى هنا، فمفيش رقمين لنفس الحاجة في مكانين.
         self.range_label = QLabel(self.data_card)

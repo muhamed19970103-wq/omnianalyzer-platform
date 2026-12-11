@@ -28,7 +28,14 @@ from pathlib import Path
 from typing import Any, Final
 
 import duckdb
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt, Signal
+from PySide6.QtCore import (
+    QAbstractTableModel,
+    QModelIndex,
+    QPersistentModelIndex,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -277,6 +284,28 @@ class DuckTableModel(QAbstractTableModel):
             self.endResetModel()
         return self._rows
 
+    def is_number_column(self, column: int) -> bool:
+        """العمود رقمي؟ (النتيجة محفوظة: DESCRIBE مش بتتنفذ في كل خلية)."""
+        cache = getattr(self, "_number_columns_cache", None)
+        if cache is None:
+            cache = set(self.numeric_columns())
+            self._number_columns_cache = cache
+        return self.column_label(column) in cache
+
+    def number_alignment(self, column: int) -> Any:
+        """محاذاة خلية رقمية: يمين، ومحاذاة عشرية معناها يمين والتقريب ثابت."""
+        if self.is_number_column(column):
+            # `AlignAbsolute`: من غيرها Qt بتقرا AlignRight كـ«حد البداية»، وفي
+            # واجهة RTL البداية على اليمين — فالرقم كان بيتحاذى شمال الخلية.
+            # بالـabsolute المحاذاة على الحد اليمين الفعلي، والنقطة العشرية على
+            # بكسل واحد في العمود كله.
+            return int(
+                Qt.AlignmentFlag.AlignRight
+                | Qt.AlignmentFlag.AlignVCenter
+                | Qt.AlignmentFlag.AlignAbsolute
+            )
+        return None
+
     def numeric_columns(self) -> list[str]:
         """The data columns whose type can be added up."""
         kinds: tuple[str, ...] = (
@@ -286,9 +315,43 @@ class DuckTableModel(QAbstractTableModel):
         described = self._connection.execute(f"DESCRIBE SELECT * FROM {self._source}").fetchall()
         return [str(row[0]) for row in described if str(row[1]).upper().startswith(kinds)]
 
+    def measure_columns(self) -> list[str]:
+        """الأعمدة الرقمية اللي ليها مجموع: الكميات، مش المعرّفات.
+
+        رقم القيد وكود الحساب والسنة أرقام، وجمعها بيحط في صف الإجمالي رقمًا
+        محدش حسبه، والقارئ بيقراه مبلغ. العمود بيتشال لو اسمه بيقول إنه معرّف،
+        أو لو قيمه الصحيحة متسلسلة 1،2،3… — شكل المعرّف. ولو مش متأكد، بيتشال:
+        الفراغ أأمن من رقم غلط.
+        """
+        candidates = self.numeric_columns()
+        if not candidates:
+            return []
+        parts: list[str] = []
+        for index, name in enumerate(candidates):
+            quoted = identifier(name)
+            parts.append(
+                f"count({quoted}) AS n{index}, count(DISTINCT {quoted}) AS d{index}, "
+                f"min({quoted}) AS lo{index}, max({quoted}) AS hi{index}"
+            )
+        row = self._connection.execute(f"SELECT {', '.join(parts)} FROM {self._source}").fetchone()
+        measures: list[str] = []
+        for index, name in enumerate(candidates):
+            if _looks_like_identifier(str(name)):
+                continue
+            count, distinct, low, high = (row or ())[index * 4 : index * 4 + 4]
+            try:
+                integral = float(low) == int(low) and float(high) == int(high)
+            except (TypeError, ValueError):
+                integral = False
+            if integral and count and distinct == count and (high - low) == (count - 1):
+                # 1،2،3… أو 1000،1001،1002…: تسلسل معرّف مش كمية.
+                continue
+            measures.append(name)
+        return measures
+
     def totals(self) -> dict[str, Any]:
         """The sum of every numeric column over the rows the filters leave."""
-        names = self.numeric_columns()
+        names = self.measure_columns()
         if not names:
             return {}
         where, params = self._where()
@@ -373,6 +436,10 @@ class DuckTableModel(QAbstractTableModel):
         self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.ItemDataRole.DisplayRole
     ) -> Any:
         """One cell, from the page that holds it."""
+        if index.isValid() and role == int(Qt.ItemDataRole.TextAlignmentRole):
+            # عمود الأرقام على اليمين: النقطة العشرية على خط واحد في العمود كله،
+            # فالمحاسب يقارن المقادير رأسيًا من غير ما عينه تتحرك لكل صف.
+            return self.number_alignment(index.column())
         if not index.isValid() or role not in DISPLAY_ROLES:
             return None
         column = self.data_column(index.column())
@@ -550,6 +617,39 @@ class FilterRow(QWidget):
         return placed
 
 
+#: كلمات في اسم العمود بتقول إنه معرّف: رقم قيد، كود حساب، سنة… مالهاش مجموع.
+IDENTIFIER_NAME_HINTS: Final = (
+    "رقم",
+    "كود",
+    "مسلسل",
+    "id",
+    "#",
+    "سنة",
+    "هوية",
+    "موبايل",
+    "هاتف",
+    "تليفون",
+    "ضريبي",
+)
+
+
+def _looks_like_identifier(name: str) -> bool:
+    """Whether a column name says the column is a number and not a quantity."""
+    text = name.strip().lower()
+    return any(hint in text for hint in IDENTIFIER_NAME_HINTS)
+
+
+def _total_alignment(model: DuckTableModel, column: int) -> Qt.AlignmentFlag:
+    """محاذاة خلية الإجمالي: رقم تحت رقمه على اليمين، والباقي في النص."""
+    if model.is_row_number(column) or model.is_number_column(column):
+        return (
+            Qt.AlignmentFlag.AlignRight
+            | Qt.AlignmentFlag.AlignVCenter
+            | Qt.AlignmentFlag.AlignAbsolute
+        )
+    return Qt.AlignmentFlag.AlignCenter
+
+
 class TotalRow(QWidget):
     """The bottom row of the table: «الإجمالي» and the sum of every numeric column.
 
@@ -572,7 +672,7 @@ class TotalRow(QWidget):
         for column in range(model.columnCount()):
             label = QLabel("", self)
             label.setObjectName("totalCell")
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setAlignment(_total_alignment(model, column))
             self._labels[column] = label
         self.refresh()
 
@@ -604,11 +704,20 @@ class TotalRow(QWidget):
         return totals
 
     def place(self, header: Any) -> int:
-        """Put each label under the column it adds up."""
+        """Put each label under the column it adds up.
+
+        عمود رقم الصف بقى ضيّق (بعرضه المحسوب)، وكلمة «الإجمالي» أوسع منه، فحدّه
+        بيتوسّع لجوه على العمود اللي جنبه بدل ما الكلمة تتقص.
+        """
         for column, label in self._labels.items():
-            label.setGeometry(
-                header.sectionViewportPosition(column), 0, header.sectionSize(column), self.height()
-            )
+            left = header.sectionViewportPosition(column)
+            width = header.sectionSize(column)
+            if self._model.is_row_number(column):
+                needed = label.sizeHint().width()
+                if needed > width:
+                    left -= needed - width
+                    width = needed
+            label.setGeometry(left, 0, width, self.height())
         return len(self._labels)
 
 
@@ -688,7 +797,11 @@ class VirtualGrid(_MarginView):
         self.verticalHeader().setMinimumSectionSize(int(metrics["table_row_h"]))
         self.verticalHeader().setSectionResizeMode(self.verticalHeader().ResizeMode.Fixed)
         header = self.horizontalHeader()
-        header.setStretchLastSection(True)
+        # العمود الأخير ما بياخدش المساحة الفاضلة لوحده: «الحالة» اللي محتواه
+        # ست كلمات كان بياخد نص الجدول وأعمدة الأسماء تتزنق. التوزيع بيحصل في
+        # `fit_columns` بنسبة المحتوى، والسكرول الأفقي بيفضل شغال لما الأعمدة
+        # تبقى أوسع من الشاشة.
+        header.setStretchLastSection(False)
         header.setDefaultSectionSize(140)
         # An Arabic column name must sit on one line: a squeezed section wrapped
         # it into a column of letters, which is what the first Windows build did.
@@ -800,6 +913,7 @@ class VirtualGrid(_MarginView):
         metrics = QFontMetrics(font)
         rows = min(COLUMN_SAMPLE_ROWS, model.rowCount())
         fitted = 0
+        widths: list[int] = []
         for column in range(columns):
             title = str(model.headerData(column, Qt.Orientation.Horizontal) or "")
             widest = metrics.horizontalAdvance(title)
@@ -807,11 +921,46 @@ class VirtualGrid(_MarginView):
                 text = model.data(model.index(row, column), Qt.ItemDataRole.DisplayRole)
                 if text:
                     widest = max(widest, metrics.horizontalAdvance(str(text)))
-            width = max(COLUMN_MIN_W, min(COLUMN_MAX_W, widest + COLUMN_PAD_W))
+            widths.append(max(COLUMN_MIN_W, min(COLUMN_MAX_W, widest + COLUMN_PAD_W)))
+        widths = self._spread_leftover(widths)
+        for column, width in enumerate(widths):
             self.setColumnWidth(column, width)
             fitted += 1
         self._place_pinned()
         return fitted
+
+    def _spread_leftover(self, widths: list[int]) -> list[int]:
+        """المساحة الفاضلة تتوزّع بنسبة المحتوى، وبسقف ضعف أوسع نص في العمود.
+
+        عمود قصير المحتوى ما بياخدش أكتر من ضعف محتواه، والباقي بيروح لأوسع
+        عمود. لما الأعمدة تبقى أوسع من الشاشة مفيش زيادة، فالسكرول بيفضل شغال.
+
+        عمود رقم الصف ما بيشاركش: ترقيم بعرض 193px مش مساحة مستحقّة، والمساحة
+        اللي بياخدها بتتخصم من أعمدة المحتوى.
+        """
+        total = sum(widths)
+        available = self.viewport().width()
+        if not widths or total <= 0 or available <= total:
+            return widths
+        fixed = {
+            index: width
+            for index, width in enumerate(widths)
+            if self._table_model.is_row_number(index)
+        }
+        flexible = [index for index in range(len(widths)) if index not in fixed]
+        if not flexible:
+            return widths
+        base = sum(widths[index] for index in flexible)
+        free = available - sum(fixed.values())
+        share = free / base if base else 1.0
+        spread = list(widths)
+        for index in flexible:
+            spread[index] = min(int(widths[index] * share), widths[index] * 2)
+        leftover = available - sum(spread)
+        if leftover > 0:
+            widest = max(flexible, key=lambda index: widths[index])
+            spread[widest] += leftover
+        return spread
 
     def _place_pinned(self) -> None:
         """Keep the pinned view on the reading edge, as wide as its columns."""
@@ -842,6 +991,17 @@ class VirtualGrid(_MarginView):
         self.total_row.raise_()
         self.total_row.place(self.horizontalHeader())
 
+    def showEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
+        """أول ما الجدول يظهر، الأعمدة بتاخد عرضها على المساحة الحقيقية.
+
+        `fit_columns` بتحتاج عرض الـviewport، والـviewport قبل الظهور عرضه
+        صفر — فالتوزيع كان بيحصل على مساحة غلط.
+        """
+        super().showEvent(event)
+        # التوزيع بيحتاج عرض الـviewport بعد التخطيط، مش قبلُ: أول دورة في
+        # الـevent loop هي أول لحظة العرض فيها معروف.
+        QTimer.singleShot(0, self.fit_columns)
+
     def _place_filter_row(self) -> None:
         """Keep the filter fields over their columns after a scroll or a resize."""
         row = getattr(self, "filter_row", None)
@@ -850,9 +1010,10 @@ class VirtualGrid(_MarginView):
         self._place_pinned()
 
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
-        """Re-place the filter row when the view changes size."""
+        """Re-place the filter row when the view changes size, and re-spread the columns."""
         super().resizeEvent(event)
         self._place_filter_row()
+        self.fit_columns()
 
     def apply_filter(self, column: str, text: str) -> int:
         """Filter one column and hand back the rows that are left."""

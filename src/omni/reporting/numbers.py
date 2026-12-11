@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from omni.branding.money import is_money, number_text
+from omni.format.numbers import LRM
 
 __all__ = ["report_number"]
 
@@ -22,6 +23,13 @@ __all__ = ["report_number"]
 def report_number(value: Any, unit: str = "", column: str = "") -> str:
     """الرقم زي ما بيتطبع على الورق: القاعدة العامة، والسالب بين قوسين لو فلوس."""
     text = number_text(value, unit, column)
-    if is_money(unit, column) and text.startswith("-"):
+    if not is_money(unit, column):
+        return text
+    # الإشارة على الشاشة بتيجي بعد علامة اتجاه (`\u200e-`)، والقوسين على الورق
+    # بيحلّوا محلها: `(1,250.00)`. من غير ما نشيل العلامة مع الإشارة، الفحص
+    # `startswith("-")` بيفوّت السالب وبيطبع `\u200e-1,250.00` في التقرير.
+    if text.startswith(LRM + "-"):
+        return f"({text[len(LRM) + 1 :]})"
+    if text.startswith("-"):
         return f"({text[1:]})"
     return text

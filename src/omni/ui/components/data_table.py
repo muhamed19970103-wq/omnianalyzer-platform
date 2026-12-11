@@ -13,12 +13,13 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from typing import Any, Final
+from typing import Any, Final, Protocol, runtime_checkable
 
 from PySide6.QtCore import (
     QAbstractTableModel,
     QModelIndex,
     QPersistentModelIndex,
+    QRect,
     QRectF,
     Qt,
     QTimer,
@@ -275,6 +276,10 @@ class TableModel(QAbstractTableModel):
             return self._columns[section].title
         return str(section + 1)
 
+    def is_number_column(self, column: int) -> bool:
+        """العمود رقمي؟ (للعنوان: بيلزمه نفس محاذاة الأرقام تحته)."""
+        return 0 <= column < len(self._columns) and self._columns[column].kind == "number"
+
     def set_columns(self, columns: Sequence[Column]) -> None:
         """Replace the columns and empty the grid."""
         self.beginResetModel()
@@ -329,6 +334,10 @@ class TableModel(QAbstractTableModel):
             return align | Qt.AlignmentFlag.AlignHCenter
         if column.align == "start":
             return align | Qt.AlignmentFlag.AlignLeading
+        if column.kind == "number":
+            # عمود الأرقام على اليمين: «505,000.00» و«5,005.00» نقطتهم العشرية
+            # على نفس البكسل، والمحاسب يقارن المقادير رأسيًا من غير مجهود.
+            return align | Qt.AlignmentFlag.AlignRight
         return align | Qt.AlignmentFlag.AlignTrailing
 
 
@@ -367,6 +376,41 @@ def _range_text(tokens: list[str], start: int, end: int) -> str:
     if end < len(tokens) - 1:
         parts = [*parts, CUT_MARK]
     return " ".join(parts)
+
+
+@runtime_checkable
+class NumberColumns(Protocol):
+    """The one thing the header needs from a model that marks numeric columns.
+
+    `QHeaderView.model()` hands back a `QAbstractItemModel`, which has no such
+    method; the two models this build puts under a header (`TableModel` and the
+    grid's) each define it. A runtime check says so without a cast: a model that
+    does not answer is simply not numeric, which is the same answer a missing
+    attribute used to give, only this time mypy can see it.
+    """
+
+    def is_number_column(self, column: int) -> bool:
+        """Whether the column at ``column`` holds numbers."""
+        ...
+
+
+class NumberHeader(QHeaderView):
+    """رأس الجدول: عنوان العمود الرقمي على اليمين، فوق أرقامه بالظبط.
+
+    Qt بتعكس AlignRight جوه واجهة RTL، فالعنوان كان بيقع على الشمال وأرقامه
+    على اليمين، فيبان العمود كأنه عمودين. الرسم بيتحوّل لاتجاه مطلق للعنوان
+    الرقمي وبس؛ ترتيب الأعمدة نفسه مش بيتغيّر.
+    """
+
+    def paintSection(self, painter: QPainter, rect: QRect, index: int) -> None:  # noqa: N802
+        """العنوان الرقمي بيرسم بمحاذاة مطلقة."""
+        model = self.model()
+        numeric = isinstance(model, NumberColumns) and model.is_number_column(index)
+        previous = painter.layoutDirection()
+        if numeric:
+            painter.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        super().paintSection(painter, rect, index)
+        painter.setLayoutDirection(previous)
 
 
 def fitted_words(metrics: QFontMetrics, text: str, width: float) -> str:
@@ -522,9 +566,16 @@ class CellDelegate(QStyledItemDelegate):
         padding = design.metric("table_cell_padding_x")
         inner = rect.adjusted(padding, 0.0, -padding, 0.0)
         align = int(self._model.data(index, int(Qt.ItemDataRole.TextAlignmentRole)))
+        # Qt بتعكس AlignLeft/AlignRight جوه واجهة RTL، فالرقم كان بيطلع على
+        # الشمال مهما طلبنا. محاذاة الأرقام مطلقة: اليمين على الشاشة. والكلمات
+        # نفسها من `fitted_words`: الرقم ما بيتقصش في نصه، والنص بيتقص.
+        previous_direction = painter.layoutDirection()
+        if column.kind == "number":
+            painter.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self._draw_words(
             painter, inner, align, fitted_words(QFontMetrics(font), str(words), inner.width())
         )
+        painter.setLayoutDirection(previous_direction)
 
     def _draw_words(self, painter: QPainter, rect: QRectF, align: int, words: str) -> None:
         """Put one cell's words on the painter."""
@@ -841,6 +892,7 @@ class DataTable(ThemedWidget):
         self.view.setAlternatingRowColors(False)
         self.view.setShowGrid(False)
         self.view.setWordWrap(False)
+        self.view.setHorizontalHeader(NumberHeader(Qt.Orientation.Horizontal, self.view))
         self.view.verticalHeader().setFixedWidth(design.metric("col_index_w"))
         self.view.verticalHeader().setSectionsClickable(False)
         self._apply_metrics()
@@ -932,6 +984,10 @@ class DataTable(ThemedWidget):
             if column.width:
                 header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
                 header.resizeSection(index, column.width)
+            elif column.kind == "number":
+                # الرقم مش محتاج ٤٠٠ بكسل: بياخد عرض محتواه، والفراغ بيروح
+                # للعمود النصي بدل ما يقع في عمود الأرقام.
+                header.setSectionResizeMode(index, QHeaderView.ResizeMode.ResizeToContents)
             else:
                 header.setSectionResizeMode(index, QHeaderView.ResizeMode.Interactive)
         self._fit_columns()

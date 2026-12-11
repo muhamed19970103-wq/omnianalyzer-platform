@@ -19,6 +19,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from omni.branding.catalog import t
+from omni.format.numbers import number_text
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
@@ -206,8 +207,8 @@ class ReviewScreen(TokenWidget):
                 t(
                     "shell.review.threshold",
                     column=rule.column,
-                    mean=f"{rule.mean:,.2f}",
-                    limit=f"{rule.limit:,.2f}",
+                    mean=number_text(rule.mean, "money"),
+                    limit=number_text(rule.limit, "money"),
                     multiple=f"{rule.multiple:g}",
                 )
                 for rule in rules

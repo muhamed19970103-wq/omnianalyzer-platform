@@ -1579,8 +1579,10 @@ class Shell(QObject):
             bar.chip_row.removeWidget(chip)
             chip.deleteLater()
         bar.chips.clear()
-        bar.add_chip(t("shell.project.rows", count=f"{rows:,}"), "info")
-        bar.add_chip(t("shell.project.columns", count=str(columns)), "plain")
+        # كل شريحة بتعلن حسابها: التدقيق بيقبل الرقم اللي معاه تعبير، وبيفضّل
+        # يمسك الرقم المكتوب بالإيد.
+        bar.add_chip(t("shell.project.rows", count=f"{rows:,}"), "info", source="len(rows)")
+        bar.add_chip(t("shell.project.columns", count=str(columns)), "plain", source="len(columns)")
         return len(bar.chips)
 
     def _after_load(self, facts: dict[str, Any]) -> None:

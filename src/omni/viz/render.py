@@ -43,11 +43,27 @@ from omni.viz.models import (
 )
 from omni.viz.palettes import categorical, check_contrast
 from omni.viz.shaping import (
+    aggregate_label,
     arabic_month,
     format_number,
     integrity_label,
     shape,
 )
+
+#: مقاس الرسم بالبوصة، والتحويل للبكسل بيحصل وقت الرسم. الرسمة دي بتتحط في
+#: عمود تقرير A4 (١٧ سم) وبعدها بتتطبع، فالمقاس لازم يكون مقاس ورق، مش مقاس
+#: شاشة: ٦.٥ بوصة عرض على ٣٠٠ نقطة/بوصة = ١٩٥٠×١٠٨٠ بكسل.
+CHART_WIDTH_INCHES = 6.5
+CHART_HEIGHT_INCHES = 3.6
+CHART_DPI = 300
+
+#: أحجام الخط بالنقطة. النقطة بتتطبع ١/٧٢ بوصة مهما كانت دقة الصورة، فالحجم
+#: ده هو اللي القارئ بيشوفه على الورق. ١٠ نقطة على ٣٠٠ نقطة/بوصة = ٤٢ بكسل.
+AXIS_TICK_POINTS = 10
+AXIS_TITLE_POINTS = 10
+VALUE_LABEL_POINTS = 10
+TITLE_POINTS = 13
+CAPTION_POINTS = 7.5
 
 __all__ = [
     "LARGE_ROW_LIMIT",
@@ -110,9 +126,22 @@ UNSUPPORTED_REASON: dict[MarkType, str] = {}
 #: with no Arabic font installed still draws Arabic. It ships in the package and
 #: the spec copies that folder into the bundle; every other path below is a
 #: system font that may or may not be there.
+#:
+#: Tajawal, not IBM Plex Sans Arabic: in Plex the Arabic-Indic «٥» is a small ring
+#: and «٠» is a dot, so «٥٪» and «٠٪» read the same at label size — in a financial
+#: report that is a wrong number, not a font preference. Tajawal's «٥» is open and
+#: cannot be mistaken for the zero. Both weights ship, so a bold total is really
+#: bold instead of a synthesised slant of the regular.
 BUNDLED_ARABIC_FONT = (
-    Path(__file__).resolve().parent.parent / "ui" / "fonts" / "IBMPlexSansArabic-Regular.ttf"
+    Path(__file__).resolve().parent.parent
+    / "ui"
+    / "assets"
+    / "theme"
+    / "assets"
+    / "fonts"
+    / "Tajawal-Regular.ttf"
 )
+BUNDLED_ARABIC_BOLD_FONT = BUNDLED_ARABIC_FONT.with_name("Tajawal-Bold.ttf")
 
 #: The Latin face matplotlib ships itself, used as the second family in a label
 #: that mixes Arabic with a number or a unit.
@@ -184,7 +213,7 @@ def _arabic_period(text: str) -> str:
         return text
     year, month, day = match.groups()
     period = arabic_month(f"{year}-{month}")
-    return period if day is None else f"{int(day)} {period}"
+    return period if day is None else f"{format_number(int(day), places=0)} {period}"
 
 
 def _label_formatter(pattern: str) -> Any:
@@ -214,6 +243,23 @@ def _label_formatter(pattern: str) -> Any:
     return FuncFormatter(_format)
 
 
+def _value_axis_numbers(axes: Axes, spec: ChartSpec, style: ChartStyle | None) -> None:
+    """أرقام محور القيم من نفس قاعدة البرنامج، مش من صيغة matplotlib.
+
+    الرسم اللي جنبه «أكتوبر ٢٠٢٦» على المحور الأفقي و«5000» على الرأسي بيقرا
+    كأنه من برنامجين. الشكل ونظام الأرقام بيجوا من `omni.format.numbers`،
+    فالمحور هنا مش بيعمل تحويل بنفسه.
+    """
+    x_channel, _y_channel = _channel_axes(spec)
+    axis = axes.yaxis if x_channel is Channel.X else axes.xaxis
+    grouped = bool(style is not None and style.grouped_numbers)
+
+    def _formatted(value: float, _position: Any = None) -> str:
+        return format_number(value, places=_tick_places([value]), thousands=grouped)
+
+    axis.set_major_formatter(FuncFormatter(_formatted))
+
+
 def _caption_parts(
     spec: ChartSpec,
     style: ChartStyle | None,
@@ -228,9 +274,17 @@ def _caption_parts(
     """
     parts: list[str] = []
     if style is None or style.show_source:
-        parts.append(f"مصدر البيانات: {spec.provenance_node_id}")
+        lang = "ar" if spec.theme.direction == "rtl" else "en"
+        named = (spec.data.label_ar if lang == "ar" else spec.data.label_en) or ""
+        # معرّف داخلي (`node-1`, `dataset:audit`) مش اسم بند: على شاشة محاسب
+        # يا اسم المستخدم شايفه، يا السطر ما يتكتبش. المعرّف لسه في السكيما.
+        if named:
+            parts.append(f"مصدر البيانات: {named}")
     if aggregation_labels:
-        parts.append(", ".join(aggregation_labels))
+        # الصندوق جوه الرسمة بيقول نفس الجملة؛ مش هنكرّرها تحت الصورة.
+        extra = [label for label in aggregation_labels if label and label not in integrity]
+        if extra:
+            parts.append(", ".join(extra))
     if integrity:
         parts.append(integrity)
     return parts
@@ -323,6 +377,8 @@ class RenderResult:
     value_range: tuple[float, float] = (0.0, 0.0)
     #: قيم علامات محور القيم كما اترسمت، عشان حد يتأكد إن المحور مش فاضي.
     value_ticks: tuple[float, ...] = ()
+    #: نص علامات محور القيم زي ما القارئ بيشوفها، مش الأرقام اللي اتولدت منها.
+    value_tick_labels: tuple[str, ...] = ()
 
 
 def _arabic_font() -> FontProperties:
@@ -344,7 +400,11 @@ def _arabic_font() -> FontProperties:
         path = Path(candidate)
         if not path.is_file():
             continue
-        fontManager.addfont(str(path))
+        # كل أوزان العيلة اللي عندنا بتتسجّل معاها: لو الوزن التقيل مش مسجّل،
+        # matplotlib بيصنّع ميل صناعي للخط العادي وبيبان شكل تاني خالص.
+        for weight_path in (path, *path.parent.glob(f"{path.stem.split('-')[0]}-*.ttf")):
+            if weight_path.is_file():
+                fontManager.addfont(str(weight_path))
         name = FontProperties(fname=str(path)).get_name()
         if name not in families:
             families.append(name)
@@ -453,7 +513,9 @@ def _aggregate(frame: Any, spec: ChartSpec) -> tuple[Any, list[str]]:
     else:
         grouped = frame.groupby(x_ref.field, sort=False)[y_ref.field].agg(function)
     aggregated = grouped.reset_index()
-    labels.append(f"{y_ref.aggregate.value}({y_ref.field})")
+    lang = "ar" if spec.theme.direction == "rtl" else "en"
+    name = (y_ref.label_ar if lang == "ar" else y_ref.label_en) or y_ref.field
+    labels.append(aggregate_label(y_ref.aggregate, name, lang=lang))
     return aggregated, labels
 
 
@@ -622,7 +684,7 @@ def _style_axis(
         axes.spines[spine].set_visible(False)
     for spine in ("left", "bottom"):
         axes.spines[spine].set_color(foreground)
-    axes.tick_params(colors=foreground, labelsize=10)
+    axes.tick_params(colors=foreground, labelsize=AXIS_TICK_POINTS)
     if theme.direction == "rtl":
         axes.yaxis.tick_right()
         axes.yaxis.set_label_position("right")
@@ -663,7 +725,7 @@ def _style_axis(
                 fontsize=10,
             )
         else:
-            axes.set_ylabel(text, color=foreground, fontproperties=font, fontsize=10)
+            axes.set_ylabel(text, color=foreground, fontproperties=font, fontsize=AXIS_TITLE_POINTS)
         applied["y"] = y_title
     if any(axis.gridlines for axis in spec.axes):
         axes.grid(True, color=foreground, alpha=0.12, linewidth=0.6)
@@ -687,11 +749,12 @@ VALUE_LABEL_ROOM = 0.12
 FLAT_NOTE = {"ar": "لا فروق", "en": "no differences"}
 
 
-def _value_label_text(value: float, spec: ChartSpec) -> str:
-    """رقم العمود كما بيتكتب: الفلوس بخانتين، وغيره بالدقة اللي محتاجها."""
-    dtype = spec.encoding[Channel.Y].dtype.lower()
-    if "money" in dtype or "currency" in dtype:
-        return format_number(value, places=2)
+def _value_label_text(value: float) -> str:
+    """رقم العمود كما بيتكتب: من غير خانات مخترعة، وبنفس أرقام المحور.
+
+    «١٦٨,٥٢٥.٠٠» على عمود بيتقرا «١٦٨,٥٢٥...»، لأن الصفر العربي-الهندي نقطة:
+    الخانتين اللي مش بتزيد رقم بتتحول نقطتين جنب العلامة العشرية.
+    """
     if abs(value - round(value)) < WHOLE_EPSILON:
         return format_number(value, places=0)
     return format_number(value, places=2)
@@ -699,6 +762,27 @@ def _value_label_text(value: float, spec: ChartSpec) -> str:
 
 def _label_ink(spec: ChartSpec) -> str:
     return "#E8EAED" if spec.theme.dark_mode else "#1A1A1A"
+
+
+#: أقل مسافة بين رقمين على المحور كنسبة من عرض الرقم نفسه.
+LABEL_CLEARANCE = 1.15
+
+
+def _label_stride(texts: Sequence[str], count: int) -> int:
+    """كل كام عمود يتكتب رقمه، عشان الأرقام ما تتراكبش.
+
+    العمود اللي عرضه أصغر من رقمه بيكتب رقم فوق رقم، والقارئ بيشوف خربشة.
+    الرقم بياخد مكانه من عرض مساحة الرسم بالنقاط، والقرار هنا مش في الرسم.
+    """
+    if count <= 1:
+        return 1
+    usable_points = CHART_WIDTH_INCHES * 72 - 90
+    spacing = usable_points / count
+    widest = max((len(text) for text in texts), default=1) * VALUE_LABEL_POINTS * 0.62
+    stride = 1
+    while stride < count and spacing * stride < widest * LABEL_CLEARANCE:
+        stride += 1
+    return stride
 
 
 def _write_value_labels(
@@ -709,9 +793,14 @@ def _write_value_labels(
     span = high - low
     gap = span * VALUE_LABEL_GAP if span else max(abs(high) * VALUE_LABEL_GAP, 0.05)
     font = _arabic_font()
+    texts = [_value_label_text(value) for value in values]
+    stride = _label_stride(texts, len(texts))
     written: list[str] = []
-    for position, value in zip(positions, values, strict=True):
-        text = _value_label_text(value, spec)
+    for index, (position, value) in enumerate(zip(positions, values, strict=True)):
+        text = texts[index]
+        if index % stride:
+            written.append("")
+            continue
         above = value >= 0
         axes.text(
             position,
@@ -719,7 +808,7 @@ def _write_value_labels(
             text,
             ha="center",
             va="bottom" if above else "top",
-            fontsize=8,
+            fontsize=VALUE_LABEL_POINTS,
             color=_label_ink(spec),
             fontproperties=font,
             zorder=6,
@@ -738,7 +827,7 @@ def _write_bar_value_labels(
     font = _arabic_font()
     written: list[str] = []
     for position, value in zip(positions, values, strict=True):
-        text = _value_label_text(value, spec)
+        text = _value_label_text(value)
         right = value >= 0
         axes.text(
             value + (gap if right else -gap),
@@ -746,7 +835,7 @@ def _write_bar_value_labels(
             text,
             ha="left" if right else "right",
             va="center",
-            fontsize=8,
+            fontsize=VALUE_LABEL_POINTS,
             color=_label_ink(spec),
             fontproperties=font,
             zorder=6,
@@ -1160,8 +1249,8 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
     path: str | Path,
     *,
     fmt: str = "png",
-    size: tuple[float, float] = (9.0, 5.0),
-    dpi: int = 144,
+    size: tuple[float, float] = (CHART_WIDTH_INCHES, CHART_HEIGHT_INCHES),
+    dpi: int = CHART_DPI,
     strict: bool = True,
     style: ChartStyle | None = None,
 ) -> RenderResult:
@@ -1221,7 +1310,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             figure.suptitle(
                 shape(title, direction=theme.direction),
                 fontproperties=font,
-                fontsize=13,
+                fontsize=TITLE_POINTS,
                 color="#1A1A1A" if not theme.dark_mode else "#E8EAED",
             )
 
@@ -1416,6 +1505,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             if len(ticks) >= MIN_VALUE_TICKS:
                 value_axis.set_ticks(ticks)
         _arabic_period_ticks(axes)
+        _value_axis_numbers(axes, spec, style)
         integrity = integrity_label(spec.integrity, lang="ar" if theme.direction == "rtl" else "en")
         caption_parts = _caption_parts(spec, style, aggregation_labels, integrity)
         if integrity:
@@ -1432,7 +1522,7 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
                 0.01,
                 0.015,
                 shape(" • ".join(caption_parts), direction="ltr"),
-                fontsize=7,
+                fontsize=CAPTION_POINTS,
                 color="#4A4A4A" if not theme.dark_mode else "#B0B0B0",
                 ha="left",
                 fontproperties=_arabic_font(),
@@ -1510,6 +1600,9 @@ def render(  # noqa: PLR0912, PLR0915 - one dispatch over every mark type
             flat_note=flat_note,
             value_range=(float(axes.get_ylim()[0]), float(axes.get_ylim()[1])),
             value_ticks=tuple(float(value) for value in _value_axis(axes, spec).get_ticklocs()),
+            value_tick_labels=tuple(
+                label.get_text() for label in _value_axis(axes, spec).get_ticklabels()
+            ),
             boxes=tuple(boxes),
             aggregation=cap,
         )

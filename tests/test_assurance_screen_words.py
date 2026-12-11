@@ -67,7 +67,8 @@ def test_the_reference_amount_is_written_like_every_other_number() -> None:
         reference=Reference(row=3, column="amount", amount="-51981.00"),
     )
     shown = _in_readers_words(finding, {"amount": "المبلغ"})
-    assert shown.reference.amount == "-51,981.00"
+    # الإشارة السالبة بعلامة اتجاه قبلها (\u200e-) عشان تفضل على شمال الرقم في RTL.
+    assert shown.reference.amount == "\u200e-51,981.00"
 
 
 def test_a_role_with_no_name_of_its_own_is_left_out_of_the_reference() -> None:

@@ -571,10 +571,29 @@ VERSION:102
 SECURITY:NONE
 ENCODING:USASCII
 
-<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EGP
-<BANKACCTFROM><BANKID>001<TYPE>CHECKING
-<BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260105<TRNAMT>-125.50<FITID>1<NAME>Vendor
-</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>
+<OFX>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<STMTRS>
+<CURDEF>EGP
+<BANKACCTFROM>
+<BANKID>001
+<ACCTID>1234567890
+<ACCTTYPE>CHECKING
+</BANKACCTFROM>
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20260105120000
+<TRNAMT>-125.50
+<FITID>TRN-001
+<NAME>Vendor
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>
 """
 
 STATEMENT_ROWS_TEXT = """OFXHEADER:100
@@ -675,9 +694,10 @@ def seed_ofx(path: Path) -> None:
 def seed_statement_rows(path: Path) -> None:
     """A statement the reader accepts, so the table path is driven to its rows.
 
-    ``OFX_TEXT`` above is refused (``OMNI-RDR-055``: no statement transactions),
-    so a target seeded from it only ever measures the refusal. This one is a
-    statement the reader parses: two transactions, nine columns a row.
+    ``OFX_TEXT`` above used to be refused (``OMNI-RDR-055``: no statement
+    transactions), so every target seeded from it measured the refusal path only.
+    It is a document the reader parses now; this seed stays beside it with two
+    transactions, so the row path has a case of its own with a known shape.
     """
     path.write_text(STATEMENT_ROWS_TEXT, encoding="utf-8")
 

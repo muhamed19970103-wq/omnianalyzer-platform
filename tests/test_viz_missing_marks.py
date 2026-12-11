@@ -26,6 +26,8 @@ from omni.viz.render import SUPPORTED_MARKS, RenderError
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from omni.format.numbers import numerals, set_numerals
+
 #: Colours a caller would hand a drawer after resolving the design tokens.
 _PALETTE = ("#1F77B4", "#D55E00", "#117733", "#CC6677", "#882255", "#44AA99")
 
@@ -341,3 +343,16 @@ def test_a_tiny_treemap_cell_is_not_labelled_zero() -> None:
     assert marks_extra._share_text(0.0125) == "1%"
     assert marks_extra._share_text(0.5) == "50%"
     assert marks_extra._share_text(0.0) == "0%"
+
+
+def test_a_share_follows_the_one_numeral_switch() -> None:
+    """النسبة في خلية treemap بتتبع `NUMERALS`، مش اتجاه الرسم."""
+    previous = numerals()
+    try:
+        assert marks_extra._share_text(0.33) == "33%"
+        assert marks_extra._share_text(0.004) == "<1%"
+        set_numerals("arabic")
+        assert marks_extra._share_text(0.33) == "٣٣٪"
+        assert marks_extra._share_text(0.004) == "<١٪"
+    finally:
+        set_numerals(previous)

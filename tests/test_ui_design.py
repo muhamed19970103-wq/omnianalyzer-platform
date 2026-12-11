@@ -10,6 +10,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -122,8 +123,12 @@ def test_the_highlight_box_sits_on_the_chosen_category() -> None:
     assert found is not None
     path, box = found
     assert path.exists()
-    assert 0 <= box[0] < box[2] <= 1296
-    assert 0 <= box[1] < box[3] <= 720
+    # الإطار لازم يقع جوه الصورة اللي اترسمت فعلًا، مش جوه مقاس محفوظ هنا:
+    # مقاس الرسم بيتحدد في المحرك بالبوصة والنقطة، والاختبار بيقيس الصورة.
+    with Image.open(path) as drawn:
+        width, height = drawn.size
+    assert 0 <= box[0] < box[2] <= width
+    assert 0 <= box[1] < box[3] <= height
     plain = highlight_pixmap(str(path), (0, 0, 0, 0))
     marked = highlight_pixmap(str(path), box)
     assert plain.toImage() != marked.toImage()

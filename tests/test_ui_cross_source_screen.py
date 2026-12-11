@@ -447,7 +447,8 @@ def test_a_minus_is_written_the_same_way_in_the_column_and_in_the_gap_line() -> 
     الاختبار مايبقاش بيقيس حاجة.
     """
     assert _money(Decimal("-1250.00")) == format_amount(Decimal("-1250.00"), 2, parentheses=False)
-    assert _money(Decimal("-1250.00")) == "-1,250.00"
+    # الإشارة بتيجي بعد علامة الاتجاه (\u200e-)، زي signed_amount تحت بالحرف.
+    assert _money(Decimal("-1250.00")) == "\u200e-1,250.00"
     assert format_amount(Decimal("-1250.00"), 2, parentheses=True) == "(1,250.00)"
     assert signed_amount(-100.0) == "\u200e-100.00"
     assert signed_amount(900.0) == "\u200e+900.00"

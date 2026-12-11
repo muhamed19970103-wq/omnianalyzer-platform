@@ -38,10 +38,10 @@ def view(app):
         """
         CREATE TABLE src AS SELECT
             range AS code,
-            'حساب ' || range AS name,
+            'حساب المصروفات العمومية رقم ' || range AS name,
             range * 10.5 AS amount,
             CASE WHEN range % 2 = 0 THEN 'القاهرة' ELSE 'الجيزة' END AS city,
-            'ملاحظة ' || range AS note,
+            'ملاحظة على القيد المحاسبي رقم ' || range AS note,
             range * 2 AS debit,
             'مستند ' || range AS document,
             '2026-01-' || lpad(CAST(range AS VARCHAR), 2, '0') AS day
@@ -197,3 +197,117 @@ def test_the_pinned_block_and_the_total_row_take_the_design_colours(app) -> None
             )
     finally:
         grid.close()
+
+
+def test_no_filter_field_hangs_over_the_first_data_row(view: VirtualGrid) -> None:
+    """كل حقل جوه صف الفلترة: مفيش حقل بنصه نازل على أول صف بيانات.
+
+    الحقل كان بيطلع 26px جوه صف 24px، والقاعدة العامة بتاعة QLineEdit
+    (padding 4px + min-height 18px) هي اللي كانت بترفعه، فأول صف في الجدول
+    كان بيتقص من فوق — أول حاجة المراجع بيقراها.
+    """
+    row_height = view.filter_row.height()
+    assert row_height > 0
+    for column, field in view.filter_row.fields().items():
+        assert field.geometry().bottom() < row_height, (
+            column,
+            field.geometry().getRect(),
+            row_height,
+        )
+    # والمساحة المحجوزة فوق الصفوف بتساوي صف الفلترة: الرأس ويدجت بره الـviewport،
+    # وصف الفلترة هو اللي بيتحجز له فوق الصفوف.
+    assert view.extra_top == row_height, (view.extra_top, row_height)
+
+
+def test_the_row_number_column_does_not_take_the_leftover_width(app) -> None:
+    """عمود الترقيم بيفضل بعرضه المحسوب: الفاضي بيروح لأعمدة المحتوى.
+
+    التوزيع بنسبة المحتوى كان بيدي عمود «#» نفس مساحة عمود نص، وترقيم بعرض
+    193px مش مساحة مستحقّة.
+    """
+    connection = duckdb.connect()
+    connection.execute(
+        "CREATE TABLE src AS SELECT range AS id, 'حساب ' || range AS name, "
+        "range * 10.5 AS amount FROM range(1, 41)"
+    )
+    b_theme.apply(app, "light")
+    grid = VirtualGrid(DuckTableModel(connection, "src"))
+    grid.resize(900, 480)
+    grid.show()
+    app.processEvents()
+    try:
+        widths = [grid.columnWidth(column) for column in range(grid.model().columnCount())]
+        number_column = 0
+        assert grid.model().is_row_number(number_column)
+        text_column = 1
+        assert widths[number_column] < widths[text_column], widths
+        # والمجموع لسه بيغطي عرض الشاشة: الفاضي ما راحش هدر.
+        assert sum(widths) >= grid.viewport().width() - 2, (widths, grid.viewport().width())
+    finally:
+        grid.close()
+
+
+def _ink_right(image, x: int, y: int, width: int, height: int) -> int | None:
+    """آخر بكسل فيه حبر في صف الخلية، أو None لو الخلية فاضية."""
+    columns = [
+        px
+        for px in range(x, x + width)
+        if any(image.pixelColor(px, py).lightness() < 120 for py in range(y, y + height))
+    ]
+    return columns[-1] if columns else None
+
+
+def test_a_number_column_ends_on_one_pixel_down_the_whole_column(view: VirtualGrid) -> None:
+    """كل رقم في العمود بينتهي على نفس البكسل: النقطة العشرية على خط واحد.
+
+    من غير `AlignAbsolute` كانت Qt بتقرا AlignRight كحد البداية، وفي RTL
+    البداية على اليمين — فالأرقام كانت بتتحاذى شمال الخلية، والعمود بيتقري
+    كأن كل رقم في مكان. الاختبار بيقيس الحبر في الصورة مش الأعلام بس.
+    """
+    model = view.model()
+    image = view.viewport().grab().toImage()
+    numbers = [column for column in range(model.columnCount()) if model.is_number_column(column)]
+    assert numbers, "the fixture has numeric columns"
+    for column in numbers:
+        edges = set()
+        for row in range(min(6, model.rowCount())):
+            rect = view.visualRect(model.index(row, column))
+            edge = _ink_right(image, rect.x(), rect.y(), rect.width(), rect.height())
+            assert edge is not None, (column, row, "the cell drew nothing")
+            edges.add(edge)
+        assert len(edges) == 1, (column, sorted(edges))
+
+
+def test_the_total_lands_on_the_same_axis_as_the_column_above_it(view: VirtualGrid) -> None:
+    """الإجمالي تحت أرقامه بالبكسل، مش في نص الخلية."""
+    model = view.model()
+    image = view.grab().toImage()
+    total = view.total_row
+    for column in range(model.columnCount()):
+        if not model.is_number_column(column):
+            continue
+        label = total.label(column)
+        if not label.text().strip():
+            # A code is not summed, so that column carries no total to line up.
+            continue
+        origin = label.mapTo(view, label.rect().topLeft())
+        total_edge = _ink_right(image, origin.x(), origin.y(), label.width(), label.height())
+        rect = view.visualRect(model.index(0, column))
+        corner = view.viewport().mapTo(view, rect.topLeft())
+        cell_edge = _ink_right(image, corner.x(), corner.y(), rect.width(), rect.height())
+        assert total_edge is not None, column
+        assert cell_edge is not None, column
+        assert abs(total_edge - cell_edge) <= 1, (column, total_edge, cell_edge)
+
+
+def test_a_number_cell_asks_for_the_physical_right_edge() -> None:
+    """`AlignAbsolute` موجودة: من غيرها AlignRight في RTL معناها حد البداية."""
+    connection = duckdb.connect()
+    connection.execute(
+        "CREATE TABLE src AS SELECT range AS id, range * 2.5 AS amount FROM range(1, 9)"
+    )
+    model = DuckTableModel(connection, "src")
+    flags = model.number_alignment(1)
+    assert flags is not None
+    assert int(flags) & int(Qt.AlignmentFlag.AlignAbsolute)
+    assert int(flags) & int(Qt.AlignmentFlag.AlignRight)

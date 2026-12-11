@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
 
 from omni.branding.catalog import t
 from omni.dataset.temporal import is_temporal_column
+from omni.format.numbers import number_text as _unified
 from omni.ui import b_theme
 from omni.ui.components.cards import Card
 from omni.ui.components.fields import Switch
@@ -121,8 +122,14 @@ class ResizeHandle(QWidget):
         self.setFixedSize(HANDLE_SIZE, HANDLE_SIZE)
         self.setCursor(Qt.CursorShape.SizeHorCursor)
         self.setToolTip(t("shell.dashboard.resize_handle"))
+        self._mode = "light"
         self._start_x = 0
         self._start_width = 0
+
+    def set_theme(self, mode: str) -> None:
+        """Paint the grip in the window's mode, from that mode's own tokens."""
+        self._mode = mode
+        self.update()
 
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt API
         """Draw the grip itself, in the theme's own ink.
@@ -686,6 +693,7 @@ class DashboardScreen(QWidget):
             handle = ResizeHandle(frame, self)
             handle.dragged.connect(lambda width, target=frame: self._apply_width(target, width))
             self._handles[frame] = handle
+        handle.set_theme(self._theme)
         self._move_handle(frame, handle)
         handle.raise_()
         handle.show()
@@ -784,9 +792,11 @@ class DashboardScreen(QWidget):
         return self.refresh()
 
     def set_theme(self, mode: str) -> None:
-        """Paint the chart in the window's mode."""
+        """Paint the chart and the grips in the window's mode."""
         self._theme = mode
         self.chart.set_theme(mode)
+        for handle in self._handles.values():
+            handle.set_theme(mode)
 
     # -- the query -------------------------------------------------------------
 
@@ -937,9 +947,9 @@ class DashboardScreen(QWidget):
         self.chart.set_highlight(self._filters.get(self._dimension, ""))
         if totals:
             # نفس صيغة الخلية في الجدول: فاصلة الآلاف وخانتين للكسر.
-            self.cards[0].set_value(f"{totals['total']:,.2f}", "", "flat")
+            self.cards[0].set_value(_unified(totals["total"], "money"), "", "flat")
             self.cards[1].set_value(f"{int(totals['rows']):,}", "", "flat")
-            self.cards[2].set_value(f"{totals['average']:,.2f}", "", "flat")
+            self.cards[2].set_value(_unified(totals["average"], "money"), "", "flat")
             # الرقم الطويل بيوسّع الكارت: عرضه الأدنى = عرض محتواه، وإلا الرقم
             # بيدفع العنوان بره حدود الكارت والكلمة بتتقص.
             for card in self.cards:
@@ -1309,5 +1319,11 @@ def _ident(name: str) -> str:
 
 
 def _number_text(value: float) -> str:
-    """A figure on a chart: whole numbers plain, fractions with two places."""
-    return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.2f}"
+    """A figure on a chart: القاعدة الوحيدة في `omni.format.numbers`.
+
+    قبل كده كانت بتقرّب لخانتين بصيغة مكتوبة بإيدها، فعمود كثافة قيمته
+    0.003785 كان بيطلع 0.00:
+    رقم بيقول صفر وهو مش صفر.
+    """
+    # خلية صغيرة على الشاشة: دقة كفاية لأول رقم معنوي، وبحد أقصى ٤ خانات.
+    return _unified(value, "number", max_places=4)

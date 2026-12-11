@@ -19,6 +19,7 @@ import pandas as pd
 from omni import __version__
 from omni.branding.catalog import t
 from omni.core.ids import canonical_json, sha256_hex
+from omni.format.numbers import number_text
 from omni.viz.dashboard import Dashboard, LayoutItem, Widget, WidgetKind
 from omni.viz.export import export_dashboard_html
 from omni.viz.models import (
@@ -132,9 +133,19 @@ def build_document(
     frames: dict[str, Any] = {}
 
     cards = (
-        ("kpi-total", "shell.dashboard.grand_total", "total", f"{totals['total']:,.2f}"),
+        (
+            "kpi-total",
+            "shell.dashboard.grand_total",
+            "total",
+            number_text(totals["total"], "money"),
+        ),
         ("kpi-rows", "shell.dashboard.row_count", "rows", f"{int(totals['rows']):,}"),
-        ("kpi-average", "shell.dashboard.avg", "average", f"{totals['average']:,.2f}"),
+        (
+            "kpi-average",
+            "shell.dashboard.avg",
+            "average",
+            number_text(totals["average"], "money"),
+        ),
     )
     for index, (widget_id, title_key, measure, shown) in enumerate(cards):
         widgets.append(
@@ -254,7 +265,7 @@ def _frame(screen: Any, *, limit: int) -> pd.DataFrame | None:
     # هي، اللي بيتغيّر شكلها بس.
     for name in frame.columns:
         if pd.api.types.is_float_dtype(frame[name]):
-            frame[name] = frame[name].map(lambda value: f"{value:,.2f}")
+            frame[name] = frame[name].map(lambda value: number_text(value, "money"))
         elif pd.api.types.is_integer_dtype(frame[name]):
-            frame[name] = frame[name].map(lambda value: f"{value:,}")
+            frame[name] = frame[name].map(lambda value: number_text(value, "count"))
     return frame

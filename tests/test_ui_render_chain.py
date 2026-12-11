@@ -240,15 +240,35 @@ def _money_widths(table: DataTable) -> list[int]:
     return [header.sectionSize(index) for index in (2, 3, 4)]
 
 
+def _widest_amount_pixels(table: DataTable) -> int:
+    """أوسع مبلغ في العمود، بالبكسل، بخط الخلية اللي بيترسم بيه فعلا.
+
+    الرقم هنا بيتقاس بخط الشاشة الحقيقي مش بخط افتراضي: الحارس القديم كان
+    بيثبّت `>= 100` بكسل، وده بيعدّي على خط Sans Serif (الأرضية 111) وبيفشل
+    على خط التطبيق Tajawal (الأرضية 93) — يعني كان بيقيس الخط اللي الجهاز
+    لاقاه، مش اللي محمد بيشوفه.
+    """
+    font = QFont(table.view.font())
+    font.setPixelSize(int(data_table.design.font_size("base")))
+    font.setFeature(QFont.Tag("tnum"), 1)
+    metrics = QFontMetrics(font)
+    return max(
+        metrics.horizontalAdvance(format_amount(value))
+        for value in (999_999_999.99, -999_999_999.99)
+    )
+
+
 def test_a_money_column_never_squeezes_below_its_widest_amount() -> None:
     """عمود المبلغ بيقف عند حد أدنى، والجدول بيتحرك أفقيًا بدل ما يعصر الرقم.
 
     عند 900px مع عمود التحذير كان عمود المبلغ بينزل لـ٥٢px، وأوسع رقم محتاج
-    ~٨٧px: مبلغ مقصوص في برنامج محاسب = مبلغ غلط.
+    أكتر من كده: مبلغ مقصوص في برنامج محاسب = مبلغ غلط. الشرط بقى مقاس بالخط
+    الحقيقي، فبيمسك العيب على أي خط وعلى أي مقاس.
     """
     table = _screen(900)
     try:
-        assert min(_money_widths(table)) >= 100, _money_widths(table)
+        widest = _widest_amount_pixels(table)
+        assert min(_money_widths(table)) >= widest, (_money_widths(table), widest)
         assert table.view.horizontalScrollBar().maximum() > 0
     finally:
         table.close()

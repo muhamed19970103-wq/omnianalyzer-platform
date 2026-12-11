@@ -997,6 +997,27 @@ in an amount column at import time, the way it refuses `1500,00`. Today such a v
 can reach the screen, and the screen is the only thing that catches it.
 
 **Status: open (the import-time refusal).** Debt, not started. No test pins it yet.
+## DF-29 — One global numeral switch is a real constraint on the printed report
+
+`omni.format.numbers` keeps the program's numeral system in one module-level key,
+`NUMERALS`, read by `to_numerals` and `number_text` and changed by `set_numerals`.
+The default is `latin`, because that is what the reader sees on screen: Arabic-Indic
+numerals read as dots and circles at footer size, and a five was read as a zero.
+
+**The constraint:** an Arabic-Indic printed report cannot exist at the same moment as
+a Latin screen. Printing it means flipping the key, and the screen flips with it.
+`Money.format(digits=...)` does exactly that for the length of one call, which is safe
+only because nothing else renders in that instant; a report that renders while a
+screen is open needs the opposite.
+
+**What "fixed" means:** a numeral system chosen per call, not one key for the whole
+program: every formatter takes the system as an argument and the global key is gone.
+
+**Status: open.** Decision: the default stays `latin` while the screen is the product.
+No module may call `set_numerals` while it is being imported —
+`test_no_module_turns_the_numeral_switch_when_it_is_imported` — and the first import of
+the program is Latin — `test_the_numeral_switch_starts_latin`.
+
 ## DF-28 — A rename is finished only when a search finds every consumer
 
 Recorded with 3ج. `omni.readers.bank.read_statement` became `read_statement_file`, and
@@ -1014,6 +1035,51 @@ smaller rename; it is a tree that does not import.
 **Status: open in 3ج, closed by the repository's mechanical switch** (same function,
 same signature, name only).
 
+
+---
+
+## DF-25 — Ten money formats are still glued together by hand in one screen
+
+**Where:** `src/omni/ui/shell/month_end_screen.py`, ten lines building a string
+with `f"{value:,.2f}"` (lines around 218 and 253, the `expected`, `booked`,
+`actual` and `difference` fields of a finding).
+
+**What it does:** every other surface writes a number through the one formatter
+(`omni/format/numbers.py`), so the grouping, the decimal places and the numeral
+system are decided in one place. These ten lines decide for themselves: they
+group the thousands and fix two decimals whether or not the value needs them, and
+they are the only reason `tests/test_format_numbers.py` still carries a pinned
+list of files instead of an empty one.
+
+**Found:** 2026-12-11, by that test, on the rebase of the design line onto
+`8f858f5`. The file arrived with batch 1 and is not this patch's to change.
+
+**What "fixed" means:** the ten lines call the shared formatter (the same call the
+grid's money column and the report use), and `_PINNED_GROUPED_FORMAT` in
+`tests/test_format_numbers.py` shrinks to `{}` in the same commit.
+
+**Status: open.** Recorded here so the pin is a decision, not a leftover.
+---
+
+## DF-26 — A duration writes its own two-decimal format instead of asking the unit
+
+**Where:** `src/omni/ui/shell/controller.py:1395` — `f"{seconds:.2f}"` /
+`f"{seconds:.1f}"` for the timing line in the status bar.
+
+**What it does:** the digits are Latin, so the numeral rule holds, and nothing on
+screen is wrong today. What is wrong is the shape: this is the one number on a
+screen that decides its own decimal places instead of asking
+`omni/format/numbers.py`, which is what every other surface does. The next change
+to how the program writes a number will not reach this line.
+
+**Found:** 2026-12-11, in the number audit of the design patch. Left as it is by
+decision: it is not a rule break, it is deferred tidying.
+
+**What "fixed" means:** the line calls `number_text(seconds, "number", places=…)`,
+and `tests/test_format_numbers.py`'s scan covers `f"{…:.2f}"` as well as the
+grouped formats it already refuses.
+
+**Status: open, deferred.** Recorded so the omission is a decision.
 ## DF-27 — Three number-formatting names exist in two or three modules each
 
 `fold_digits` is defined in both `extract/normalize.py` and `values/text.py`,
@@ -1054,3 +1120,44 @@ again. The gate that would catch it is one line in the test step (an import of b
 modules, or a collected smoke test), and it is not there yet.
 
 **Status: open (the missing gate).** Debt, not started. No test pins it yet.
+
+## DF-30 — Three fuzz targets measured the refusal path only
+
+`tests/fuzz/hostile.py`'s `OFX_TEXT` seed was a document the reader refuses
+(`OMNI-RDR-055`: the OFX document has no statement transactions), so the
+`read_ofx`, `read_statement` and `read_statement_file` targets never reached a
+parsed statement: every case they ran measured the refusal, and a green fuzz run
+said nothing about reading. Measured: `read_ofx` and `read_statement` both refused
+the seed, while `detect_statement_format` answered `ofx`.
+
+**Fixed:** the seed is a document the reader parses (`Statement(fmt='ofx',
+account='1234567890', currency='EGP')`), `read_statement_table` has a target of its
+own, and a second seed (`statement_rows`) keeps a two-transaction statement with a
+known shape (two rows, nine columns) so the row path has its own case.
+
+**Still open:** nothing checks that a target reaches the success path. A seed that
+the reader refuses looks exactly like a passing target, so the next bad seed can
+hide the same way.
+
+**Status: open (the missing check).** Debt, not started. No test pins it yet.
+
+## DF-31 — `startswith("-")` on a string that carries a direction mark
+
+Once a negative amount is written with `\u200e` before the sign (LEFT-TO-RIGHT
+MARK, so the minus stays on the reading-left in an RTL cell), `text.startswith("-")`
+is false for it. `reporting/numbers.py` used exactly that test to turn a negative
+into brackets, so the printed report wrote `\u200e-1,250.00` where the accounting
+column asked for `(1,250.00)`. Measured in `test_reporting_export_defects.py`.
+
+**Fixed:** the check skips the mark first (`reporting/numbers.py`,
+`ui/components/numbers.py`), and the shim keeps the mark outside the brackets:
+`(1,250.00)`, not `(\u200e-1,250.00)`.
+
+**Rule for the next reader:** any sign check on formatted text has to strip
+`\u200e`/`\u200f` before it looks at the first character. Swept the tree: the
+remaining `startswith("-")` sites (`ingest/locale.py`, `connectors/erp.py`,
+`connectors/dbapi.py`, `ui/components/data_table.py`) run on raw input or on text
+that carries no mark yet, so they are correct today.
+
+**Status: fixed.** Tests: `test_reporting_export_defects.py`,
+`test_format_numbers.py`.

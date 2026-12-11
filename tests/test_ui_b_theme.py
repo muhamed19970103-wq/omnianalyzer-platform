@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -325,6 +326,71 @@ def test_a_filter_field_narrows_its_column() -> None:
     assert model.rowCount() == 11
     assert view.apply_filter("name", "") == 20
     assert model.filters == {}
+
+
+def _filter_field_rule(mode: str) -> dict[str, str]:
+    """الخصائص اللي قاعدة حقل الفلترة بتحددها في ورقة نمط واحدة، مفتاح بقيمة."""
+    text = b_theme.qss(mode)
+    match = re.search(r"QLineEdit#filterField\s*\{(.*?)\}", text, re.S)
+    assert match is not None, mode
+    rule: dict[str, str] = {}
+    for raw in match.group(1).splitlines():
+        line = raw.strip().rstrip(";")
+        if not line or ":" not in line:
+            continue
+        name, _, value = line.partition(":")
+        rule[name.strip()] = value.strip()
+    return rule
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_filter_field_keeps_the_surface_and_the_border_of_its_mode(mode: str) -> None:
+    """حقل الفلترة بسطح الحقل وحد الثيم، مش تظليل باهت يخلي الحقل ما يبانش.
+
+    v019 كتب للحقل لون أفتح من الحد (#F4F8FC على حد #DCE4EE) فالحقول التلاتة
+    دوّبت في الصف ومبانش غير واحد. الاختبار بيقفل الباب ده على الورقتين.
+    """
+    colours = b_theme.tokens()["color"][mode]
+    rule = _filter_field_rule(mode)
+    assert rule["background-color"].upper() == colours["bg_surface"].upper()
+    assert colours["border_default"].upper() in rule["border"].upper()
+
+
+def test_every_filter_field_paints_a_closed_box() -> None:
+    """كل حقل فلترة مرسوم إطار مقفول حواليه، مش أربع حدود ناقصة حد."""
+    connection = duckdb.connect()
+    connection.execute(
+        "CREATE TABLE src AS SELECT range AS id, 'حساب ' || range AS name, "
+        "range * 2 AS amount, 'القاهرة' AS city FROM range(1, 9)"
+    )
+    app = QApplication.instance()
+    b_theme.apply(app, "light")
+    view = VirtualGrid(DuckTableModel(connection, "src"))
+    view.resize(900, 400)
+    view.show()
+    app.processEvents()
+    image = view.grab().toImage()
+    colours = b_theme.tokens()["color"]["light"]
+    fill = colours["bg_surface"].upper()
+    border = colours["border_default"].upper()
+    fields = view.filter_row.fields()
+    assert len(fields) >= 3
+    for column, field in sorted(fields.items()):
+        origin = field.mapTo(view, field.rect().topLeft())
+        left, right = origin.x(), origin.x() + field.width() - 1
+        top, bottom = origin.y(), origin.y() + field.height() - 1
+        middle = origin.y() + field.height() // 2
+        centre = origin.x() + field.width() // 2
+        painted = {
+            "inside": image.pixelColor(centre, middle).name().upper(),
+            "left": image.pixelColor(left, middle).name().upper(),
+            "right": image.pixelColor(right, middle).name().upper(),
+            "top": image.pixelColor(centre, top).name().upper(),
+            "bottom": image.pixelColor(centre, bottom).name().upper(),
+        }
+        assert painted["inside"] == fill, (column, painted)
+        for edge in ("left", "right", "top", "bottom"):
+            assert painted[edge] == border, (column, edge, painted)
 
 
 def test_the_dark_window_has_no_light_panel() -> None:

@@ -328,6 +328,12 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
         module="omni.viz.shaping",
     ),
     Capability(
+        name="viz.shaping.aggregate_label",
+        summary="The aggregation a reader sees: the aggregate word with the column's own name.",
+        call=shaping.aggregate_label,
+        module="omni.viz.shaping",
+    ),
+    Capability(
         name="viz.shaping.integrity_label",
         summary="The sentence a chart must carry when it aggregated or dropped points.",
         call=shaping.integrity_label,
@@ -414,12 +420,6 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
         module="omni.viz.marks_extra",
     ),
     # -- the Arabic shaping this branch added on top of the digits
-    Capability(
-        name="viz.shaping.to_arabic_digits",
-        summary="Arabic-Indic digits for a number the reader sees.",
-        call=shaping.to_arabic_digits,
-        module="omni.viz.shaping",
-    ),
     Capability(
         name="viz.shaping.arabic_month",
         summary="The Arabic month name for a month the reader sees.",

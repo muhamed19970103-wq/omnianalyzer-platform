@@ -105,13 +105,36 @@ def test_a_chart_with_a_declared_format_renders_to_a_file(tmp_path: object) -> N
     assert target.stat().st_size > 0
 
 
-def test_the_source_line_drops_out_when_the_card_names_the_source() -> None:
+#: البيانات اللي `_spec` بيبنيها، عشان تست يزوّد اسم مصدر من غير ما يكتب قاموس تاني.
+_DATA = {
+    "dataset_id": "t",
+    "dataset_hash": "a" * 64,
+    "row_count": 2,
+    "columns": ["label", "value"],
+}
+
+
+def test_a_chart_without_a_source_name_carries_no_source_line() -> None:
+    """مفيش اسم مصدر → مفيش سطر مصدر، مفيش سطر خالص."""
     spec = _spec()
     kept = _caption_parts(spec, ChartStyle(show_caption=True), [], "")
     dropped = _caption_parts(spec, ChartStyle(show_caption=True, show_source=False), [], "")
-    assert kept
-    assert "مصدر البيانات" in kept[0]
+    assert kept == []
     assert dropped == []
+
+
+def test_an_internal_node_id_never_stands_in_for_a_source_name() -> None:
+    """المعرّف الداخلي (`b`×64) موجود في السكيما، ومش بيتطبع كأنه مصدر."""
+    spec = _spec()
+    assert spec.provenance_node_id == "b" * 64
+    assert _caption_parts(spec, ChartStyle(show_caption=True), [], "") == []
+
+
+def test_a_named_source_reaches_the_caption_line() -> None:
+    """لما المجموعة ليها اسم بيعرضه البرنامج، السطر بيظهر بالاسم ده."""
+    spec = _spec(data={**_DATA, "label_ar": "مبيعات ٢٠٢٦", "label_en": "sales 2026"})
+    parts = _caption_parts(spec, ChartStyle(show_caption=True), [], "")
+    assert parts == ["مصدر البيانات: مبيعات ٢٠٢٦"]
 
 
 def test_the_integrity_note_survives_even_when_the_source_line_is_dropped() -> None:

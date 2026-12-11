@@ -209,7 +209,7 @@ QLabel#CardMeta {{ {_font("xs")} color: {colours["text_faint"]}; }}
 QLabel#FieldLabel {{ {_font("xs", 700)} color: {colours["text_secondary"]}; }}
 QLabel#Faint {{ {_font("xs")} color: {colours["text_faint"]}; }}
 QLabel#Value {{ {_font("sm", 700)} color: {colours["text_primary"]}; }}
-QLabel#Mono {{ font-family: "Cairo", monospace; {_font("sm", 700)}
+QLabel#Mono {{ font-family: "Tajawal", monospace; {_font("sm", 700)}
     color: {colours["text_primary"]}; }}
 QLabel#ToneText {{ {_font("xs", 700)} }}
 QLabel#ToneText[state="ok"] {{ color: {colours["success"]}; }}
@@ -398,6 +398,19 @@ class Chip(QLabel):
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
 
+    def set_source(self, expression: str) -> str:
+        """اسم الحساب اللي جاب الرقم اللي على الشريحة، وبيتقرا في تدقيق الأرقام.
+
+        الشريحة بتقول رقم؛ والتدقيق بيسأل مين حسبه. الحساب بيتكتب هنا كتعبير
+        (`len(rows)`) مش كنص: رقم مكتوب بالإيد مالوش تعبير، فبيفضل أحمر.
+        """
+        self.setProperty("numberSource", expression)
+        return expression
+
+    def source(self) -> str:
+        """الحساب المعلن لرقم الشريحة، أو نص فاضي لو محدش أعلن."""
+        return str(self.property("numberSource") or "")
+
     def set_tone(self, tone: str) -> str:
         """Repaint the chip in another tone and hand the tone back."""
         self.setProperty("tone", tone)
@@ -446,12 +459,14 @@ class ProjectBar(QFrame):
         row.addStretch(1)
         row.addLayout(self.left)
 
-    def add_chip(self, text: str, tone: str) -> Chip:
+    def add_chip(self, text: str, tone: str, *, source: str | None = None) -> Chip:
         """Put one chip beside the title and hand it back."""
         chip = Chip(text, tone, self)
         # الأوبجكت نيم بيفرّق شرائح الشريط عن أي Badge تاني: اللي جواها عدد
         # صفوف وأعمدة الجدول المفتوح، وفحص الأرقام بيسجّلها بالاسم ده.
         chip.setObjectName("ProjectChip")
+        if source:
+            chip.set_source(source)
         self.chip_row.addWidget(chip, 0, Qt.AlignmentFlag.AlignVCenter)
         self.chips.append(chip)
         return chip

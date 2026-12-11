@@ -28,7 +28,8 @@ from enum import StrEnum
 from typing import Final
 
 from omni.core.exceptions import OmniValueError
-from omni.values.text import DigitSystem, fold_digits
+from omni.format.numbers import number_text, numerals, set_numerals
+from omni.values.text import DigitSystem
 
 MAX_MINOR_UNITS: Final[int] = 6
 
@@ -364,8 +365,16 @@ class Money:
         return f"{rounded.amount} {self.currency.code}"
 
     def format(self, *, digits: DigitSystem | None = None) -> str:
-        """Render with grouped thousands; optionally in Arabic-Indic digits."""
+        """Render with grouped thousands, in the program's numeral system.
+
+        الشكل من `omni.format.numbers`؛ `digits` فاضل عشان المستدعي القديم.
+        """
         rounded = self.quantize()
-        text = f"{rounded.amount:,.{self.currency.minor_units}f}"
-        target = digits or DigitSystem.LATIN
-        return f"{fold_digits(text, target)} {self.currency.code}"
+        previous = numerals()
+        if digits is not None:
+            set_numerals("latin" if digits is DigitSystem.LATIN else "arabic")
+        try:
+            text = number_text(rounded.amount, "money", places=self.currency.minor_units)
+        finally:
+            set_numerals(previous)
+        return f"{text} {self.currency.code}"

@@ -21,6 +21,7 @@ from functools import partial
 from typing import Any, Final
 
 from omni.dataset.temporal import looks_temporal
+from omni.format.numbers import number_text
 
 REVIEW_SCAN_ROWS: Final = 200
 
@@ -322,7 +323,10 @@ def _outliers(
             value = _as_number(_row_value(model, row, column))
             if value is None or abs(value) < rule.limit:
                 continue
-            why = f"مبلغ شاذ: {abs(value):,.2f} والحد {rule.limit:,.2f}"
+            why = (
+                f"مبلغ شاذ: {number_text(abs(value), 'money')}"
+                f" والحد {number_text(rule.limit, 'money')}"
+            )
             if add(row, rule.column, OUTLIER, why):
                 return True
     return False

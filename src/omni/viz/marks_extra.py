@@ -30,6 +30,7 @@ import numpy as np
 from matplotlib.colors import to_rgba
 from matplotlib.patches import Rectangle, Wedge
 
+from omni.format.numbers import number_text
 from omni.viz.models import Channel, ChartSpec, MarkType
 from omni.viz.palettes import sequential
 from omni.viz.render import RenderError
@@ -227,11 +228,12 @@ def _share_text(share: float) -> str:
     """A cell's share of the whole, never «0%» for a cell that holds something.
 
     A treemap cell labelled «0%» is a cell with money in it that reads as nothing.
-    Under one percent the label says «<1%» instead.
+    Under one percent the label says «<1%» instead. On an Arabic chart the number
+    and the percent sign are Arabic too: «٣٣٪» on a page whose axis says «٢٠٠,٠٠٠».
     """
     if 0 < share < SMALLEST_VISIBLE_SHARE:
-        return "<1%"
-    return f"{share:.0%}"
+        return "<" + number_text(1, "percent", places=0)
+    return number_text(share * 100, "percent", places=0)
 
 
 def draw_treemap(

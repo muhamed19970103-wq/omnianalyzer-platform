@@ -34,6 +34,7 @@ from omni.viz.models import (
     ScaleType,
     Theme,
 )
+from omni.viz.shaping import aggregate_label
 
 __all__ = ["PROFESSIONS", "DatasetContract", "build", "required_columns"]
 
@@ -46,6 +47,9 @@ class DatasetContract:
     dataset_hash: str
     columns: tuple[str, ...]
     row_count: int
+    #: اسم المجموعة كما بيعرضه البرنامج؛ `dataset_id` معرّف داخلي.
+    label_ar: str | None = None
+    label_en: str | None = None
 
 
 #: Columns each profession's template reads. Declared here so a caller can check
@@ -89,6 +93,22 @@ def _spec(
     scales: list[Scale] | None = None,
 ) -> ChartSpec:
     """Build one chart spec with the dashboard's data contract."""
+    y_ref = encoding.get(Channel.Y)
+    if y_ref is not None:
+        # اسم العمود اللي القارئ شايفه بيجي مع العمود، فاللي بيتكتب على الرسم
+        # («مجموع المبلغ») بيتكوّن من الاسم ده ومن التجميع، مش من `sum(amount)`.
+        encoding = dict(encoding)
+        encoding[Channel.Y] = y_ref.model_copy(
+            update={
+                "label_ar": y_ref.label_ar or (y_title[0] or y_ref.field),
+                "label_en": y_ref.label_en or (y_title[1] or y_ref.field),
+            }
+        )
+        y_ref = encoding[Channel.Y]
+    lang = "ar" if theme.direction == "rtl" else "en"
+    if labels is None and aggregated and y_ref is not None and y_ref.aggregate is not None:
+        name = (y_ref.label_ar if lang == "ar" else y_ref.label_en) or y_ref.field
+        labels = [aggregate_label(y_ref.aggregate, name, lang=lang)]
     axes = [
         Axis(channel=Channel.X, title_ar=x_title[0] or "المحور", title_en=x_title[1] or "Axis"),
         Axis(channel=Channel.Y, title_ar=y_title[0] or "المحور", title_en=y_title[1] or "Axis"),
@@ -104,6 +124,8 @@ def _spec(
             dataset_hash=contract.dataset_hash,
             row_count=contract.row_count,
             columns=list(contract.columns),
+            label_ar=contract.label_ar,
+            label_en=contract.label_en,
         ),
         encoding=encoding,
         scales=scales or [],
@@ -116,6 +138,9 @@ def _spec(
             source_row_count=contract.row_count,
         ),
         theme=theme,
+        # القالب ده هو اللي بيتطبع في التقارير: الورقة مفيهاش مؤشر يقرا الرقم،
+        # فالرقم بيتكتب فوق كل عمود.
+        show_values=True,
         created_at=FIXED_STAMP,
         provenance_node_id=contract.dataset_id,
     )
@@ -222,7 +247,6 @@ def build(profession: str, contract: DatasetContract, *, theme: Theme | None = N
                     y_title=("المبلغ", "Amount"),
                     theme=theme,
                     aggregated=True,
-                    labels=["sum(amount)"],
                 ),
                 drill_through=_drill("rows", {"finding_type": "finding_type"}),
             ),
@@ -245,7 +269,6 @@ def build(profession: str, contract: DatasetContract, *, theme: Theme | None = N
                     y_title=("المبلغ", "Amount"),
                     theme=theme,
                     aggregated=True,
-                    labels=["sum(amount)"],
                 ),
             ),
             Widget(

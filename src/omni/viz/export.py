@@ -19,6 +19,7 @@ from typing import Any
 from pptx import Presentation
 from pptx.util import Inches
 
+from omni.viz import render as render_module
 from omni.viz.dashboard import Dashboard, WidgetKind
 from omni.viz.models import ChartSpec
 from omni.viz.palettes import categorical
@@ -43,8 +44,11 @@ def export_chart(
     path: str | Path,
     *,
     fmt: str | None = None,
-    size: tuple[float, float] = (9.0, 5.0),
-    dpi: int = 144,
+    size: tuple[float, float] = (
+        render_module.CHART_WIDTH_INCHES,
+        render_module.CHART_HEIGHT_INCHES,
+    ),
+    dpi: int = render_module.CHART_DPI,
 ) -> Path:
     """Write one chart in any of the three picture formats."""
     from omni.commercial.guards import require  # noqa: PLC0415 - see guards

@@ -15,9 +15,18 @@ import pytest
 from PIL import Image
 from tests.factories import chart_spec
 
+from omni.format.numbers import numerals, set_numerals
 from omni.reporting import figures
+from omni.viz import render as render_module
 from omni.viz.models import Axis, Channel, MarkType
-from omni.viz.render import _value_label_text, render
+from omni.viz.render import (
+    LABEL_CLEARANCE,
+    VALUE_LABEL_POINTS,
+    _label_stride,
+    _value_label_text,
+    render,
+)
+from omni.viz.templates import DatasetContract, build, required_columns
 
 matplotlib.use("Agg")
 
@@ -61,7 +70,7 @@ def test_show_values_writes_one_label_per_column_and_the_default_writes_none(
     off = render(chart_spec(), rows, tmp_path / "off.png", fmt="png", dpi=100)
     on = render(chart_spec(show_values=True), rows, tmp_path / "on.png", fmt="png", dpi=100)
     assert off.value_labels == ()
-    assert on.value_labels == ("120.00", "160.00", "200.00", "240.00")
+    assert on.value_labels == ("120", "160", "200", "240")
     # الرقم لازم يبان على الصورة نفسها، مش في النتيجة بس: فوق قمة أعلى عمود
     # المنطقة فاضية لما الأرقام مقفولة، وفيها حبر لما تتكتب.
     assert _ink_above_the_tallest_bar(tmp_path / "off.png") == 0
@@ -73,7 +82,7 @@ def test_show_values_puts_the_label_below_a_bar_that_hangs_below_zero(
 ) -> None:
     rows = _rows([-120.0, -160.0, -200.0, -240.0])
     result = render(chart_spec(show_values=True), rows, tmp_path / "neg.png", fmt="png", dpi=100)
-    assert result.value_labels == ("-120.00", "-160.00", "-200.00", "-240.00")
+    assert result.value_labels == ("-120", "-160", "-200", "-240")
     array = np.asarray(Image.open(tmp_path / "neg.png").convert("L"))
     assert int((array < 120).sum()) > 0
 
@@ -86,7 +95,7 @@ def test_bar_charts_carry_their_value_labels_too(tmp_path: Path) -> None:
         fmt="png",
         dpi=100,
     )
-    assert result.value_labels == ("120.00", "160.00", "200.00", "240.00")
+    assert result.value_labels == ("120", "160", "200", "240")
 
 
 def test_a_chart_whose_values_are_all_zero_says_no_differences(tmp_path: Path) -> None:
@@ -169,12 +178,12 @@ def test_the_axis_title_comes_from_the_spec_not_from_the_renderer(
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [(120.0, "120.00"), (120.5, "120.50"), (-3.25, "-3.25")],
+    [(120.0, "120"), (120.5, "120.50"), (-3.25, "-3.25")],
 )
 def test_the_label_text_is_the_same_number_the_rest_of_the_product_writes(
     value: float, expected: str
 ) -> None:
-    assert _value_label_text(value, chart_spec()) == expected
+    assert _value_label_text(value) == expected
 
 
 def test_a_value_label_gets_its_own_room_so_it_never_touches_the_axis(
@@ -232,3 +241,53 @@ def test_rp51_the_value_axis_keeps_its_ticks_when_the_chart_grows(tmp_path: Path
     assert short.value_ticks == tall.value_ticks, (
         f"short chart ticks {short.value_ticks}, tall chart ticks {tall.value_ticks}"
     )
+
+
+def test_the_label_digits_follow_the_program_numeral_system() -> None:
+    """المفتاح واحد (`omni.format.numbers.NUMERALS`)، فالاتجاه ما بيغيّرش الأرقام.
+
+    قبل كده كان المحور والملصق بيتحوّلوا للأرقام العربية في الواجهة العربية بس،
+    فالرسم الإنجليزي كان بيطلع بأرقام لاتينية في برنامج أرقامه عربية.
+    """
+    previous = numerals()
+    try:
+        assert _value_label_text(120.0) == "120"
+        set_numerals("arabic")
+        assert _value_label_text(120.0) == "١٢٠"
+    finally:
+        set_numerals(previous)
+
+
+def test_the_catalogue_template_puts_the_number_on_every_bar() -> None:
+    """القالب ده بيتطبع في التقارير، والورق مافيهوش مؤشر يقرا الرقم."""
+    contract = DatasetContract(
+        dataset_id="dataset:audit",
+        dataset_hash="a" * 64,
+        columns=required_columns("audit_overview"),
+        row_count=3,
+    )
+    dashboard = build("audit_overview", contract)
+    charts = [
+        widget.spec for widget in dashboard.widgets if getattr(widget, "spec", None) is not None
+    ]
+    assert charts
+    assert all(spec.show_values for spec in charts)
+
+
+def test_narrow_bars_thin_the_labels_instead_of_stacking_them() -> None:
+    """أعمدة كتير وضيقة: أقل أرقام على مسافات، مش رقم فوق رقم."""
+    texts = [f"{1000 + index:,}" for index in range(40)]
+    stride = _label_stride(texts, len(texts))
+
+    assert stride > 1, stride
+    # كل رقم مكتوب بعيد عن اللي جنبه بمقدار عرضه على الأقل.
+    usable = render_module.CHART_WIDTH_INCHES * 72 - 90
+    spacing = usable / len(texts) * stride
+    widest = max(len(text) for text in texts) * VALUE_LABEL_POINTS * 0.62
+    assert spacing >= widest * LABEL_CLEARANCE, (spacing, widest)
+
+
+def test_a_few_bars_keep_every_label() -> None:
+    """خمسة أعمدة واسعة: كل عمود بياخد رقمه."""
+    texts = ["120", "200", "150", "320", "90"]
+    assert _label_stride(texts, len(texts)) == 1

@@ -78,20 +78,23 @@ def test_horizontal_bar_mirrors_its_value_axis_and_keeps_its_category_rows(tmp_p
     english = _boxes(MarkType.BAR, "ltr", tmp_path / "bar-ltr.png")
     assert set(arabic) == set(english) == set(MONTHS)
     # The row a bar sits on does not move: the same rows, in the same order, at
-    # the same spacing. The absolute y differs by up to 1.2px (measured: 1.22,
-    # 0.80, 0.40) because the two charts put the same Arabic labels on opposite
-    # sides of the plot box, so a face with different metrics moves the box by a
-    # fraction of a pixel. That is layout, not a row changing place.
+    # the same spacing. The absolute y differs because the two charts put the
+    # same Arabic labels on opposite sides of the plot box, so a face with
+    # different metrics moves the box by a fraction of a line. That is layout,
+    # not a row changing place. Measured on the 300-dpi page render: pitch
+    # differs by 1.0px, row tops by 2.94 / 1.94 / 0.94px, row height by 0.80px
+    # (٣× the numbers this test recorded at 144 dpi, because the type is now
+    # ٣× bigger in pixels at the same physical size).
     pitch_arabic = [arabic[MONTHS[i + 1]][1] - arabic[MONTHS[i]][1] for i in range(len(MONTHS) - 1)]
     pitch_english = [
         english[MONTHS[i + 1]][1] - english[MONTHS[i]][1] for i in range(len(MONTHS) - 1)
     ]
-    assert pitch_arabic == pytest.approx(pitch_english, abs=1.0)
+    assert pitch_arabic == pytest.approx(pitch_english, abs=1.5)
     for label in MONTHS:
         # box is (x0, y0, x1, y1)
-        assert arabic[label][1] == pytest.approx(english[label][1], abs=2.0)
+        assert arabic[label][1] == pytest.approx(english[label][1], abs=3.5)
         assert arabic[label][3] - arabic[label][1] == pytest.approx(
-            english[label][3] - english[label][1], abs=1.0
+            english[label][3] - english[label][1], abs=1.5
         )
         # its value edge does move
         assert arabic[label][0] != pytest.approx(english[label][0])

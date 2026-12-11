@@ -23,10 +23,11 @@ from omni.assurance.sampling import random_sample
 from omni.assurance.signoff import SignoffError, is_reviewed
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
-from omni.branding.money import number_text
+from omni.branding.money import money_text
 from omni.fiscal.money import as_decimal
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN, ThreeWayVat, VatDoc, reconcile_three_way
 from omni.fiscal.vat_sources import SourceChoice, VatProposal, detect_sources
+from omni.format.numbers import number_text
 from omni.ui.components.base import TokenWidget
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
@@ -146,9 +147,7 @@ def _in_readers_words(finding: Any, aliases: dict[str, str]) -> Any:
     # decimals, so the money shape is the right one even when the reader's own
     # name for the column carries no money word.
     amount = (
-        number_text(
-            reference.amount, column=column or t("shell.cross_source.amount_column_default")
-        )
+        money_text(reference.amount, column=column or t("shell.cross_source.amount_column_default"))
         if reference.amount
         else ""
     )
@@ -863,10 +862,10 @@ class AssuranceScreen(TokenWidget):
             rows.append(
                 {
                     "period": period.period,
-                    "ledger": f"{period.totals.get(LEDGER, Decimal('0')):,.2f}",
-                    "filed": f"{period.totals.get(RETURN, Decimal('0')):,.2f}",
-                    "invoices": f"{period.totals.get(INVOICES, Decimal('0')):,.2f}",
-                    "difference": f"{difference:,.2f}",
+                    "ledger": number_text(period.totals.get(LEDGER, Decimal("0")), "money"),
+                    "filed": number_text(period.totals.get(RETURN, Decimal("0")), "money"),
+                    "invoices": number_text(period.totals.get(INVOICES, Decimal("0")), "money"),
+                    "difference": number_text(difference, "money"),
                     "state": t("shell.assurance.vat.ok")
                     if period.agrees
                     else t("shell.assurance.vat.diff"),

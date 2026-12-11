@@ -1,24 +1,18 @@
-"""قاعدة واحدة لصيغة الرقم في البرنامج كله.
+"""فلوس ولا لأ: القاعدة اللي بتعرف الرقم المالي، والاسم القديم لصيغة الرقم.
 
-الفلوس بخانتين عشريتين. وأي وحدة تانية بخانتين كمان، **إلا** لو الخانتين
-هيخسروا أكتر من ١٪ من قيمة الرقم: ساعتها بياخد خانات لحد ستة (بحذف الأصفار
-الزايدة). يعني 5.333333 تظهر 5.33، و0.125 تظهر 0.125، و0.003785412 تظهر
-0.003785، و12.5 تظهر 12.50. الأعداد الصحيحة بتفضل بلا خانات: العدد 3 يظهر 3.
-
-السبب: الست خانات كانت رد فعل على عمود كثافة ظهر 0.00، وكانت بتخلّي كل متوسط
-في التقرير يطلع 5.333333. الخانتين بيمنعوا الأول (بالاستثناء) والتاني (بالأصل).
-
-المكان ده هو المصدر الوحيد للقاعدة: الشاشة، والجدول، والكروت، وتقرير وورد،
-وصفحة HTML كلهم بيقروا منها، فمستحيل رقم يظهر بشكل في مكان وبشكل تاني في
-مكان تاني.
+شكل الرقم نفسه مش هنا: `omni.format.numbers.number_text` هو المكان الوحيد
+اللي بيكتب رقم في البرنامج كله (خانتين للفلوس، فاصلة آلاف، ونظام أرقام
+واحد). الملف ده بيفضل فيه سؤال واحد: الرقم ده فلوس؟ عشان الدقة تتحدد.
 """
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Final
 
+from omni.format.numbers import number_text as _unified
+
 __all__ = ["MONEY_UNITS", "MONEY_WORDS", "is_money", "number_text", "without_negative_zero"]
+
 
 #: الوحدات اللي الرقم جنبها فلوس.
 MONEY_UNITS: Final[frozenset[str]] = frozenset(
@@ -65,15 +59,6 @@ MONEY_WORDS: Final[tuple[str, ...]] = (
     "tax",
 )
 
-#: أقصى عدد خانات عشرية لغير الفلوس.
-_LEAST_DECIMALS: Final[int] = 6
-
-#: الخانتين اللي بتبدأ بيهم كل الأرقام غير المالية.
-_TWO_DECIMALS: Final[int] = 2
-
-#: أقصى نسبة من قيمة الرقم مسموح تخسرها عشان تقرّب لخانتين (١٪).
-_MAX_LOSS: Final[Decimal] = Decimal("0.01")
-
 
 def is_money(unit: str = "", column: str = "") -> bool:
     """الرقم فلوس؟ إما الوحدة عملة، أو اسم العمود بيقول كده."""
@@ -95,37 +80,18 @@ def without_negative_zero(text: str) -> str:
     return text
 
 
-def number_text(value: Any, unit: str = "", column: str = "") -> str:
-    """رقم بصيغة البرنامج: فاصلة آلاف دايماً، والدقة على حسب الوحدة."""
-    try:
-        number = Decimal(str(value))
-    except (InvalidOperation, ValueError):
-        return str(value)
-    if is_money(unit, column):
-        return without_negative_zero(f"{number:,.2f}")
-    if number == number.to_integral_value():
-        # العدد الصحيح بيفضل عدد: «عدد القيم 3» مش «3.00».
-        return f"{number:,.0f}"
-    places = _places_for(number)
-    text = f"{_rounded(number, places):,.{places}f}"
-    if places > _TWO_DECIMALS and "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return without_negative_zero(text) or "0"
+def money_text(value: Any, unit: str = "", column: str = "") -> str:
+    """رقم بصيغة البرنامج: القاعدة الوحيدة في `omni.format.numbers`.
 
-
-def _rounded(number: Decimal, places: int) -> Decimal:
-    """تقريب النص والعرض بنفس القاعدة، وإلا الرقم المعروض يختلف عن المقيس."""
-    return number.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
-
-
-def _places_for(number: Decimal) -> int:
-    """كام خانة عشرية يستحق الرقم.
-
-    خانتين، إلا لو هما هيخسروا أكتر من ١٪ من قيمة الرقم: ساعتها ست خانات
-    (بحذف الأصفار الزايدة). 0.125 بتخسر ٤٪ فبتاخد ست، و5.333333 بتخسر ٠٫٠٦٪
-    فبتفضل خانتين.
+    الاسم هنا `money_text` مش `number_text`: الاسم القديم كان بيلبس على دالة
+    الوحدة اللي في `omni.format.numbers`، وأي ملف يستورد الاتنين كان بياخد
+    التانية بهدوء ويفقد الخانتين العشريتين. الاسم القديم فاضل تحت كـalias.
     """
-    two = _rounded(number, _TWO_DECIMALS)
-    if number == 0 or abs(number - two) / abs(number) <= _MAX_LOSS:
-        return _TWO_DECIMALS
-    return _LEAST_DECIMALS
+    return _unified(
+        value, "money" if is_money(unit, column) else "number", unit=unit, column=column
+    )
+
+
+#: الاسم القديم. بينادي نفس الدالة، ومحفوظ عشان الاستيرادات اللي لسه عليه
+#: ما تتكسرش؛ الجديد `money_text`.
+number_text = money_text  # deprecated: use money_text

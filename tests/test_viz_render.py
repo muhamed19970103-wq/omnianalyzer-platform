@@ -11,6 +11,7 @@ from matplotlib.figure import Figure
 from PIL import Image
 from tests.factories import chart_spec
 
+from omni.format.numbers import numerals, set_numerals
 from omni.viz import engine_bridge, render
 from omni.viz.aggregate import identifier
 from omni.viz.lint import ChartLintError
@@ -44,9 +45,12 @@ def test_render_is_byte_identical_twice(tmp_path: Path) -> None:
 
 
 def test_golden_image_matches_within_tolerance(tmp_path: Path) -> None:
+    """الرسمة الذهبية بتحمل رقم كل عمود: المحاسب مش هيقيس بعينه على ورق."""
     GOLDEN.mkdir(parents=True, exist_ok=True)
     golden = GOLDEN / "column-rtl.png"
-    produced = render.render(chart_spec(), rows(), tmp_path / "column.png")
+    produced = render.render(chart_spec(show_values=True), rows(), tmp_path / "column.png")
+    assert len(produced.value_labels) == len(VALUES)
+    assert all(label for label in produced.value_labels), produced.value_labels
     if not golden.exists():
         golden.write_bytes(produced.path.read_bytes())
     difference = np.asarray(Image.open(produced.path).convert("RGB"), dtype=float) - np.asarray(
@@ -168,8 +172,16 @@ def test_presentation_forms_are_refused() -> None:
         shape("ﺮﻬﺸﻟﺍ")
 
 
-def test_numbers_keep_latin_digits_and_a_plain_minus() -> None:
-    assert format_number(Decimal("-1234.5"), places=2) == "-1,234.50"
+def test_numbers_keep_a_plain_minus_and_grouped_thousands() -> None:
+    """الفاصلة آلاف، والسالب بعلامة ناقص عادية، والأرقام من المفتاح الواحد."""
+    previous = numerals()
+    try:
+        assert format_number(Decimal("-1234.5"), places=2) == "-1,234.50"
+        set_numerals("arabic")
+        assert format_number(Decimal("-1234.5"), places=2) == "-١,٢٣٤.٥٠"
+        set_numerals("latin")
+    finally:
+        set_numerals(previous)
 
 
 @pytest.mark.parametrize(
@@ -368,10 +380,25 @@ def test_the_chart_caption_names_its_source_in_arabic(tmp_path: Path, monkeypatc
         return original(self, x, y, text, *args, **kwargs)
 
     monkeypatch.setattr(Figure, "text", spy)
-    render.render(chart_spec(), rows(), tmp_path / "caption.png")
+    # مجموعة بيانات ليها اسم بيعرضه البرنامج: الاسم هو اللي بيتكتب، مش المعرّف.
+    named = chart_spec(
+        data=DataRef(
+            dataset_id="dataset:sales",
+            dataset_hash="0" * 63 + "1",
+            row_count=12,
+            columns=["month", "total"],
+            label_ar="ملاحظات المراجعة",
+        )
+    )
+    render.render(named, rows(), tmp_path / "caption.png")
     assert written
     assert not any("provenance" in text for text in written)
-    assert any("مصدر البيانات" in text for text in written)
+    assert any("مصدر البيانات: ملاحظات المراجعة" in text for text in written)
+
+    # ومن غير اسم، المعرّف الداخلي ما بيتكتبش خالص.
+    written.clear()
+    render.render(chart_spec(), rows(), tmp_path / "no-name.png")
+    assert not any("مصدر البيانات" in text for text in written)
 
 
 class TestAxisLabelsKeepTicksApart:
@@ -384,6 +411,7 @@ class TestAxisLabelsKeepTicksApart:
 
     def test_small_ticks_get_enough_decimals_to_stay_distinct(self) -> None:
         """0.25/0.5/0.75 تظهر 0.25/0.50/0.75، و0.02/0.04/0.06 كذلك."""
+        # الشكل ونظام الأرقام من `omni.format.numbers` (المفتاح الواحد = لاتيني).
         assert render._tick_text([0.25, 0.5, 0.75, 1.0], numeric=True) == [
             "0.25",
             "0.50",

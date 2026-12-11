@@ -40,6 +40,7 @@ from omni.assurance.holidays import (
     official_holidays,
 )
 from omni.core.exceptions import OmniValueError
+from omni.format.numbers import number_text
 
 #: Every SQL string below is built from names that passed _identifier(), which is
 #: why the S608 "possible injection" warnings on those statements are suppressed
@@ -252,10 +253,10 @@ def _text(value: Any) -> str:
 
 def _amount_text(value: Any) -> str:
     """An amount as a reviewer writes it: thousands separated, two decimals."""
-    return f"{_money(value):,.2f}"
+    return number_text(_money(value), "money")
 
 
-def _rows(connection: Any, sql: str, params: dict[str, Any] | None = None) -> list[tuple]:
+def _rows(connection: Any, sql: str, params: dict[str, Any] | None = None) -> list[tuple[Any, ...]]:
     """Run a query and return its rows, naming the failure in Arabic."""
     try:
         return list(connection.execute(sql, params or {}).fetchall())
@@ -834,10 +835,14 @@ def _rule_empty_account(connection: Any, view: View, _context: Context) -> list[
 
 def _rule_duplicate_document(connection: Any, view: View, _context: Context) -> list[Finding]:
     """One document number carrying two different amounts."""
-    if not (view.document_column and (view.amount_column or view.debit_column)):
+    amount_column = view.amount_column or view.debit_column
+    if not (view.document_column and amount_column):
+        # عرض مالوش رقم مستند أو مالوش عمود مبلغ/مدين: القاعدة مش منطبقة عليه،
+        # ومفيش نتيجة تتكتب. ده مش خطأ — اللي بيسأل عن الأعمدة الناقصة هو
+        # قارئ الملف (`OMNI-ASS-013`)، مش القاعدة دي.
         return []
     document = _identifier(view.document_column)
-    amount = _identifier(view.amount_column or view.debit_column)
+    amount = _identifier(amount_column)
     sql = (
         f"SELECT {document} AS k, count(DISTINCT {amount}) AS kinds, "  # noqa: S608
         f"count(*) AS n, sum({amount}) AS v "
@@ -1010,7 +1015,7 @@ def _session_zone(connection: Any) -> str | None:
     return str(rows[0][0]) if rows else None
 
 
-def _rows_in_zone(connection: Any, sql: str, zone: str | None) -> list[tuple]:
+def _rows_in_zone(connection: Any, sql: str, zone: str | None) -> list[tuple[Any, ...]]:
     """Run a query with the session clock set to the declared zone, then restore it.
 
     ``CAST(timestamp AS TIME)`` cannot convert a column that carries an offset, so

@@ -99,11 +99,16 @@ def test_a_different_file_is_asked_for_by_its_own_name(monkeypatch: pytest.Monke
 
 
 def test_matplotlib_can_find_the_face_without_falling_back() -> None:
-    """`findfont` بيلاقي العائلة من غير ما يرجع للافتراضي."""
+    """`findfont` بيلاقي الملف المضمّن نفسه، من غير ما يرجع للافتراضي.
+
+    المقارنة بالمسار مش بقايمة أسماء: قايمة مسموحة لازم تتحدّث كل مرة الخط
+    يتغيّر، وبتعدّي خط غلط اسمه في القايمة. المسار بيمسك الحاجة الحقيقية — لو
+    الرسوم رجعت لخط تاني، أو لو الخط اتشال من الحزمة، التست بيفشل.
+    """
     render_module._arabic_font()
     family = rcParams["font.family"][0]
     found = fontManager.findfont(FontProperties(family=family), fallback_to_default=False)
-    assert Path(found).name.lower().startswith(("ibmplex", "cairo", "noto"))
+    assert Path(found).resolve() == Path(BUNDLED_ARABIC_FONT).resolve()
 
 
 def test_drawing_an_arabic_chart_logs_no_findfont_warning(

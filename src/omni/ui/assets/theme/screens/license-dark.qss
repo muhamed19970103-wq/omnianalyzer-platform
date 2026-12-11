@@ -2,7 +2,7 @@
    OmniAnalyzer 2.0.3 — الترخيص والتنشيط والتحديث — داكن · DARK
    Generated from tokens.final.json (no hand edits). Regenerate: qss_gen.py
    Load:  app.setStyleSheet(open("license-dark.qss").read())
-   Fonts: Cairo (Arabic) + Inter (Latin) must be installed app-side.
+   Fonts: Tajawal (Arabic) + IBM Plex Sans (Latin) must be installed app-side.
    ========================================================================= */
 /* tokens used (from tokens.final.json / dark) ----------
    --bg: #0B1018
@@ -72,7 +72,7 @@
 QWidget {
     background: transparent;
     color: #E6EDF6;
-    font-family: "Cairo", "IBM Plex Sans", "Segoe UI", sans-serif;
+    font-family: "Tajawal", "IBM Plex Sans", "Segoe UI", sans-serif;
     font-size: 10.5px;
 }
 QMainWindow, QDialog, QWizard, QWizardPage { background: #101823; }

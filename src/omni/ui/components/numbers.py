@@ -5,81 +5,72 @@ shows an empty measure as a dash rather than a zero, and writes a negative
 amount between parentheses in an accounting column. Digits are Latin everywhere
 in the interface, footer included: Arabic-Indic numerals read as dots and
 circles at footer size, and a five was read as a zero on a real screen.
+
+الشكل نفسه مش هنا: `omni.format.numbers.number_text` هي القاعدة الوحيدة
+(فاصلة آلاف، خانتين للفلوس، ونظام أرقام واحد للبرنامج كله). الملف ده بيفضل
+بأسماءه القديمة عشان الشاشة والجدول بينادوا عليها.
 """
 
 from __future__ import annotations
 
-import math
-from decimal import ROUND_HALF_UP, Decimal
-from typing import Final
+from decimal import Decimal
+
+from omni.format.numbers import DASH, LRM
+from omni.format.numbers import number_text as _unified
 
 __all__ = ["DASH", "format_amount", "format_number", "format_percent"]
 
-#: What a measure shows when nobody computed it: not a zero, a dash.
-DASH: Final[str] = "\u2014"
-
 
 def format_number(value: float | int | Decimal) -> str:
-    """A number with grouped thousands, and no invented decimals.
-
-    القيمة اللي ما اتحسبتش بتطلع شرطة (`—`) زي المبلغ، مش `nan` ولا `inf`:
-    الكلمة دي بتتطبع في خانة رقمية والقارئ بيقراها رقم. والفحص قبل التحويل
-    لـ`float`، لأن `float(Decimal("sNaN"))` بيرمي `ValueError`.
-    """
-    if isinstance(value, Decimal):
-        if not value.is_finite():
-            return DASH
-        value = float(value)
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            return DASH
-        if value.is_integer():
-            return f"{int(value):,}"
-        return f"{value:,}"
-    return f"{value:,}"
+    """A number with grouped thousands, and no invented decimals."""
+    return _unified(value, "number")
 
 
 def format_amount(
     value: float | int | Decimal,
     decimals: int = 2,
     *,
-    parentheses: bool = True,
+    parentheses: bool = False,
 ) -> str:
-    """An amount in a money column: fixed decimals, negatives in brackets.
+    """An amount in a money column: fixed decimals, a minus sign on the left.
+
+    Brackets are still available for a caller that asks for them, but they are
+    not the default: in RTL a bracket reads as text around the number, and the
+    rule for the program is `-100.00`, with the sign on the reading-left.
 
     The value stays a `Decimal` when it comes in as one: going through `float`
     loses the last piastre on a long amount, and this is the one function every
     money cell and every money sentence is supposed to share.
     """
-    # القاعدة المكتوبة في `omni.branding.money` نص لفوق على الرقم العشري،
-    # و`Decimal` في f-string بيتقرّب نص-لأقرب-زوجي (0.005 → 0.00) و`float`
-    # بيتقرّب على تمثيله الثنائي. الاتنين بيخلّوا نفس المبلغ يطلع قرش مختلف
-    # حسب ما الـparser رجّعه `float` ولا `Decimal`، فبنمرّ الكل على نفس القاعدة.
-    number = value if isinstance(value, Decimal) else Decimal(str(value))
-    if not number.is_finite():
-        # NaN وsNaN و±Infinity: قيمة ما اتحسبتش. `quantize` على Infinity
-        # والمقارنة على NaN بيرموا `InvalidOperation`، فخلية واحدة كانت بتكسر
-        # الشاشة كلها. `DASH` بيقول «مافيش قيمة» من غير ما يطمّن بصفر.
-        return DASH
-    step = Decimal(1).scaleb(-decimals)
-    body = f"{abs(number).quantize(step, rounding=ROUND_HALF_UP):,.{decimals}f}"
-    if set(body) <= set("0.,"):
-        # تقريب مبلغ سالب صغير بيطلع «-0.00»، وصفر بإشارة بيتقري غلط.
-        return body
-    if number < 0:
-        return f"({body})" if parentheses else f"-{body}"
-    return body
+    text = _unified(value, "money", places=decimals)
+    # الإشارة ممكن تيجي بعد علامة الاتجاه (`\u200e-`)، والقوسين بيتحطوا حوالين
+    # الرقم نفسه: `(100.00)` مش `(\u200e-100.00)`.
+    sign = ""
+    if text.startswith(LRM + "-"):
+        sign, text = LRM + "-", text[len(LRM) + 1 :]
+    elif text.startswith("-"):
+        sign, text = "-", text[1:]
+    if parentheses:
+        return f"({text})" if sign else text
+    return sign + text
 
 
 def format_percent(value: float, decimals: int = 1) -> str:
-    """A percentage the way a delta line shows it: the size, without the sign.
+    """A percentage the way a delta line shows it.
 
-    «nan%» مش نسبة: قيمة ما اتحسبتش بتطلع شرطة، زي المبلغ والعدد.
+    **المدخل نسبة جاهزة، مش كسر:** `12.25` يعني ١٢٫٢٥٪، و`0.25` يعني ربع في
+    المية (`0.3%`) مش ٢٥٪. اللي عنده كسر يضربه في ١٠٠ عند المستدعي.
+
+    الإشارة هنا مش إشارة الرقم: الشيم ده بيرسم سطر فرق، و`kpi.py` بيرسم الاتجاه
+    بسهم (▼ 18.9%) — لو مرّرنا `-18.9%` تحت السهم، القارئ هيقراها سالبين.
+    فالـ`abs` مقصود. القاعدة (`number_text`) بتحتفظ بالإشارة: `-5` → `-5.0%`.
+
+    «nan%» مش نسبة: قيمة ما اتحسبتش بتطلع شرطة. التحويل لـ`float` قبل النداء
+    محتاج حارس، لأن `float(Decimal("sNaN"))` بيرمي `ValueError` قبل أي فحص.
     """
     try:
-        number = abs(float(value))
+        number = float(value)
     except (TypeError, ValueError):
         return DASH
-    if not math.isfinite(number):
-        return DASH
-    return f"{number:.{decimals}f}%"
+    # kpi.py بيرسم الاتجاه بـ▲/▼، فالإشارة هنا كانت هتتقرا مرتين.
+    return _unified(abs(number), "percent", places=decimals)

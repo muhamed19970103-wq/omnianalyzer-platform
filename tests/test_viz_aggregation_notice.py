@@ -128,4 +128,5 @@ def test_a_chart_that_changed_nothing_carries_no_notice(
     assert written == []
     assert "اختزال" not in plain.integrity_text
     assert "مجمَّع" not in plain.integrity_text
-    assert "مصدر البيانات: node-1" in plain.integrity_text
+    # المعرّف الداخلي مش اسم بند: السطر ما بيتكتبش لما مفيش اسم معروض.
+    assert "مصدر البيانات" not in plain.integrity_text
