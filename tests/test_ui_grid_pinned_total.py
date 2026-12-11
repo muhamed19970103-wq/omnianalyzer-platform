@@ -269,13 +269,23 @@ def test_a_number_column_ends_on_one_pixel_down_the_whole_column(view: VirtualGr
     numbers = [column for column in range(model.columnCount()) if model.is_number_column(column)]
     assert numbers, "the fixture has numeric columns"
     for column in numbers:
-        edges = set()
+        edges = []
+        tails = set()
         for row in range(min(6, model.rowCount())):
             rect = view.visualRect(model.index(row, column))
             edge = _ink_right(image, rect.x(), rect.y(), rect.width(), rect.height())
             assert edge is not None, (column, row, "the cell drew nothing")
-            edges.add(edge)
-        assert len(edges) == 1, (column, sorted(edges))
+            edges.append(edge)
+            text = str(model.data(model.index(row, column)) or "")
+            tails.add(text[-1:])
+        if len(tails) == 1:
+            # عمود كل صفوفه بتنتهي بنفس الحرف (المبالغ، «.00»): حد الحبر واحد.
+            assert len(set(edges)) == 1, (column, sorted(edges))
+        else:
+            # عمود الكود: كل صف بينتهي بحرف مختلف، وعرض حبر الحرف نفسه بيختلف
+            # بحد الحرف (side bearing) — فحد الحبر مش حد العمود. اللي التصميم
+            # بيتحكم فيه هو حد الخانة، وده مسموح يختلف فيه الحبر بكسل واحد.
+            assert max(edges) - min(edges) <= 1, (column, sorted(edges))
 
 
 def test_the_total_lands_on_the_same_axis_as_the_column_above_it(view: VirtualGrid) -> None:

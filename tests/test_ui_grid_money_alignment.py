@@ -7,6 +7,10 @@
 
 from __future__ import annotations
 
+import json
+import platform
+import sys
+
 import pytest
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QFontMetricsF
@@ -77,6 +81,60 @@ def test_the_decimal_points_sit_on_one_pixel(app: QApplication) -> None:
     # فالنقطة العشرية بتقع على نفس البكسل. والحد الشمال مختلف: الطولين مختلفين.
     assert edges[0][1] == edges[1][1], edges
     assert edges[0][0] != edges[1][0], edges
+
+
+def test_the_money_column_geometry_is_recorded(app: QApplication) -> None:
+    """بنسجّل هندسة عمود المبالغ صف بصف: الخانة، البلوك، والحبر.
+
+    قياس مش بوابة: عشان أي فرق بكسل بين صفين يتقرا من الأرقام — الخانة نفسها
+    اتحركت، ولا الحبر جوه خانة ثابتة اترسم مختلف.
+    """
+    table = DataTable(COLUMNS, ROWS, "light")
+    table.resize(600, 200)
+    table.show()
+    app.processEvents()
+    image = table.view.viewport().grab().toImage()
+    font = table.view.viewport().font()
+    font.setPixelSize(int(design.font_size("base")))
+    metrics = QFontMetricsF(font)
+    pitch = digit_pitch(metrics)
+    padding = int(design.metric("table_cell_padding_x"))
+    model = table.model
+    column = 2
+    for row in range(len(ROWS)):
+        rect = table.view.visualRect(model.index(row, column))
+        text = str(model.data(model.index(row, column)) or "")
+        inner = rect.adjusted(padding, 0, -padding, 0)
+        xs = [
+            x
+            for x in range(rect.left(), rect.right() + 1)
+            for y in range(rect.top(), rect.bottom() + 1)
+            if image.pixelColor(x, y).red() < 140
+        ]
+        sys.stdout.write(
+            "[money] "
+            + json.dumps(
+                {
+                    "row": row,
+                    "text": text,
+                    "pitch": pitch,
+                    "block_start": inner.right() + 1 - len(text) * pitch,
+                    "advance": round(metrics.horizontalAdvance(text), 3),
+                    "pitch_advance": len(text) * pitch,
+                    "ink": (min(xs), max(xs)) if xs else None,
+                    "cell": (inner.left(), inner.right()),
+                    "row_top": rect.top(),
+                    "row_height": rect.height(),
+                    "ascent": round(metrics.ascent(), 3),
+                    "descent": round(metrics.descent(), 3),
+                    "platform": platform.platform(),
+                    "font": font.family(),
+                    "pixel_size": font.pixelSize(),
+                }
+            )
+            + "\n"
+        )
+    table.close()
 
 
 FIGURES = ["505,000.00", "5,005.00", "-51,981.00", "1.00"]
