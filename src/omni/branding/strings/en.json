@@ -662,5 +662,6 @@
   "shell.cross_source.declared_less": "the declared amount is {amount} below the total of {source}",
   "shell.cross_source.declared_more": "the declared amount is {amount} above the total of {source}",
   "shell.cross_source.declared_same": "the declared amount equals the total of {source}",
-  "shell.cross_source.warn.lines_unread": "lines in the file named no known column and were not read: {lines}"
+  "shell.cross_source.warn.lines_unread": "lines in the file named no known column and were not read: {lines}",
+  "shell.cross_source.amount_column_default": "amount"
 }

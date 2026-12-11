@@ -137,7 +137,13 @@ def _in_readers_words(finding: Any, aliases: dict[str, str]) -> Any:
     # The engine writes money and nothing else into `amount`, always with two
     # decimals, so the money shape is the right one even when the reader's own
     # name for the column carries no money word.
-    amount = number_text(reference.amount, column=column or "مبلغ") if reference.amount else ""
+    amount = (
+        number_text(
+            reference.amount, column=column or t("shell.cross_source.amount_column_default")
+        )
+        if reference.amount
+        else ""
+    )
     return replace(
         finding, detail_ar=text, reference=replace(reference, column=column, amount=amount)
     )

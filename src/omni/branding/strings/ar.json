@@ -662,5 +662,6 @@
   "shell.cross_source.declared_less": "المعلن أقل من إجمالي {source} بـ{amount}",
   "shell.cross_source.declared_more": "المعلن أكبر من إجمالي {source} بـ{amount}",
   "shell.cross_source.declared_same": "المعلن مساوي لإجمالي {source}",
-  "shell.cross_source.warn.lines_unread": "سطور في الملف مالهاش عمود معروف فما اتقرتش: {lines}"
+  "shell.cross_source.warn.lines_unread": "سطور في الملف مالهاش عمود معروف فما اتقرتش: {lines}",
+  "shell.cross_source.amount_column_default": "مبلغ"
 }
