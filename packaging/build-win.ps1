@@ -13,8 +13,10 @@
     The script prints the setup path, its size and its SHA256, because those are
     the three facts the person testing the build needs before double-clicking.
 
-    The build is unsigned on purpose: code signing was dropped from the plan, so
-    Windows SmartScreen will warn on first run. That is expected, not a failure.
+    The build is unsigned on purpose: code signing was dropped from the plan by
+    the user's decision on 2026-12-11 (he will not pay for a certificate and
+    accepts "unknown publisher"), so Windows SmartScreen will warn on first run.
+    That is expected, not a failure.
 
 .PARAMETER Python
     The interpreter used to create the build environment. Default: python.

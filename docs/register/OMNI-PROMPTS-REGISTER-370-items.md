@@ -429,7 +429,7 @@
 | P15-06 | fuzzing in CI | Fuzzing in CI | خلص | `.github/workflows`, `tests/fuzz/hostile.py` |
 | P15-07 | Nuitka/PyInstaller build | Nuitka/PyInstaller build | خلص | `packaging/omnianalyzer.spec`, `src/omni/launcher.py`, `tests/test_pyinstaller_pin_agrees.py` · مقيس 2026-12-11: الإقلاع لحد التطبيق جاهز (بلا نافذة، ٦ عمليات جديدة) ٨٨٤–٩٢٧ مللي، الوسيط ~٩٠٧ مللي — تحت الـ٣ ثواني، فمفيش سبب لتغيير بناء شغال. «Nuitka/PyInstaller» بديل برضه، والـPyInstaller هو المختار. |
 | P15-08 | MSI/MSIX installer | MSI/MSIX installer | خلص | `packaging/build-msi.ps1`, `packaging/wix`, `tests/test_packaging_wix.py` |
-| P15-09 | code signing | Code signing | ناقص | `packaging/build-win.ps1:16`: «The build is unsigned on purpose: code signing was dropped from the plan» · مفيش signtool/osslsigncode/cosign/sigstore في `packaging/` ولا `.github/workflows/` (بحث نصي على e03f941) — متأجل بقرار مكتوب، مش منسي |
+| P15-09 | code signing | Code signing | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | `packaging/build-win.ps1:16`: «The build is unsigned on purpose: code signing was dropped from the plan» · مفيش signtool/osslsigncode/cosign/sigstore في `packaging/` ولا `.github/workflows/` (بحث نصي على e03f941) — متأجل بقرار مكتوب، مش منسي · **قرار المستخدم ٢٠٢٦-١٢-١١: «مش هيدفع فلوس، وسايب ناشر غير معروف» — مرفوض، ومحدش يرجع يفتحه** |
 | P15-10 | user and developer docs | User and developer documentation | خلص | `CLAUDE.md`, `README.md`, `docs/` |
 | P15-11 | final benchmark report against all budgets | Final benchmark report against all budgets | خلص | `PERF-REPORT.md`, `tests/test_perf_10m.py` |
 | P15-12 | security test suite | Test: security test suite | خلص | `tests/test_security_pii.py`, `tests/test_security_rbac.py` |
@@ -570,7 +570,7 @@
 | P21-42 | with a written threat model and explicit limits on network, files, memory, and time. | Written threat model with explicit limits on network, files, memory and time | خلص | `docs/security.md` قسم ٢ جدول T-01..T-10 · الشبكة/الملفات/الذاكرة/الوقت مذكورين لكل تهديد |
 | P21-43 | Document what the isolation protects against and what it does not. If a plugin runs with the app's own privileges, call it "trusted" and do not claim isolation. | Document what isolation protects against and what not; a plugin with app privileges is called "trusted" | خلص | `docs/adr/0007-plugin-isolation-and-keys.md:12,31,35` — بيقول اللي **مش** محمي (مفيش سقف ذاكرة/ملفات، بيئة كاملة، `limits.NOT_ENFORCED`) وكل نتيجة نداء بتقول الحدود القائمة |
 | P21-44 | Keys: no signing or license keys in the repository. | No signing or license keys in the repository | قاعدة | grep على `BEGIN ... PRIVATE KEY` في الشجرة = 0 |
-| P21-45 | Signing happens in CI through secrets/OIDC. | Signing happens in CI via secrets/OIDC | ناقص | مفيش خطوة توقيع في `.github/workflows/` (بحث signtool/osslsigncode/cosign/sigstore = صفر)، و`packaging/build-win.ps1:16` بيقول التوقيع اتشال من الخطة — رغم إن `docs/adr/0007…:36` بيقول التوقيع بيحصل في CI |
+| P21-45 | Signing happens in CI through secrets/OIDC. | Signing happens in CI via secrets/OIDC | مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١ | مفيش خطوة توقيع في `.github/workflows/` (بحث signtool/osslsigncode/cosign/sigstore = صفر)، و`packaging/build-win.ps1:16` بيقول التوقيع اتشال من الخطة — · **قرار المستخدم ٢٠٢٦-١٢-١١: مرفوض** · `docs/adr/0007` اتصحح ليطابق القرار |
 | P21-46 | The app embeds only a public key for verification, with a rotation and revocation mechanism | App embeds only a public key, with rotation and revocation | خلص | `src/omni/licensing/revocation.py` + `tests/test_licensing_key_hygiene.py` + `tests/test_licensing_revocation.py` + `tests/test_cli_licence_revocation.py` · مفتاح عام + تدوير وإلغاء |
 | P21-47 | plus tests that reject expired, tampered, and wrongly-signed files. | Tests reject expired, tampered and wrongly-signed files | خلص | `src/omni/commercial/updates.py` `expires` (7e425b9) · اختياري؛ بلا تاريخ = نفس البايتات |
 | P21-48 | RBAC in a local app: write an ADR stating who enforces it and what it actually protects. | ADR on RBAC in a local app: who enforces it, what it protects | خلص | `docs/adr/0008-rbac-local-app.md` — ADR مخصوص للـRBAC في تطبيق محلي |
@@ -596,9 +596,9 @@
 
 ## البنود الناقصة بالاسم
 
-- **P15-09** — code signing
+- **P15-09** — code signing — **مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١**
 - **P17-20** — Persona task scripts with pass/fail criteria
-- **P21-45** — Signing happens in CI through secrets/OIDC. · `packaging/build-win.ps1` بيقول البناء غير موقّع؛ مفيش خطوة توقيع في workflows
+- **P21-45** — Signing happens in CI — **مرفوض بقرار المستخدم ٢٠٢٦-١٢-١١**
 
 ## البنود الجزئية بالاسم (وناقصها)
 
