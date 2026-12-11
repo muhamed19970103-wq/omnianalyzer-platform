@@ -997,6 +997,28 @@ in an amount column at import time, the way it refuses `1500,00`. Today such a v
 can reach the screen, and the screen is the only thing that catches it.
 
 **Status: open (the import-time refusal).** Debt, not started. No test pins it yet.
+## DF-30 — قالبان بيفلتروا على عمود مش موجود في بيانات العينة
+
+مهام الشخصيات (`omni.personas.tasks`، البند P17-20) بتفتح قالب الشخصية على عينة
+بياناتها وتتأكد إن كل مرشح في القالب بيشاور على عمود موجود. النتيجة على
+`f3f07ab`:
+
+| القالب | الشخصية | المرشح | أعمدة العينة |
+| --- | --- | --- | --- |
+| `monthly-close` (مراجعة) | مراجع داخلي | `درجة المخاطرة` | الشهر، الحساب، المنطقة، المبلغ، المستند |
+| المبيعات (sales-sample) | مدير مبيعات | `المنتج` | الشهر، المنطقة، الصنف، الكمية، السعر، الإيراد |
+
+**الأثر:** داشبورد الشخصية المفتوح على عينته بيوري مرشح على عمود مش موجود،
+فالمرشح مايقدرش يشتغل على البيانات اللي جوه البرنامج نفسه.
+
+**اللي مش محسوم:** `المنتج` مقابل `الصنف` اسمين لنفس المعنى — التصحيح ممكن يكون
+في القالب أو في العينة، والقرار لمحمد. `درجة المخاطرة` مالهاش عمود مقابل خالص،
+فده ناقص بيانات مش خطأ تسمية.
+
+**الحالة: مفتوح، مسجّل، مش متصلّح.** مهام الشخصيات بتفشل عليه بالاسم والرقم لحد
+ما يتقرر، والتست `test_the_filter_mismatches_are_written_down` بيمنع السطر ده من
+الاختفاء.
+
 ## DF-29 — One global numeral switch is a real constraint on the printed report
 
 `omni.format.numbers` keeps the program's numeral system in one module-level key,
