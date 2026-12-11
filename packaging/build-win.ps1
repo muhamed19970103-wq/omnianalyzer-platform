@@ -71,6 +71,15 @@ if ($LASTEXITCODE -ne 0) { throw "dependency install failed; the report above na
 & $py -m pip install --only-binary=:all: --no-deps -e "."
 if ($LASTEXITCODE -ne 0) { throw "installing the project itself failed" }
 
+# The vendor's public key is an input from the owner, not something this script can
+# invent. Without it the build cannot tell a real licence from a forged one, so the
+# line below is loud on purpose — but the build continues: refusing here would stop
+# every copy from reaching him while the key is still his to place.
+$trusted = Join-Path $root "src\omni\commercial\trusted_keys"
+if (-not (Test-Path $trusted) -or -not (Get-ChildItem $trusted -File -ErrorAction SilentlyContinue)) {
+    Write-Warning "NO TRUSTED KEY: src\omni\commercial\trusted_keys is empty, so this build cannot verify a licence and the commercial edition is not active. Place the vendor public key there and build again before shipping."
+}
+
 Write-Host "== 3/4  PyInstaller"
 & $py -m PyInstaller --noconfirm --clean "packaging\omnianalyzer.spec"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }

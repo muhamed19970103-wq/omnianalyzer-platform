@@ -20,9 +20,9 @@ from typer.testing import CliRunner
 from commercial_packaging_support import claims, signing_material
 from omni.batch.runner import run_batch
 from omni.batch.schedule import Schedule, due
-from omni.cli.main import app
+from omni.cli.main import app, version
 from omni.commercial import active
-from omni.commercial.activation import activate_from_key, encode_key, start_trial
+from omni.commercial.activation import activate_from_key, encode_key, start_trial, trusted_key_count
 from omni.commercial.guards import (
     FeatureBlockedError,
     allows,
@@ -436,3 +436,18 @@ def test_a_shipped_copy_ignores_every_variable_that_loosens_it(
     ):
         monkeypatch.setenv(variable, value)
         assert production_mode() is True, f"{variable}={value} opened a shipped build"
+
+
+def test_a_build_without_a_key_says_so_on_the_version_line(capsys) -> None:
+    """نسخة بلا مفتاح ثقة بتقولها في `--version`، مش في لوج البناء بس.
+
+    المفتاح مدخل من المالك. البناء بيكمّل بتحذير (قرار محمد: رفض البناء بيمنع
+    أي نسخة توصله)، بس اللي بيشتري لازم يشوف إن الطابعة التجارية مش متفعلة.
+    """
+    version()
+
+    printed = capsys.readouterr().out
+    if trusted_key_count() == 0:
+        assert "نسخة بلا مفتاح ثقة" in printed, printed
+    else:
+        assert "نسخة بلا مفتاح ثقة" not in printed, printed

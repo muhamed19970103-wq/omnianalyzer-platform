@@ -55,6 +55,7 @@ __all__ = [
     "require",
     "resolve_status",
     "start_trial",
+    "trusted_key_count",
 ]
 
 #: The first field of a pasted activation key. It says which format follows, so a
@@ -203,6 +204,13 @@ class ExpiryDecision:
 
 
 BUILTIN_KEYS = Path(__file__).resolve().parent / "trusted_keys"
+
+
+def trusted_key_count() -> int:
+    """How many public keys this build carries, zero when it carries none."""
+    if not BUILTIN_KEYS.is_dir():
+        return 0
+    return sum(1 for item in BUILTIN_KEYS.iterdir() if item.is_file())
 
 
 def load_trusted_keys(root: Path | None = None) -> TrustedKeys:

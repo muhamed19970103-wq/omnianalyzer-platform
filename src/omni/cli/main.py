@@ -93,8 +93,16 @@ def _source_node(dataset: Dataset) -> LineageNode:
 
 @app.command()
 def version() -> None:
-    """Print the engine version."""
+    """Print the engine version, and whether this build can verify a licence."""
     typer.echo(f"omni {__version__} (engine {ENGINE_VERSION})")
+    # A build without the vendor's public key cannot tell a real licence from a
+    # forged one, so it must say so where a person looks: --version and the About
+    # screen. The build warns too; a warning that only lives in a build log is not
+    # a warning the buyer ever sees.
+    from omni.commercial.activation import trusted_key_count  # noqa: PLC0415 - cheap, but not free
+
+    if trusted_key_count() == 0:
+        typer.echo("نسخة بلا مفتاح ثقة — الطابعة التجارية مش متفعلة")
 
 
 @app.command()
