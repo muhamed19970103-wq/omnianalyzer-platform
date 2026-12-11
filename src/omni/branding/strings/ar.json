@@ -84,6 +84,7 @@
   "shell.assurance.columns.severity": "الشدة",
   "shell.assurance.columns.title": "الملاحظة",
   "shell.assurance.empty": "لا جدول مفتوح بعد.",
+  "shell.assurance.no_columns": "الفحص ماقراش ولا عمود: مفيش عمود في الجدول المفتوح اتعرّف عليه كدور يعرفه المحرك، فمفيش حكم على الملف.",
   "shell.assurance.none": "لا نتائج على الأدوار المعروفة ({roles} دورًا). القواعد اللي محتاجة دورًا غير معروف ما اشتغلتش.",
   "shell.assurance.none.hint": "المحرك بيفحص الأعمدة اللي بيعرف دورها بس. لو الجدول فيه قيد ومدين ودائن، هتلاقي النتائج هنا.",
   "shell.assurance.none.title": "مفيش نتائج على الأدوار المعروفة",

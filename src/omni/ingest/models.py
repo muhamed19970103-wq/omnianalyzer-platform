@@ -96,10 +96,15 @@ class ColumnProfile:
     matched: int
     locale: str
     examples: tuple[str, ...] = ()
+    #: The kind the sample pointed at, when reading every value showed it was too
+    #: narrow. A column sampled as integers that holds 1000.50 is widened to
+    #: decimal, and this records why so the report can say it instead of the value
+    #: disappearing into an integer.
+    widened_from: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialise for the report."""
-        return {
+        payload: dict[str, Any] = {
             "name": self.name,
             "kind": self.kind.value,
             "confidence": round(self.confidence, 4),
@@ -108,6 +113,9 @@ class ColumnProfile:
             "locale": self.locale,
             "examples": list(self.examples),
         }
+        if self.widened_from:
+            payload["widened_from"] = self.widened_from
+        return payload
 
 
 @dataclass(frozen=True, slots=True)

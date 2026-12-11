@@ -44,6 +44,13 @@ def _money(value: Any, *, field: str) -> Decimal:
         ) from error
 
 
+def _rate(value: Any) -> Decimal:
+    """A register rate as a fraction: «25%», «25» and «0.25» all mean a quarter."""
+    text = str(value).strip().replace("%", "").replace("٪", "").replace(",", "")
+    rate = _money(text, field="rate")
+    return rate / 100 if rate > 1 else rate
+
+
 def _round(value: Decimal) -> Decimal:
     return value.quantize(PIECE, rounding=ROUND_HALF_UP)
 
@@ -83,6 +90,10 @@ class Asset:
     salvage: Decimal = Decimal("0")
     method: str = STRAIGHT_LINE
     rate: Decimal | None = None
+    #: A fixed-asset register writes the rate as a yearly percentage («نسبة الإهلاك»
+    #: 25%), and the schedule charges one month at a time. A rate built in code is
+    #: monthly unless the caller says otherwise.
+    rate_is_annual: bool = False
     accumulated: Decimal = Decimal("0")
     booked_charge: Decimal = Decimal("0")
 
@@ -222,7 +233,11 @@ def register_from_table(table: Any) -> list[Asset]:
                     else _money(salvage_value, field="salvage")
                 ),
                 method=STRAIGHT_LINE if method_value is None else str(method_value),
-                rate=None if rate_value is None else _money(rate_value, field="rate"),
+                rate=None if rate_value is None else _rate(rate_value),
+                # The register column is a yearly percentage, and the schedule is
+                # monthly. Reading it as monthly charged 120,000 at 25% thirty
+                # thousand a month instead of two thousand five hundred.
+                rate_is_annual=True,
                 accumulated=(
                     Decimal("0")
                     if accumulated_value is None
@@ -277,31 +292,38 @@ def schedule(asset: Asset) -> tuple[Decimal, ...]:
     return tuple(periods)
 
 
+def monthly_rate(asset: Asset) -> Decimal:
+    """The rate one month is charged at, from the rate the register holds."""
+    if asset.rate is None:
+        raise OmniError(
+            "a declining-balance asset needs a rate",
+            code="OMNI-ASS-003",
+            context={"asset_id": asset.asset_id},
+        )
+    rate = asset.rate / 12 if asset.rate_is_annual else asset.rate
+    if rate <= 0 or rate >= 1:
+        raise OmniError(
+            "a declining-balance rate must be between 0 and 1",
+            code="OMNI-ASS-005",
+            context={"asset_id": asset.asset_id, "rate": str(asset.rate)},
+        )
+    return rate
+
+
 def declining_schedule(asset: Asset) -> tuple[Decimal, ...]:
     """The full declining-balance schedule, stopping when only the salvage value is left.
 
     The charge is the rate applied to the carrying amount, and the last period takes the rest
     so the schedule adds up to ``cost - salvage`` exactly.
     """
-    if asset.rate is None:
-        raise OmniError(
-            "a declining-balance asset needs a monthly rate",
-            code="OMNI-ASS-003",
-            context={"asset_id": asset.asset_id},
-        )
-    if asset.rate <= 0 or asset.rate >= 1:
-        raise OmniError(
-            "a declining-balance rate must be between 0 and 1",
-            code="OMNI-ASS-005",
-            context={"asset_id": asset.asset_id, "rate": str(asset.rate)},
-        )
+    rate = monthly_rate(asset)
     base = asset.cost - asset.salvage
     if base <= 0:
         return tuple(Decimal("0.00") for _ in range(asset.useful_life_months))
     periods: list[Decimal] = []
     carrying = asset.cost
     for _ in range(asset.useful_life_months):
-        charge = min(_round(carrying * asset.rate), _round(carrying - asset.salvage))
+        charge = min(_round(carrying * rate), _round(carrying - asset.salvage))
         if charge <= 0:
             break
         periods.append(charge)
@@ -317,16 +339,11 @@ def expected_charge(asset: Asset, period_end: date) -> Decimal:
     if elapsed <= 0 or elapsed > asset.useful_life_months:
         return Decimal("0.00")
     if asset.method == DECLINING_BALANCE:
-        if asset.rate is None:
-            raise OmniError(
-                "a declining-balance asset needs a monthly rate",
-                code="OMNI-ASS-003",
-                context={"asset_id": asset.asset_id},
-            )
+        rate = monthly_rate(asset)
         base = asset.cost - asset.accumulated
         if base <= 0:
             return Decimal("0.00")
-        charge = _round(base * asset.rate)
+        charge = _round(base * rate)
         return min(charge, _round(base))
     if asset.method != STRAIGHT_LINE:
         raise OmniError(

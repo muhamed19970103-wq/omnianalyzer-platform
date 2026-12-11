@@ -76,6 +76,10 @@ class IngestOptions:
     max_rows_per_sheet: int | None = None
     max_tables: int = MAX_TABLES_PER_FILE
     workdir: Path | None = None
+    #: Columns the caller knows hold amounts. Inference only sees a sample of the
+    #: cells, and an amount column whose sample is whole numbers would otherwise be
+    #: read as integers. Naming the column here keeps it decimal whatever the sample.
+    decimal_columns: tuple[str, ...] = ()
 
 
 def _clean_headers(row: list[Any]) -> list[str]:
@@ -131,7 +135,12 @@ def _build_tables(
             ]
             if not data_rows:
                 continue
-            profiles, table = infer_table(header, data_rows, locale=options.locale)
+            profiles, table = infer_table(
+                header,
+                data_rows,
+                locale=options.locale,
+                force_decimal=options.decimal_columns,
+            )
             tables.append(
                 IngestedTable(
                     name=f"{sheet.name}[{span_index + 1}]",
@@ -211,6 +220,28 @@ def _issues_for(
                     "context": {"table": table.name, "columns": weak},
                 }
             )
+    widened = [
+        {"table": table.name, "column": profile.name, "widened_from": profile.widened_from}
+        for table in tables
+        for profile in table.profiles
+        if profile.widened_from
+    ]
+    if widened:
+        issues.append(
+            {
+                "code": "OMNI-ING-108",
+                "severity": "warning",
+                "message_ar": (
+                    "عمود اتقري في الأول كأرقام صحيحة وفيه كسور بعد كده: "
+                    "اتحفظ عشري بالكسور كاملة بدل ما تتقص"
+                ),
+                "message_en": (
+                    "a column sampled as whole numbers holds decimals: it was kept decimal "
+                    "with every value intact rather than truncated"
+                ),
+                "context": {"columns": widened},
+            }
+        )
     if missing_cached:
         issues.append(
             {

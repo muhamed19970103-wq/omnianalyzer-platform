@@ -538,8 +538,11 @@ def test_a_total_row_out_of_place_is_reported_and_never_guessed() -> None:
     comparison = compare_sources(out_of_place, _spec("اكسل"), _spec("بي دي اف"))
     assert "total_place:اكسل=3" in comparison.notes
     assert not [row for row in comparison.rows if row.status == STATUS_TOTAL]
-    # الصفوف زي ما هي: الإجمالي متحسبش ولا اتشال.
-    assert comparison.totals.left == Decimal("6400.00")
+    # الصف بيفضل في مكانه بحالته زي ما هو، وبيتشال من الحساب: 1000 + 400، لأن
+    # الرسالة اللي بتوصل للمستخدم بتقول «مش محسوب في الفرق». قبل كده كان
+    # بيتحسب (6400) والرسالة تقول العكس.
+    assert comparison.totals.left == Decimal("1400.00")
+    assert [row.left for row in comparison.rows if row.is_total] == [Decimal("5000.00")]
     assert declared_totals(out_of_place, _spec("اكسل")) == ()
 
     two_totals = _connection(
@@ -553,4 +556,58 @@ def test_a_total_row_out_of_place_is_reported_and_never_guessed() -> None:
     ambiguous = compare_sources(two_totals, _spec("اكسل"), _spec("بي دي اف"))
     assert "total:اكسل=2" in ambiguous.notes
     assert not [row for row in ambiguous.rows if row.status == STATUS_TOTAL]
-    assert ambiguous.totals.left == Decimal("3000.00")
+    # إجماليين اتحسبوا صفوف بيانات كانوا هيزوّدوا 2000 على الإجمالي؛ الاتنين
+    # بره الحساب، والصفوف الحقيقية بس هي اللي بتتجمع.
+    assert ambiguous.totals.left == Decimal("1000.00")
+    assert len([row for row in ambiguous.rows if row.is_total]) == 2
+
+
+def test_a_total_row_that_is_not_last_is_out_of_the_difference_too() -> None:
+    """الإجمالي في نص الملف: بيتعرف، وبيتشال من الفرق زي اللي في الآخر.
+
+    الرسالة اللي بتوصل للمستخدم بتقول «مش محسوب في الفرق»، والصف كان بيتحسب:
+    sales (1000 + 2000 + إجمالي 3000) قصاد invoice (1000 + 2000) طلّع «الفرق
+    3,000.00» والفرق الحقيقي صفر.
+    """
+    connection = _connection(
+        [
+            ("S-1", "شركة النور", "1,000.00"),
+            ("S-2", "مصنع الدلتا", "2,000.00"),
+            ("", "الإجمالي", "3,000.00"),
+            ("S-3", "مكتب", "500.00"),
+        ],
+        [
+            ("S-1", "شركة النور", "1,000.00"),
+            ("S-2", "مصنع الدلتا", "2,000.00"),
+            ("S-3", "مكتب", "500.00"),
+        ],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+
+    assert comparison.totals.difference == Decimal("0.00")
+    assert comparison.totals.left == Decimal("3500.00")
+    assert comparison.totals.rows_left == 3
+    # الصف ظاهر في الجدول بحالته، ومش داخل في سطور الفروق.
+    totals = [row for row in comparison.rows if row.is_total]
+    assert [row.left for row in totals] == [Decimal("3000.00")]
+    assert all("الإجمالي" not in line.label for line in gap_lines(comparison))
+    # والرسالة اللي بتقول إنه مش محسوب بقت صحيحة.
+    assert any(note.startswith("total_place:") for note in comparison.notes)
+
+
+def test_two_total_rows_in_one_source_are_both_out_of_the_difference() -> None:
+    """إجماليين في نفس المصدر: الاتنين بيتشالوا، والفرق بيفضل فرق الصفوف."""
+    connection = _connection(
+        [
+            ("F-1", "شركة النور", "1,000.00"),
+            ("", "الإجمالي", "1,000.00"),
+            ("", "الإجمالي", "1,000.00"),
+        ],
+        [("F-1", "شركة النور", "1,000.00")],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+
+    assert comparison.totals.difference == Decimal("0.00")
+    assert comparison.totals.rows_left == 1
+    totals = [row for row in comparison.rows if row.is_total]
+    assert len(totals) == 2

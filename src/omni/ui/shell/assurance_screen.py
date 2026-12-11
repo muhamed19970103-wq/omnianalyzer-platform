@@ -589,6 +589,17 @@ class AssuranceScreen(TokenWidget):
         aliased_fields: dict[str, Any] = {f"{role}_column": role for role in aliases}
         aliased = View(name=ALIAS_VIEW, **aliased_fields)
         self._rules_run = len(aliases)
+        if not self._rules_run:
+            # Not one column of the open table matched a role the rules know, so
+            # nothing was read. This used to run the rules against nothing and then
+            # report «check complete, no findings (read 0 roles)», which an
+            # accountant reads as «the file is clean».
+            self._ran = False
+            self._findings = []
+            self._summary = t("shell.assurance.no_columns")
+            self._summary_label.setText(self._summary)
+            self.scan_finished.emit(0)
+            return 0
         try:
             findings = run_assurance(connection, aliased)
         except Exception:

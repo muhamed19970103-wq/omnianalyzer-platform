@@ -100,6 +100,11 @@ class RowComparison:
     #: مكان الصف في كل مصدر، عشان القارئ يوصله بدل ما يدوّر عليه بنفسه.
     left_location: str = ""
     right_location: str = ""
+    #: The file labels this row as a total, but it is not the one total row at the
+    #: end, so the row stays where it is instead of being turned into a total row.
+    #: It is out of the totals and out of the difference all the same: a total
+    #: counted as data is counted twice.
+    is_total: bool = False
 
     @property
     def differs(self) -> bool:
@@ -163,7 +168,7 @@ class SourceComparison:
             STATUS_UNREADABLE: 0,
         }
         for row in self.rows:
-            if row.status == STATUS_TOTAL:
+            if row.status == STATUS_TOTAL or row.is_total:
                 continue
             found[row.status] = found.get(row.status, 0) + 1
         return found
@@ -180,7 +185,7 @@ class SourceComparison:
         الفرق الكلي هو إجمالي الأول ناقص إجمالي التاني، وبيساوي مجموع فروق
         الصفوف اللي اتزوجت — عشان القارئ يقدر يوصل من الرقم الكبير للصفوف.
         """
-        data = [row for row in self.rows if row.status != STATUS_TOTAL]
+        data = [row for row in self.rows if row.status != STATUS_TOTAL and not row.is_total]
         left = sum((row.left for row in data if row.left is not None), Decimal("0"))
         right = sum((row.right for row in data if row.right is not None), Decimal("0"))
         return Totals(
@@ -326,6 +331,17 @@ def total_row_index(spec: SourceSpec, rows: Sequence[Mapping[str, Any]]) -> int 
     if len(found) == 1 and found[0] == len(rows) - 1:
         return found[0]
     return None
+
+
+def total_row_indexes(spec: SourceSpec, rows: Sequence[Mapping[str, Any]]) -> list[int]:
+    """Every row the file itself labels as a total, wherever it sits.
+
+    ``total_row_index`` answers the narrow question «is this the one total row, at
+    the end?». This one answers «which rows are totals at all», which is what the
+    totals and the difference need: a total row left in the data is counted twice,
+    once as itself and once as the sum of the rows above it.
+    """
+    return [index for index, row in enumerate(rows) if _total_label(spec, row)]
 
 
 def total_notes(spec: SourceSpec, rows: Sequence[Mapping[str, Any]]) -> list[str]:
@@ -544,6 +560,8 @@ def compare_sources(
     # الإجمالي مرتين، والفرق بيطلع الإجمالي زائد المجموع.
     left_total = total_row_index(left, left_rows)
     right_total = total_row_index(right, right_rows)
+    left_labelled = {id(left_rows[index]) for index in total_row_indexes(left, left_rows)}
+    right_labelled = {id(right_rows[index]) for index in total_row_indexes(right, right_rows)}
     left_data = [row for index, row in enumerate(left_rows) if index != left_total]
     right_data = [row for index, row in enumerate(right_rows) if index != right_total]
     left_places = [place for index, place in enumerate(left_locations) if index != left_total]
@@ -615,9 +633,15 @@ def compare_sources(
                     if right_row is not None
                     else ""
                 ),
+                is_total=(
+                    (left_row is not None and id(left_row) in left_labelled)
+                    or (right_row is not None and id(right_row) in right_labelled)
+                ),
             )
         )
-    # صف الإجمالي بيرجع للجدول زي ما الملف كتبه، بعد ما خرج من كل حساب.
+    # كل صف إجمالي بيرجع للجدول زي ما الملف كتبه، بعد ما خرج من كل حساب: من
+    # التزويج ومن الإجمالي ومن الفرق ومن سطور الفروق. الرسالة بتقول «مش محسوب في
+    # الفرق»، ولازم تبقى صح في الحالة الغامضة كمان، مش في الواضحة بس.
     if left_total is not None:
         rows.append(
             _total_comparison(left, left_rows[left_total], left_locations[left_total], side="left")
@@ -674,8 +698,9 @@ def gap_lines(comparison: SourceComparison) -> tuple[GapLine, ...]:
     """
     lines: list[GapLine] = []
     for row in comparison.rows:
-        if row.status == STATUS_TOTAL:
-            # الإجمالي مش صف بيفسّر الفرق: هو الرقم اللي الفرق بيتقاس عليه.
+        if row.status == STATUS_TOTAL or row.is_total:
+            # الإجمالي مش صف بيفسّر الفرق: هو الرقم اللي الفرق بيتقاس عليه، وحتى
+            # لو فضل في مكانه في الجدول ما بيدخلش حساب.
             continue
         if row.difference is not None:
             contribution = row.difference

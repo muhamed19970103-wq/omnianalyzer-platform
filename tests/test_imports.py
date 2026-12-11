@@ -144,3 +144,57 @@ def test_the_service_imports_no_qt_and_no_ui() -> None:
             if isinstance(node, ast.ImportFrom) and node.module:
                 assert not node.module.startswith("PySide6")
                 assert not node.module.startswith("omni.ui")
+
+
+def test_the_sheet_the_reader_picked_is_the_sheet_that_is_imported(tmp_path: Path) -> None:
+    """ورقة «المشتريات» معروضة في المعاينة ومستوردة، مش ورقة «المبيعات» الأولى.
+
+    الاستيراد كان بياخد `result.tables[0]` وكإن الورقة اللي اتختارت مش موجودة،
+    فمحمد يشوف مشتريات في المعاينة وتدخل مبيعات من غير أي رسالة.
+    """
+    from openpyxl import Workbook
+
+    from omni.imports.service import ImportRequest, execute, preview
+
+    book = Workbook()
+    sales = book.active
+    sales.title = "Sales"
+    sales.append(["account", "amount"])
+    sales.append(["S-1", 100])
+    purchases = book.create_sheet("Purchases")
+    purchases.append(["supplier", "total"])
+    purchases.append(["P-1", 900])
+    path = tmp_path / "two-sheets.xlsx"
+    book.save(path)
+
+    shown = preview(ImportRequest(path, "wb", sheet="Purchases"))
+    connection = duckdb.connect()
+    execute(ImportRequest(path, "wb", sheet="Purchases"), connection)
+
+    assert shown.sheet == "Purchases"
+    assert [row[0] for row in connection.execute("DESCRIBE wb").fetchall()] == [
+        "supplier",
+        "total",
+    ]
+    assert connection.execute("SELECT * FROM wb").fetchall() == [("P-1", 900)]
+
+
+def test_a_sheet_that_is_not_in_the_workbook_is_named_not_ignored(tmp_path: Path) -> None:
+    """ورقة مش موجودة: رسالة بالاسم والورقات اللي فيه، مش استيراد الورقة الأولى."""
+    from openpyxl import Workbook
+
+    from omni.core.exceptions import OmniValueError
+    from omni.imports.service import ImportRequest, execute
+
+    book = Workbook()
+    book.active.title = "Sales"
+    book.active.append(["account", "amount"])
+    book.active.append(["S-1", 100])
+    path = tmp_path / "one-sheet.xlsx"
+    book.save(path)
+
+    connection = duckdb.connect()
+    with pytest.raises(OmniValueError) as caught:
+        execute(ImportRequest(path, "wb", sheet="Purchases"), connection)
+    assert caught.value.code == "OMNI-IO-017"
+    assert "Purchases" in str(caught.value)

@@ -1509,6 +1509,24 @@ def workbook_table(request: ImportRequest) -> Any:
             code="OMNI-IO-008",
             context={"path": str(request.path)},
         )
+    wanted = (request.sheet or "").strip()
+    if wanted:
+        # The preview reads the sheet the reader picked; the import used to take
+        # the first table in the file, so a workbook opened on «Purchases» showed
+        # purchases and loaded sales, and nothing said so.
+        for table in result.tables:
+            if table.sheet == wanted:
+                return table.table
+        raise OmniValueError(
+            f"الورقة «{wanted}» مش موجودة في الملف. الورقات اللي فيه: "
+            + "، ".join(sorted({table.sheet for table in result.tables})),
+            code="OMNI-IO-017",
+            context={
+                "path": str(request.path),
+                "sheet": wanted,
+                "sheets": sorted({table.sheet for table in result.tables}),
+            },
+        )
     return result.tables[0].table
 
 

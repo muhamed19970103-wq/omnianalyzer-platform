@@ -24,7 +24,7 @@ from pyarrow import ipc
 
 from omni.core.exceptions import OmniError
 from omni.ingest.encoding import detect_encoding
-from omni.ingest.infer import build_array, infer_column
+from omni.ingest.infer import build_column, infer_column
 from omni.ingest.locale import LocaleProfile, detect_locale
 from omni.ingest.models import ColumnProfile
 from omni.storage.budget import MemoryBudget, arrow_nbytes
@@ -193,10 +193,21 @@ def _batch_to_table(
     for row in rows:
         for index in range(len(names)):
             columns[index].append(row[index] if index < len(row) else None)
-    arrays = [
-        build_array(column, profile, locale)
-        for column, profile in zip(columns, profiles, strict=True)
-    ]
+    arrays = []
+    for index, (column, profile) in enumerate(zip(columns, profiles, strict=True)):
+        final, array = build_column(column, profile, locale)
+        if final.widened_from:
+            # The stream's schema was fixed by the first batch, so a column that
+            # turns out to hold decimals cannot be widened in place. Refusing is
+            # the only honest answer: writing it as integers would cut the value,
+            # and the reader would never know.
+            raise StreamError(
+                "a column sampled as whole numbers holds a decimal value; the streaming "
+                "reader cannot widen a column after it has started writing it",
+                code="OMNI-ING-053",
+                context={"column": names[index], "sampled_as": final.widened_from},
+            )
+        arrays.append(array)
     return pa.Table.from_arrays(arrays, names=names)
 
 

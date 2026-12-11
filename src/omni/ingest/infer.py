@@ -9,7 +9,8 @@ text never silently rounds a money amount.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -128,20 +129,49 @@ def infer_column(
     )
 
 
+def build_column(
+    values: Sequence[Any], profile: ColumnProfile, locale: LocaleProfile
+) -> tuple[ColumnProfile, pa.Array]:
+    """Build one column, and widen a sampled integer column that holds decimals.
+
+    The kind is inferred from the first cells of the column, so a column whose
+    sample is whole numbers and whose later cells are not used to be typed
+    integer and then had ``int()`` applied to every value: 1000.50 became 1000
+    with nothing in the report. Every value is measured here instead. One decimal
+    widens the column to decimal, the value is kept exactly, and the profile
+    carries ``widened_from`` so the report can say what happened.
+    """
+    if profile.kind is ColumnKind.INTEGER:
+        numbers = [parse_number("" if value is None else str(value), locale) for value in values]
+        if any(number is not None and number != number.to_integral_value() for number in numbers):
+            widened = replace(
+                profile, kind=ColumnKind.DECIMAL, widened_from=ColumnKind.INTEGER.value
+            )
+            return widened, _decimal_array(numbers)
+        return profile, pa.array(
+            [int(number) if number is not None else None for number in numbers], type=pa.int64()
+        )
+    return profile, build_array(values, profile, locale)
+
+
+def _decimal_array(numbers: Sequence[Decimal | None]) -> pa.Array:
+    """An exact decimal array from parsed numbers."""
+    return pa.array(
+        [number.quantize(QUANTUM) if number is not None else None for number in numbers],
+        type=DECIMAL_TYPE,
+    )
+
+
 def build_array(values: Sequence[Any], profile: ColumnProfile, locale: LocaleProfile) -> pa.Array:
     """Convert raw cells into an Arrow array of the inferred kind."""
     if profile.kind is ColumnKind.INTEGER:
-        integers: list[int | None] = []
-        for value in values:
-            number = parse_number("" if value is None else str(value), locale)
-            integers.append(int(number) if number is not None else None)
-        return pa.array(integers, type=pa.int64())
+        # Never ``int()`` a value here: a column that turns out to hold decimals is
+        # widened by build_column, which is the only way this branch is reached.
+        return build_column(values, profile, locale)[1]
     if profile.kind is ColumnKind.DECIMAL:
-        decimals: list[Decimal | None] = []
-        for value in values:
-            number = parse_number("" if value is None else str(value), locale)
-            decimals.append(number.quantize(QUANTUM) if number is not None else None)
-        return pa.array(decimals, type=DECIMAL_TYPE)
+        return _decimal_array(
+            [parse_number("" if value is None else str(value), locale) for value in values]
+        )
     if profile.kind is ColumnKind.DATE:
         dates: list[date | None] = []
         for value in values:
@@ -152,12 +182,7 @@ def build_array(values: Sequence[Any], profile: ColumnProfile, locale: LocalePro
         stamps: list[datetime | None] = []
         for value in values:
             parsed = parse_temporal("" if value is None else str(value), locale)
-            if isinstance(parsed, datetime):
-                stamps.append(parsed)
-            elif isinstance(parsed, date):
-                stamps.append(datetime(parsed.year, parsed.month, parsed.day))
-            else:
-                stamps.append(None)
+            stamps.append(parsed if isinstance(parsed, datetime) else None)
         return pa.array(stamps, type=pa.timestamp("us"))
     if profile.kind is ColumnKind.BOOLEAN:
         return pa.array(
@@ -172,21 +197,36 @@ def infer_table(
     rows: Sequence[Sequence[Any]],
     *,
     locale: LocaleProfile | None = None,
+    force_decimal: Collection[str] = (),
 ) -> tuple[list[ColumnProfile], pa.Table]:
-    """Infer every column and build the Arrow table."""
+    """Infer every column and build the Arrow table.
+
+    ``force_decimal`` names columns the caller knows hold amounts. Type inference
+    cannot see a decimal that is not in its sample, and an accountant should not
+    have to find out from a total that his column was read as whole numbers.
+    """
+    forced = {str(name).casefold() for name in force_decimal}
     columns: list[list[Any]] = [[] for _ in headers]
     for row in rows:
         for index in range(len(headers)):
             columns[index].append(row[index] if index < len(row) else None)
-    profiles = [
-        infer_column(name, column, locale=locale)
-        for name, column in zip(headers, columns, strict=True)
-    ]
+    profiles: list[ColumnProfile] = []
+    for name, column in zip(headers, columns, strict=True):
+        profile = infer_column(name, column, locale=locale)
+        if str(name).casefold() in forced and profile.kind in {
+            ColumnKind.INTEGER,
+            ColumnKind.DECIMAL,
+        }:
+            profile = replace(profile, kind=ColumnKind.DECIMAL)
+        profiles.append(profile)
     arrays = []
+    built: list[ColumnProfile] = []
     for profile, column in zip(profiles, columns, strict=True):
         if locale is not None:
             used = locale
         else:
             used = detect_locale([str(value) for value in column if value is not None])[0]
-        arrays.append(build_array(column, profile, used))
-    return profiles, pa.Table.from_arrays(arrays, names=list(headers))
+        final, array = build_column(column, profile, used)
+        built.append(final)
+        arrays.append(array)
+    return built, pa.Table.from_arrays(arrays, names=list(headers))

@@ -369,3 +369,42 @@ def test_a_declining_rate_outside_zero_and_one_is_refused() -> None:
         declining_schedule(line)
 
     assert raised.value.code == "OMNI-ASS-005"
+
+
+def test_an_annual_register_rate_is_charged_a_month_at_a_time() -> None:
+    """٢٥٪ سنوي على 120,000 معناها 2,500 في الشهر، مش 30,000.
+
+    السجل بيكتب النسبة سنوية، والجدول بيتحرك بالشهر. قراءة النسبة كأنها شهرية
+    كانت بتطلع 30,000 في الشهر، وتحذّر «الإهلاك مخالف للجدول» على أصل سليم.
+    """
+    line = asset(
+        cost=Decimal("120000"),
+        useful_life_months=60,
+        method=DECLINING_BALANCE,
+        rate=Decimal("0.25"),
+        rate_is_annual=True,
+    )
+
+    assert expected_charge(line, date(2026, 2, 28)) == Decimal("2500.00")
+    assert declining_schedule(line)[0] == Decimal("2500.00")
+
+
+def test_a_monthly_rate_built_in_code_keeps_its_meaning() -> None:
+    """اللي بيبني `Asset` بنفسه بيقول شهري، والرقم ما بيتغيّرش تحته."""
+    line = asset(
+        cost=Decimal("100000"),
+        useful_life_months=24,
+        method=DECLINING_BALANCE,
+        rate=Decimal("0.10"),
+    )
+
+    assert expected_charge(line, date(2026, 2, 28)) == Decimal("10000.00")
+
+
+def test_a_register_written_as_a_percentage_is_read_as_a_fraction() -> None:
+    """السجل بيكتب «25%» أو «25» — الاتنين ربع، مش خمسة وعشرين."""
+    from omni.assurance.depreciation import _rate
+
+    assert _rate("25%") == Decimal("0.25")
+    assert _rate(25) == Decimal("0.25")
+    assert _rate("0.25") == Decimal("0.25")

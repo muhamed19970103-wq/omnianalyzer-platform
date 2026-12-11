@@ -84,6 +84,7 @@
   "shell.assurance.columns.severity": "Severity",
   "shell.assurance.columns.title": "Finding",
   "shell.assurance.empty": "No table is open yet.",
+  "shell.assurance.no_columns": "The check read no column: none of the open table's columns matched a role the engine knows, so it has no verdict on the file.",
   "shell.assurance.none": "No findings on the known roles ({roles} roles). Rules needing an unknown role did not run.",
   "shell.assurance.none.hint": "The engine checks only the columns whose role it knows. Load a ledger with an entry, a debit and a credit and findings appear here.",
   "shell.assurance.none.title": "No findings on the known roles",

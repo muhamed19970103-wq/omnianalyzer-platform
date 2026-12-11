@@ -97,3 +97,20 @@ def test_a_clean_table_shows_no_finding(window) -> None:
 
     assert shell.assurance.findings() == []
     assert "مفيش ملاحظات" in shell.assurance.summary(), shell.assurance.summary()
+
+
+def test_a_table_with_no_known_role_is_not_reported_as_clean(window) -> None:
+    """جدول مافيهوش ولا عمود يعرفه المحرك: الشاشة ما تقولش «مفيش ملاحظات».
+
+    الشاشة كانت بتشغّل القواعد على صفر أدوار وتقول «الفحص تم، مفيش ملاحظات
+    (قرأ 0 أدوار)» — ومحاسب أو مأمور ضريبة بيقراها «الملف سليم».
+    """
+    shell = window.shell
+    foreign = pd.DataFrame({"كود الصنف": ["X1", "X2"], "الكمية": [3.0, 4.0]})
+    shell.assurance.set_source(_model(foreign).connection, "src")
+    shell.assurance.run_scan()
+
+    summary = shell.assurance.summary()
+    assert "مفيش ملاحظات" not in summary, summary
+    assert "ماقراش ولا عمود" in summary, summary
+    assert shell.assurance.findings() == []
