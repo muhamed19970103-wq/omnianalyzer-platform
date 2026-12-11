@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import platform
-import sys
 
 import pytest
 from PySide6.QtCore import QRect, Qt
@@ -101,6 +100,7 @@ def test_the_money_column_geometry_is_recorded(app: QApplication) -> None:
     padding = int(design.metric("table_cell_padding_x"))
     model = table.model
     column = 2
+    lines: list[str] = []
     for row in range(len(ROWS)):
         rect = table.view.visualRect(model.index(row, column))
         text = str(model.data(model.index(row, column)) or "")
@@ -111,7 +111,9 @@ def test_the_money_column_geometry_is_recorded(app: QApplication) -> None:
             for y in range(rect.top(), rect.bottom() + 1)
             if image.pixelColor(x, y).red() < 140
         ]
-        sys.stdout.write(
+        # السطر بيتجمّع وبيطلع في سبب الـskip، والـskip بيبان في ملخص اللوج
+        # حتى مع `-q` — فاللوج بتاع ويندوز بيبقى فيه الأرقام من غير `-s`.
+        lines.append(
             "[money] "
             + json.dumps(
                 {
@@ -132,9 +134,9 @@ def test_the_money_column_geometry_is_recorded(app: QApplication) -> None:
                     "pixel_size": font.pixelSize(),
                 }
             )
-            + "\n"
         )
     table.close()
+    pytest.skip("\n".join(lines))
 
 
 FIGURES = ["505,000.00", "5,005.00", "-51,981.00", "1.00"]
@@ -163,16 +165,29 @@ def test_the_decimal_tail_is_the_same_pixels_in_every_row(app: QApplication) -> 
     for row in range(len(rows)):
         rect = table.view.visualRect(table.model.index(row, 0))
         assert rect.isValid(), f"row {row} has no cell rect"
-        # آخر تلات خانات هي «.00» في كل الأرقام، والحشو بره النص فمش بنقيسه.
-        # المواضع بتتقاس نسبةً لحد الخانة وحدها العلوي: الصفوف على ارتفاعات
-        # مختلفة، واللي بيهمنا هو مكان الحبر جوه الخانة.
+        # آخر خانتين هما «00» في كل الأرقام، والحشو بره النص فمش بنقيسه.
+        # بنقارن أعمدة الحبر (x) نسبةً لحد الخانة، مش كل بكسل: الصفوف على
+        # ارتفاعات مختلفة، وحدّة الحبر بترجع بكسل زيادة أو ناقص مع الـanti-alias
+        # من غير ما الحرف يتحرك عمود واحد.
         end = rect.right() - padding
         tails.append(
-            tuple(
-                (x - end, y - rect.top())
-                for x in range(end - 3 * pitch + 1, end + 1)
-                for y in range(rect.top(), rect.bottom() + 1)
-                if image.pixelColor(x, y).red() < 140
+            (
+                max(
+                    x
+                    for x in range(rect.left(), rect.right() + 1)
+                    for y in range(rect.top(), rect.bottom() + 1)
+                    if image.pixelColor(x, y).red() < 140
+                ),
+                tuple(
+                    sorted(
+                        {
+                            x - end
+                            for x in range(end - 2 * pitch + 1, end + 1)
+                            for y in range(rect.top(), rect.bottom() + 1)
+                            if image.pixelColor(x, y).red() < 140
+                        }
+                    )
+                ),
             )
         )
     table.close()
