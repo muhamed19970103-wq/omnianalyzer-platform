@@ -63,6 +63,13 @@ Write-Host "== 2/4  pinned wheels, no source builds"
 if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
 & $py -m pip install --only-binary=:all: -r "packaging\requirements-win-build.txt"
 if ($LASTEXITCODE -ne 0) { throw "dependency install failed; the report above names the package" }
+# The project itself, from its own metadata. Without this the build was driven by
+# the pinned list alone: pyproject declared xlsxwriter and the list did not, so
+# the exe raised ModuleNotFoundError on «تصدير Excel» while the CI build, which
+# runs `pip install -e .`, had it. --no-deps keeps PySide6-Essentials from being
+# replaced by the PySide6 metapackage the list deliberately avoids.
+& $py -m pip install --only-binary=:all: --no-deps -e "."
+if ($LASTEXITCODE -ne 0) { throw "installing the project itself failed" }
 
 Write-Host "== 3/4  PyInstaller"
 & $py -m PyInstaller --noconfirm --clean "packaging\omnianalyzer.spec"

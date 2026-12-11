@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from omni.commercial.state import state_root
+from omni.core.frozen import resource_root
 
 #: صيغة المعرّف: ``reviewer-`` وبعده حروف صغيرة وأرقام وشرطات.
 REVIEWER_ID = re.compile(r"^reviewer-[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -198,7 +199,7 @@ def shipped_path() -> Path:
     من الشجرة: ``config/reviewers.json`` في الجذر. من wheel: نفس الملف جوه
     الحزمة في ``omni/config/``، لأن جذر الشجرة مش جزء من التثبيت.
     """
-    root = Path(__file__).resolve().parents[3] / "config" / FILE_NAME
+    root = resource_root() / "config" / FILE_NAME
     if root.is_file():
         return root
     return Path(__file__).resolve().parents[1] / "config" / FILE_NAME

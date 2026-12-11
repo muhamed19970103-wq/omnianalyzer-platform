@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from omni.core.frozen import resource_root
 from omni.fiscal.packlock import check as ledger_check
 from omni.fiscal.packlock import read_ledger
 from omni.fiscal.packs import PackError, load_pack
@@ -114,8 +115,8 @@ class PackCheck:
 
 
 def default_root() -> Path:
-    """The repository root when running from source: ``src/omni/fiscal`` is three deep."""
-    return Path(__file__).resolve().parents[3]
+    """Where the packs live, from source and from a built application."""
+    return resource_root()
 
 
 def _provisional(raw: dict[str, Any]) -> bool:

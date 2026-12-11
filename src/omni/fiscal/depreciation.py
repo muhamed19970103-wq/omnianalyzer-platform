@@ -14,6 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from omni.core.frozen import resource_root
 from omni.fiscal.money import MoneyError, as_decimal, round_by_law
 from omni.fiscal.packs import RulePack, load_pack
 
@@ -65,7 +66,7 @@ class Depreciation:
 
 def accounting_pack(root: str | Path | None = None) -> RulePack:
     """Load the accounting pack from the repository root."""
-    base = Path(root) if root is not None else Path(__file__).resolve().parents[3]
+    base = Path(root) if root is not None else resource_root()
     return load_pack(base / PACK_FILE)
 
 

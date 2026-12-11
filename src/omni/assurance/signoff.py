@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from omni.core.frozen import resource_root
+
 #: الحقول زي ما بتتكتب في التسجيل: ``- **الاسم:** القيمة``.
 FIELD: Final = re.compile(r"^- \*\*(.+?):\*\*\s*(.*)$", re.M)
 
@@ -60,7 +62,7 @@ class Record:
 
 def root() -> Path:
     """مجلد التسجيلات: ``docs/signoff`` في الشجرة، أو ``omni/signoff`` في wheel."""
-    tree = Path(__file__).resolve().parents[3] / "docs" / "signoff"
+    tree = resource_root() / "docs" / "signoff"
     if tree.is_dir():
         return tree
     return Path(__file__).resolve().parents[1] / "signoff"

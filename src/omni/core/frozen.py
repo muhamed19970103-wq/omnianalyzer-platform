@@ -14,6 +14,7 @@ before it does anything else.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 __all__ = [
     "PARSER_WORKER_FLAG",
@@ -24,6 +25,7 @@ __all__ = [
     "WORKER_FAILED",
     "frozen",
     "parser_worker_argv",
+    "resource_root",
     "run_parser_worker",
     "run_worker",
     "worker_command",
@@ -49,6 +51,28 @@ WORKERS: dict[str, str] = {
 def frozen() -> bool:
     """Whether this process is a built application rather than a source run."""
     return bool(getattr(sys, "frozen", False))
+
+
+def resource_root() -> Path:
+    """The folder the program's own data files live in, source run or built application.
+
+    From source it is the repository root, and the answer is the first folder on
+    the way up that carries ``config``: ``src/omni/core/frozen.py`` is four deep.
+
+    In a one-folder build PyInstaller puts the bundled files under ``_internal``,
+    which is ``sys._MEIPASS``. Counting parents from ``__file__`` there lands
+    beside the executable, not on the files: the tax packs, the sign-off folder
+    and the expert config all read as missing, and the screens say «الملف مش
+    موجود» about files that are shipped. The bundle is asked first for that
+    reason.
+    """
+    bundle = getattr(sys, "_MEIPASS", None)
+    here = Path(__file__).resolve()
+    candidates = ([Path(str(bundle))] if bundle else []) + list(here.parents)
+    for candidate in candidates:
+        if (candidate / "config").is_dir():
+            return candidate
+    return here.parents[3]
 
 
 def worker_command(flag: str, module: str) -> list[str]:
