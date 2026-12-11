@@ -7,9 +7,6 @@
 
 from __future__ import annotations
 
-import json
-import platform
-
 import pytest
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QFontMetricsF
@@ -59,6 +56,71 @@ def test_a_number_column_answers_right_alignment(app: QApplication) -> None:
     table.close()
 
 
+def _geometry(table: DataTable, image, column: int, rows: int) -> list[dict[str, object]]:
+    """الهندسة اللي بيترسم بيها كل صف: الخانة، البلوك، والحبر.
+
+    بتتحط في رسالة الفشل عشان أي فرق بكسل على أي منصة يتقرا من الأرقام: الخانة
+    نفسها اتحركت، ولا الحبر جوه خانة ثابتة اترسم مختلف.
+    """
+    font = table.view.viewport().font()
+    font.setPixelSize(int(design.font_size("base")))
+    metrics = QFontMetricsF(font)
+    pitch = digit_pitch(metrics)
+    padding = int(design.metric("table_cell_padding_x"))
+    model = table.model
+    found: list[dict[str, object]] = []
+    for row in range(rows):
+        rect = table.view.visualRect(model.index(row, column))
+        text = str(model.data(model.index(row, column)) or "")
+        inner = rect.adjusted(padding, 0, -padding, 0)
+        xs = [
+            x
+            for x in range(rect.left(), rect.right() + 1)
+            for y in range(rect.top(), rect.bottom() + 1)
+            if image.pixelColor(x, y).red() < 140
+        ]
+        found.append(
+            {
+                "row": row,
+                "text": text,
+                "pitch": pitch,
+                "block_start": inner.right() + 1 - len(text) * pitch,
+                "block_end": inner.right() + 1,
+                "advance": round(metrics.horizontalAdvance(text), 3),
+                "pitch_advance": len(text) * pitch,
+                "ink": (min(xs), max(xs)) if xs else None,
+                "cell": (inner.left(), inner.right()),
+                "row_top": rect.top(),
+                "row_height": rect.height(),
+                "ascent": round(metrics.ascent(), 3),
+                "descent": round(metrics.descent(), 3),
+                "font": font.family(),
+                "pixel_size": font.pixelSize(),
+            }
+        )
+    return found
+
+
+def test_the_money_cells_are_identical_down_the_column(app: QApplication) -> None:
+    """خانة الرقم نفسها في كل صف: الحد الشمال واليمين والبلوك واحد.
+
+    ده اللي التصميم بيتحكم فيه؛ الحبر جوه الخانة بيفضل ليه حرية بكسل واحد حسب
+    رستر الحرف في الخط.
+    """
+    columns = [Column("amount", "المبلغ", kind="number", money=True, width=200)]
+    rows = [{"amount": figure} for figure in FIGURES]
+    table = DataTable(columns, rows, "light")
+    table.resize(260, 240)
+    table.show()
+    app.processEvents()
+    geometry = _geometry(table, table.view.viewport().grab().toImage(), 0, len(rows))
+    table.close()
+    cells = {item["cell"] for item in geometry}
+    ends = {item["block_end"] for item in geometry}
+    assert len(cells) == 1, geometry
+    assert len(ends) == 1, geometry
+
+
 def test_the_decimal_points_sit_on_one_pixel(app: QApplication) -> None:
     table = DataTable(COLUMNS, ROWS, "light")
     table.resize(600, 200)
@@ -78,65 +140,8 @@ def test_the_decimal_points_sit_on_one_pixel(app: QApplication) -> None:
     assert all(edge is not None for edge in edges), edges
     # الحد اليمين واحد للرقمين، والذيل العشري هو نفسه «.00» في الاتنين،
     # فالنقطة العشرية بتقع على نفس البكسل. والحد الشمال مختلف: الطولين مختلفين.
-    assert edges[0][1] == edges[1][1], edges
+    assert edges[0][1] == edges[1][1], (edges, _geometry(table, pixmap.toImage(), column, 2))
     assert edges[0][0] != edges[1][0], edges
-
-
-def test_the_money_column_geometry_is_recorded(app: QApplication) -> None:
-    """بنسجّل هندسة عمود المبالغ صف بصف: الخانة، البلوك، والحبر.
-
-    قياس مش بوابة: عشان أي فرق بكسل بين صفين يتقرا من الأرقام — الخانة نفسها
-    اتحركت، ولا الحبر جوه خانة ثابتة اترسم مختلف.
-    """
-    table = DataTable(COLUMNS, ROWS, "light")
-    table.resize(600, 200)
-    table.show()
-    app.processEvents()
-    image = table.view.viewport().grab().toImage()
-    font = table.view.viewport().font()
-    font.setPixelSize(int(design.font_size("base")))
-    metrics = QFontMetricsF(font)
-    pitch = digit_pitch(metrics)
-    padding = int(design.metric("table_cell_padding_x"))
-    model = table.model
-    column = 2
-    lines: list[str] = []
-    for row in range(len(ROWS)):
-        rect = table.view.visualRect(model.index(row, column))
-        text = str(model.data(model.index(row, column)) or "")
-        inner = rect.adjusted(padding, 0, -padding, 0)
-        xs = [
-            x
-            for x in range(rect.left(), rect.right() + 1)
-            for y in range(rect.top(), rect.bottom() + 1)
-            if image.pixelColor(x, y).red() < 140
-        ]
-        # السطر بيتجمّع وبيطلع في سبب الـskip، والـskip بيبان في ملخص اللوج
-        # حتى مع `-q` — فاللوج بتاع ويندوز بيبقى فيه الأرقام من غير `-s`.
-        lines.append(
-            "[money] "
-            + json.dumps(
-                {
-                    "row": row,
-                    "text": text,
-                    "pitch": pitch,
-                    "block_start": inner.right() + 1 - len(text) * pitch,
-                    "advance": round(metrics.horizontalAdvance(text), 3),
-                    "pitch_advance": len(text) * pitch,
-                    "ink": (min(xs), max(xs)) if xs else None,
-                    "cell": (inner.left(), inner.right()),
-                    "row_top": rect.top(),
-                    "row_height": rect.height(),
-                    "ascent": round(metrics.ascent(), 3),
-                    "descent": round(metrics.descent(), 3),
-                    "platform": platform.platform(),
-                    "font": font.family(),
-                    "pixel_size": font.pixelSize(),
-                }
-            )
-        )
-    table.close()
-    pytest.skip("\n".join(lines))
 
 
 FIGURES = ["505,000.00", "5,005.00", "-51,981.00", "1.00"]
@@ -191,7 +196,11 @@ def test_the_decimal_tail_is_the_same_pixels_in_every_row(app: QApplication) -> 
             )
         )
     table.close()
-    assert len(set(tails)) == 1, "the decimal tail moved between rows"
+    assert len(set(tails)) == 1, (
+        "the decimal tail moved between rows",
+        tails,
+        _geometry(table, image, 0, len(rows)),
+    )
 
 
 def test_the_header_sits_over_its_numbers(app: QApplication) -> None:
