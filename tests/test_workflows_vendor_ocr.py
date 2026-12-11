@@ -62,3 +62,25 @@ def test_the_ui_gate_lists_are_checked_on_every_push() -> None:
         "pr-checks.yml does not run scripts/check_ui_gate_lists.py, so a UI test file "
         "with no gate is only caught by a manual Windows run"
     )
+
+
+def test_every_check_script_runs_in_a_workflow() -> None:
+    """كل `scripts/check_*.py` بيتشغّل في وركفلو، أو مكتوب صراحة إنه مش بيتشغّل.
+
+    البوابات اللي عايشة في سكربت ومحدش بينادي عليه بتفضل خضراء وهي مش بتقيس
+    حاجة: `check_ui_gate_lists.py` قعد في `windows.yml` بس، و`check_baseline.py`
+    كمان، والاتنين ماكانوش بيشوفوا الشغل اليومي.
+    """
+    scripts = sorted((ROOT / "scripts").glob("check_*.py"))
+    assert scripts, "no scripts/check_*.py to guard"
+    bodies = {
+        path.name: path.read_text(encoding="utf-8") for path in sorted(WORKFLOWS.glob("*.yml"))
+    }
+    missing = [
+        script.name
+        for script in scripts
+        if not any(script.name in body for body in bodies.values())
+    ]
+    assert not missing, (
+        "these check scripts are in no workflow, so nothing runs them: " + ", ".join(missing)
+    )

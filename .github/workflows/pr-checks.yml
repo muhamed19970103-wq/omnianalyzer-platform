@@ -65,6 +65,12 @@ jobs:
         # check is plain text over the workflow and the tree, so it runs here,
         # on every push, instead of only inside the Windows job.
         run: python scripts/check_ui_gate_lists.py
+      - name: Golden files match the recorded baseline
+        # The goldens are tracked bytes, so this check does not need Windows: it
+        # compared them only inside the Windows UI job, which meant a re-rendered
+        # chart sat unnoticed in the tree until someone started a manual run.
+        # With no arguments it checks the golden digests and the benchmark gates.
+        run: python scripts/check_baseline.py
       - name: Base commit for the changed-files gates
         id: base
         env:
