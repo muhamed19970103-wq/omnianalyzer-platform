@@ -593,7 +593,10 @@ class CellDelegate(QStyledItemDelegate):
         painter.setFont(font)
         painter.setPen(QPen(QColor(design.colour("text_primary", self._mode))))
         padding = design.metric("table_cell_padding_x")
-        inner = rect.adjusted(padding, 0.0, -padding, 0.0)
+        # الخانة بتتقصّ على بكسل صحيح قبل الرسم: أصل النص لو وقع على كسر بكسل،
+        # الحرف الأخير بيتوزّع على عمودين بدرجات رمادية، فآخر حبر في الرقم
+        # بيطلع ٨٥٣ مرة و٨٥٤ مرة على ويندوز — والعمود بيتقري مايل وهو مش مايل.
+        inner = QRectF(QRectF(rect.adjusted(padding, 0.0, -padding, 0.0)).toAlignedRect())
         align = int(self._model.data(index, int(Qt.ItemDataRole.TextAlignmentRole)))
         # Qt بتعكس AlignLeft/AlignRight جوه واجهة RTL، فالرقم كان بيطلع على
         # الشمال مهما طلبنا. محاذاة الأرقام مطلقة: اليمين على الشاشة. والكلمات

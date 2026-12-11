@@ -1333,3 +1333,22 @@ of the two spans as the hexagon's size and let the grid end short on the longer
 axis — so a cell is a real hexagon. The centre formula itself is fixed: before
 it displaced the centre by `0.5 * q * stepy`, up to 55 units in a 100-unit plane,
 which drew the hexagons outside their own data (DF measured, now 2.79).
+
+## DF-40 — the money font has no tabular figures, so digit widths differ
+
+The grid paints numbers with the app font at `font_size("base")` and asks for the
+`tnum` feature (`CellDelegate._paint_words`). The app font is Tajawal, which has
+no tabular figures: measured at pixel size 11 on Linux, the ten digits advance
+6.062, 4.109, 5.266, 5.453, 6.078, 5.656, 5.750, 4.641, 5.891, 5.750 — six
+distinct widths, and setting `tnum` does not change any of them.
+
+Alignment in the money column therefore comes from right-alignment plus the
+whole-pixel cell rect, not from equal digit widths: `test_ui_grid_pinned_total`
+checks that every number in a column ends on the same pixel, which holds for
+right-aligned text in an integral rect.
+
+**Status: open.** A money column whose digits are drawn at one fixed advance per
+digit would make the decimal point land on one line for every row without
+depending on the font. That needs a fixed-pitch draw path in the delegate and a
+`fitted_words` that measures with the same pitch, so a number is never elided by
+a width the drawing does not use. Not done in this fix.
