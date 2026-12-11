@@ -301,6 +301,32 @@ MAX_COLUMN_PLACES: Final[int] = 6
 MAX_EXACT_PLACES: Final[int] = 12
 
 
+#: خانات كل عملة، للعرض بس. ``omni.values.money`` هو اللي بيملك العملة نفسها
+#: (التحويل والتقريب)، والطبقة دي تحت، فمبتستوردش فوق. الاتنين متطابقين
+#: ومحروس بتست في ``tests/test_release_blockers_2026_12_12.py``.
+CURRENCY_MINOR_UNITS: Final[dict[str, int]] = {
+    "EGP": 2,
+    "USD": 2,
+    "EUR": 2,
+    "SAR": 2,
+    "AED": 2,
+    "QAR": 2,
+    "MAD": 2,
+    "DZD": 2,
+    "YER": 2,
+    "SYP": 2,
+    "LBP": 2,
+    "SDG": 2,
+    "JPY": 0,
+    "KWD": 3,
+    "BHD": 3,
+    "OMR": 3,
+    "JOD": 3,
+    "TND": 3,
+    "LYD": 3,
+    "IQD": 3,
+}
+
 #: طول كود العملة في ISO 4217 («KWD»، «JPY»).
 _ISO_CODE_LENGTH: Final[int] = 3
 
@@ -312,11 +338,7 @@ def money_places(unit: str) -> int:
     """
     code = (unit or "").strip().upper()
     if len(code) == _ISO_CODE_LENGTH and code.isalpha():
-        from omni.values.money import CURRENCIES  # noqa: PLC0415 - طبقة أعلى
-
-        currency = CURRENCIES.get(code)
-        if currency is not None:
-            return currency.minor_units
+        return CURRENCY_MINOR_UNITS.get(code, _TWO_DECIMALS)
     return _TWO_DECIMALS
 
 

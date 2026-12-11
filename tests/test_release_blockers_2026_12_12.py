@@ -75,6 +75,14 @@ def test_the_yen_has_no_decimals() -> None:
     assert money_text(Decimal("1234.4"), "JPY") == "1,234"
 
 
+def test_the_display_table_agrees_with_the_currency_objects() -> None:
+    """جدول خانات العرض في طبقة التنسيق لازم يطابق تعريف العملة نفسه."""
+    from omni.format.numbers import CURRENCY_MINOR_UNITS
+    from omni.values.money import CURRENCIES
+
+    assert {code: c.minor_units for code, c in CURRENCIES.items()} == CURRENCY_MINOR_UNITS
+
+
 def test_a_pound_still_has_two() -> None:
     assert money_text(Decimal("1234.567"), "EGP") == "1,234.57"
 
