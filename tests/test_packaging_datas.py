@@ -57,3 +57,18 @@ def test_the_catalog_files_are_named_explicitly() -> None:
     assert "omni/branding/strings" in _data_destinations()
     for locale in ("ar", "en"):
         assert (PACKAGE / "branding" / "strings" / f"{locale}.json").is_file()
+
+
+def test_the_trusted_keys_travel_with_the_build_when_they_exist() -> None:
+    """مفاتيح الترخيص: لو موجودة في الشجرة، الـspec بيحزمها مع الموديول.
+
+    `load_trusted_keys` بيقرا `omni/commercial/trusted_keys` جنب الموديول، والملف
+    ده مدخل من المالك. النسخة المبنية من غيره بترجع لمجلد الحالة أو البيئة —
+    وده يعني إن حد على الجهاز يقدر يحدد مين يوقّع الترخيص.
+    """
+    spec = Path(__file__).resolve().parents[1] / "packaging" / "omnianalyzer.spec"
+    text = spec.read_text(encoding="utf-8")
+
+    assert "omni/commercial/trusted_keys" in text, (
+        "the spec does not name the trusted-keys folder, so a build would carry no key"
+    )

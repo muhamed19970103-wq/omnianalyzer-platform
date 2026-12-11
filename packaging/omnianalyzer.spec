@@ -58,6 +58,13 @@ datas = [
     # integrity check reads docs/sources/source-manifest.json at run time.
     (str(ROOT / "docs" / "sources"), "docs/sources"),
 ]
+# The public keys this installation trusts for a licence or an update. The folder
+# is a vendor input: when the owner has placed his key there, it must travel with
+# the build, because load_trusted_keys() reads it next to the module and a build
+# that carries none falls back to the state folder or the environment.
+_trusted = PKG / "commercial" / "trusted_keys"
+if _trusted.is_dir():
+    datas.append((str(_trusted), "omni/commercial/trusted_keys"))
 datas += collect_data_files("hijridate")
 
 # The OCR engine and its Arabic/English language data, carried inside the build
