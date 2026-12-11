@@ -146,3 +146,41 @@ def test_a_report_from_a_real_file_in_examples(tmp_path: Path) -> None:
         exported_rows = reader.read_all()
     assert exported_rows.num_rows == len(frame)
     assert exported_rows.column_names == list(frame.columns)
+
+
+def test_the_project_is_closed_on_the_way_out(
+    project: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """المشروع بيتقفل بعد التقرير — على ويندوز الكونكشن المفتوح بيقفل catalog.db.
+
+    الرن 48855195281 وقع بـ`PermissionError [WinError 32]` على `catalog.db` لأن
+    `Project.open` كان بيتنادى من غير `close`. التست بيراقب النداء نفسه، فبيسقط
+    على لينكس كمان لو القفل اترجع تاني.
+    """
+    import omni.reporting.project_report as module
+
+    root, dataset_id = project
+    closed: list[str] = []
+    real_open = Project.open
+
+    class Watched:
+        """The project, with the close recorded."""
+
+        def __init__(self, opened: Project) -> None:
+            self._opened = opened
+
+        def __getattr__(self, name: str) -> object:
+            return getattr(self._opened, name)
+
+        def close(self) -> None:
+            closed.append("closed")
+            self._opened.close()
+
+    monkeypatch.setattr(module.Project, "open", staticmethod(lambda where: Watched(real_open(where))))
+    build_from_version(root, dataset_id, out=tmp_path / "report.json")
+    assert closed == ["closed"]
+
+    closed.clear()
+    with pytest.raises(Exception):
+        build_from_version(root, "no-such-dataset", out=tmp_path / "other.json")
+    assert closed == ["closed"], "the project stayed open on the failing path"

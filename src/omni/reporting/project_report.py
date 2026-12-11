@@ -120,87 +120,94 @@ def build_from_version(
 
     require_export()
     project = Project.open(Path(project_root))
-    # صف نسخة قديم ممكن يكون مسجّل هاش المصدر بدل هاش البايتات المخزّنة، والتقرير
-    # بيكتب الهاش ده جانب الملف. التصحيح بيتأكد إن البايتات سليمة قبل ما يلمس
-    # الصف، وبيتنفّذ قبل القراءة عشان التقرير يطلع بهاش حقيقي.
+    # A report is built from an open project, and the project is closed on every
+    # way out: on Windows an open connection keeps catalog.db locked, so the
+    # folder could not be removed and the next run could not replace it.
     try:
-        repaired = project.versions.repair_content_hashes()
-    except Exception as exc:
-        raise ReportError(
-            "سجل النسخة بيسجّل هاش غير هاش بايتاته، والبايتات نفسها مش سليمة في "
-            f"المخزن، فالتقرير بيقف بدل ما يبني على بيانات مش مؤكدة: {exc}"
-        ) from exc
-    chosen = _version(project, dataset_id, version)
-    frame = pl.from_arrow(project.versions.materialise(chosen))
-    if not isinstance(frame, pl.DataFrame):
-        raise ReportError(f"النسخة {chosen.version} ما اتحولتش لجدول")
-    target = Path(out)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    exported = _export(project, chosen, target.parent)
-    ref = ProvenanceRef(
-        source_id=SOURCE_ID,
-        path=exported.name,
-        sha256=chosen.content_hash,
-        quote=f"{chosen.dataset_id} v{chosen.version} ({chosen.rows} rows)",
-        anchor=f"v{chosen.version}",
-    )
-    rows = [
-        [
-            number(
-                label_ar,
-                label_en,
-                partial(_itself, value),
-                unit=unit,
-                ref=ref,
-            )
+        # صف نسخة قديم ممكن يكون مسجّل هاش المصدر بدل هاش البايتات المخزّنة، والتقرير
+        # بيكتب الهاش ده جانب الملف. التصحيح بيتأكد إن البايتات سليمة قبل ما يلمس
+        # الصف، وبيتنفّذ قبل القراءة عشان التقرير يطلع بهاش حقيقي.
+        try:
+            repaired = project.versions.repair_content_hashes()
+        except Exception as exc:
+            raise ReportError(
+                "سجل النسخة بيسجّل هاش غير هاش بايتاته، والبايتات نفسها مش سليمة في "
+                f"المخزن، فالتقرير بيقف بدل ما يبني على بيانات مش مؤكدة: {exc}"
+            ) from exc
+        chosen = _version(project, dataset_id, version)
+        frame = pl.from_arrow(project.versions.materialise(chosen))
+        if not isinstance(frame, pl.DataFrame):
+            raise ReportError(f"النسخة {chosen.version} ما اتحولتش لجدول")
+        target = Path(out)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        exported = _export(project, chosen, target.parent)
+        ref = ProvenanceRef(
+            source_id=SOURCE_ID,
+            path=exported.name,
+            sha256=chosen.content_hash,
+            quote=f"{chosen.dataset_id} v{chosen.version} ({chosen.rows} rows)",
+            anchor=f"v{chosen.version}",
+        )
+        rows = [
+            [
+                number(
+                    label_ar,
+                    label_en,
+                    partial(_itself, value),
+                    unit=unit,
+                    ref=ref,
+                )
+            ]
+            for label_ar, label_en, unit, value in _figures(frame)
         ]
-        for label_ar, label_en, unit, value in _figures(frame)
-    ]
-    body = section(
-        "النسخة المقاسة",
-        "The version measured",
-        [
-            paragraph(
-                f"التقرير مبني على النسخة {chosen.version} من «{chosen.dataset_id}»، "
-                f"وهاش محتواها {chosen.content_hash}.",
-                f"Built from version {chosen.version} of {chosen.dataset_id}, "
-                f"content hash {chosen.content_hash}.",
-            ),
-            table("الأرقام", "The figures", ["المؤشر"], ["Measure"], rows),
-        ],
-    )
-    report = build(
-        title_ar,
-        title_en,
-        profession=profession,
-        sections=[body],
-        sources={
-            SOURCE_ID: {
-                "path": exported.name,
-                "sha256": chosen.content_hash,
-                "quote": ref.quote,
-                "anchor": ref.anchor,
-            }
-        },
-        root=target.parent,
-        stamp=str(chosen.created_at)[:10],
-    )
-    payload = report.to_dict()
-    payload["dataset"] = chosen.to_dict()
-    target.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=False) + "\n", encoding="utf-8"
-    )
-    return {
-        "report": str(target),
-        "source": str(exported),
-        "dataset_id": chosen.dataset_id,
-        "version": chosen.version,
-        "content_hash": chosen.content_hash,
-        "source_bytes": exported.stat().st_size,
-        "numbers": sum(1 for _ in report.numbers()),
-        "sources": [item.to_dict() for item in report.sources()],
-        "repaired_versions": [list(item) for item in repaired],
-    }
+        body = section(
+            "النسخة المقاسة",
+            "The version measured",
+            [
+                paragraph(
+                    f"التقرير مبني على النسخة {chosen.version} من «{chosen.dataset_id}»، "
+                    f"وهاش محتواها {chosen.content_hash}.",
+                    f"Built from version {chosen.version} of {chosen.dataset_id}, "
+                    f"content hash {chosen.content_hash}.",
+                ),
+                table("الأرقام", "The figures", ["المؤشر"], ["Measure"], rows),
+            ],
+        )
+        report = build(
+            title_ar,
+            title_en,
+            profession=profession,
+            sections=[body],
+            sources={
+                SOURCE_ID: {
+                    "path": exported.name,
+                    "sha256": chosen.content_hash,
+                    "quote": ref.quote,
+                    "anchor": ref.anchor,
+                }
+            },
+            root=target.parent,
+            stamp=str(chosen.created_at)[:10],
+        )
+        payload = report.to_dict()
+        payload["dataset"] = chosen.to_dict()
+        target.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=False) + "\n",
+            encoding="utf-8",
+        )
+        return {
+            "report": str(target),
+            "source": str(exported),
+            "dataset_id": chosen.dataset_id,
+            "version": chosen.version,
+            "content_hash": chosen.content_hash,
+            "source_bytes": exported.stat().st_size,
+            "numbers": sum(1 for _ in report.numbers()),
+            "sources": [item.to_dict() for item in report.sources()],
+            "repaired_versions": [list(item) for item in repaired],
+        }
+    finally:
+        project.close()
 
 
 def _ref_from(payload: dict[str, Any]) -> ProvenanceRef:
