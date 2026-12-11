@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QFontMetricsF
 from PySide6.QtWidgets import QApplication
 
 from omni.ui.app import create_app
-from omni.ui.components.data_table import Column, DataTable
+from omni.ui.components import design
+from omni.ui.components.data_table import Column, DataTable, digit_pitch
 
 COLUMNS = [
     Column("code", "#", kind="number", width=60),
@@ -75,6 +77,48 @@ def test_the_decimal_points_sit_on_one_pixel(app: QApplication) -> None:
     # فالنقطة العشرية بتقع على نفس البكسل. والحد الشمال مختلف: الطولين مختلفين.
     assert edges[0][1] == edges[1][1], edges
     assert edges[0][0] != edges[1][0], edges
+
+
+FIGURES = ["505,000.00", "5,005.00", "-51,981.00", "1.00"]
+
+
+def test_the_decimal_tail_is_the_same_pixels_in_every_row(app: QApplication) -> None:
+    """الذيل العشري «.00» بيقع على نفس البكسلات مهما كان طول الرقم.
+
+    ده اللي بيخلي النقطة العشرية على خط واحد فعلًا: مش بس الحد اليمين، لكن
+    الحروف اللي بعد النقطة بتترسم على نفس الأعمدة البكسل في كل صف — لأن كل
+    رقم بيترسم في خانات بعرض واحد.
+    """
+    columns = [Column("amount", "المبلغ", kind="number", money=True, width=200)]
+    rows = [{"amount": figure} for figure in FIGURES]
+    table = DataTable(columns, rows, "light")
+    table.resize(260, 240)
+    table.show()
+    app.processEvents()
+    pixmap = table.view.viewport().grab()
+    image = pixmap.toImage()
+    font = table.view.viewport().font()
+    font.setPixelSize(int(design.font_size("base")))
+    pitch = digit_pitch(QFontMetricsF(font))
+    padding = int(design.metric("table_cell_padding_x"))
+    tails = []
+    for row in range(len(rows)):
+        rect = table.view.visualRect(table.model.index(row, 0))
+        assert rect.isValid(), f"row {row} has no cell rect"
+        # آخر تلات خانات هي «.00» في كل الأرقام، والحشو بره النص فمش بنقيسه.
+        # المواضع بتتقاس نسبةً لحد الخانة وحدها العلوي: الصفوف على ارتفاعات
+        # مختلفة، واللي بيهمنا هو مكان الحبر جوه الخانة.
+        end = rect.right() - padding
+        tails.append(
+            tuple(
+                (x - end, y - rect.top())
+                for x in range(end - 3 * pitch + 1, end + 1)
+                for y in range(rect.top(), rect.bottom() + 1)
+                if image.pixelColor(x, y).red() < 140
+            )
+        )
+    table.close()
+    assert len(set(tails)) == 1, "the decimal tail moved between rows"
 
 
 def test_the_header_sits_over_its_numbers(app: QApplication) -> None:

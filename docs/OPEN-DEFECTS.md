@@ -1347,8 +1347,16 @@ whole-pixel cell rect, not from equal digit widths: `test_ui_grid_pinned_total`
 checks that every number in a column ends on the same pixel, which holds for
 right-aligned text in an integral rect.
 
-**Status: open.** A money column whose digits are drawn at one fixed advance per
-digit would make the decimal point land on one line for every row without
-depending on the font. That needs a fixed-pitch draw path in the delegate and a
-`fitted_words` that measures with the same pitch, so a number is never elided by
-a width the drawing does not use. Not done in this fix.
+**Status: fixed.** A number cell is drawn one character per cell, every cell the
+width of the widest digit in the font rounded up to a whole pixel
+(`digit_pitch`), starting at a whole pixel and right-aligned by cells
+(`draw_at_pitch`). The fractional tail is the last three cells in every figure,
+so the decimal point sits at `right - 3 * pitch` no matter how long the integer
+part is. `fitted_words` takes the same measure, so a figure is elided by the
+width it is drawn with, and the total row draws its figure the same way.
+
+`test_the_decimal_tail_is_the_same_pixels_in_every_row` renders
+`505,000.00 · 5,005.00 · -51,981.00 · 1.00` in one column and requires the ink of
+the last three cells to be the same pixels in every row. On Linux the four rows
+now end at one pixel; before this the right edge moved by a pixel per row
+(853/854 on Windows).

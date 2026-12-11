@@ -10,6 +10,7 @@ coloured text.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -421,7 +422,12 @@ ELLIPSIS_TAIL = " " + ELLIPSIS
 MONEY_TOKEN = re.compile(r"[\d\u0660-\u0669][\d\u0660-\u0669.,\u066B\u066C]*")
 
 
-def fitted_words(metrics: QFontMetrics, text: str, width: float) -> str:
+def fitted_words(
+    metrics: QFontMetrics,
+    text: str,
+    width: float,
+    measure: Callable[[str], float] | None = None,
+) -> str:
     """The text as it will be drawn in a cell ``width`` wide, or elided.
 
     A number wider than its column was drawn clipped and nothing said so: the
@@ -431,7 +437,11 @@ def fitted_words(metrics: QFontMetrics, text: str, width: float) -> str:
     """
     if width <= 0 or not text:
         return text
-    if metrics.horizontalAdvance(text) <= width:
+    # `measure` هو العرض اللي النص هيترسم بيه فعلًا. الرقم بيترسم حرف في خانة،
+    # فعرضه `عدد الحروف × عرض الخانة`، مش مجموع عروض الحروف في الخط — ولو
+    # قِسنا بالخط هنقصّ رقم على عرض مش اللي بيترسم بيه.
+    advance = measure if measure is not None else metrics.horizontalAdvance
+    if advance(text) <= width:
         return text
     # الكلمات بتتشال كاملة، مش بالحرف: `elidedText` بتقصّ في نص الرقم، فـ
     # «بمبلغ 5,000.00» طلعت «بمبلغ 00.00» على شاشة ٩٠٠ بكسل — رقم غلط مقروء،
@@ -440,14 +450,14 @@ def fitted_words(metrics: QFontMetrics, text: str, width: float) -> str:
     words = text.split(" ")
     figure = next((word for word in words if MONEY_TOKEN.fullmatch(word)), "")
     tail = f" {ELLIPSIS} {figure}" if figure else ELLIPSIS_TAIL
-    budget = width - metrics.horizontalAdvance(tail)
+    budget = width - advance(tail)
     kept: list[str] = []
     if budget > 0:
         for word in words:
             if figure and word == figure:
                 continue
             candidate = " ".join([*kept, word])
-            if metrics.horizontalAdvance(candidate) <= budget:
+            if advance(candidate) <= budget:
                 kept.append(word)
             else:
                 break
@@ -458,6 +468,37 @@ def fitted_words(metrics: QFontMetrics, text: str, width: float) -> str:
         # نقطة بتطلع برّه الخانة ببكسلين أصدق من خانة فاضية في عمود فلوس.
         return elided or "\u2026"
     return " ".join(kept) + ELLIPSIS_TAIL
+
+
+def digit_pitch(metrics: QFontMetricsF) -> int:
+    """عرض خانة الرقم: أوسع رقم في الخط، مقرّب لأعلى بكسل.
+
+    الخط مش tabular (Tajawal: `1` عندها 4.109 و`0` عندها 6.062)، فلو الرقم
+    اترسم بتجميع عروض الحروف، كل صف بيطلع بعرض مختلف والنقطة العشرية بتنزلق.
+    الخانة الواحدة بتخلي كل رقم ياخد نفس المساحة مهما كان عرضه في الخط.
+    """
+    widest = max(metrics.horizontalAdvance(digit) for digit in "0123456789")
+    return max(1, math.ceil(widest))
+
+
+def pitch_measure(pitch: int) -> Callable[[str], float]:
+    """قياس النص بالعرض اللي هيترسم بيه: حرف في خانة عرضها `pitch`."""
+    return lambda text: float(len(text) * pitch)
+
+
+def draw_at_pitch(painter: QPainter, rect: QRect, align: int, words: str, pitch: int) -> None:
+    """Draw one figure with every character in its own fixed-width cell.
+
+    الرقم بيتقسم على خانات بعرض `pitch`، والبداية عدد صحيح، فالنقطة العشرية
+    بتقع على نفس البكسل في كل صف: الذيل العشري دايمًا آخر ٣ خانات، فمكانه
+    `right - 3 * pitch` مهما كان طول الجزء الصحيح.
+    """
+    total = len(words) * pitch
+    right_aligned = bool(align & int(Qt.AlignmentFlag.AlignRight))
+    start = rect.right() + 1 - total if right_aligned else rect.left()
+    for position, character in enumerate(words):
+        cell = QRect(start + position * pitch, rect.top(), pitch, rect.height())
+        painter.drawText(cell, align, character)
 
 
 class CellDelegate(QStyledItemDelegate):
@@ -472,6 +513,8 @@ class CellDelegate(QStyledItemDelegate):
         self._mode = design.check_mode(mode)
         self._tabular = QFont()
         self._tabular.setFeature(QFont.Tag("tnum"), 1)
+        # عرض خانة الرقم للسطر اللي بيترسم دلوقتي، أو None لخانة نص.
+        self._figure_pitch: int | None = None
 
     @property
     def mode(self) -> str:
@@ -596,22 +639,43 @@ class CellDelegate(QStyledItemDelegate):
         # الخانة بتتقصّ على بكسل صحيح قبل الرسم: أصل النص لو وقع على كسر بكسل،
         # الحرف الأخير بيتوزّع على عمودين بدرجات رمادية، فآخر حبر في الرقم
         # بيطلع ٨٥٣ مرة و٨٥٤ مرة على ويندوز — والعمود بيتقري مايل وهو مش مايل.
-        inner = QRectF(QRectF(rect.adjusted(padding, 0.0, -padding, 0.0)).toAlignedRect())
+        inner = rect.adjusted(padding, 0.0, -padding, 0.0).toAlignedRect()
         align = int(self._model.data(index, int(Qt.ItemDataRole.TextAlignmentRole)))
         # Qt بتعكس AlignLeft/AlignRight جوه واجهة RTL، فالرقم كان بيطلع على
         # الشمال مهما طلبنا. محاذاة الأرقام مطلقة: اليمين على الشاشة. والكلمات
         # نفسها من `fitted_words`: الرقم ما بيتقصش في نصه، والنص بيتقص.
         previous_direction = painter.layoutDirection()
+        pitch: int | None = None
         if column.kind == "number":
             painter.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-        self._draw_words(
-            painter, inner, align, fitted_words(QFontMetrics(font), str(words), inner.width())
+            pitch = digit_pitch(QFontMetricsF(font))
+        shown = fitted_words(
+            QFontMetrics(font),
+            str(words),
+            inner.width(),
+            pitch_measure(pitch) if pitch is not None else None,
         )
+        self._figure_pitch = pitch
+        try:
+            self._draw_words(painter, QRectF(inner), align, shown)
+        finally:
+            self._figure_pitch = None
         painter.setLayoutDirection(previous_direction)
 
     def _draw_words(self, painter: QPainter, rect: QRectF, align: int, words: str) -> None:
-        """Put one cell's words on the painter."""
-        painter.drawText(rect, align, words)
+        """Put one cell's words on the painter.
+
+        الرسم على مستطيل صحيح (`QRect`) مش كسري: `drawText` على `QRectF` بتجمع
+        عروض الحروف كسور، وأصل النص بيتحسب `right - advance`، فكل صف بيبدأ من
+        كسر مختلف وآخر حبر في الرقم بيقع على بكسل مختلف (٨٥٣ مرة و٨٥٤ مرة على
+        ويندوز). على `QRect` العرض كله أعداد صحيحة، فآخر حبر في الرقم اللي
+        بيساوي صف تاني بيقع على نفس البكسل.
+        """
+        box = rect.toAlignedRect()
+        if self._figure_pitch is None:
+            painter.drawText(box, align, words)
+            return
+        draw_at_pitch(painter, box, align, words, self._figure_pitch)
 
 
 class _TotalRow(QWidget):
@@ -670,6 +734,9 @@ class _TotalRow(QWidget):
         self._mode = design.check_mode(mode)
         self.update()
 
+    #: عرض خانة الرقم للكلمة اللي بتترسم دلوقتي، أو None لكلمة نص.
+    _figure_pitch: int | None = None
+
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 - the name Qt calls
         """Draw the wash, the rules and the words of the total row."""
         del event
@@ -698,21 +765,35 @@ class _TotalRow(QWidget):
                 self._aligns[index] if index < len(self._aligns) else Qt.AlignmentFlag.AlignLeading
             )
             box = QRectF(position, 0.0, width, float(self.height()))
-            inner = box.adjusted(padding, 0.0, -padding, 0.0)
-            self._draw_word(
-                painter,
-                inner,
-                int(Qt.AlignmentFlag.AlignVCenter | align),
-                fitted_words(QFontMetrics(font), word, inner.width()),
-            )
+            inner = box.adjusted(padding, 0.0, -padding, 0.0).toAlignedRect()
+            pitch = digit_pitch(QFontMetricsF(font)) if MONEY_TOKEN.fullmatch(word) else None
+            self._figure_pitch = pitch
+            try:
+                self._draw_word(
+                    painter,
+                    QRectF(inner),
+                    int(Qt.AlignmentFlag.AlignVCenter | align),
+                    fitted_words(
+                        QFontMetrics(font),
+                        word,
+                        inner.width(),
+                        pitch_measure(pitch) if pitch is not None else None,
+                    ),
+                )
+            finally:
+                self._figure_pitch = None
         painter.setPen(line)
         for position in positions[1:]:
             painter.drawLine(position, 0, position, self.height())
         painter.end()
 
     def _draw_word(self, painter: QPainter, box: QRectF, align: int, word: str) -> None:
-        """Put one word of the total row on the painter."""
-        painter.drawText(box, align, word)
+        """Put one word of the total row on the painter, on a whole pixel."""
+        whole = box.toAlignedRect()
+        if self._figure_pitch is None:
+            painter.drawText(whole, align, word)
+            return
+        draw_at_pitch(painter, whole, align, word, self._figure_pitch)
 
 
 class _Footer(QWidget):
