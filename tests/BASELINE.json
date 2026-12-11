@@ -29,7 +29,7 @@
     "tests/golden/viz/network.png": "6d93072c16d6cee07a46f044771fb4ff886dad2ec1ce1f8a7e50b0d097362412",
     "tests/golden/viz/radar.png": "66b8c69940fc09d9fd568eebb60b7f6922fc89760d8c1b187a102d96d7a8758b",
     "tests/golden/viz/sankey.png": "2a24894ceb29fd5a230ff756a86ee135f31f76ac1ecfc065b0c7b6b4000e85ec",
-    "tests/golden/viz/sunburst.png": "5ec85edfc8c6926e69cc66c7615e552fe087fed50c2017eb3102838a1235e28e",
+    "tests/golden/viz/sunburst.png": "dd6eecb5630f1cee0da01aa64b017a8d195150e085867bc52a23762cbf7ba7e5",
     "tests/golden/viz/treemap.png": "e9452810f3ac4fdc337454573493481a46ff76b31029304aa4b5a8de70ef125b"
   },
   "benchmarks": {

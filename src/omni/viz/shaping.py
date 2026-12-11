@@ -22,7 +22,10 @@ from omni.viz.models import Integrity
 
 __all__ = [
     "ARABIC_MONTHS",
+    "LEFTWARDS",
+    "RIGHTWARDS",
     "arabic_month",
+    "arrow_for",
     "format_number",
     "has_arabic",
     "integrity_label",
@@ -40,6 +43,25 @@ ARABIC_RANGES: Final[tuple[tuple[int, int], ...]] = (
 #: Arabic presentation forms (U+FB50..U+FEFF): what a shaper emits. Text that
 #: already contains them would be shaped twice by the canvas.
 PRESENTATION_FORMS: Final[tuple[tuple[int, int], ...]] = ((0xFB50, 0xFDFF), (0xFE70, 0xFEFF))
+
+
+#: The arrow an edge or a hierarchy label is written with, and the one that
+#: points the same way in a right-to-left run. The bidi algorithm mirrors
+#: brackets, not arrows, so a hierarchy label keeps a rightwards glyph and the
+#: reader meets an arrow pointing back the way they came.
+RIGHTWARDS: Final = "\u2192"
+LEFTWARDS: Final = "\u2190"
+
+
+def arrow_for(text: str) -> str:
+    """The arrow that points forward in the direction ``text`` is read in.
+
+    Arabic reads right to left, so the arrow that means "leads to" is the
+    leftwards one; a Latin label keeps the rightwards arrow it was written with.
+    """
+    if has_arabic(text):
+        return text.replace(RIGHTWARDS, LEFTWARDS)
+    return text
 
 
 def has_arabic(text: str) -> bool:
@@ -61,7 +83,7 @@ def shape(text: str, *, direction: str = "rtl") -> str:
         raise ValueError(
             "text already contains Arabic presentation forms; shaping it twice reverses it"
         )
-    return text
+    return arrow_for(text) if direction == "rtl" else text
 
 
 def format_number(value: Decimal | float | int, *, places: int = 2, thousands: bool = True) -> str:
@@ -90,10 +112,12 @@ def integrity_label(integrity: Integrity, *, lang: str = "ar") -> str:
         downsample = integrity.downsampling
         target = format_number(downsample.target_points, places=0)
         source = format_number(downsample.source_points, places=0)
+        method = downsample.method.upper()
+        arrow = RIGHTWARDS
         if lang == "ar":
-            parts.append(f"اختزال {downsample.method.upper()}: {source} → {target} نقطة")
+            parts.append(arrow_for(f"اختزال {method}: {source} {arrow} {target} نقطة"))
         else:
-            parts.append(f"{downsample.method.upper()} downsampled: {source} → {target} points")
+            parts.append(f"{method} downsampled: {source} {arrow} {target} points")
     if not parts:
         return ""
     return " • ".join(parts)

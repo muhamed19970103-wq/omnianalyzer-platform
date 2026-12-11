@@ -45,8 +45,9 @@ NETWORK_ITERATIONS = 120
 Axes = Any
 Frame = Any
 
-#: The separator an edge column uses for "source→target".
-EDGE_SEPARATOR = "→"
+#: The separator an edge column uses for "source to target", written with
+#: the rightwards arrow. Kept as an escape so the glyph lives in one place.
+EDGE_SEPARATOR = "\u2192"
 
 #: A treemap cell shorter than this share of the frame's height is left
 #: unlabelled: the text would be clipped and a clipped word reads as a
@@ -397,7 +398,8 @@ def _edges(
 ) -> tuple[list[str], list[str], np.ndarray]:
     """The source, target and weight of every edge a flow or graph mark draws.
 
-    The detail column carries the edge as ``source→target``; when it carries only
+    The detail column carries the edge as ``source`` then the separator then
+    ``target``; when it carries only
     the source, the colour column is the target. Either way the weight is the
     measure column, and a row that cannot name both ends is refused.
     """
