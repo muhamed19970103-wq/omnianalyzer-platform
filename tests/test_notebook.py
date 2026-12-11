@@ -11,6 +11,7 @@ import ast
 import hashlib
 import json
 import re
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -158,7 +159,21 @@ def test_the_package_imports_no_notebook_library() -> None:
 
 
 def test_the_notebook_runs_in_a_real_kernel(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Executed by a Jupyter kernel, every cell finishes and the notebook shows HTML."""
+    """Executed by a Jupyter kernel, every cell finishes and the notebook shows HTML.
+
+    على ويندوز بايثون بيشتغل بـ``ProactorEventLoop`` افتراضيًا، والـloop ده مفيهوش
+    ``add_reader`` اللي ``zmq.asyncio`` محتاجه. المكتبة بتتعامل مع الحالة دي بنفسها:
+    ``zmq/asyncio.py`` بيسجّل خيط selector من tornado وبيشتغل عادي. بس **بتقول ده
+    بتحذير**، و``filterwarnings = error`` في إعداداتنا بيحوّل التحذير لاستثناء،
+    فالتست كان بيقع على ويندوز بسبب إعداد عندنا مش بسبب عيب في الكيرنل.
+
+    التحذير ده **بعينه** هو اللي بيتجاهل هنا، بنفس اللي في
+    ``src/omni/readers/isolate.py``: مش كاتم تحذيرات، ولا بيغيّر الـevent loop
+    العالمي للعملية كلها. وعلى لينكس التحذير مش بيطلع أصلاً، فالفلتر ساكت.
+
+    والكيرنل لو مات بجد الاختبار لسه بيفشل: مفيش ``execute_result`` ولا HTML،
+    وأول تأكيد تحت بيقول كده.
+    """
     nbformat = pytest.importorskip("nbformat")
     nbclient = pytest.importorskip("nbclient")
     monkeypatch.chdir(ROOT)
@@ -166,7 +181,15 @@ def test_the_notebook_runs_in_a_real_kernel(monkeypatch: pytest.MonkeyPatch) -> 
     client = nbclient.NotebookClient(
         notebook, timeout=180, kernel_name="python3", resources={"metadata": {"path": str(ROOT)}}
     )
-    executed = client.execute()
+    with warnings.catch_warnings():
+        # الرسالة مكتوبة بالبادئة اللي pyzmq بيبعتها بيها، مش بنص كامل: لو
+        # المكتبة غيّرت آخر الجملة، الفلتر يفضل شغال.
+        warnings.filterwarnings(
+            "ignore",
+            message="Proactor event loop does not implement add_reader",
+            category=RuntimeWarning,
+        )
+        executed = client.execute()
     errors = [
         output
         for cell in executed.cells
