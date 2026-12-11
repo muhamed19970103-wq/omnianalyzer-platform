@@ -72,6 +72,29 @@ class TestTheWords:
         assert approval_flag(ApprovalState.REVIEWED, lang="ar") == ""
         assert approval_flag(ApprovalState.REVIEWED, lang="en") == ""
 
+    def test_the_short_text_is_the_constant_letter_for_letter(self) -> None:
+        """With no pack named, the words are the constant itself, not a copy of it."""
+        assert approval_flag(ApprovalState.UNREVIEWED) == NOT_APPROVED_AR
+        assert approval_flag(ApprovalState.UNREVIEWED, lang="en") == NOT_APPROVED_EN
+        assert approval_flag(ApprovalState.UNREVIEWED, packs=()) == NOT_APPROVED_AR
+        assert approval_flag(ApprovalState.UNREVIEWED, packs=("  ",)) == NOT_APPROVED_AR
+
+    def test_naming_packs_extends_the_same_sentence_and_never_adds_a_second(self) -> None:
+        """The pack names ride on the one sentence, so two layers cannot word it twice."""
+        text = approval_flag(ApprovalState.UNREVIEWED, packs=("eg-vat", "eg-wht"))
+        assert text.startswith(NOT_APPROVED_AR)
+        assert text.count(NOT_APPROVED_AR) == 1
+        assert "eg-vat" in text
+        assert "eg-wht" in text
+        english = approval_flag(ApprovalState.UNREVIEWED, lang="en", packs=("eg-vat",))
+        assert english.startswith(NOT_APPROVED_EN)
+        assert english.count(NOT_APPROVED_EN) == 1
+        assert "eg-vat" in english
+
+    def test_an_approved_state_names_no_pack(self) -> None:
+        """Nothing is printed when there is nothing to say, packs or no packs."""
+        assert approval_flag(ApprovalState.REVIEWED, packs=("eg-vat",)) == ""
+
     def test_a_third_language_is_refused(self) -> None:
         """The product writes Arabic and English; it does not guess a third."""
         with pytest.raises(ValueError, match="lang must be one of"):

@@ -25,6 +25,7 @@ from omni.reporting.model import (
     Table,
 )
 from omni.reporting.provenance import ProvenanceIndex, ProvenanceRef
+from omni.rules.approval import ApprovalState, approval_flag
 
 __all__ = ["build", "figure", "formula", "number", "paragraph", "section", "table"]
 
@@ -148,10 +149,20 @@ def build(
     client_ar: str = "",
     client_en: str = "",
     stamp: str = "",
-    approval_flag: str = "",
+    unreviewed_packs: Sequence[str] = (),
 ) -> Report:
-    """Assemble the report and check every cited source against the disk."""
+    """Assemble the report and check every cited source against the disk.
+
+    ``unreviewed_packs`` names the packs behind the report that no qualified
+    professional has signed. The words on the page are built here, from the one
+    function that owns them, and they always name those packs: a client or an
+    auditor reading the printed file has to know which rules produced the
+    figures, and a warning that says only "not approved" discloses nothing.
+    """
     active.guard(Feature.REPORT)
+    flag = (
+        approval_flag(ApprovalState.UNREVIEWED, packs=unreviewed_packs) if unreviewed_packs else ""
+    )
     index = ProvenanceIndex.from_mapping(sources, root)
     report = Report(
         title_ar=title_ar,
@@ -162,7 +173,7 @@ def build(
         client_ar=client_ar,
         client_en=client_en,
         stamp=stamp,
-        approval_flag=approval_flag,
+        approval_flag=flag,
     )
     for cell in report.sourced():
         if cell.ref.source_id not in sources:

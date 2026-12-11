@@ -609,3 +609,52 @@ above already holds. Renumbered on merge, 2026-12-11.)
 
 **Recorded:** 2026-12-11. Target: v0.1.6. Owner: the UI builder (`controller.py`).
 
+## DF-23 — No report builder evaluates rule packs, so the printed warning names no pack
+
+**Where:** `src/omni/reporting/engine.py` (`build(..., unreviewed_packs=...)`) and
+`src/omni/rules/approval.py` (`approval_flag(state, *, lang, packs)`).
+
+**What is built:** the words have one owner. `approval_flag` with no packs is
+`NOT_APPROVED_AR` letter for letter; with packs it appends them to the same
+sentence, never a second one. `build()` takes pack ids and builds the flag
+itself, so no caller can put the short sentence on a printed report. Five tests
+hold it: the report names its pack once, and HTML, Word and XLSX each carry the
+sentence exactly once.
+
+**What it does:** every report builder in the tree today (`statements.py`,
+`project_report.py`, `table_report.py`) assembles figures from the ledger and
+evaluates no rule pack, so none of them passes a pack id. The paper therefore
+carries no approval warning at all today: the machine is wired and tested, and
+no caller reaches it. A reader of a printed report still cannot see which rules
+produced the figures.
+
+**What "fixed" means:** the first report built from rule-pack results passes
+`unreviewed_packs` (pack ids whose `is_approved` is false), and a test on that
+whole report — not on the engine alone — shows the pack named once in HTML, Word
+and XLSX. Until then no claim is made that a printed report names its packs.
+
+**Recorded:** 2026-12-11. Target: the first report that renders rule results.
+
+## ACC-01 — Part-period depreciation is not defined, so the engine refuses it
+
+**Where:** `config/packs/accounting-eg-2026.json` (`open_questions_ar`) and
+`src/omni/fiscal/depreciation.py` (`depreciate` takes one full tax period).
+
+**What it does:** article 25 of Income Tax Law 91 of 2005 says each rate applies
+"for each tax period". The stored text (the Ministry of Finance English
+translation) has no rule for an asset held part of a period, so the pack has no
+time-apportioned figure and the engine offers no part-period call. A user with a
+mid-year purchase or disposal gets no computed number, not a guessed one.
+
+**What "fixed" means:** an official text (the Arabic law or the executive
+regulations, neither stored) states the part-period rule; it is stored with its
+hash, added to the pack as a dated field with its source, and a test computes a
+mid-year asset against that text. Until then the item stays «لم يُختبر».
+
+**Also not tested (same entry):** the article 25-27 figures are tested against
+arithmetic on the pack's own rates. The stored law gives no worked examples
+(checked 2026-12-10: no example in articles 23-27), so there is no reference
+asset from the text to test against; every result on a real client's assets is
+«لم يُختبر».
+
+**Recorded:** 2026-12-10. Target: v0.1.6.

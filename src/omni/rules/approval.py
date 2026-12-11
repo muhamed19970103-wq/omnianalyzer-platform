@@ -13,6 +13,7 @@ schema refuses it outright.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final
 
@@ -23,6 +24,8 @@ __all__ = [
     "APPROVAL_LANGS",
     "NOT_APPROVED_AR",
     "NOT_APPROVED_EN",
+    "PACKS_AR",
+    "PACKS_EN",
     "ApprovalState",
     "approval_flag",
     "approval_of",
@@ -33,6 +36,10 @@ __all__ = [
 #: The words a result carries when the rule behind it has no reviewer.
 NOT_APPROVED_AR: Final[str] = "غير معتمد — القاعدة لم تُراجع"
 NOT_APPROVED_EN: Final[str] = "not approved — rule not reviewed"
+
+#: What follows the same sentence when the packs behind it are named.
+PACKS_AR: Final[str] = " — حزم لم يراجعها مختص مؤهل: "
+PACKS_EN: Final[str] = " — packs with no qualified reviewer: "
 
 #: The two languages the product writes in. A third one is refused, not guessed.
 APPROVAL_LANGS: Final[frozenset[str]] = frozenset({"ar", "en"})
@@ -56,8 +63,14 @@ def approval_of(reviewed_by: str | None) -> ApprovalState:
     return ApprovalState.REVIEWED
 
 
-def approval_flag(state: ApprovalState, *, lang: str = "ar") -> str:
+def approval_flag(state: ApprovalState, *, lang: str = "ar", packs: Sequence[str] = ()) -> str:
     """The words a screen or a report prints, or ``""`` when the rule is approved.
+
+    ``packs`` names the packs behind the result. The names are appended to the
+    same sentence, never written as a second one: one state has one wording,
+    whether it covers one pack or five. Called with no packs the text is the
+    constant itself, letter for letter, so the short form on a screen and the
+    long form in a report cannot drift into two different sentences.
 
     Raises:
         ValueError: ``lang`` is neither ``ar`` nor ``en``.
@@ -66,7 +79,13 @@ def approval_flag(state: ApprovalState, *, lang: str = "ar") -> str:
         raise ValueError(f"lang must be one of {sorted(APPROVAL_LANGS)}, not {lang!r}")
     if state is ApprovalState.REVIEWED:
         return ""
-    return NOT_APPROVED_AR if lang == "ar" else NOT_APPROVED_EN
+    sentence = NOT_APPROVED_AR if lang == "ar" else NOT_APPROVED_EN
+    named = [name.strip() for name in packs if name.strip()]
+    if not named:
+        return sentence
+    separator = "، " if lang == "ar" else ", "
+    label = PACKS_AR if lang == "ar" else PACKS_EN
+    return f"{sentence}{label}{separator.join(named)}"
 
 
 def resolved_reviewer(rule: Rule, pack: RulePack) -> str | None:

@@ -17,10 +17,12 @@ from docx import Document
 from openpyxl import load_workbook
 
 from omni.reporting import html, xlsx
+from omni.reporting.engine import build
 from omni.reporting.model import Paragraph, Report, Section
 from omni.reporting.word import to_docx
 
 FLAG = "غير معتمد — القاعدة لم تُراجع"
+PACK = "eg-vat"
 
 
 def report_with(flag: str = "") -> Report:
@@ -104,3 +106,68 @@ class TestTheStoredForm:
     def test_an_approved_report_stores_no_label(self) -> None:
         """A report that carries nothing keeps exactly the shape it had before the field."""
         assert "approval_flag" not in report_with().to_dict()
+
+
+def built_report(packs: tuple[str, ...] = (PACK,)) -> Report:
+    """A report assembled through the engine, with the packs the engine was told about."""
+    section = Section(
+        heading_ar="الأرقام",
+        heading_en="Figures",
+        blocks=(Paragraph(text_ar="نص التقرير", text_en="report text"),),
+    )
+    return build(
+        "تقرير ضريبي",
+        "Tax report",
+        profession="accountant",
+        sections=(section,),
+        sources={},
+        unreviewed_packs=packs,
+    )
+
+
+class TestTheEngineNamesThePacks:
+    """The printed file names the rules behind the numbers, not just their state.
+
+    "not approved" alone is a general warning. A client or an auditor reading the
+    paper has to see which packs produced the figures, and the sentence has to
+    appear once: twice is how a reader learns to skip it.
+    """
+
+    def test_the_report_names_the_pack_in_one_sentence(self) -> None:
+        """The engine builds the words, and they carry the pack's name."""
+        report = built_report()
+        assert report.approval_flag.startswith(FLAG)
+        assert PACK in report.approval_flag
+        assert report.approval_flag.count(FLAG) == 1
+
+    def test_the_page_names_the_pack_once(self) -> None:
+        """HTML: the name is on the page, and the warning is printed once."""
+        page = html.to_html(built_report())
+        assert PACK in page
+        assert page.count(FLAG) == 1
+
+    def test_the_word_file_names_the_pack_once(self, tmp_path: Path) -> None:
+        """Word, and the PDF converted from it, carry the name in one paragraph."""
+        path = to_docx(built_report(), tmp_path / "report.docx")
+        text = "\n".join(paragraph.text for paragraph in Document(str(path)).paragraphs)
+        assert PACK in text
+        assert text.count(FLAG) == 1
+
+    def test_the_workbook_names_the_pack_once(self, tmp_path: Path) -> None:
+        """XLSX: the cover cell names the pack, and nothing repeats the sentence."""
+        path = xlsx.to_xlsx(built_report(), tmp_path / "report.xlsx")
+        cover = load_workbook(str(path)).active
+        cells = [
+            cell.value
+            for row in cover.iter_rows()
+            for cell in row
+            if isinstance(cell.value, str) and FLAG in cell.value
+        ]
+        assert len(cells) == 1
+        assert PACK in cells[0]
+
+    def test_a_report_with_no_unreviewed_pack_says_nothing(self) -> None:
+        """Every pack signed: no sentence, and no pack name to look for."""
+        report = built_report(packs=())
+        assert report.approval_flag == ""
+        assert FLAG not in html.to_html(report)
