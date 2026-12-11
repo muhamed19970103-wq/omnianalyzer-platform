@@ -133,7 +133,7 @@
 | P1-48 | Tech: Plotly/Vega-Altair or ECharts for interactive output | Viz tech: interactive library (Plotly/Vega/ECharts), Datashader for huge data, Matplotlib for print, Qt WebEngine or GPU canvas | جزئي | `packaging/omnianalyzer.spec`, `tests/test_viz_render.py` · **Plotly قيد التنفيذ عند وكيل التقارير على 6f54fdd** — هو اللي بيدّي التفاعل اللي المستخدم هيشوفه؛ Datashader بعده بقرار. التكلفة المقيسة: Plotly لوحده ٣٨٫٦ ميجا على القرص، والاتنين مع بعض ٢٤٨٫٧ ميجا منها ١٧١ لـllvmlite. |
 | P1-49 | Exportable evidence reports | Evidence reports: Excel with live formulas, PDF, HTML, Word, working papers, provenance appendix, bilingual RTL-correct, templates per profession | خلص | `src/omni/reporting/engine.py`, `src/omni/reporting/html.py`, `src/omni/reporting/pdf.py`, `src/omni/reporting/provenance.py`, `src/omni/reporting/templates.py`, `src/omni/reporting/word.py`, `src/omni/reporting/xlsx.py`, `tests/test_reporting_export.py` |
 | P1-50 | Load and profile a 10M-row CSV/Excel with bounded memory in minutes. | Perf budget: load+profile 10M rows with bounded memory in minutes | خلص | `PERF-REPORT.md`, `benchmarks/`, `tests/test_perf_10m.py` · PERF-REPORT.md: CSV to Parquet 27.3 s, 650 MB peak |
-| P1-51 | Group/join/sort on 100M+ rows within the memory budget | Perf budget: group/join/sort on 100M+ rows within the memory budget | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · The 100M target is refused with the memory arithmetic instead of measured (analysis/scale.py PROMPT_ROW_TARGET) |
+| P1-51 | Group/join/sort on 100M+ rows within the memory budget | Perf budget: group/join/sort on 100M+ rows within the memory budget | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · The 100M target is refused with the memory arithmetic instead of measured (analysis/scale.py PROMPT_ROW_TARGET) | · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
 | P1-52 | Open a 1000-page PDF with first-page results < 2 s | Perf budget: 1000-page PDF first page under 2 s, table extraction in parallel | خلص | `tests/test_pdf_thousand_pages.py` (ad4cfa5) · ٧ مللي مقابل ٢٠٠٠؛ التست اتدمج |
 | P1-53 | Interactive UI operations on million-row tables stay responsive | Perf budget: million-row UI operations responsive (virtualized grid, background jobs, cancellation) | خلص | `src/omni/storage/cancel.py`, `src/omni/ui/grid.py`, `src/omni/ui/jobs.py`, `tests/test_ui_benchmark.py` |
 | P1-54 | Dashboard on a 10M-row dataset cross-filters in < 500 ms. | Perf budget: dashboard cross-filter on 10M rows under 500 ms | خلص | `src/omni/viz/crossfilter.py`, `tests/test_viz_aggregate_10m.py` |
@@ -187,7 +187,7 @@
 | P3-10 | cache correctness | Test: cache correctness | خلص | `src/omni/storage/cache.py`, `tests/test_storage.py` |
 | P3-11 | crash-recovery | Test: crash recovery | خلص | `src/omni/storage/store.py`, `tests/test_crash_recovery.py` |
 | P3-12 | encryption round-trip | Test: encryption round-trip | خلص | `src/omni/storage/crypto.py`, `tests/test_storage.py` |
-| P3-13 | 100M-row spill benchmark | Test: 100M-row spill benchmark | لم يُختبر | `benchmarks/`, `benchmarks/dataset.py` · No 100M-row spill benchmark found; the 100M target is refused with arithmetic in analysis/scale.py |
+| P3-13 | 100M-row spill benchmark | Test: 100M-row spill benchmark | لم يُختبر | `benchmarks/`, `benchmarks/dataset.py` · No 100M-row spill benchmark found; the 100M target is refused with arithmetic in analysis/scale.py | · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
 
 ## البرومبت 4 — PHASE 3 - SPREADSHEET INGESTION
 
@@ -286,7 +286,7 @@
 | P8-11 | two-version file diff | Two-version file diff | خلص | `src/omni/analysis/diff.py`, `tests/test_analysis_diff.py` |
 | P8-12 | statistical correctness vs scipy/statsmodels references | Test: statistical correctness vs scipy/statsmodels references | خلص | `src/omni/analysis/stats.py`, `tests/test_analysis_stats.py` |
 | P8-13 | linkage precision/recall on benchmark sets | Test: linkage precision/recall on benchmark sets | خلص | `src/omni/analysis/linkage.py`, `tests/test_analysis_linkage.py` |
-| P8-14 | 100M-row performance | Test: 100M-row performance | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · analysis/scale.py refuses the 100M target with the memory arithmetic instead of measuring it |
+| P8-14 | 100M-row performance | Test: 100M-row performance | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · analysis/scale.py refuses the 100M target with the memory arithmetic instead of measuring it | · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
 | P8-15 | anomaly detection rates on seeded data | Test: anomaly detection rates on seeded data | خلص | `src/omni/analysis/anomaly.py`, `tests/test_analysis_anomaly.py` |
 
 ## البرومبت 9 — PHASE 8 - AUDIT PACK
@@ -704,3 +704,12 @@
 - **P21-61**: ناقص → خلص — راجعت على e03f941: موجود.
 
 **اللي لسه ناقص فعلًا:** P15-09 (توقيع الكود — بقرار مكتوب في `build-win.ps1:16`) · P21-45 (توقيع في CI — نفس القرار) · P17-20 (سكربتات مهمة للشخصيات).
+
+## قرارات المستخدم المسجّلة ٢٠٢٦-١٢-١١
+
+- **الأرقام العربية 0 1 2 3 هي الأولوية** في كل ما يظهر للمستخدم، والأرقام الهندية
+  ١ ٢ ٣ دعم إضافي لو أمكن ومش على حساب العربية. (البنود المتأثرة: `P1-04`،
+  `P5-06`، `P17-06` — الحالة زي ما هي، ده توجيه للتنفيذ مش تغيير حالة.)
+- **الهدف ١٠ مليون صف بدل ١٠٠ مليون** — مسجّل في صفوف `P1-51` و`P3-13` و`P8-14`،
+  والحالة بتتحدد بالقياس على ١٠ مليون.
+- **توقيع الكود مرفوض** — `P15-09` و`P21-45` «مرفوض بقرار المستخدم».
