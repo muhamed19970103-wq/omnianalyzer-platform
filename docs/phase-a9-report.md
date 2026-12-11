@@ -25,8 +25,8 @@
 
 ## قرار المستخدم: أسماء الخبراء (مش بند من ADDENDUM A)
 
-محمد قرّر في 2026-12-10 إن المراجعين المعتمدين هم **محمد حسين · خبير مثال ب ·
-خبير مثال ج**، بشرط حرفي: «خلي اسم الخبير قابل للتعديل»، وقال كمان «مفيش داعي تسألني
+محمد قرّر في 2026-12-10 إن المراجعين المعتمدين هما **التلات أشخاص اللي أدّى
+أسماءهم**، بشرط حرفي: «خلي اسم الخبير قابل للتعديل»، وقال كمان «مفيش داعي تسألني
 عن أسماء تانية، دي القايمة». القرار ده مش بند من ADDENDUM A، فمش داخل في سجل
 الاقتباسات فوق، ومتسجّل هنا بلفظه.
 
@@ -92,18 +92,18 @@ wheel ما بيلاقيش الملف، والحفظ كان بيحاول يكتب
 {"schema": 1, "reviewers": [
   {"id": "reviewer-example-one",
       "name_ar": "خبير مثال أ",
-      "name_en": "Example reviewer A", "active": true},
+      "name_en": "Example reviewer A", "active": false},
   {"id": "reviewer-example-two",
       "name_ar": "خبير مثال ب",
-      "name_en": "Example reviewer B", "active": true},
+      "name_en": "Example reviewer B", "active": false},
   {"id": "reviewer-example-three",
       "name_ar": "خبير مثال ج",
-      "name_en": "Example reviewer C", "active": true}]}
+      "name_en": "Example reviewer C", "active": false}]}
 ```
 
 **بحث عن اسم خبير مكتوب في الكود:** مفيش. اللي موجود أسماء عرض لصاحب البرنامج
 نفسه: `src/omni/ui/widgets/chrome.py:99` (`USER_NAME = "محمد حسين شعيد"`)،
-`src/omni/branding/strings/ar.json` و`en.json`. الاختبار بيفرّق بين «محمد حسين»
+`src/omni/branding/strings/ar.json` و`en.json`. الاختبار بيفرّق بين اسم صاحب البرنامج
 و«محمد حسين شعيد» (الاسم لازم يقف بنفسه، مش بداية اسم أطول).
 
 ## الحزم المغطّاة (15)

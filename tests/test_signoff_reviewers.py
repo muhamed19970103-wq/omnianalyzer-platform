@@ -32,8 +32,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SIGNOFF = ROOT / "docs" / "signoff"
 RECORDS = sorted(path for path in SIGNOFF.glob("*.md") if path.name != "README.md")
 
-#: القايمة اللي محمد قالها بالاسم في 2026-12-10.
-EXPECTED_NAMES = ("محمد حسين", "خبير مثال ب", "خبير مثال ج")
+#: القايمة المسلَّمة: صفوف مكان للاسم، مش أسماء ناس حقيقيين. أسماء الخبراء
+#: الحقيقية بتتكتب في نسخة المستخدم (`user_path`) مش في الشجرة.
+EXPECTED_NAMES = ("خبير مثال أ", "خبير مثال ب", "خبير مثال ج")
 EXPECTED_IDS = ("reviewer-example-one", "reviewer-example-two", "reviewer-example-three")
 
 
@@ -44,12 +45,12 @@ def _copy(tmp_path: Path) -> Path:
     return target
 
 
-def test_the_shipped_list_is_the_three_people_the_user_named() -> None:
-    """الملف اللي بيقراه البرنامج فيه التلات أسماء بمعرّفات ثابتة."""
+def test_the_shipped_list_is_three_inactive_placeholders() -> None:
+    """الملف اللي بيتشحن فيه تلات صفوف مكان متوقفة، ومعرّفاتها ثابتة."""
     reviewers = load_reviewers()
     assert reviewers.names() == EXPECTED_NAMES
     assert tuple(entry.id for entry in reviewers.reviewers) == EXPECTED_IDS
-    assert all(entry.active for entry in reviewers.reviewers)
+    assert not any(entry.active for entry in reviewers.reviewers)
 
 
 def test_the_shipped_copy_is_the_config_file_in_the_tree() -> None:
@@ -90,16 +91,17 @@ def test_a_new_reviewer_is_saved_and_read_back(tmp_path: Path) -> None:
 def test_a_renamed_reviewer_keeps_the_id_a_signature_points_at(tmp_path: Path) -> None:
     """تعديل الاسم ما بيلمسش المعرّف، فالتسجيل الموقّع قبله يفضل مربوطًا بنفس الشخص."""
     path = _copy(tmp_path)
-    updated = load_reviewers(path).with_renamed("reviewer-example-three", name_ar="خبير مثال ج محمد")
+    updated = load_reviewers(path).with_renamed("reviewer-example-three", name_ar="خبير مثال ج")
     save_reviewers(updated, path)
     reloaded = load_reviewers(path)
-    assert reloaded.require("reviewer-example-three").name_ar == "خبير مثال ج محمد"
+    assert reloaded.require("reviewer-example-three").name_ar == "خبير مثال ج"
     assert reloaded.require("reviewer-example-three").id == "reviewer-example-three"
 
 
 def test_deactivating_keeps_the_name_and_drops_it_from_the_active_list(tmp_path: Path) -> None:
     """الإيقاف مش مسح: الخبير بيفضل معروفًا، بس مايتقبلش توقيع جديد."""
     path = _copy(tmp_path)
+    save_reviewers(load_reviewers(path).with_active("reviewer-example-two", True), path)
     updated = load_reviewers(path).with_active("reviewer-example-two", False)
     save_reviewers(updated, path)
     reloaded = load_reviewers(path)
@@ -110,7 +112,7 @@ def test_deactivating_keeps_the_name_and_drops_it_from_the_active_list(tmp_path:
 
 def test_a_name_typed_into_the_id_field_is_refused() -> None:
     """اسم بالكلام في خانة المعرّف بيترفض: الربط بالمعرّف، مش بالنص."""
-    payload = {"schema": 1, "reviewers": [{"id": "محمد حسين", "name_ar": "محمد حسين"}]}
+    payload = {"schema": 1, "reviewers": [{"id": "أحمد فتحي", "name_ar": "أحمد فتحي"}]}
     with pytest.raises(ReviewerError, match="معرّف مراجع غير صالح"):
         parse_reviewers(payload)
 
@@ -155,9 +157,11 @@ def test_a_missing_file_is_an_error_not_an_empty_list(tmp_path: Path) -> None:
 def test_saving_is_atomic_and_leaves_no_temporary_file(tmp_path: Path) -> None:
     """الحفظ بيستبدل الملف مرة واحدة، وما بيسيبش ملفات مؤقتة حواليه."""
     path = _copy(tmp_path)
-    save_reviewers(load_reviewers(path).with_renamed("reviewer-example-three", name_ar="خبير مثال ج م."), path)
+    save_reviewers(
+        load_reviewers(path).with_renamed("reviewer-example-three", name_ar="خبير مثال ج"), path
+    )
     assert sorted(p.name for p in tmp_path.iterdir()) == ["reviewers.json"]
-    assert load_reviewers(path).require("reviewer-example-three").name_ar == "خبير مثال ج م."
+    assert load_reviewers(path).require("reviewer-example-three").name_ar == "خبير مثال ج"
 
 
 def test_a_failed_save_leaves_the_old_file_intact(
@@ -195,7 +199,7 @@ def test_every_record_points_at_an_id_and_not_at_a_name() -> None:
 
 def test_no_expert_name_is_written_as_free_text() -> None:
     """مفيش اسم خبير مكتوب في كود أو وثيقة: الاسم في الملف بس."""
-    names = [name for name in EXPECTED_NAMES if name != "خبير مثال ج"]
+    names = list(EXPECTED_NAMES)
     allowed = {shipped_path().resolve()}
     hits: list[str] = []
     for path in [
@@ -213,8 +217,8 @@ def test_no_expert_name_is_written_as_free_text() -> None:
 def _standalone(text: str, name: str) -> bool:
     """الاسم قائم بنفسه: «محمد حسين» مش بداية «محمد حسين شعيد» ولا جزء من جملة.
 
-    الشرط اللي بعده إن مفيش حرف عربي بعده (ولا بعد مسافة)، لأن «محمد حسين شعيد»
-    هو اسم صاحب البرنامج، و«محمد حسين» لوحده هو المراجع.
+    الشرط اللي بعده إن مفيش حرف عربي بعده (ولا بعد مسافة)، لأن اسم صاحب البرنامج
+    فيه اسم الخبير وزيادة، والاسم لوحده هو اللي بيتحاسب.
     """
     pattern = rf"(?<![\w\u0600-\u06FF]){re.escape(name)}(?![\w\u0600-\u06FF])(?!\s+[\u0600-\u06FF])"
     return re.search(pattern, text) is not None
@@ -222,8 +226,8 @@ def _standalone(text: str, name: str) -> bool:
 
 def test_the_scan_tells_the_owner_apart_from_a_reviewer() -> None:
     """اسم صاحب البرنامج «محمد حسين شعيد» مش هو المراجع «محمد حسين»."""
-    assert not _standalone("محمد حسين شعيد", "محمد حسين")
-    assert _standalone("المراجع: محمد حسين", "محمد حسين")
+    assert not _standalone("أحمد فتحي محمد", "أحمد فتحي")
+    assert _standalone("المراجع: أحمد فتحي", "أحمد فتحي")
 
 
 def test_the_gate_reads_the_same_file_the_screen_writes(tmp_path: Path) -> None:

@@ -7,9 +7,18 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
+    inputs:
+      base:
+        description: "Commit the changed-files gates diff against. Empty: worked out from the last successful run."
+        required: false
+        default: ""
 
 permissions:
   contents: read
+  # Listing the previous runs is how the changed-files gates find the commit they
+  # last checked. Without this the base falls back to HEAD~1 and a multi-commit
+  # push goes partly unchecked (DF-33).
+  actions: read
 
 concurrency:
   group: pr-checks-${{ github.event.pull_request.number || github.ref }}
@@ -49,6 +58,44 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0 \
             tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara
+      - name: Base commit for the changed-files gates
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_BASE: ${{ inputs.base }}
+        run: |
+          # A gate that cannot compute its file list has not passed, it has only
+          # stopped looking. `HEAD~1` did exactly that on workflow_dispatch: a push
+          # of two commits left the first commit's files unchecked by both the
+          # format and the type gate, and the run came back green (DF-33).
+          #
+          # The base is, in order: the dispatch input; the pull request's base;
+          # the merge base with origin/main; the commit of the last successful run
+          # of this workflow; and only then HEAD~1.
+          set -euo pipefail
+          base="${INPUT_BASE:-}"
+          if [ -z "$base" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          fi
+          if [ -z "$base" ]; then
+            merge=$(git merge-base origin/main HEAD || true)
+            if [ -n "$merge" ] && [ "$merge" != "$(git rev-parse HEAD)" ]; then
+              base="$merge"
+            fi
+          fi
+          if [ -z "$base" ]; then
+            last=$(gh run list --workflow pr-checks.yml --status success --limit 30 \
+              --json headSha -q '.[0].headSha // empty' || true)
+            if [ -n "$last" ] && git cat-file -e "${last}^{commit}" 2>/dev/null; then
+              base=$(git merge-base "$last" HEAD)
+            fi
+          fi
+          if [ -z "$base" ]; then base=$(git rev-parse HEAD~1); fi
+          git cat-file -e "${base}^{commit}"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "commits under check: $(git rev-list --count "$base"..HEAD)"
+          git log --oneline "$base"..HEAD
+
       - name: Lint (ruff)
         run: python -m ruff check src tests scripts
       - name: Format check (ruff, changed files only)
@@ -58,7 +105,7 @@ jobs:
         # so this step holds the line for the files a pull request touches, and the
         # whole-tree check stays in the manual verification workflow where it shows.
         env:
-          BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+          BASE: ${{ steps.base.outputs.base }}
         run: |
           # An explicit redirect, not process substitution: a failing `git diff`
           # must fail this step. A gate that cannot compute its file list has not
@@ -84,7 +131,7 @@ jobs:
         # (that is how this step failed on run 48660735697). Changed test files
         # are listed in the log instead of being silently dropped.
         env:
-          BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+          BASE: ${{ steps.base.outputs.base }}
         run: |
           # An explicit redirect, not process substitution: a failing `git diff`
           # must fail this step. A gate that cannot compute its file list has not

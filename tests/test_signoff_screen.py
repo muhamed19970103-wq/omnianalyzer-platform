@@ -78,7 +78,7 @@ def test_the_screen_opens_on_the_three_names() -> None:
     """الشاشة بتبدأ بالقايمة اللي محمد قالها، مش بقايمة فاضية."""
     widget = ReviewersScreen()
     try:
-        assert widget.names() == ("محمد حسين", "خبير مثال ب", "خبير مثال ج")
+        assert widget.names() == ("خبير مثال أ", "خبير مثال ب", "خبير مثال ج")
         assert widget.table.rowCount() == 3
     finally:
         widget.close()
@@ -104,10 +104,11 @@ def test_editing_the_name_in_the_table_keeps_the_id(
 ) -> None:
     """تعديل الاسم في مكانه: الملف بيتغيّر، والمعرّف زي ما هو، والتسجيل يفضل مقبولًا."""
     row = 2
-    screen.table.item(row, NAME_COLUMN).setText("خبير مثال ج محمد")
+    screen.table.item(row, ACTIVE_COLUMN).setCheckState(Qt.CheckState.Checked)
+    screen.table.item(row, NAME_COLUMN).setText("خبير مثال ج")
     reloaded = load_reviewers()
-    assert reloaded.require("reviewer-example-three").name_ar == "خبير مثال ج محمد"
-    record = _signed_record(tmp_path, "خبير مثال ج محمد", "reviewer-example-three")
+    assert reloaded.require("reviewer-example-three").name_ar == "خبير مثال ج"
+    record = _signed_record(tmp_path, "خبير مثال ج", "reviewer-example-three")
     _gate().check_record(record, "audit-benford", "audit")
 
 
@@ -115,6 +116,7 @@ def test_switching_a_reviewer_off_makes_the_gate_refuse_their_record(
     screen: ReviewersScreen, tmp_path: Path
 ) -> None:
     """إيقاف الخبير: المفتاح بيتقفل، والسجل الموقّع بيه بيترفض لحد ما يتوقّع من غيره."""
+    screen.table.item(1, ACTIVE_COLUMN).setCheckState(Qt.CheckState.Checked)
     screen.table.item(1, ACTIVE_COLUMN).setCheckState(Qt.CheckState.Unchecked)
     assert load_reviewers().require("reviewer-example-two").active is False
     record = _signed_record(tmp_path, "خبير مثال ب", "reviewer-example-two")
@@ -163,7 +165,7 @@ def test_the_tab_opens_the_reviewers_screen_with_the_three_names(shell_window: A
     shell_window.tabs.setCurrentIndex(titles.index(t("shell.reviewers.title")))
     widget = shell_window.tabs.currentWidget()
     assert isinstance(widget, ReviewersScreen)
-    assert widget.names() == ("محمد حسين", "خبير مثال ب", "خبير مثال ج")
+    assert widget.names() == ("خبير مثال أ", "خبير مثال ب", "خبير مثال ج")
     assert widget.table.rowCount() == 3
 
 

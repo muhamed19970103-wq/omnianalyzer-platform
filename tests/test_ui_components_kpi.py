@@ -46,9 +46,16 @@ def test_a_computed_number_is_grouped_and_a_missing_one_is_a_dash() -> None:
 
 
 def test_a_float_takes_the_program_number_format_and_a_whole_float_loses_it() -> None:
-    """القاعدة الوحيدة (`omni.format.numbers`): خانتين لغير العدد الصحيح، والعدد صحيح بلا خانات."""
-    assert KpiCard("س", 4.8).value_text == "4.80"
+    """القاعدة الوحيدة (`omni.format.numbers`): الرقم بخاناته هو، بلا أصفار زايدة."""
+    assert KpiCard("س", 4.8).value_text == "4.8"
     assert KpiCard("س", 4.0).value_text == "4"
+
+
+def test_a_money_card_keeps_two_decimals() -> None:
+    """بطاقة بتعرض مبلغ بتفضل بخانتين، زي عمود المبلغ في الجدول."""
+    assert KpiCard("إجمالي المبيعات", 125000).value_text == "125,000.00"
+    assert KpiCard("إجمالي المبيعات", 125000.5).value_text == "125,000.50"
+    assert KpiCard("القيود المرحّلة", 125000).value_text == "125,000"
 
 
 def test_the_delta_says_which_way_and_is_painted_for_it() -> None:

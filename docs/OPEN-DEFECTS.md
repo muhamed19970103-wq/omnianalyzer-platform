@@ -1161,3 +1161,96 @@ that carries no mark yet, so they are correct today.
 
 **Status: fixed.** Tests: `test_reporting_export_defects.py`,
 `test_format_numbers.py`.
+
+## DF-32 — two tests disagree about how a percentage rounds
+
+`format_percent(0.25)` has two answers in this tree, and both are written down
+as rules:
+
+- `tests/test_format_numbers.py::test_the_delta_line_drops_the_sign_because_the_arrow_carries_it`
+  asserts `"0.3%"`, and `test_a_negative_percentage_stays_negative_in_the_rule`
+  asserts `12.25% -> "12.3%"`. `test_ui_render_chain.py::test_a_half_cent_is_rounded_up_to_the_cent_it_prints`
+  asserts `0.005 -> "0.01"`.
+- `tests/test_ui_render_chain.py::test_format_number_and_percent_show_a_dash_for_a_value_nobody_computed`
+  asserts `format_percent(0.25) == "0.2%"`.
+
+The code rounds with `ROUND_HALF_UP` in one place (`format/numbers.py`,
+`_rounded`), so the second test fails and has been failing on `main` since
+before `d900f65`; it only stayed hidden because the assertion above it failed
+first. The rounding is not "the `Decimal` default": it is explicit.
+
+Measured with `ROUND_HALF_EVEN` instead, six values, four kinds:
+
+| value | number | money | percent (1 place) |
+| --- | --- | --- | --- |
+| `0.25` | same | same | `0.3%` -> `0.2%` |
+| `0.35` | same | same | same |
+| `1.005` | `1.01` -> `1` | `1.01` -> `1.00` | same |
+| `2.675` | same | same | same |
+| `-0.25` | same | same | `-0.3%` -> `-0.2%` |
+| `125000.5` | same | same | same |
+
+**Status: closed (2026-12-11).** The rule is `ROUND_HALF_UP`, everywhere, and it
+stays: half a piastre rounds up, which is what the invoices and the office's Odoo
+do, and a second rounding mode would put the same amount one piastre away from
+Odoo. One mode in the program beats a theoretically tidier one.
+
+The odd test was the one in `test_ui_render_chain.py`: it asserted `0.2%`
+(`HALF_EVEN`) and was written without seeing the money rule. It now asserts
+`0.3%`, and `test_format_numbers.py::test_the_display_rule_rounds_half_up_and_nothing_else`
+guards the mode in the source itself, so the next reader measures before arguing.
+
+## DF-33 — the changed-file CI gates only cover the last commit
+
+`pr-checks.yml` computes its file list with
+`git diff --name-only "$BASE" HEAD`, where `BASE` is the pull request's base sha
+or `'HEAD~1'`. On `workflow_dispatch` there is no pull request, so `BASE` is
+always `HEAD~1`: the format check and the type check see only the last commit's
+files. A push of two commits leaves the first commit's Python files unchecked by
+both gates, and the run still comes back green.
+
+**Fixed (2026-12-11):** the base is now a computed step
+(`.github/workflows/pr-checks.yml`, "Base commit for the changed-files gates"),
+in this order: the dispatch input `base`; the pull request's base sha; the merge
+base with `origin/main`; the commit of the last successful run of this workflow
+(`gh run list`, which is why the job now asks for `actions: read`); and only then
+`HEAD~1`. The step prints the base and the commits under check, so a run that
+checks nothing says so instead of looking green.
+
+**Status: fixed.** Pushing one commit per run is still tidier, but it is no longer
+what makes the gate cover the change.
+
+## DF-34 — a number column shows ragged decimals (open question, not a defect)
+
+Now that a number is written with its own decimals, a column of them reads
+`0.31` / `0.5` / `1.25`: the same column, three widths. That is the rule working
+as decided, not a bug — the alternative (pad every cell to the column's widest
+value) is a *column* rule, not a number rule, and it would print a zero the
+value does not have.
+
+**Status: open question for the owner.** Recorded so it is not "fixed" by
+accident: padding belongs to the table renderer, and only if a person asks for
+it. Money columns are unaffected; they are always two places.
+
+## DF-35 — two UI tests fail per run, and the worker crashed first
+
+On this machine, the CI's own suite command
+(`pytest -q -n auto -m "not slow and not benchmark" --ignore=tests/fuzz`) ends
+with two failures, and each run a **different** pair:
+
+- run on `cb31834`: 8 failed, 5852 passed. Failures included
+  `test_ui_b_theme.py::test_the_window_still_holds_its_parts_after_two_switches`.
+- run on `b243f0b`: 2 failed, 5858 passed. Failures were
+  `test_template_cards.py::test_a_card_that_drew_another_shape_says_so_on_hover`
+  and `test_ui_b_theme.py::test_the_dark_window_has_no_light_panel`.
+
+Each failure is preceded by `[gw0]/[gw1] node down: Not properly terminated`, and
+there are exactly two of those lines per run. The same tests pass when run alone
+(`2 passed in 4.36s`), and the whole file set passes serially (`33 passed`).
+Two different commits, two different failing tests, same crash signature: the
+failure follows the worker, not the code.
+
+**Status: open.** The suite as configured is not a reliable gate on a machine
+where a Qt offscreen worker can die; the next step is to find what kills it (a
+segfault in a specific UI test, or memory pressure with `-n auto`) and pin the
+worker count, not to keep re-running until it looks green.

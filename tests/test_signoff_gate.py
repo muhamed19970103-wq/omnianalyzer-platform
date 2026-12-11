@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from omni.assurance.reviewers import REVIEWER_ID as REVIEWER_ID_PATTERN
-from omni.assurance.reviewers import load_reviewers
+from omni.assurance.reviewers import load_reviewers, save_reviewers
 
 ROOT = Path(__file__).resolve().parents[1]
 SIGNOFF = ROOT / "docs" / "signoff"
@@ -176,8 +176,8 @@ def test_a_reviewed_record_that_names_its_reviewer_as_text_is_refused(tmp_path: 
     body = (SIGNOFF / "audit-benford.md").read_text(encoding="utf-8")
     broken = (
         body.replace("- **الحالة:** unreviewed", "- **الحالة:** reviewed")
-        .replace("- **راجعها:** —", "- **راجعها:** محمد حسين")
-        .replace("- **معرّف المراجع:** —", "- **معرّف المراجع:** محمد حسين")
+        .replace("- **راجعها:** —", "- **راجعها:** أحمد فتحي")
+        .replace("- **معرّف المراجع:** —", "- **معرّف المراجع:** أحمد فتحي")
         .replace("- **تاريخ المراجعة:** —", "- **تاريخ المراجعة:** 2026-12-11")
     )
     path = tmp_path / "audit-benford.md"
@@ -186,13 +186,22 @@ def test_a_reviewed_record_that_names_its_reviewer_as_text_is_refused(tmp_path: 
         check_record(path, "audit-benford", "audit")
 
 
-def test_a_reviewed_record_that_uses_a_real_id_is_accepted(tmp_path: Path) -> None:
-    """The same record, signed by an id from the list, passes the gate."""
+def test_a_reviewed_record_that_uses_a_real_id_is_accepted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same record, signed by an active id from the list, passes the gate.
+
+    The shipped list is placeholders that are switched off, so a person has to
+    switch one on before anything can be signed: this test does that first.
+    """
+    monkeypatch.setenv("OMNI_STATE_DIR", str(tmp_path / "state"))
+    save_reviewers(load_reviewers().with_active("reviewer-example-one", True))
+    reviewer = load_reviewers().require("reviewer-example-one")
     body = (SIGNOFF / "audit-benford.md").read_text(encoding="utf-8")
     signed = (
         body.replace("- **الحالة:** unreviewed", "- **الحالة:** reviewed")
-        .replace("- **راجعها:** —", "- **راجعها:** محمد حسين")
-        .replace("- **معرّف المراجع:** —", "- **معرّف المراجع:** reviewer-example-one")
+        .replace("- **راجعها:** —", f"- **راجعها:** {reviewer.name_ar}")
+        .replace("- **معرّف المراجع:** —", f"- **معرّف المراجع:** {reviewer.id}")
         .replace("- **تاريخ المراجعة:** —", "- **تاريخ المراجعة:** 2026-12-11")
     )
     path = tmp_path / "audit-benford.md"
@@ -241,7 +250,7 @@ def test_the_gate_refuses_a_reviewed_record_with_no_reviewer_id(tmp_path: Path) 
         tmp_path,
         {
             "الحالة": "reviewed",
-            "راجعها": "محمد حسين",
+            "راجعها": "أحمد فتحي",
             "معرّف المراجع": "",
             "تاريخ المراجعة": "2026-12-10",
         },
@@ -258,7 +267,7 @@ def test_the_gate_refuses_a_reviewed_record_pointing_at_an_unknown_reviewer(
         tmp_path,
         {
             "الحالة": "reviewed",
-            "راجعها": "محمد حسين",
+            "راجعها": "أحمد فتحي",
             "معرّف المراجع": "reviewer-nobody",
             "تاريخ المراجعة": "2026-12-10",
         },

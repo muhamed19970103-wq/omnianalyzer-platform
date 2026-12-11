@@ -316,7 +316,11 @@ def test_format_number_and_percent_show_a_dash_for_a_value_nobody_computed() -> 
     # والقيم الحقيقية ما اتغيرتش.
     assert format_number(1234) == "1,234"
     assert format_number(Decimal("-1234.5")) == "-1,234.5"
-    assert format_percent(0.25) == "0.2%"
+    # نص لفوق، زي كل تقريب تاني في البرنامج: القاعدة في `_rounded`
+    # (`format/numbers.py`) هي `ROUND_HALF_UP`، و`test_format_numbers.py`
+    # هو المرجع. `0.2%` هنا كان بيفترض `HALF_EVEN`، وده كان بيخلّي نفس المبلغ
+    # يطلع قرش مختلف عن Odoo (DF-32).
+    assert format_percent(0.25) == "0.3%"
 
 
 def test_a_value_nobody_computed_is_a_dash_not_a_crash() -> None:

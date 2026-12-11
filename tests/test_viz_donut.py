@@ -124,5 +124,5 @@ class TestTheCentreTotalIsTheRealTotal:
         assert _centre_text(_frame([1000, 234])) == "1,234"
 
     def test_a_total_that_is_not_whole_is_not_rounded_away(self) -> None:
-        """مجموع 1.5 يتكتب 1.50، مش 2."""
-        assert _centre_text(_frame([0.25, 0.5, 0.75])) == "1.50"
+        """مجموع 1.5 يتكتب 1.5، مش 2: الشاشة بتعرض القيمة، مش بتقرّبها لبعيد."""
+        assert _centre_text(_frame([0.25, 0.5, 0.75])) == "1.5"

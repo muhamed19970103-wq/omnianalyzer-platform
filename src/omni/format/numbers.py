@@ -156,13 +156,14 @@ def _capped_number(number: Decimal, max_places: int, *, grouped: bool) -> str:
 
 def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة الرقم، متفرّقة على مكان واحد
     value: Any,
-    kind: str = "number",
+    kind: str | None = "number",
     *,
     places: int | None = None,
     grouped: bool = True,
     unit: str = "",
     column: str = "",
     max_places: int | None = None,
+    min_places: int = 0,
 ) -> str:
     """الرقم بصيغة البرنامج الوحيدة.
 
@@ -179,6 +180,10 @@ def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة ا
     البوليان مش رقم: `True` و`False` بيرجّعوا شرطة `—`، لأن الشاشة مش عارفة
     تعرض «صح» كرقم، والشرطة بتفضح المستدعي اللي بيعدّي flag لدالة أرقام بدل ما
     تخبّيه كـ`1`. (`sum([True, False])` بيرجّع `1` عادي — الخطر في التمرير المباشر.)
+
+    ``min_places`` أقل خانات تتحبس للرقم (مش الفلوس): الورق بيحاذي عموده
+    فبيطلب خانتين، والشاشة بتعرض القيمة زي ما هي فبتسيب الصفر الزايد يتشال.
+    الحد بين السطحين مش هنا — الشرح في `omni.reporting.numbers`.
 
     ``max_places`` بيسقّف الخانات في مكان ضيق (خلية صغيرة على الشاشة): دقة
     كفاية لأول رقم معنوي، وبحد أقصى الرقم اللي المستدعي بيحدده. ولو أول رقم
@@ -256,14 +261,18 @@ def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة ا
         if number == 0:
             return to_numerals("0")
         return to_numerals(_grouped(number, 0, grouped=grouped))
-    shown_places = _places_for(number)
+    shown_places = max(_places_for(number), min_places)
     if _rounded(number, shown_places) == 0:
-        shown_places = _significant_places(number)
+        shown_places = max(_significant_places(number), min_places)
     rounded = _rounded(number, shown_places)
     if rounded == 0:
         # رقم مش ممكن يتكتب في ١٢ خانة: مش صفر، و«صفر» هنا كدبة.
         return DASH
     body = _grouped(rounded, shown_places, grouped=grouped)
-    if shown_places > _TWO_DECIMALS and "." in body:
+    if shown_places > min_places and "." in body:
+        # صفر في آخر الخانة بيدّعي دقة مش موجودة: `-1,234.50` بتقول للقرش
+        # والقيمة دخلت بعُشر واحد. الأصفار الزايدة بتتشال في الأرقام،
+        # والفلوس بس هي اللي بتفضل بخانتين (مسار `kind="money"` فوق).
+        # و`min_places` هو اللي بيمنع الشيل لما السطح عايز العمود متساوي.
         body = body.rstrip("0").rstrip(".")
     return to_numerals(body)

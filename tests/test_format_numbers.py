@@ -68,8 +68,10 @@ def test_money_is_two_places_grouped_and_negative_in_brackets() -> None:
 
 
 def test_a_plain_number_keeps_a_whole_number_whole() -> None:
+    """الرقم بيتكتب بخاناته هو: صفر زايد بيدّعي دقة مش موجودة."""
     assert fmt.number_text(3, "number") == "3"
-    assert fmt.number_text(12.5, "number") == "12.50"
+    assert fmt.number_text(12.5, "number") == "12.5"
+    assert fmt.number_text(1.25, "number") == "1.25"
     assert fmt.number_text(5.333333, "number") == "5.33"
 
 
@@ -383,3 +385,26 @@ def test_negative_zero_is_written_without_a_sign() -> None:
     assert fmt.number_text(Decimal("-0.0")) == "0"
     assert fmt.number_text(Decimal("-0.4"), "count") == "0"
     assert fmt.number_text(Decimal("-0.00"), "money") == "0.00"
+
+
+def test_the_display_rule_rounds_half_up_and_nothing_else() -> None:
+    """وضع التقريب في مسار العرض واحد وصريح: نص لفوق.
+
+    ده قرار تجاري مش تفصيلة: نص القرش لفوق هو اللي بيطابق الفواتير وOdoo،
+    و`HALF_EVEN` بيزحّل نفس المبلغ قرش تحت. التست بيمسك المصدر نفسه عشان اللي
+    بعدنا ما يعيدش الجدل من غير ما يقيس، وبيمسك السلوك كمان مش الاسم بس.
+    """
+    source = UNIT.read_text(encoding="utf-8")
+    assert "rounding=ROUND_HALF_UP" in source
+    for other in (
+        "ROUND_HALF_EVEN",
+        "ROUND_HALF_DOWN",
+        "ROUND_CEILING",
+        "ROUND_FLOOR",
+        "ROUND_05UP",
+        "ROUND_DOWN",
+    ):
+        assert other not in source, other
+    assert fmt.number_text(Decimal("0.005"), "money") == "0.01"
+    assert fmt.number_text(Decimal("1.005"), "money") == "1.01"
+    assert fmt.number_text(Decimal("12.25"), "percent") == "12.3%"

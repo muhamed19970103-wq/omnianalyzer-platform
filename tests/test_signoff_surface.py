@@ -56,7 +56,7 @@ def test_a_record_that_changes_to_reviewed_changes_the_answer(tmp_path: Path) ->
     body = (SIGNOFF / "audit-depreciation.md").read_text(encoding="utf-8")
     signed = (
         body.replace("- **الحالة:** unreviewed", "- **الحالة:** reviewed")
-        .replace("- **راجعها:** —", "- **راجعها:** محمد حسين")
+        .replace("- **راجعها:** —", "- **راجعها:** أحمد فتحي")
         .replace("- **معرّف المراجع:** —", "- **معرّف المراجع:** reviewer-example-one")
         .replace("- **تاريخ المراجعة:** —", "- **تاريخ المراجعة:** 2026-12-11")
     )
@@ -109,7 +109,7 @@ def test_the_note_disappears_once_the_record_is_signed(
     body = (SIGNOFF / "audit-depreciation.md").read_text(encoding="utf-8")
     (signed / "audit-depreciation.md").write_text(
         body.replace("- **الحالة:** unreviewed", "- **الحالة:** reviewed")
-        .replace("- **راجعها:** —", "- **راجعها:** محمد حسين")
+        .replace("- **راجعها:** —", "- **راجعها:** أحمد فتحي")
         .replace("- **معرّف المراجع:** —", "- **معرّف المراجع:** reviewer-example-one")
         .replace("- **تاريخ المراجعة:** —", "- **تاريخ المراجعة:** 2026-12-11"),
         encoding="utf-8",

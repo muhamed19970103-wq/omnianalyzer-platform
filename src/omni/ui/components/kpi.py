@@ -17,8 +17,9 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
+from omni.branding.money import is_money
 from omni.ui.components import design
-from omni.ui.components.numbers import DASH, format_number, format_percent
+from omni.ui.components.numbers import DASH, format_amount, format_number, format_percent
 from omni.ui.components.surface import ThemedFrame, ThemedWidget, sheet_rule
 
 #: A line needs two points; one value is not a shape.
@@ -272,6 +273,11 @@ class KpiCard(ThemedFrame):
             return DASH
         if isinstance(value, str):
             return value
+        # البطاقة ممكن تعرض مبلغ: القاعدة واحدة في البرنامج، الوحدة أو
+        # اسم العمود هو اللي بيقول فلوس ولا لأ، مش شكل الرقم. مبلغ في
+        # بطاقة بيتكتب بخانتين، ورقم عادي بيتكتب بخاناته هو بس.
+        if is_money("", self.title.text()):
+            return format_amount(value)
         return format_number(value)
 
     def set_series(self, series: Sequence[float]) -> None:
