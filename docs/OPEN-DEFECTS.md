@@ -1250,7 +1250,15 @@ there are exactly two of those lines per run. The same tests pass when run alone
 Two different commits, two different failing tests, same crash signature: the
 failure follows the worker, not the code.
 
-**Status: open.** The suite as configured is not a reliable gate on a machine
-where a Qt offscreen worker can die; the next step is to find what kills it (a
-segfault in a specific UI test, or memory pressure with `-n auto`) and pin the
-worker count, not to keep re-running until it looks green.
+**The same command on GitHub Actions (`run 48724969631`, commit `2430d3f`):
+`5843 passed, 54 skipped, 1 xfailed` in 7:46, every step green, and not one
+`node down` line in the log.** So the crash follows this machine, not the code:
+GitHub's runner ran the same suite with the same `-n auto` and no worker died.
+The skip difference (54 there, 37 here) is the Arabic tesseract data, which the
+runner installs and this machine does not.
+
+**Status: open, local only.** The gate is trustworthy on CI and unreliable on
+this machine. The next step is still to find what kills the offscreen worker
+here (segfault in one UI test, or memory pressure with `-n auto`), but no code
+change is owed for it, and a red local suite with a `node down` line should be
+read as this defect, not as a failing build.
