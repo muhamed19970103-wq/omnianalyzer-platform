@@ -214,7 +214,10 @@ def test_no_hard_coded_grouped_format_outside_the_unit() -> None:
             continue
         for line in lines:
             if ":,." in line:
-                key = str(path.relative_to(SRC))
+                # `.as_posix()` مش `str()`: على ويندوز `str()` بيرجّع `omni\\ui\\...`،
+                # فالمفتاح ما بيطابقش المثبّت اللي مكتوب بشرطة مايلة والتست بيفشل
+                # على ويندوز وهو سليم على لينكس.
+                key = path.relative_to(SRC).as_posix()
                 offenders[key] = offenders.get(key, 0) + 1
     assert offenders == _PINNED_GROUPED_FORMAT, offenders
 
