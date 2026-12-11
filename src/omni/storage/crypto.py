@@ -124,14 +124,20 @@ class EncryptionKey:
         payload: dict[str, Any] = {"version": KEYFILE_VERSION, "key_id": self.key_id}
         payload.update(wrap(self.raw))
         tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        with tmp.open("w", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, indent=2))
+            handle.flush()
+            # This file is the key. A rename that reaches the directory entry while
+            # the bytes are still in the page cache leaves a project that cannot be
+            # opened after a power cut, so the bytes go to the disk first.
+            os.fsync(handle.fileno())
         tmp.chmod(0o600)
         tmp.replace(path)
 
     @classmethod
     def load(cls, path: Path) -> EncryptionKey:
         """Read a keyfile written by :meth:`save`."""
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = cls._read_keyfile(path)
         if data.get("version") != KEYFILE_VERSION:
             raise OmniCryptoError(
                 "unsupported keyfile version",
@@ -153,9 +159,38 @@ class EncryptionKey:
         return key
 
     @staticmethod
-    def keyfile_scheme(path: Path) -> str:
+    def _read_keyfile(path: Path) -> dict[str, Any]:
+        """Read a keyfile, turning a missing or torn file into a named error.
+
+        A truncated keyfile used to raise ``JSONDecodeError`` out of ``Project.open``,
+        which reads as a crash rather than "this key file is damaged".
+        """
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except OSError as exc:
+            raise OmniCryptoError(
+                f"cannot read the keyfile at {path}: {exc}",
+                code="OMNI-STORE-020",
+                context={"path": str(path)},
+            ) from exc
+        except json.JSONDecodeError as exc:
+            raise OmniCryptoError(
+                "the keyfile is not valid JSON: it was truncated or overwritten",
+                code="OMNI-STORE-021",
+                context={"path": str(path), "position": exc.pos},
+            ) from exc
+        if not isinstance(data, dict):
+            raise OmniCryptoError(
+                "the keyfile does not hold a JSON object",
+                code="OMNI-STORE-021",
+                context={"path": str(path)},
+            )
+        return data
+
+    @classmethod
+    def keyfile_scheme(cls, path: Path) -> str:
         """Return the protection scheme of a keyfile on disk, or ``legacy-v1``."""
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = cls._read_keyfile(path)
         scheme = data.get("scheme")
         if isinstance(scheme, str) and scheme:
             return scheme

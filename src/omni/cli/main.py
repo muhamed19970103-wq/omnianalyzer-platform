@@ -317,17 +317,67 @@ def store_stats(root: Path = typer.Option(Path(".omni-store"), "--root")) -> Non
     typer.echo(json.dumps(store.stats(), indent=2))
 
 
+def _show_recovery_key(text: str) -> None:
+    """Print the recovery key once, in a form a person can copy onto paper."""
+    typer.echo("مفتاح الاسترجاع — اكتبه على ورق دلوقتي، ومش هيتعرض تاني:")
+    typer.echo(text)
+
+
+def _prove_recovery_written(text: str) -> bool:
+    """Ask for three groups of the key back: the only proof the paper exists."""
+    from omni.storage.recovery import KeyRecoveryError, require_confirmation  # noqa: PLC0415
+
+    _show_recovery_key(text)
+    try:
+        require_confirmation(text, lambda index: typer.prompt(f"اكتب المجموعة {index + 1}"))
+    except KeyRecoveryError as error:
+        typer.echo(str(error), err=True)
+        return False
+    return True
+
+
 @project_app.command("init")
 def project_init(
     root: Path = typer.Argument(..., help="مسار المشروع الجديد"),
     name: str = typer.Option("مشروع", "--name"),
     encrypt: bool = typer.Option(False, "--encrypt", help="تشفير عند التخزين"),
 ) -> None:
-    """Create a project directory (manifest, catalog, store)."""
-    from omni.storage.project import Project  # noqa: PLC0415
+    """Create a project directory (manifest, catalog, store).
 
-    project = Project.create(root, name, encrypt=encrypt)
+    With ``--encrypt`` the project is only created after the recovery key has
+    been typed back: a project nobody can recover is worse than no project.
+    """
+    from omni.storage.project import Project  # noqa: PLC0415
+    from omni.storage.recovery import KeyRecoveryError  # noqa: PLC0415
+
+    try:
+        project = Project.create(
+            root,
+            name,
+            encrypt=encrypt,
+            recovery_proof=_prove_recovery_written if encrypt else None,
+        )
+    except KeyRecoveryError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=1) from error
     typer.echo(json.dumps(project.info(), ensure_ascii=False, indent=2))
+    project.close()
+
+
+@project_app.command("recovery-key")
+def project_recovery_key(root: Path = typer.Argument(...)) -> None:
+    """Print a fresh recovery key for an existing project, and show it once."""
+    from omni.storage.project import Project  # noqa: PLC0415
+    from omni.storage.recovery import KeyRecoveryError  # noqa: PLC0415
+
+    project = Project.open(root)
+    try:
+        text = project.issue_recovery_key()
+    except KeyRecoveryError as error:
+        typer.echo(str(error), err=True)
+        project.close()
+        raise typer.Exit(code=1) from error
+    _show_recovery_key(text)
     project.close()
 
 

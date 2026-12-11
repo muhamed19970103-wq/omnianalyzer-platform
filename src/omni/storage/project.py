@@ -495,6 +495,30 @@ class Project:
             )
         return payload
 
+    def issue_recovery_key(self) -> str:
+        """Seal a fresh recovery key for this project and return it, once.
+
+        A user who would not write the key down at creation can come back while
+        the account still opens the project and get a new one. The entry is
+        replaced, so the previous key stops opening the project: one way back,
+        not a growing set of them.
+        """
+        if not self.manifest["encryption"]["enabled"]:
+            raise KeyRecoveryError(
+                "this project is not encrypted, so it has no key to recover",
+                code="OMNI-STORE-122",
+            )
+        data_key = self.store.key
+        if data_key is None:
+            raise KeyRecoveryError(
+                "this project is not encrypted, so it has no key to recover",
+                code="OMNI-STORE-122",
+            )
+        text = seal_entry(data_key, self.root / "keys" / RECOVERY_FILE)
+        self.manifest["encryption"]["recovery"] = True
+        self.recovery_key = text
+        return text
+
     def _protection(self) -> str:
         """The scheme the keyfile on disk uses; empty when nothing is encrypted."""
         if not self.manifest["encryption"]["enabled"]:
