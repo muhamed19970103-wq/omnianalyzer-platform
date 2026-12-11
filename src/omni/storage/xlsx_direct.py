@@ -179,7 +179,7 @@ _STYLES = (
 def _column_places(batch: list[Any], columns: list[str]) -> list[int]:
     """خانات كل عمود من أول دفعة: صيغة واحدة لخانات العمود كله."""
     from omni.branding.money import is_money
-    from omni.reporting.numbers import column_places
+    from omni.format.numbers import column_places
 
     places: list[int] = []
     for column, name in enumerate(columns):
