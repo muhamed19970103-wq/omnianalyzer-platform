@@ -83,7 +83,7 @@
 - **P1-45، P1-48، P13-03 → جزئي**: **Plotly قيد التنفيذ فعلًا عند وكيل التقارير على `6f54fdd`**، وDatashader بعده بقرار. التكلفة المقيسة للاتنين مع بعض ٢٤٨٫٧ ميجا على القرص (llvmlite ١٧١، plotly ٣٨٫٦، datashader ١٦٫٨، numba ١٥٫٠، dask ٥٫٧)، والـwheels ٨٢٫٠ ميجا؛ وPlotly لوحده ٣٨٫٦ ميجا على القرص.
 - **P12-03 → تصحيح**: زرار PDF مش ناقص بالنسيان، متأجل بقرار مكتوب في الكود. الحل المختار صفر ميجا (يظهر لو المبدّل موجود). **مسجّل كـDF-44 في `docs/OPEN-DEFECTS.md`** (DF-15 في الشجرة حاجة تانية: نص الاستثناء الخام).
 - **P21-30، P21-32، P21-35، P21-62، P21-63 → موجودة**: الأدلة في تقرير الوكيل (corpus/generate.py، corpus/manifest.py split_of، corpus/reference، tests/test_signoff_formulas.py، docs/signoff/).
-- **P21-31 → نصف مقيس**: precision/recall لكل حقل على مستندات مولّدة (١٢ حقل، ١٫٠/١٫٠)، والشق الحقيقي «لم يُختبر — مفيش مستندات حقيقية».
+- **P21-31 → نصف مقيس، ومقطوع في قسمين**: (أ) **استخراج** — precision/recall لكل حقل على مستندات مولّدة (١٢ حقل، ١٫٠/١٫٠). (ب) **مطابقة الكيانات** — `corpus/entity_matching.py` بيقيس synthetic وreal في قسمين منفصلين؛ الـsynthetic اتقاس فعلًا (١٤ رؤية، ٩ أزواج، precision 1.0 / recall 1.0)، والـreal طالع `{}` لأن مفيش ملف حقيقي مخفي الهوية. الشق الحقيقي في الاتنين «لم يُختبر — مفيش مستندات/ملفات حقيقية».
 - **P21-46 → موجود**: tests/test_licensing_key_hygiene.py + test_licensing_revocation.py.
 - **P5-11 → موجود**: tests/corpus_pdf.py build_scanned_variant + tests/test_extract_pipeline.py:74.
 - **P1-52، P5-13 → مغطّيان بتست**: tests/test_pdf_thousand_pages.py (١٠٠٠ صفحة، أول صفحة ٧ مللي مقابل ٢٠٠٠).
@@ -561,7 +561,7 @@
 | P21-28 | A number counts as a pass only if it was measured on the reference machine, or is clearly labeled with the machine it came from. | A pass counts only if measured on the reference machine or labeled with its machine | قاعدة | — |
 | P21-29 | corpus/ with a manifest entry per file: source, license, SHA-256, type (synthetic/real), and labels. | corpus/ with a manifest entry per file (source, license, SHA-256, type, labels) | خلص | `corpus/manifest.json` — لكل ملف: `name`, `path`, `bytes`, `sha256`, `type`, `source`, `license`, `labels`, `split`؛ **١٢ ملف** في `corpus/files/` (والـmanifest فيه ١٢، والهاشات مطابقة) و`corpus/generate.py` بيولّدهم |
 | P21-30 | Synthetic data comes from a seeded generator and is labeled synthetic. | Synthetic data from a seeded generator, labeled synthetic | خلص | `corpus/generate.py` + `corpus/manifest.json` (seed) · مولّد مبذور موسوم synthetic |
-| P21-31 | Report precision/recall separately for synthetic and real data; never merge them. | Precision/recall reported separately for synthetic and real data | جزئي | `tests/test_p21_31_precision_recall.py` (6f54fdd) · synthetic مغطّى 1.0 precision/recall؛ real لم يُختبر |
+| P21-31 | Report precision/recall separately for synthetic and real data; never merge them. | Precision/recall reported separately for synthetic and real data | جزئي | `tests/test_p21_31_precision_recall.py` (6f54fdd) · **استخراج** الحقول: synthetic 1.0 precision/recall؛ real لم يُختبر · **مطابقة الكيانات** (2026-12-11): `corpus/entity_matching.py` + `tests/test_p21_31_entity_matching_metrics.py` — synthetic (split dev) ١٤ رؤية / ٧ كيانات / ٩ أزواج: tp 9، fp 0، fn 0، precision 1.0، recall 1.0 (تشغيل فعلي على `f3f07ab`)؛ **real = `{}`** لأن مفيش ملف حقيقي مخفي الهوية، والـ`metrics.merged` بيرفض أي رقم واحد |
 | P21-32 | Lock the train/dev/test split by hash. Never tune any logic on the test split. | Train/dev/test split locked by hash; no tuning on the test split | خلص | `corpus/` split مقفول بالهاش · (دليل وكيل التحليل — لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
 | P21-33 | Real files I provide must never be committed to a public repository unless anonymized by a documented procedure | Real files never committed to a public repo unless anonymized by a documented procedure | قاعدة | — |
 | P21-34 | Document the anonymization procedure in docs. | Anonymization procedure documented in docs | خلص | `docs/anonymization.md` · إجراء إخفاء الهوية موثّق |
@@ -675,11 +675,11 @@
 - **P21-16**: ناقص → جزئي — مفعّل عبر متغير الريبو، مش عبر ملف.
 - **P21-17**: ناقص → جزئي — مفعّل عبر المتغير؛ على PR محتاج قرار سياسة.
 - **P21-20**: ناقص → خلص — إعداد ريبو متحقق منه بالـAPI.
-- **P21-31**: ناقص → جزئي — synthetic مغطّى 1.0 precision/recall؛ real لم يُختبر.
+- **P21-31**: ناقص → جزئي — synthetic مغطّى (استخراج 1.0/1.0، ومطابقة كيانات 1.0/1.0 على ٩ أزواج)؛ real لم يُختبر، وقسمه في التقرير `{}`.
 
 **تصحيح جدول الحالات:** النسخة اللي كانت في الشجرة (`4f116a6`) كانت بتقول ٢٥٩ خلص / ٣٤ جزئي، وصفوفها كانت بتقول ٢٦٢ / ٣١ — P1-28 وP14-04 وP15-07 اتقفلوا في الصفوف من غير ما الجدول يتحدّث. الجدولان هنا متطابقين مع الصفوف، والعدّ اتعمل بالسكريبت مش بالإيد.
 
-**اللي فضل مفتوح بالاسم:** P3-13 (١٠٠ مليون صف — محتاج جهاز) · P21-31 (الـreal: لم يُختبر — مفيش مستندات حقيقية) · البند اللي في ملف الإقفالات باسم P21-27 (`migrate_keyfile` اتشال من `open` والأمر اليدوي ناقص) — **مش مطبّق**: P21-27 في السجل هو «never extrapolate from a smaller size» (قاعدة)، فالرقم في ملف الإقفالات بيشاور على بند تاني.
+**اللي فضل مفتوح بالاسم:** P3-13 (١٠٠ مليون صف — محتاج جهاز) · P21-31 (الـreal: لم يُختبر — مفيش مستندات حقيقية؛ ومسار مطابقة الكيانات بقى بيقيس النوعين منفصلين، وقسم الـreal بيطلع `{}` لحد ما يدخل ملف مخفي الهوية) · البند اللي في ملف الإقفالات باسم P21-27 (`migrate_keyfile` اتشال من `open` والأمر اليدوي ناقص) — **مش مطبّق**: P21-27 في السجل هو «never extrapolate from a smaller size» (قاعدة)، فالرقم في ملف الإقفالات بيشاور على بند تاني.
 
 ## تحديث ٢٠٢٦-١٢-١١ — مراجعة الـ٢٢ «ناقص» على `e03f941`
 

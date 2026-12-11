@@ -1,0 +1,134 @@
+{
+  "name": "synthetic_labelled_7_entities",
+  "type": "synthetic",
+  "split": "dev",
+  "source": "hand-written in this repository: seven businesses written the way three systems would type them, with the answer written beside them. No client file, no generator.",
+  "license": "Proprietary (repository owner)",
+  "labels_note": "labels map every record_id to the entity it truly is",
+  "sightings": [
+    {
+      "record_id": "e1-excel",
+      "source": "excel",
+      "fields": {
+        "company": "شركة النور للتجارة",
+        "tax_id": "111-111-111",
+        "phone": "0100 123 4567"
+      }
+    },
+    {
+      "record_id": "e1-db",
+      "source": "database",
+      "fields": {
+        "company": "النور للتجارة",
+        "tax_id": "111111111"
+      }
+    },
+    {
+      "record_id": "e1-pdf",
+      "source": "pdf",
+      "text": "شركة النور للتجارة\nالرقم الضريبي: 111-111-111\nالإجمالي 5,000.00 ج.م"
+    },
+    {
+      "record_id": "e2-excel",
+      "source": "excel",
+      "fields": {
+        "company": "Al-Ahram Press",
+        "tax_id": "222-222-222"
+      }
+    },
+    {
+      "record_id": "e2-db",
+      "source": "database",
+      "fields": {
+        "company": "Al Ahram Press",
+        "tax_id": "222222222"
+      }
+    },
+    {
+      "record_id": "e3-excel",
+      "source": "excel",
+      "fields": {
+        "company": "Cairo Poultry Company",
+        "tax_id": "333-333-333"
+      }
+    },
+    {
+      "record_id": "e3-pdf",
+      "source": "pdf",
+      "text": "Cairo Poultry Co.\nTax ID: 333-333-333\nTotal 12,000.00 EGP"
+    },
+    {
+      "record_id": "e4-excel",
+      "source": "excel",
+      "fields": {
+        "company": "مؤسسة الأمل للخدمات البترولية",
+        "tax_id": "444-444-444"
+      }
+    },
+    {
+      "record_id": "e4-db",
+      "source": "database",
+      "fields": {
+        "company": "مؤسسه الامل للخدمات البتروليه",
+        "tax_id": "٤٤٤٤٤٤٤٤٤"
+      }
+    },
+    {
+      "record_id": "e5-excel",
+      "source": "excel",
+      "fields": {
+        "company": "شركة دلتا للصناعات الغذائية",
+        "tax_id": "555-555-555"
+      }
+    },
+    {
+      "record_id": "e5-db",
+      "source": "database",
+      "fields": {
+        "company": "دلتا للصناعات الغذائية",
+        "tax_id": "555555555"
+      }
+    },
+    {
+      "record_id": "e5-other-name",
+      "source": "excel",
+      "fields": {
+        "company": "Delta Foods",
+        "tax_id": "555-555-555"
+      }
+    },
+    {
+      "record_id": "e6-tourism",
+      "source": "excel",
+      "fields": {
+        "company": "شركة النور للسياحة",
+        "tax_id": "666-666-666"
+      }
+    },
+    {
+      "record_id": "e7-same-name-other-tax",
+      "source": "database",
+      "fields": {
+        "company": "النور للتجارة",
+        "tax_id": "777-777-777"
+      }
+    }
+  ],
+  "labels": {
+    "e1-excel": "e1",
+    "e1-db": "e1",
+    "e1-pdf": "e1",
+    "e2-excel": "e2",
+    "e2-db": "e2",
+    "e3-excel": "e3",
+    "e3-pdf": "e3",
+    "e4-excel": "e4",
+    "e4-db": "e4",
+    "e5-excel": "e5",
+    "e5-db": "e5",
+    "e5-other-name": "e5",
+    "e6-tourism": "e6",
+    "e7-same-name-other-tax": "e7"
+  },
+  "split_note": "dev مش test: الكوربس ده اتقرا واتشغّل عليه وأنا ببني القياس، وقاعدة P21-32 بتمنع الضبط على test. الـtest بيفضل لملف ما حدش شافه."
+}
