@@ -10,6 +10,7 @@ coloured text.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -413,6 +414,13 @@ class NumberHeader(QHeaderView):
         painter.setLayoutDirection(previous)
 
 
+ELLIPSIS = "\u2026"
+ELLIPSIS_TAIL = " " + ELLIPSIS
+
+#: A figure a reader must never see cut: digits, thousands separators, decimals.
+MONEY_TOKEN = re.compile(r"[\d\u0660-\u0669][\d\u0660-\u0669.,\u066B\u066C]*")
+
+
 def fitted_words(metrics: QFontMetrics, text: str, width: float) -> str:
     """The text as it will be drawn in a cell ``width`` wide, or elided.
 
@@ -425,10 +433,31 @@ def fitted_words(metrics: QFontMetrics, text: str, width: float) -> str:
         return text
     if metrics.horizontalAdvance(text) <= width:
         return text
-    elided = metrics.elidedText(text, Qt.TextElideMode.ElideRight, int(width))
-    # خانة أضيق من النقطة نفسها: Qt بترجّع فاضي، وساعتها الرقم بيختفي خالص.
-    # نقطة بتطلع برّه الخانة ببكسلين أصدق من خانة فاضية في عمود فلوس.
-    return elided or "\u2026"
+    # الكلمات بتتشال كاملة، مش بالحرف: `elidedText` بتقصّ في نص الرقم، فـ
+    # «بمبلغ 5,000.00» طلعت «بمبلغ 00.00» على شاشة ٩٠٠ بكسل — رقم غلط مقروء،
+    # مش رقم ناقص باين. والرقم نفسه بياخد مكانه الأول: الكلمات حواليه بتتشال
+    # عشانه، مش العكس، لأن المبلغ هو اللي القارئ جه يشوفه.
+    words = text.split(" ")
+    figure = next((word for word in words if MONEY_TOKEN.fullmatch(word)), "")
+    tail = f" {ELLIPSIS} {figure}" if figure else ELLIPSIS_TAIL
+    budget = width - metrics.horizontalAdvance(tail)
+    kept: list[str] = []
+    if budget > 0:
+        for word in words:
+            if figure and word == figure:
+                continue
+            candidate = " ".join([*kept, word])
+            if metrics.horizontalAdvance(candidate) <= budget:
+                kept.append(word)
+            else:
+                break
+        return (" ".join(kept) + tail) if kept else tail.strip()
+    if not kept:
+        elided = metrics.elidedText(text, Qt.TextElideMode.ElideRight, int(width))
+        # خانة أضيق من النقطة نفسها: Qt بترجّع فاضي، وساعتها الرقم بيختفي خالص.
+        # نقطة بتطلع برّه الخانة ببكسلين أصدق من خانة فاضية في عمود فلوس.
+        return elided or "\u2026"
+    return " ".join(kept) + ELLIPSIS_TAIL
 
 
 class CellDelegate(QStyledItemDelegate):
