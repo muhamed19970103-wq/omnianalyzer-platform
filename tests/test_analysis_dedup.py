@@ -32,7 +32,7 @@ class TestSimilarity:
 
     def test_an_arabic_letter_swap_lowers_the_score_but_keeps_it_high(self) -> None:
         """One changed Arabic letter stays near the top of the scale."""
-        score = jaro_winkler("محمد حسنين", "محمد شديد")
+        score = jaro_winkler("محمد حسنين", "محمد حسين")
         assert 0.9 < score < 1.0
 
     def test_similarity_counts_characters_not_bytes(self) -> None:
