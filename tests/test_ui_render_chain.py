@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QApplication
 from omni.branding.money import number_text
 from omni.ui.components import Column, DataTable, data_table
 from omni.ui.components.data_table import fitted_words
-from omni.ui.components.numbers import DASH, format_amount
+from omni.ui.components.numbers import DASH, format_amount, format_number, format_percent
 
 #: القيمة اللي رجعت من الـparser، والنص اللي لازم يوصل للشاشة.
 AMOUNTS: tuple[tuple[float, str], ...] = (
@@ -275,6 +275,28 @@ def test_the_amount_column_widens_back_when_the_window_grows() -> None:
         assert min(_money_widths(table)) > narrow, _money_widths(table)
     finally:
         table.close()
+
+
+def test_format_number_and_percent_show_a_dash_for_a_value_nobody_computed() -> None:
+    """العدد والنسبة زي المبلغ: قيمة ما اتحسبتش بتطلع `—`، مش `nan` ولا `inf`.
+
+    العيب كان في نفس العيلة اللي `format_amount` اتصلحت فيها: `nan` بيتطبع في
+    خانة رقمية والقارئ بيقراه رقم، و`float(Decimal("sNaN"))` بيرمي `ValueError`
+    قبل أي فحص.
+    """
+    for missing in (
+        Decimal("NaN"),
+        Decimal("sNaN"),
+        Decimal("Infinity"),
+        float("nan"),
+        float("-inf"),
+    ):
+        assert format_number(missing) == DASH, missing
+        assert format_percent(missing) == DASH, missing
+    # والقيم الحقيقية ما اتغيرتش.
+    assert format_number(1234) == "1,234"
+    assert format_number(Decimal("-1234.5")) == "-1,234.5"
+    assert format_percent(0.25) == "0.2%"
 
 
 def test_a_value_nobody_computed_is_a_dash_not_a_crash() -> None:

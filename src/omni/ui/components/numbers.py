@@ -9,6 +9,7 @@ circles at footer size, and a five was read as a zero on a real screen.
 
 from __future__ import annotations
 
+import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Final
 
@@ -19,10 +20,19 @@ DASH: Final[str] = "\u2014"
 
 
 def format_number(value: float | int | Decimal) -> str:
-    """A number with grouped thousands, and no invented decimals."""
+    """A number with grouped thousands, and no invented decimals.
+
+    القيمة اللي ما اتحسبتش بتطلع شرطة (`—`) زي المبلغ، مش `nan` ولا `inf`:
+    الكلمة دي بتتطبع في خانة رقمية والقارئ بيقراها رقم. والفحص قبل التحويل
+    لـ`float`، لأن `float(Decimal("sNaN"))` بيرمي `ValueError`.
+    """
     if isinstance(value, Decimal):
+        if not value.is_finite():
+            return DASH
         value = float(value)
     if isinstance(value, float):
+        if not math.isfinite(value):
+            return DASH
         if value.is_integer():
             return f"{int(value):,}"
         return f"{value:,}"
@@ -62,5 +72,14 @@ def format_amount(
 
 
 def format_percent(value: float, decimals: int = 1) -> str:
-    """A percentage the way a delta line shows it: the size, without the sign."""
-    return f"{abs(float(value)):.{decimals}f}%"
+    """A percentage the way a delta line shows it: the size, without the sign.
+
+    «nan%» مش نسبة: قيمة ما اتحسبتش بتطلع شرطة، زي المبلغ والعدد.
+    """
+    try:
+        number = abs(float(value))
+    except (TypeError, ValueError):
+        return DASH
+    if not math.isfinite(number):
+        return DASH
+    return f"{number:.{decimals}f}%"
