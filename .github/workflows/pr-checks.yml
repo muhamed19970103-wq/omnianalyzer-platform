@@ -58,6 +58,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0 \
             tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara
+      - name: UI gate lists agree with the tree
+        # The UI job in windows.yml runs a fixed list and the suite ignores it;
+        # a new tests/test_ui_*.py that lands in neither list runs nowhere and
+        # the Windows run stays green while 26 UI files went unchecked. The
+        # check is plain text over the workflow and the tree, so it runs here,
+        # on every push, instead of only inside the Windows job.
+        run: python scripts/check_ui_gate_lists.py
       - name: Base commit for the changed-files gates
         id: base
         env:
