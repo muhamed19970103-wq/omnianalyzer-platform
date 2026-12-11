@@ -17,15 +17,20 @@
 
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
-| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه | 315 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 17 |
-| ناقص | مفيش أثر للبند في الشجرة | 3 |
-| لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 6 |
-| قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 29 |
+| خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 304 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 22 |
+| ناقص | مفيش أثر للبند في الشجرة | 2 |
+| لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 10 |
+| قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
+| مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026، مثبّت 11 ديسمبر 2026 | 2 |
+
+> **الرقم القديم (315 خلص) كان بيعد وجود ملف، مش تحقق من البند.** تدقيق صف بصف على f3f07ab يوم 11 ديسمبر 2026 نزّل 11 صف من «خلص» لحالتهم الحقيقية (P18-02، P21-22، P17-15، P19-15، P21-13، P21-12، P21-09، P21-32، P21-62، P21-63، P1-61) وصف واحد من «جزئي» (P15-13)، وصفين بقوا «مرفوض بقرار المستخدم» بدل ما كانوا محسوبين جوّه «ناقص».
+>
+> **حدود التدقيق:** مفيش تشغيل لأي تست ولا للبرنامج. «خلص» معناها الكود والتست موجودين واتحقق من البند نفسه، مش إن التست عدّى.
 
 **طريقة تحديد الحالة (ثابتة، وتتكرر بنفس النتيجة):** كل بند ليه مسار كود ومسار تست. «خلص» = كل مسارات الكود موجودة + مسار تست موجود. «جزئي» = بعضها. «ناقص» = ولا واحد. «لم يُختبر» = الكود موجود والتست مش موجود. مفيش تخمين ومفيش تقدير.
 
-**حدود القياس:** مفيش تشغيل فعلي للاختبارات هنا (البيئة عندي Python 3.10 والشجرة بتطلب 3.12، و`polars`/`pyarrow`/`PySide6` مش مثبتين). فالحالة مبنية على وجود الكود والتست في الشجرة، ومعاها أرقام المقاسات اللي الشجرة نفسها بتسجلها (PERF-REPORT.md، docs/OPEN-DEFECTS.md).
+**حدود القياس:** مفيش تشغيل فعلي للاختبارات ولا للبرنامج في التدقيق ده. **«خلص» = الكود والتست موجودين في الشجرة، واتحقق من البند نفسه — ومش معناها إن التست عدّى.** الحالة مبنية على وجود الكود ومسار التست، ومعاها أرقام المقاسات اللي الشجرة نفسها بتسجلها (PERF-REPORT.md، docs/OPEN-DEFECTS.md).
 
 ## البنود اللي مش في السجل الرسمي
 
@@ -128,7 +133,7 @@
 | P1-43 | Audit/finance charts: Benford digit-distribution plots | Audit/finance charts: Benford plots, aging buckets, sampling coverage, JE timing heatmaps, reconciliation-gap charts, trend/variance bridges | خلص | `src/omni/viz/templates.py`, `tests/test_viz_golden_images.py` |
 | P1-44 | Dashboard builder: drag-and-drop grid layout | Dashboard builder: drag-drop layout, cross-filtering, drill-down/through, parameters, bookmarks, date comparison, KPI cards, conditional formatting, profession templates | خلص | `src/omni/ui/designer.py`, `src/omni/viz/crossfilter.py`, `src/omni/viz/dashboard.py`, `tests/test_viz_dashboard.py` |
 | P1-45 | Rendering: GPU-accelerated for millions of points | Rendering for millions of points: server-side aggregation, LTTB downsampling, binned/hexbin, tile-based, never freeze the UI | جزئي | `src/omni/viz/aggregate.py`, `tests/test_viz_aggregate_10m.py` · التجميع وLTTB وhexbin موجودين؛ الناقص المسار التفاعلي. **Plotly قيد التنفيذ عند وكيل التقارير على 6f54fdd (شغل بدأ فعلًا، مش قرار).** Datashader بعده بقرار. التكلفة المقيسة للاتنين مع بعض: ٢٤٨٫٧ ميجا على القرص، منها ١٧١ لـllvmlite؛ وPlotly لوحده ٣٨٫٦ ميجا على القرص (wheel ٩٫٣). حجم الـexe المبني يتقاس في CI مش تقدير. |
-| P1-46 | Integrity rules: every plotted value traces to source rows | Chart integrity: plotted value traces to source rows, aggregation labeled, axes never silently truncated, colorblind-safe palettes, Arabic/RTL labels | خلص | `src/omni/viz/axis.py`, `src/omni/viz/lint.py`, `src/omni/viz/palettes.py`, `tests/test_chart_direction.py` |
+| P1-46 | Integrity rules: every plotted value traces to source rows | Chart integrity: plotted value traces to source rows, aggregation labeled, axes never silently truncated, colorblind-safe palettes, Arabic/RTL labels | جزئي | `src/omni/viz/axis.py`, `src/omni/viz/lint.py`, `src/omni/viz/palettes.py`, `tests/test_chart_direction.py` · **المحور مش مقطوع؟ لأ:** `axis_ticks` بترجع `FLAT_TICKS` (٠…١) لأي سلسلة سالبة كلها، فعمود الخسائر على الشاشة محوره غلط، والتقرير بيروح لسلم تاني لما فيه سالب (قيس على f3f07ab، 11 ديسمبر 2026) |
 | P1-47 | Export: PNG, SVG, PDF (vector), interactive HTML, PowerPoint | Chart export to PNG/SVG/PDF/HTML/PPTX and embedding into reports and working papers | خلص | `src/omni/viz/export.py`, `tests/test_viz_export.py` |
 | P1-48 | Tech: Plotly/Vega-Altair or ECharts for interactive output | Viz tech: interactive library (Plotly/Vega/ECharts), Datashader for huge data, Matplotlib for print, Qt WebEngine or GPU canvas | جزئي | `packaging/omnianalyzer.spec`, `tests/test_viz_render.py` · **Plotly قيد التنفيذ عند وكيل التقارير على 6f54fdd** — هو اللي بيدّي التفاعل اللي المستخدم هيشوفه؛ Datashader بعده بقرار. التكلفة المقيسة: Plotly لوحده ٣٨٫٦ ميجا على القرص، والاتنين مع بعض ٢٤٨٫٧ ميجا منها ١٧١ لـllvmlite. |
 | P1-49 | Exportable evidence reports | Evidence reports: Excel with live formulas, PDF, HTML, Word, working papers, provenance appendix, bilingual RTL-correct, templates per profession | خلص | `src/omni/reporting/engine.py`, `src/omni/reporting/html.py`, `src/omni/reporting/pdf.py`, `src/omni/reporting/provenance.py`, `src/omni/reporting/templates.py`, `src/omni/reporting/word.py`, `src/omni/reporting/xlsx.py`, `tests/test_reporting_export.py` |
@@ -554,7 +559,7 @@
 | P21-26 | Performance budgets in SPEC.md are defined against ONE reference machine that I will specify. | Performance budgets defined in SPEC.md against one reference machine he will specify | خلص | `SPEC.md:48-51` قسم A3 «REFERENCE MACHINE AND BENCHMARKS» + `SPEC.md:93` «Reference machine: the owner's Windows laptop… not measured» |
 | P21-27 | never extrapolate from a smaller size | If a budget exceeds the runner: use a larger/self-hosted runner or report "not measured"; never extrapolate | قاعدة | — |
 | P21-28 | A number counts as a pass only if it was measured on the reference machine, or is clearly labeled with the machine it came from. | A pass counts only if measured on the reference machine or labeled with its machine | قاعدة | — |
-| P21-29 | corpus/ with a manifest entry per file: source, license, SHA-256, type (synthetic/real), and labels. | corpus/ with a manifest entry per file (source, license, SHA-256, type, labels) | خلص | `corpus/manifest.json` — لكل ملف: `name`, `path`, `bytes`, `sha256`, `type`, `source`, `license`, `labels`, `split`؛ ٢٠ ملف في `corpus/files/` و`corpus/generate.py` بيولّدهم |
+| P21-29 | corpus/ with a manifest entry per file: source, license, SHA-256, type (synthetic/real), and labels. | corpus/ with a manifest entry per file (source, license, SHA-256, type, labels) | خلص | `corpus/manifest.json` — لكل ملف: `name`, `path`, `bytes`, `sha256`, `type`, `source`, `license`, `labels`, `split`؛ **١٢ ملف** في `corpus/files/` (والـmanifest فيه ١٢، والهاشات مطابقة) و`corpus/generate.py` بيولّدهم |
 | P21-30 | Synthetic data comes from a seeded generator and is labeled synthetic. | Synthetic data from a seeded generator, labeled synthetic | خلص | `corpus/generate.py` + `corpus/manifest.json` (seed) · مولّد مبذور موسوم synthetic |
 | P21-31 | Report precision/recall separately for synthetic and real data; never merge them. | Precision/recall reported separately for synthetic and real data | جزئي | `tests/test_p21_31_precision_recall.py` (6f54fdd) · synthetic مغطّى 1.0 precision/recall؛ real لم يُختبر |
 | P21-32 | Lock the train/dev/test split by hash. Never tune any logic on the test split. | Train/dev/test split locked by hash; no tuning on the test split | خلص | `corpus/` split مقفول بالهاش · (دليل وكيل التحليل — لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
