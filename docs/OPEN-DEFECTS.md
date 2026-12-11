@@ -1300,3 +1300,18 @@ sankey or a network label carries the same reversal.
 **Status: open.** The fix is to draw U+2190 (or `shape()` the arrow for RTL)
 when the paragraph direction is RTL. Not changed before the 0.1.6 delivery, so
 the drawing behaviour stays what this release was measured on.
+
+## DF-38 — a figure narrower than the cell still has nowhere to go
+
+`fitted_words` now keeps a figure whole or drops it, never a part of it, and it
+carries the figure to the end of the line when the cut would fall before it.
+Measured: at 100px the note draws «قيد … 5,000.00» and at 80px «… 5,000.00».
+
+Below the width the figure needs on its own, the figure is dropped: at 60px the
+note draws «قيد من …». Nothing wrong is shown, but the amount the reviewer came
+to read is not on the screen. The row cannot show it either, because a row has a
+fixed height and the delegate draws one line.
+
+**Status: open.** The fix is a second line for the note cell when the figure does
+not fit on the first, which needs a per-row height in `DataTable` and a wrap flag
+in the delegate. Not done in the delivery of 0.1.7.
