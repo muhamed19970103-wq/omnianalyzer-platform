@@ -121,6 +121,15 @@ ciphertext together, so even an encrypting `put` would protect nothing.
 **Where:** `src/omni/extract/ocr.py`, the OCR path a scanned Arabic page goes
 through.
 
+**Diagnosed 2026-12-11 — the engine has no digits to read.** The tesseract model's
+`unicharset` carries 85 characters, and of the Eastern-Arabic digits it holds only `٠` and `١`;
+`٢٣٤٥٦٧٨٩` are not in the model at all, so no dpi, page-segmentation mode or `ara_best` variant can
+return them. This is a property of the shipped model, not of our call into it.
+
+**The earlier measurement was wrong as well:** its ground truth came from `get_text()`, whose lines
+are in reversed display order for this page, so some of the "2 of 12" were matching the wrong run.
+The recall figures below are the ones to quote; the engine gap above is the fact to record.
+
 **What it does:** on page 4 of `docs/sources/eg-income-tax-law-151-2026-ar.pdf`
 the words come back mostly intact and the numbers do not.
 
@@ -436,6 +445,9 @@ existing charts look.
 ---
 
 ## DF-18 — Every dashboards screen keeps about 2.7 MB after it is closed: not reproduced, the measurement was wrong
+
+**This is not a fix.** Nothing in the product changed: the growth was an artefact of the harness, so
+DF-18 is closed as a **false alarm**, and it does not count as a delivered repair anywhere.
 
 **Where:** the record, not the product. `src/omni/ui/views/dashboards.py` (`DashboardsScreen`).
 
