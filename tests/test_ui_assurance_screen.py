@@ -15,7 +15,7 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from omni.assurance.engine import View, run_assurance
+from omni.assurance.engine import MAX_FINDINGS_PER_RULE, Finding, Severity, View, run_assurance
 from omni.ui.app import create_app, main_window
 from omni.ui.grid import DuckTableModel
 from omni.ui.shell.assurance_screen import AssuranceScreen
@@ -114,3 +114,30 @@ def test_a_table_with_no_known_role_is_not_reported_as_clean(window) -> None:
     assert "مفيش ملاحظات" not in summary, summary
     assert "ماقراش ولا عمود" in summary, summary
     assert shell.assurance.findings() == []
+
+
+def test_a_rule_that_hit_its_cap_is_not_reported_as_the_total(window) -> None:
+    """قاعدة وقفت عند ٢٠٠: الشاشة بتقول «على الأقل» مش «٢٠٠ نتيجة».
+
+    المحرك بيحدد كل قاعدة بـ`MAX_FINDINGS_PER_RULE` عشان جدول بايظ ما يغرقش
+    الشاشة، والشاشة كانت بتطبع الرقم كإنه الإجمالي. الشاشة بتتغذّى هنا بنتيجة
+    القاعدة بالحرف (٢٠٠ ملاحظة لقاعدة واحدة)، لأن ده اللي بيوصلها.
+    """
+    screen = window.shell.assurance
+    screen.set_source(
+        _model(pd.DataFrame({"القيد": ["J1"], "المدين": [1.0], "الدائن": [1.0]})).connection, "src"
+    )
+    screen.run_scan()
+
+    screen._findings = [
+        Finding(
+            rule_id="duplicate_entries", severity=Severity.WARNING, title_ar="تكرار", detail_ar="صف"
+        )
+        for _ in range(MAX_FINDINGS_PER_RULE)
+    ]
+    screen._ran = True
+    screen._fill()
+
+    summary = screen.summary()
+    assert "على الأقل" in summary, summary
+    assert "قاعدة وقفت عند أول" in summary, summary

@@ -18,7 +18,14 @@ from typing import Any, Final
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from omni.assurance.engine import Finding, Severity, View, run_assurance, summarise
+from omni.assurance.engine import (
+    MAX_FINDINGS_PER_RULE,
+    Finding,
+    Severity,
+    View,
+    run_assurance,
+    summarise,
+)
 from omni.assurance.sampling import random_sample
 from omni.assurance.signoff import SignoffError, is_reviewed
 from omni.branding.catalog import t
@@ -629,13 +636,32 @@ class AssuranceScreen(TokenWidget):
         if not self._ran:
             self._summary = t("shell.assurance.not_run")
         elif self._findings:
-            self._summary = t(
-                "shell.assurance.summary",
-                total=len(self._findings),
-                errors=counts[Severity.ERROR],
-                warnings=counts[Severity.WARNING],
-                notes=counts[Severity.NOTE],
-            )
+            # A rule stops at MAX_FINDINGS_PER_RULE, so a total that reaches the cap
+            # is a floor, not a count. The screen used to print it as the total, and
+            # on a table with 500 duplicate groups it said «200 findings».
+            per_rule: dict[str, int] = {}
+            for finding in self._findings:
+                key = str(getattr(finding, "rule_id", ""))
+                per_rule[key] = per_rule.get(key, 0) + 1
+            capped = [key for key, seen in per_rule.items() if seen >= MAX_FINDINGS_PER_RULE]
+            if capped:
+                self._summary = t(
+                    "shell.assurance.summary_capped",
+                    total=len(self._findings),
+                    cap=MAX_FINDINGS_PER_RULE,
+                    rules=len(capped),
+                    errors=counts[Severity.ERROR],
+                    warnings=counts[Severity.WARNING],
+                    notes=counts[Severity.NOTE],
+                )
+            else:
+                self._summary = t(
+                    "shell.assurance.summary",
+                    total=len(self._findings),
+                    errors=counts[Severity.ERROR],
+                    warnings=counts[Severity.WARNING],
+                    notes=counts[Severity.NOTE],
+                )
         else:
             self._summary = t("shell.assurance.clean", roles=self._rules_run)
         self._summary_label.setText(self._summary)

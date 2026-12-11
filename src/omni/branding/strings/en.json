@@ -113,6 +113,7 @@
   "shell.assurance.sample.title": "Random sample",
   "shell.assurance.sample.summary": "Sample of {size} of {population} rows · random selection, seed {seed} · fingerprint {fingerprint}",
   "shell.assurance.scan_failed": "The scan did not run: a column that should hold numbers holds values that are not numbers. Clean the column or exclude it, then try again.",
+  "shell.assurance.summary_capped": "At least {total} findings · {rules} rules stopped at the first {cap} · {errors} errors · {warnings} warnings · {notes} notes — the real count is higher than the table shows",
   "shell.assurance.summary": "{total} findings · {errors} errors · {warnings} warnings · {notes} notes",
   "shell.assurance.title": "Assurance",
   "shell.assurance.vat.ambiguous": "{role}: more than one table fits, pick one",

@@ -113,6 +113,7 @@
   "shell.assurance.sample.title": "العينة العشوائية",
   "shell.assurance.sample.summary": "عينة {size} من {population} صف · اختيار عشوائي ببذرة {seed} · بصمة {fingerprint}",
   "shell.assurance.scan_failed": "الفحص ما اشتغلش: عمود المفروض يكون أرقام فيه قيم مش أرقام. نظّف العمود أو استبعده وجرّب تاني.",
+  "shell.assurance.summary_capped": "{total} نتيجة على الأقل · {rules} قاعدة وقفت عند أول {cap} نتيجة · {errors} خطأ · {warnings} تحذير · {notes} ملاحظة — العدد الحقيقي أكبر من اللي في الجدول",
   "shell.assurance.summary": "{total} نتيجة · {errors} خطأ · {warnings} تحذير · {notes} ملاحظة",
   "shell.assurance.title": "الفحص والضمان",
   "shell.assurance.vat.ambiguous": "{role}: أكتر من جدول ينفع، اختار واحد",
