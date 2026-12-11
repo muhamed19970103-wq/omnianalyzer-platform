@@ -60,6 +60,9 @@ class AggregationResult:
     method: str
     labels: tuple[str, ...]
     elapsed_ms: float
+    #: Rows the caller's slice had but that carry no coordinate to bin, so they
+    #: are not drawn. They are counted, not swallowed: the integrity line says so.
+    dropped_rows: int = 0
 
     def downsampling(self, target_points: int) -> Downsampling:
         """The declared reduction, ready for ``Integrity``."""
@@ -70,7 +73,7 @@ class AggregationResult:
         )
 
 
-def identifier(name: str) -> str:
+def identifier(name: object) -> str:
     """A column name as SQL: bare when it is plain, quoted when it is not.
 
     A real file names its columns in Arabic, with spaces, brackets and dots
@@ -162,11 +165,21 @@ def bin2d(
     parameters.
     """
     started = time.perf_counter()
+    if agg != "count" and value_field is None:
+        # A sum of nothing is not a count: the frame would hold counts and the
+        # label would say "sum", which is a chart that lies about its own number.
+        raise ValueError(f"agg={agg!r} needs a value_field; counting rows is not a {agg}")
     total = count_rows(connection, source, where=where, where_params=where_params)
     x_field = identifier(x_field)
     y_field = identifier(y_field)
     if value_field is not None:
         value_field = identifier(value_field)
+    # A row with no coordinate has no place on the plane. DuckDB's greatest()
+    # ignores NULL, so such a row used to land in the first cell and be drawn at
+    # the corner as if it held the smallest value. It is left out here and
+    # counted in dropped_rows instead.
+    present = f"({x_field} IS NOT NULL AND {y_field} IS NOT NULL)"
+    guard = f" AND {present}" if where else f" WHERE {present}"
     min_x, max_x, min_y, max_y = _bounds(
         connection, source, x_field, y_field, where=where, where_params=where_params
     )
@@ -187,7 +200,7 @@ def bin2d(
                     least(greatest(floor(({y_field} - $ymin) / $yspan * $binsy)::INT, 0),
                           $binsy - 1) AS yi,
                     {value_field or "NULL"} AS v
-                FROM {source}{where}
+                FROM {source}{where}{guard}
             )
             SELECT
                 $xmin + (xi + 0.5) * $stepx AS x,
@@ -219,22 +232,45 @@ def bin2d(
                     ({x_field} - $xmin) / $xspan * $binsx AS fx,
                     ({y_field} - $ymin) / $yspan * $binsy AS fy,
                     {value_field or "NULL"} AS v
-                FROM {source}{where}
+                FROM {source}{where}{guard}
             ),
             axial AS (
+                -- pointy-top axial: fx = q + r/2, fy = r. Rounding q and r on
+                -- their own is not the nearest hexagon; the cube round below
+                -- rebuilds the component that was rounded furthest.
                 SELECT
                     fx, fy,
-                    round(fx - 0.5 * fy) AS q,
-                    round(fy) AS r,
+                    fx - 0.5 * fy AS fq,
+                    round(fx - 0.5 * fy) AS cq,
+                    round(fy) AS cr,
+                    round(-(fx - 0.5 * fy) - fy) AS cy,
+                    abs(round(fx - 0.5 * fy) - (fx - 0.5 * fy)) AS dq,
+                    abs(round(-(fx - 0.5 * fy) - fy) + (fx - 0.5 * fy) + fy) AS dy,
+                    abs(round(fy) - fy) AS dr,
                     v
                 FROM scaled
+            ),
+            hexed AS (
+                SELECT
+                    CASE
+                        WHEN dq > dy AND dq > dr THEN -cy - cr
+                        WHEN dy > dr THEN cq
+                        ELSE cq
+                    END AS q,
+                    CASE
+                        WHEN dq > dy AND dq > dr THEN cr
+                        WHEN dy > dr THEN cr
+                        ELSE -cq - cy
+                    END AS r,
+                    v
+                FROM axial
             )
             SELECT
-                $xmin + (q + 0.5) * $stepx AS x,
-                $ymin + (r + 0.5 * q + 0.5) * $stepy AS y,
+                $xmin + (q + 0.5 * r + 0.5) * $stepx AS x,
+                $ymin + (r + 0.5) * $stepy AS y,
                 {measure} AS value,
                 count(*) AS n
-            FROM axial
+            FROM hexed
             GROUP BY q, r
             ORDER BY q, r
         """
@@ -254,14 +290,19 @@ def bin2d(
         raise ValueError(f"unknown grid {grid!r}")
 
     elapsed = (time.perf_counter() - started) * 1000.0
-    labels = (f"{method}({agg})",)
+    binned = int(frame["n"].sum()) if len(frame) else 0
+    dropped = max(total - binned, 0)
+    labels = [f"{method}({agg})"]
+    if dropped:
+        labels.append(f"{dropped} rows without coordinates")
     return AggregationResult(
         frame=frame,
         source_rows=total,
         plotted_rows=len(frame),
         method=method,
-        labels=labels,
+        labels=tuple(labels),
         elapsed_ms=elapsed,
+        dropped_rows=dropped,
     )
 
 
@@ -275,7 +316,11 @@ def lttb(x: Sequence[float], y: Sequence[float], target: int) -> np.ndarray:
     y_values = np.asarray(y, dtype=float)
     if len(x_values) != len(y_values):
         raise ValueError("x and y must be the same length")
-    if target >= len(x_values) or target < MIN_LTTB_POINTS:
+    if target < MIN_LTTB_POINTS:
+        # Keeping every point would answer "draw two million points" with two
+        # million points, which is the freeze this function exists to prevent.
+        raise ValueError(f"target must be at least {MIN_LTTB_POINTS} points, not {target}")
+    if target >= len(x_values):
         return np.arange(len(x_values))
     sampled = np.empty(target, dtype=int)
     sampled[0] = 0

@@ -1315,3 +1315,21 @@ fixed height and the delegate draws one line.
 **Status: open.** The fix is a second line for the note cell when the figure does
 not fit on the first, which needs a per-row height in `DataTable` and a wrap flag
 in the delegate. Not done in the delivery of 0.1.7.
+
+## DF-39 — the hexagons are stretched, so a point can miss its nearest cell
+
+`bin2d(grid="hex")` rounds in axial coordinates whose two axes carry different
+steps: `stepx = spanx / binsx` and `stepy = spany / binsy`. Unless the two spans
+divide by the same ratio, the "hexagon" is stretched and the cube round picks the
+cell that is nearest in the stretched metric, not on the screen.
+
+Measured on 4000 uniform points in a 100 × 100 plane, a 40 × 30 grid: 1206 cells,
+every point binned, the worst point sits 2.79 from its cell centre where a regular
+hexagon of that size covers 1.9, and 44 of the 1206 centres fall outside the
+plane (the boundary cells, which is expected).
+
+**Status: open.** The fix is to derive one step from the other — take the smaller
+of the two spans as the hexagon's size and let the grid end short on the longer
+axis — so a cell is a real hexagon. The centre formula itself is fixed: before
+it displaced the centre by `0.5 * q * stepy`, up to 55 units in a 100-unit plane,
+which drew the hexagons outside their own data (DF measured, now 2.79).
