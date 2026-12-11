@@ -1040,6 +1040,30 @@ jobs:
           }
           if ($LASTEXITCODE -ne 0) { throw "pytest failed with exit code $LASTEXITCODE" }
 
+      - name: Name the failing tests
+        # The count in the summary says how many failed; the gate needs their
+        # names without asking anyone. They are read from the same XML the
+        # artifact carries, so a run that died before its summary still names
+        # what it got through.
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path suite-results.xml)) {
+            Write-Host "no suite-results.xml: the suite did not reach its summary"
+            exit 0
+          }
+          [xml]$doc = Get-Content suite-results.xml
+          $cases = @($doc.testsuites.testsuite | ForEach-Object { $_.testcase })
+          $failed = @($cases | Where-Object { $_.failure -or $_.error })
+          if ($failed.Count -eq 0) {
+            Write-Host ("no failing test; " + $cases.Count + " cases in suite-results.xml")
+            exit 0
+          }
+          Write-Host ("failing tests: " + $failed.Count + " of " + $cases.Count)
+          foreach ($case in $failed) {
+            Write-Host ("FAILED " + $case.classname + "::" + $case.name)
+          }
+
       - name: Upload the suite results
         if: always()
         uses: actions/upload-artifact@v4

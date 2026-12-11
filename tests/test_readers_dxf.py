@@ -147,3 +147,33 @@ def test_the_import_screen_sees_a_quantity_table(tmp_path: Path) -> None:
     assert ("WALLS", "LINE", 3) in shown.rows
     assert any("ملليمتر" in note for note in shown.notes)
     assert any("بُعد" in note for note in shown.notes)
+
+
+def test_the_reader_imports_without_a_home_directory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """طفل من غير مجلد home: ezdxf بيرمي عند الاستيراد على ويندوز، والقارئ بيفضل شغال.
+
+    `ezdxf/_options.py` بيحل مجلد بياناته من `Path("~")` وقت الاستيراد، وطفل
+    بيشتغل ببيئة منظّفة (حارس العزل اللي بيقرا ملفات عدائية) ماعندوش home على
+    ويندوز، فبيرمي `RuntimeError: Could not determine home directory` ويموت قبل
+    ما يقرا بايت. ده اللي خلّى ٧ تستات تفشل على ويندوز في الرن 48855195281.
+    """
+    import importlib
+    from pathlib import Path
+
+    from omni.readers import dxf
+
+    real_expanduser = Path.expanduser
+
+    def no_home(self: Path) -> Path:
+        raise RuntimeError("Could not determine home directory.")
+
+    for name in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "HOME", "USERPROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(Path, "expanduser", no_home)
+    try:
+        reloaded = importlib.reload(dxf)
+        assert callable(reloaded.readfile)
+        assert reloaded.DXFStructureError is not None
+    finally:
+        monkeypatch.setattr(Path, "expanduser", real_expanduser)
+        importlib.reload(dxf)

@@ -19,14 +19,45 @@ refusal.
 
 from __future__ import annotations
 
+import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ezdxf.filemanagement import readfile
-from ezdxf.lldxf.const import DXFStructureError, DXFVersionError
-
 from omni.readers.ooxml import ReaderError
+
+
+def _import_ezdxf() -> tuple[Any, Any, Any]:
+    """The three names this reader needs from ezdxf, imported where the home may be missing.
+
+    ezdxf resolves its data folder from the home directory while it imports, and
+    ``Path("~").expanduser()`` raises ``RuntimeError: Could not determine home
+    directory`` when there is none. A child process started with a stripped
+    environment — the isolation harness that reads hostile files — has no home on
+    Windows, so the reader died at import before it read a byte, and the DXF path
+    looked dead on that platform. One temporary folder is enough for the import;
+    nothing is written there unless the caller asks ezdxf to save something, which
+    this reader never does.
+    """
+    try:
+        return _ezdxf_names()
+    except RuntimeError:
+        fallback = tempfile.mkdtemp(prefix="omni-ezdxf-")
+        for name in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "HOME", "USERPROFILE"):
+            os.environ.setdefault(name, fallback)
+        return _ezdxf_names()
+
+
+def _ezdxf_names() -> tuple[Any, Any, Any]:
+    """Import the reader's three names, raising whatever ezdxf raises."""
+    from ezdxf.filemanagement import readfile  # noqa: PLC0415 - see _import_ezdxf
+    from ezdxf.lldxf.const import DXFStructureError, DXFVersionError  # noqa: PLC0415
+
+    return readfile, DXFStructureError, DXFVersionError
+
+
+readfile, DXFStructureError, DXFVersionError = _import_ezdxf()
 
 #: ``$INSUNITS`` values a drawing can carry, in the words the screen uses.
 UNITS: dict[int, str] = {
