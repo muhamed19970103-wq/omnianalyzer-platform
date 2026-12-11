@@ -1406,3 +1406,22 @@ flake: Windows job objects do not expose `cpu-time`, `file-size` or `open-files`
 the way the POSIX path does. Either the sandbox grows a Windows equivalent for
 those three, or the tests state which limits the platform can enforce and skip
 the rest with the reason. Not decided in this run.
+
+## DF-43 — the product's own archives carry the platform's name in their header
+
+`zipfile.ZipInfo` takes "version made by" from the platform that wrote it: 0 on
+Windows, 3 elsewhere. The corpus generator now pins it, so the committed bytes
+and their recorded SHA-256 are the same on both systems.
+
+Two writers in the product build their entries the same way and are not pinned:
+`src/omni/storage/xlsx_direct.py` (a workbook the user exports) and
+`src/omni/commercial/support.py` (the support bundle the user sends). Measured on
+one corpus workbook: the same content written with `create_system = 0` instead of
+3 differs in 9 bytes out of 4965, all inside the zip's central directory, with
+every member byte-identical and the file the same size.
+
+**Status: open, no user-visible effect measured.** No number, cell or row changes;
+`ExportResult` records path, rows, sheets, bytes and seconds and no digest, so
+nothing the user reads depends on those nine bytes. Recorded because it is the
+same class as the Windows test failure, and it becomes a real defect the day an
+export digest is shown or compared.

@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -74,3 +75,28 @@ def test_p21_29_tampered_hash_is_reported(tmp_path: Path) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     problems = manifest.check(path, root)
     assert any("البصمة مختلفة" in problem for problem in problems)
+
+
+def test_p21_29_the_bytes_do_not_depend_on_the_platform(tmp_path: Path, monkeypatch) -> None:
+    """نفس الملف على ويندوز ولينكس: تسع بايتات في هيدر الـzip ما تفرقش البصمة.
+
+    `zipfile` بياخد «version made by» من النظام: صفر على ويندوز، ٣ على غيره. المحتوى
+    جوه الأرشيف واحد، والبصمة كانت بتختلف، فالمانيفست كان بيبان غلط على ويندوز.
+    """
+    generate = _module("corpus_generate_windows", CORPUS / "generate.py")
+    data = json.loads((CORPUS / "manifest.json").read_text(encoding="utf-8"))
+    recorded = {entry["name"]: entry["sha256"] for entry in data["files"]}
+    seeds = sorted({entry["seed"] for entry in data["files"] if "seed" in entry})
+
+    real_init = zipfile.ZipInfo.__init__
+
+    def as_windows(info: zipfile.ZipInfo, *args: Any, **kwargs: Any) -> None:
+        real_init(info, *args, **kwargs)
+        info.create_system = 0
+
+    monkeypatch.setattr(zipfile.ZipInfo, "__init__", as_windows)
+    fresh = generate.hashes(generate.build(tmp_path / "windows"))
+    for seed in seeds:
+        fresh |= generate.hashes(generate.build_seeded(seed, tmp_path / "windows"))
+    monkeypatch.undo()
+    assert fresh == recorded

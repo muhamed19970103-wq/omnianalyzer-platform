@@ -70,6 +70,13 @@ def _normalise_archive(path: Path) -> None:
                 data = _CREATED.sub(rb"\g<1>" + stamp + rb"\g<2>", data)
                 data = _MODIFIED.sub(rb"\g<1>" + stamp + rb"\g<2>", data)
             info = zipfile.ZipInfo(name, date_time=FIXED_DATE_TIME)
+            # zipfile takes "version made by" from the platform: 0 on Windows, 3
+            # elsewhere. That one byte per entry is the whole difference between a
+            # Linux build and a Windows build of the same workbook - nine bytes in
+            # a 4965-byte archive, all in the central directory, with every member
+            # identical. Pinning it keeps the recorded SHA-256 true on both.
+            info.create_system = 3
+            info.external_attr = 0
             info.compress_type = zipfile.ZIP_DEFLATED
             target.writestr(info, data)
 

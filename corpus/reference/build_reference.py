@@ -82,7 +82,9 @@ def compute(path: Path = SOURCE) -> dict:
             }
         )
     return {
-        "source": str(path.relative_to(CORPUS.parent)),
+        # Forward slashes on every platform: `str(Path)` writes `corpus\files\clean.xlsx`
+        # on Windows, and the stored reference is compared to a fresh computation there.
+        "source": path.relative_to(CORPUS.parent).as_posix(),
         "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "method": "Decimal من خلايا الـworkbook مباشرة (openpyxl, data_only=False)؛ الصيغة الأصلية مسجّلة في formula_in_source",
         "independent_of": "محرك الاستيراد في omni — الأرقام دي محسوبة هنا من الصفر",
