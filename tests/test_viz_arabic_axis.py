@@ -49,13 +49,15 @@ def test_a_line_chart_writes_its_months_the_same_way(tmp_path: Path) -> None:
     assert arabic_month("2026-10") in shown
 
 
-def test_a_full_date_tick_carries_its_day_in_arabic_digits(tmp_path: Path) -> None:
+def test_a_full_date_tick_carries_its_day_in_latin_digits(tmp_path: Path) -> None:
+    """الشهر بالعربي، واليوم لاتيني: `1 أكتوبر 2026` مش `١ أكتوبر 2026`."""
     rows = [{"month": f"2026-10-{day:02d}", "total": float(day * 10)} for day in range(1, 6)]
     result = render.render(chart_spec(), rows, tmp_path / "days.png", strict=False)
 
     shown = " ".join(result.tick_labels)
     assert "2026-10-01" not in shown
-    assert f"{arabic_digits('1')} {arabic_month('2026-10')}" in shown
+    assert f"1 {arabic_month('2026-10')}" in shown
+    assert f"{arabic_digits('1')} {arabic_month('2026-10')}" not in shown
 
 
 def test_a_category_axis_is_left_alone(tmp_path: Path) -> None:

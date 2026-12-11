@@ -415,9 +415,9 @@ CAPABILITIES: Final[tuple[Capability, ...]] = (
     ),
     # -- the Arabic shaping this branch added on top of the digits
     Capability(
-        name="viz.shaping.arabic_digits",
+        name="viz.shaping.to_arabic_digits",
         summary="Arabic-Indic digits for a number the reader sees.",
-        call=shaping.arabic_digits,
+        call=shaping.to_arabic_digits,
         module="omni.viz.shaping",
     ),
     Capability(

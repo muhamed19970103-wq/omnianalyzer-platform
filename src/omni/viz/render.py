@@ -43,7 +43,6 @@ from omni.viz.models import (
 )
 from omni.viz.palettes import categorical, check_contrast
 from omni.viz.shaping import (
-    arabic_digits,
     arabic_month,
     format_number,
     integrity_label,
@@ -185,7 +184,7 @@ def _arabic_period(text: str) -> str:
         return text
     year, month, day = match.groups()
     period = arabic_month(f"{year}-{month}")
-    return period if day is None else f"{arabic_digits(str(int(day)))} {period}"
+    return period if day is None else f"{int(day)} {period}"
 
 
 def _label_formatter(pattern: str) -> Any:

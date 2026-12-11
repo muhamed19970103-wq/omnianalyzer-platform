@@ -16,7 +16,7 @@ from omni.readers.bank import (
     read_camt,
     read_mt940,
     read_ofx,
-    read_statement,
+    read_statement_file,
 )
 from omni.readers.ooxml import ReaderError
 
@@ -124,13 +124,13 @@ class TestDispatch:
 
     def test_dispatch_reads_each_format(self, corpus: dict[str, Path]) -> None:
         """Dispatch reads each format."""
-        assert read_statement(corpus["camt"]).fmt == "camt.053"
-        assert read_statement(corpus["mt940"]).fmt == "mt940"
+        assert read_statement_file(corpus["camt"]).fmt == "camt.053"
+        assert read_statement_file(corpus["mt940"]).fmt == "mt940"
 
     def test_unknown_statement_is_reported(self, corpus: dict[str, Path]) -> None:
         """Unknown statement is reported."""
         with pytest.raises(ReaderError) as error:
-            read_statement(corpus["unknown"])
+            read_statement_file(corpus["unknown"])
         assert error.value.code == "OMNI-RDR-054"
 
     def test_bad_amount_is_reported(self, tmp_path: Path) -> None:

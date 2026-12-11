@@ -24,7 +24,7 @@ from omni.ingest.readers import read_text_sheet, read_workbook
 from omni.ingest.sniff import sniff
 from omni.plugins.manifest import parse_manifest
 from omni.readers.bank import detect_statement_format, read_camt, read_mt940, read_ofx
-from omni.readers.bank import read_statement as readers_read_statement
+from omni.readers.bank import read_statement_file as readers_read_statement
 from omni.readers.mail import read_eml
 from omni.readers.msg import read_msg
 from omni.readers.ooxml import read_document, read_docx, read_pptx

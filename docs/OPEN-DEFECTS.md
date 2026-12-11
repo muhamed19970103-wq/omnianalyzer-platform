@@ -11,6 +11,26 @@ readers only.
 
 ---
 
+## DEC-01 — نص المستخدم بيترسم زي ما كتبه: اللي بنحوّله لاتيني هو اللي البرنامج بيولّده
+
+The charts and the tables show latin digits (`2026`, `1,250.00`). That change is
+to what **the program generates**: axis labels, value labels, legends, the source
+line, counters, the table footer, table cells.
+
+Text the user writes is his, and it is drawn exactly as he wrote it. A chart title
+he typed with `٢٠٢٦` keeps `٢٠٢٦`. Folding his characters would be the same mistake
+as rewriting his words inside a message.
+
+**Consequence:** `tests/test_no_arabic_indic_digits_in_charts.py` reads the text the
+renderer puts on the canvas for marks built from the app's own fixtures. It does not
+police a title the user typed, and it must not be extended to: a red there has to
+mean the program's own formatting, not the user's words.
+
+**Decided:** 11 December 2026: «ماتغيّرش نص
+المستخدم... اللي بيتحوّل للاتيني هو اللي البرنامج بيولّده».
+
+---
+
 ## Gate numbers: the number, the command, the tool version, the date
 
 Every number quoted in a comment or a record in this repository appears here with
@@ -967,8 +987,70 @@ asking a missing value for its sign. Tests:
 `test_a_value_nobody_computed_is_a_dash_not_a_crash`,
 `test_format_amount_shows_a_dash_for_a_value_nobody_computed`.
 
+**Closed for `format_number` and `format_percent` in 3ج-ب.** Both printed `nan`/`inf`
+into a numeric cell (`float(Decimal("sNaN"))` raised before any check), and both now
+return `DASH` for any non-finite value. Tests:
+`test_format_number_and_percent_show_a_dash_for_a_value_nobody_computed`.
+
 **Still open:** the statement reader must refuse a file that carries `nan` or `inf`
 in an amount column at import time, the way it refuses `1500,00`. Today such a value
 can reach the screen, and the screen is the only thing that catches it.
 
 **Status: open (the import-time refusal).** Debt, not started. No test pins it yet.
+## DF-28 — A rename is finished only when a search finds every consumer
+
+Recorded with 3ج. `omni.readers.bank.read_statement` became `read_statement_file`, and
+two consumers were updated: `omni/imports/statement.py` and `tests/test_bank.py`. Four
+kept importing the old name — `tests/test_readers_fuzz.py`, `tests/fuzz/readers.py`,
+`tests/fuzz/hostile.py` and `scripts/bench_readers.py` — and each one dies at import.
+The fuzz harnesses live in files a single green test run never touches, so the patch
+looked finished while the tree could not be collected.
+
+**What "fixed" means:** the search comes before the edit, not after the failure:
+`rg -n '<old name>' --type py` over `src/`, `tests/` and `scripts/`, and the list of
+call sites goes in the commit message. A rename with consumers left behind is not a
+smaller rename; it is a tree that does not import.
+
+**Status: open in 3ج, closed by the repository's mechanical switch** (same function,
+same signature, name only).
+
+## DF-27 — Three number-formatting names exist in two or three modules each
+
+`fold_digits` is defined in both `extract/normalize.py` and `values/text.py`,
+`format_amount` in `analysis/cross_source/amounts.py`, `extract/normalize.py` and
+`ui/components/numbers.py`, and `format_number` in `ui/components/numbers.py` and
+`viz/shaping.py`. This is the same hazard as `arabic_digits`: a file that imports
+one of these names gets whichever module the import line happens to name, and the
+two do not always agree about digits, separators or sign.
+
+**Why it is not fixed here:** this patch is about which digits the user sees. Each
+of the three pairs is a separate change with its own callers and its own tests, and
+renaming them under a digits patch would bury the rename in unrelated diff.
+
+**What "fixed" means:** one name per job. The pairs that are the same job collapse
+into one function; the pairs that are genuinely different get different names, the
+way `arabic_digits` became `to_arabic_digits`. Until then they are listed by name in
+`SAME_NAME_ALLOWED` in `tests/test_no_namesake_imports.py`, with this number as the
+reason, so the test stays green while the work is open.
+
+**Status: open.** Numbering: DF-25 and DF-26 arrive in the design patch on the same
+base; this entry is written as 27 so the two patches do not collide.
+
+## DF-22 — The fuzz harness sits outside CI, so a rename can break it silently
+
+The bounded CI test step runs with `--ignore=tests/fuzz`, so `tests/fuzz/readers.py`
+and `tests/fuzz/hostile.py` are never imported there. Renaming
+`omni.readers.bank.read_statement` to `read_statement_file` broke the import in
+`tests/fuzz/readers.py` and nothing in CI said so; it was found by hand while a
+separate test module hit the same import. The manual fuzz run would have failed at
+import time, and the CI stayed green.
+
+**Fixed now:** the harness imports the new name (the fuzz target key stays
+`"read_statement"`, it names a target, not a function), and the import is checked
+with `python -c "import tests.fuzz.readers, tests.fuzz.hostile"`.
+
+**Still open:** nothing imports the harness in CI, so the next rename can rot it
+again. The gate that would catch it is one line in the test step (an import of both
+modules, or a collected smoke test), and it is not there yet.
+
+**Status: open (the missing gate).** Debt, not started. No test pins it yet.

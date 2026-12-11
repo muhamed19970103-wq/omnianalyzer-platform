@@ -35,7 +35,7 @@ from omni.imports.service import (
     sniff_delimiter,
 )
 from omni.ingest.engine import ingest
-from omni.readers.bank import detect_statement_format, read_statement
+from omni.readers.bank import detect_statement_format, read_statement_file
 from omni.readers.mail import MAX_DEPTH, read_eml
 from omni.readers.msg import read_msg
 from omni.readers.ooxml import read_document
@@ -187,7 +187,7 @@ def test_the_bank_readers_refuse_or_read_every_hostile_file(hostile: dict[str, P
     for key in cases:
         path = hostile.get(key) or hostile["garbage.csv"].with_name(key)
         _check(f"detect_statement_format({key})", lambda path=path: detect_statement_format(path))
-        _check(f"read_statement({key})", lambda path=path: read_statement(path))
+        _check(f"read_statement({key})", lambda path=path: read_statement_file(path))
 
 
 def test_the_mail_reader_refuses_or_reads_every_hostile_file(hostile: dict[str, Path]) -> None:

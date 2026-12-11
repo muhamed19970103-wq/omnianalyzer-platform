@@ -26,7 +26,7 @@ import corpus_ooxml
 import corpus_structured
 import corpus_tabular
 from omni.connectors.erp import get_adapter, read_export
-from omni.readers.bank import read_statement
+from omni.readers.bank import read_statement_file
 from omni.readers.mail import read_eml
 from omni.readers.ooxml import read_document
 from omni.readers.structured import read_structured
@@ -125,7 +125,7 @@ def measure_structured(path: Path) -> dict[str, Any]:
 
 def measure_statement(path: Path) -> dict[str, Any]:
     """Read a bank statement and check its balance."""
-    statement = read_statement(path)
+    statement = read_statement_file(path)
     return {
         "format": statement.fmt,
         "lines": len(statement.lines),

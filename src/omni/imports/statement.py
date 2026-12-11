@@ -14,7 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from omni.readers.bank import Statement, detect_statement_format, read_statement
+from omni.readers.bank import Statement, detect_statement_format, read_statement_file
 
 __all__ = [
     "CLOSING_DESCRIPTION",
@@ -143,5 +143,5 @@ def statement_rows(statement: Statement) -> list[tuple[Any, ...]]:
 
 def read_statement_table(path: Path) -> tuple[str, list[tuple[Any, ...]]]:
     """الصيغة اللي اتقرا بيها الملف، وصفوفه."""
-    statement = read_statement(path)
+    statement = read_statement_file(path)
     return detect_statement_format(path) or statement.fmt, statement_rows(statement)

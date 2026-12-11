@@ -199,7 +199,7 @@ def _calendar() -> tuple[ChartSpec, list[dict[str, object]]]:
         {Channel.X: _field("day", "date"), Channel.COLOR: _field("val", "money")},
         ["day", "val"],
         rows,
-        "الحركة اليومية — أكتوبر ونوفمبر ٢٠٢٦",
+        "الحركة اليومية — أكتوبر ونوفمبر 2026",
     )
     return spec, rows
 

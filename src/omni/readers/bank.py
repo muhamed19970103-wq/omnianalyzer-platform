@@ -422,8 +422,13 @@ def detect_statement_format(path: Path) -> str:
     )
 
 
-def read_statement(path: Path) -> Statement:
-    """Read statement."""
+def read_statement_file(path: Path) -> Statement:
+    """A statement file read by the reader its own structure names.
+
+    الاسم `read_statement_file` مش `read_statement`: `omni.bank.read` فيها دالة
+    تانية اسمها `read_statement` بتاخد نص أو مسار وبترجّع `StatementRead`. الاتنين
+    وظيفتين مختلفتين، والاسم الواحد كان بيخلي المستورد ما يعرفش مين فيهم معاه.
+    """
     fmt = detect_statement_format(path)
     if fmt == "ofx":
         return read_ofx(path)

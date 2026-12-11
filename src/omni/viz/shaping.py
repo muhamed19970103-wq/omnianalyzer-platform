@@ -125,8 +125,13 @@ MONTH_LABEL_PARTS = 2
 MONTHS_IN_YEAR = 12
 
 
-def arabic_digits(text: str) -> str:
-    """A string's Western digits rewritten in Eastern Arabic digits."""
+def to_arabic_digits(text: str) -> str:
+    """A string's Western digits rewritten in Eastern Arabic digits.
+
+    الاسم `to_arabic_digits` مش `arabic_digits`: كان فيه دالة تانية بنفس الاسم
+    في `omni.branding.counts` بتاخد int، فأي ملف بيستورد الاسم كان ممكن ياخد
+    التانية. الاتنين مختلفين، فالاسمين مختلفين.
+    """
     return "".join(
         ARABIC_DIGITS[int(character)] if character.isdigit() else character for character in text
     )
@@ -147,4 +152,8 @@ def arabic_month(month: str) -> str:
         return month
     if not 1 <= number <= MONTHS_IN_YEAR:
         return month
-    return f"{ARABIC_MONTHS[number - 1]} {arabic_digits(parts[0])}"
+    return f"{ARABIC_MONTHS[number - 1]} {parts[0]}"
+
+
+#: الاسم القديم، محفوظ عشان أي مستورد قديم ما يتكسرش.
+arabic_digits = to_arabic_digits  # deprecated: use to_arabic_digits
