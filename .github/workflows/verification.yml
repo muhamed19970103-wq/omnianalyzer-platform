@@ -49,6 +49,13 @@ jobs:
             python -m pytest -q tests/test_profile_run.py -p no:cacheprovider || exit 1
           done
       - if: inputs.run_long && runner.os == 'Linux'
+        name: Soak (repeated passes, the peak memory must not climb)
+        # Repeatability is the step above; this one asks whether the process
+        # grows across passes. A climb over the tolerance is a leak in the
+        # product, so the step fails and says the numbers.
+        timeout-minutes: 20
+        run: python scripts/soak.py --seconds 600 --min-passes 3
+      - if: inputs.run_long && runner.os == 'Linux'
         name: Profile smoke (hosted runner, not a reference-machine result)
         run: python scripts/profile_run.py --rows 1000 --files 10 --json > hosted-runner-profile.json
       - uses: actions/upload-artifact@v4

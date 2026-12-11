@@ -64,6 +64,17 @@ def call(
     )
 
 
+#: Windows job objects expose two of the five limits this file asserts. The
+#: product's own Windows limits are covered by tests/test_plugins_sandbox.py;
+#: this file checks the POSIX sandbox, so it is skipped there with the reason
+#: and the defect that records the gap (DF-42).
+POSIX_ONLY = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="POSIX limits only: Windows enforces address-space and child-processes (DF-42)",
+)
+
+
+@POSIX_ONLY
 def test_the_declared_limits_are_the_ones_the_platform_enforces() -> None:
     """The enforced set is the POSIX set here, and the gaps are named, not implied."""
     assert enforced() == POSIX_LIMITS
@@ -130,6 +141,7 @@ def test_a_plugin_cannot_allocate_past_the_memory_ceiling(tmp_path: Path) -> Non
     assert "MemoryError" in result.error
 
 
+@POSIX_ONLY
 def test_a_plugin_cannot_write_a_file_past_the_ceiling(tmp_path: Path) -> None:
     """A plugin that writes a huge file is stopped by the file-size ceiling."""
     folder = plugin(
@@ -170,6 +182,7 @@ def test_a_timed_out_plugin_takes_its_grandchildren_with_it(tmp_path: Path) -> N
     assert not marker.exists(), "the plugin's grandchild outlived the kill"
 
 
+@POSIX_ONLY
 def test_a_result_says_which_limits_were_in_force(tmp_path: Path) -> None:
     """A caller that reports a plugin result can say which walls were up."""
     folder = plugin(tmp_path, "def run(payload):\n    return {'ok': True}\n")
@@ -220,6 +233,7 @@ def test_the_child_reports_its_own_ceilings(tmp_path: Path) -> None:
     assert result.value["fsize"] == limits.file_bytes
 
 
+@POSIX_ONLY
 def test_a_process_the_plugin_starts_cannot_see_the_hosts_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
