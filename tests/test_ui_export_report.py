@@ -58,6 +58,15 @@ def _choose(monkeypatch, template_index: int, target: Path) -> None:
     )
 
 
+#: محارف التحكم اللي بتعزل الاتجاه: LRI/RLI/FSI/PDI والعلامات الخفية.
+_BIDI_CONTROLS = "\u2066\u2067\u2068\u2069\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
+
+
+def _plain(text: str) -> str:
+    """النص من غير محارف عزل الاتجاه، عشان الرقم يتقارن زي ما القارئ شايفه."""
+    return text.translate({ord(char): None for char in _BIDI_CONTROLS})
+
+
 def test_the_button_sits_beside_the_excel_export(window) -> None:
     """الزرار في نفس مجموعة «الجدول» جنب تصدير الإكسل."""
     keys = list(window.shell.ribbon.buttons())
@@ -79,7 +88,8 @@ def test_exporting_writes_a_word_file_with_arabic_and_the_table_numbers(
     assert written.exists()
     document = docx.Document(str(written))
     text = "\n".join(paragraph.text for paragraph in document.paragraphs)
-    cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    raw_cells = [cell.text for table in document.tables for row in table.rows for cell in row.cells]
+    cells = [_plain(cell) for cell in raw_cells]
     assert PROFESSIONS[0].title_ar in text
     # «الجدول المقروء» وكلمة عربي تانية جوه الملف نفسه.
     assert "الجدول المقروء" in text
@@ -87,6 +97,11 @@ def test_exporting_writes_a_word_file_with_arabic_and_the_table_numbers(
     # صيغة الأرقام الجديدة: فاصلة آلاف (قرار محمد).
     assert "7,500.00" in cells
     assert "العميل" not in cells, "عمود نصي مش رقمي ما لوش مجموع"
+    # والرقم معزول فعلاً: من غير العزل الـbidi بيقلب الرقم أو بيحرّك الأقواس.
+    # من غير الشرط ده، حد يشيل العزل بعد شهر والاختبار مايقولش.
+    total_cell = next(cell for cell in raw_cells if _plain(cell) == "7,500.00")
+    assert "\u2066" in total_cell, repr(total_cell)
+    assert "\u2069" in total_cell, repr(total_cell)
 
 
 def test_html_is_written_when_the_name_ends_with_html(window, monkeypatch, tmp_path: Path) -> None:
