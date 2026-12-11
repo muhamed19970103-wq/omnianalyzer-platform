@@ -53,9 +53,7 @@ def test_every_runtime_dependency_is_in_the_windows_build_list() -> None:
     wanted = _project_dependencies()
     have = _win_build_packages()
     missing = {
-        name
-        for name in wanted
-        if name not in have and not (SWAPPED.get(name, set()) & have)
+        name for name in wanted if name not in have and not (SWAPPED.get(name, set()) & have)
     }
     assert missing == set(), (
         "these runtime dependencies are declared in pyproject and absent from "
