@@ -1425,3 +1425,41 @@ every member byte-identical and the file the same size.
 nothing the user reads depends on those nine bytes. Recorded because it is the
 same class as the Windows test failure, and it becomes a real defect the day an
 export digest is shown or compared.
+
+## DF-44 — the PDF button is deferred by a written decision, not missing by accident
+
+زرار PDF متأجل بقرار مكتوب في `src/omni/ui/shell/controller.py:786` لأنه بيحتاج
+LibreOffice على جهاز المستخدم. الحل: الزرار يظهر بس لو `shutil.which("soffice")`
+موجود، ومعاه سطر بيقول إيه المتاح.
+
+**What the tree does today.** The report export offers Word and HTML and nothing
+else: the save dialog's filter is `"وورد (*.docx);;HTML (*.html)"`
+(`src/omni/branding/strings/ar.json:193`), and any other suffix is rewritten to
+`.docx` (`controller.py:813`). The writer already understands `.pdf`:
+`reporting/table_report.py:483` sends it to `to_pdf`, which is covered by three
+tests in `tests/test_reporting_export.py` (one of them skips when `soffice` is
+absent). So the gap is one screen of wiring, not an engine.
+
+**Why it was left out, in the words of the code that left it out** (`controller.py:786`):
+«PDF مش هنا بقصد: بيحتاج LibreOffice متسطّب على الجهاز، وده مش مقيس على ويندوز،
+ومحمد مش هيشوف زرار بيفشل عنده.»
+
+**What happens on a machine without a converter, measured.** `to_pdf` asks
+`shutil.which("soffice")`; when it is missing it raises
+`ReportError(... is not installed; PDF export has no converter)` — pinned by
+`test_pdf_refuses_without_a_converter`, which stubs `which`. The screen's
+`export_report` catches it and shows a red notice, so a button added without a
+capability check is exactly the button that decision was protecting the reader
+from.
+
+**Costs, measured 2026-12-11:**
+
+| option | cost |
+| --- | --- |
+| show the button only when `soffice` exists | **0 MB** |
+| ship LibreOffice | **323 MB** installed on this machine (`du -sh /usr/lib/libreoffice`) |
+| a pure-Python PDF writer | reportlab 1.9 MB + arabic-reshaper 0.0 MB + python-bidi 0.5 MB = **2.4 MB**, with Arabic shaping and bidi becoming our work |
+
+**Status: open by decision.** The chosen fix is the first row: the button appears
+when the converter is there, and a line beside it says what is available when it
+is not. It ships with the Plotly drawing work, so the interface changes once.
