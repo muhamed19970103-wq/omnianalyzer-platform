@@ -19,11 +19,18 @@ from omni.extract.ocr import ocr_image
 from omni.extract.pdf import open_document
 from omni.imports.service import detect_kind as imports_detect_kind
 from omni.imports.service import sniff_delimiter
+from omni.imports.statement import read_statement_table
 from omni.ingest.encoding import detect_encoding
 from omni.ingest.readers import read_text_sheet, read_workbook
 from omni.ingest.sniff import sniff
 from omni.plugins.manifest import parse_manifest
-from omni.readers.bank import detect_statement_format, read_camt, read_mt940, read_ofx
+from omni.readers.bank import (
+    detect_statement_format,
+    read_camt,
+    read_mt940,
+    read_ofx,
+    read_statement_file,
+)
 from omni.readers.bank import read_statement_file as readers_read_statement
 from omni.readers.mail import read_eml
 from omni.readers.msg import read_msg
@@ -83,6 +90,8 @@ READERS: dict[str, Callable[[Path], object]] = {
     "read_mt940": read_mt940,
     "read_camt": read_camt,
     "read_statement": readers_read_statement,
+    "read_statement_table": read_statement_table,
+    "read_statement_file": read_statement_file,
     "bank_read_statement": bank_read_statement,
     "read_export": lambda path: read_export(path, ERP_PROFILE),
     "read_text_sheet": read_text_sheet,

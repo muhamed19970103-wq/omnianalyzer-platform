@@ -577,6 +577,58 @@ ENCODING:USASCII
 </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>
 """
 
+STATEMENT_ROWS_TEXT = """OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+
+<OFX>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<STMTRS>
+<CURDEF>EGP
+<BANKACCTFROM>
+<ACCTID>1234567890
+</BANKACCTFROM>
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20261201120000
+<TRNAMT>-1250.75
+<FITID>TRN-001
+<NAME>ايجار المكتب
+</STMTTRN>
+<STMTTRN>
+<TRNTYPE>CREDIT
+<DTPOSTED>20261205093000
+<TRNAMT>5000.00
+<FITID>TRN-002
+<NAME>دفعة عميل
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>
+"""
+
+STATEMENT_DIRTY_TEXT = """OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EGP
+<BANKACCTFROM><BANKID>001<TYPE>CHECKING
+<BANKTRANLIST>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260105<TRNAMT>1 234,56<FITID>1<NAME>Vendor
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>31/02/2026<TRNAMT>(1,234.56)<FITID>2<NAME>عميل
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>٢٠٢٦٠١٠٧<TRNAMT>nan<FITID>3<NAME>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260108<TRNAMT>inf<FITID>4<NAME>—</NAME>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260109<TRNAMT>12%<FITID>5<NAME>خصم
+<STMTTRN><TRNTYPE><DTPOSTED><TRNAMT><FITID><NAME>
+</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>
+"""
+
 MT940_TEXT = """{1:F01BANKEGPHAXXX0000000000}{2:O9401200260105BANKEGPHAXXX0000000000002601051200N}
 {4:
 :20:STATEMENT1
@@ -618,6 +670,25 @@ MANIFEST_TEXT = """{
 def seed_ofx(path: Path) -> None:
     """An OFX statement, the SGML dialect banks still export."""
     path.write_text(OFX_TEXT, encoding="utf-8")
+
+
+def seed_statement_rows(path: Path) -> None:
+    """A statement the reader accepts, so the table path is driven to its rows.
+
+    ``OFX_TEXT`` above is refused (``OMNI-RDR-055``: no statement transactions),
+    so a target seeded from it only ever measures the refusal. This one is a
+    statement the reader parses: two transactions, nine columns a row.
+    """
+    path.write_text(STATEMENT_ROWS_TEXT, encoding="utf-8")
+
+
+def seed_statement_dirty(path: Path) -> None:
+    """A statement whose amount cells are the shapes a real export carries.
+
+    ``1 234,56`` و`(1,234.56)` و`nan` و`inf` و`12%` وتاريخ مستحيل ورقم عربي-هندي
+    وصف فاضي: الشكل اللي شاشة الاستيراد بتستقبله فعلًا، مش اللي المواصفة بتقوله.
+    """
+    path.write_text(STATEMENT_DIRTY_TEXT, encoding="utf-8")
 
 
 def seed_mt940(path: Path) -> None:
@@ -671,6 +742,8 @@ SEEDS: dict[str, Callable[[Path], None]] = {
     "saft": seed_saft,
     "avro": seed_avro,
     "ofx": seed_ofx,
+    "statement_dirty": seed_statement_dirty,
+    "statement_rows": seed_statement_rows,
     "mt940": seed_mt940,
     "camt": seed_camt,
     "erp": seed_erp,
@@ -705,6 +778,9 @@ TARGETS: tuple[Target, ...] = (
     Target("read_mt940", ".mt940", "mt940", "text"),
     Target("read_camt", ".xml", "camt", "xml"),
     Target("read_statement", ".ofx", "ofx", "text"),
+    Target("read_statement_table", ".ofx", "statement_dirty", "text"),
+    Target("read_statement_table", ".ofx", "statement_rows", "text"),
+    Target("read_statement_file", ".ofx", "ofx", "text"),
     Target("bank_read_statement", ".mt940", "mt940", "text"),
     Target("read_export", ".csv", "erp", "text"),
     Target("read_text_sheet", ".csv", "csv", "text"),
