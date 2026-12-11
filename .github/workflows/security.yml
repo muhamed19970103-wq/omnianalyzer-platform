@@ -1,5 +1,10 @@
 name: Entitlement-gated security checks
 on:
+  # CodeQL and dependency review are scanners, not test runs: they do not start a
+  # suite, and on a public repository they cost nothing. They run on every pull
+  # request as well as on demand, which is the only place dependency review can
+  # see the change it is reviewing.
+  pull_request:
   workflow_dispatch:
     inputs:
       base_ref:

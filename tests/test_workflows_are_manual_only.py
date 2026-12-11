@@ -33,6 +33,11 @@ def _triggers(path: Path) -> set[str]:
 #: is not practical on every pull request, and the repository is public, so the
 #: minutes are free. Every other file still waits to be asked.
 AUTOMATIC = {
+    "security.yml": (
+        "CodeQL and dependency review on every pull request: scanners, not test "
+        "runs, free on a public repository, and dependency review can only see a "
+        "change on the pull request that carries it (user decision 2026-12-11)"
+    ),
     "nightly.yml": (
         "fuzz: 1,021 tests in 64 seconds, not practical on every pull request; "
         "the repository is public, so the minutes are free"
