@@ -145,7 +145,16 @@ def parse_temporal(text: str | None, profile: LocaleProfile) -> date | datetime 
             return datetime.strptime(raw, fmt).date()
         except ValueError:
             continue
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M"):
+    # بلا ثواني كمان: «2026-01-16 10:30» وقت صحيح، وكان بيرجع فراغ في عمود
+    # تاريخ ووقت لأن كل الصيغ بتطلب الثواني.
+    for fmt in (
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+        "%d/%m/%Y %H:%M:%S",
+        "%d/%m/%Y %H:%M",
+    ):
         try:
             return datetime.strptime(raw, fmt)
         except ValueError:

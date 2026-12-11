@@ -295,6 +295,13 @@ class Money:
                 context={"currency": self.currency.code},
             )
         quantum = self.currency.quantum
+        if self.amount < 0:
+            # Split the magnitude and put the sign back on every part. Splitting a
+            # negative amount floors away from zero, the remainder goes negative
+            # and the loop below hands out nothing: -100 over three weights came
+            # back as -33.33 each, a piastre short of -100.
+            parts = Money(-self.amount, self.currency).allocate(weights)
+            return [Money(-part.amount, self.currency) for part in parts]
         exact = [self.amount * weight / total_weight for weight in weights]
         floored = [amount.quantize(quantum, rounding=ROUND_DOWN) for amount in exact]
         remainder_units = int((self.amount - sum(floored, Decimal(0))) / quantum)

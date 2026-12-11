@@ -196,9 +196,12 @@ def reconcile_three_way(
             PeriodResult(period=period, totals=totals, counts=counts, agrees=agrees)
         )
 
+    # The grand total is the sum of the period totals, not a fresh rounding of the
+    # unrounded sum: the two answers differ by a piastre (420.01 against 420.00)
+    # and then the report's own total disagrees with its own rows.
     grand = {
         name: round_by_law(
-            sum((value for _, value, _ in buckets[name].values()), ZERO), cfg.law, places=places
+            sum((period.totals[name] for period in period_results), ZERO), cfg.law, places=places
         )
         for name in buckets
     }

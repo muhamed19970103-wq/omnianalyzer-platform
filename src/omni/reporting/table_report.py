@@ -158,7 +158,7 @@ def _export_source(connection: Any, view: str, target: Path) -> Path:
 
     export_query(
         connection,
-        f'SELECT * FROM "{view}"',  # noqa: S608 - الاسم من وصف الجدول نفسه
+        f"SELECT * FROM {quote_name(view)}",  # noqa: S608 - الاسم من وصف الجدول نفسه
         target,
         title=view,
         writer=SOURCE_WRITER,
@@ -169,8 +169,8 @@ def _export_source(connection: Any, view: str, target: Path) -> Path:
 def _identity(  # noqa: PLR0917 - the identity of one row, read in order
     connection: Any, view: str, source: Path, sha: str, moment: datetime, name: str = ""
 ) -> str:
-    rows = int(connection.execute(f'SELECT count(*) FROM "{view}"').fetchone()[0])  # noqa: S608
-    columns = len(connection.execute(f'DESCRIBE "{view}"').fetchall())
+    rows = int(connection.execute(f"SELECT count(*) FROM {quote_name(view)}").fetchone()[0])  # noqa: S608
+    columns = len(connection.execute(f"DESCRIBE {quote_name(view)}").fetchall())
     return t(
         "report.table.identity",
         name=name or view,
@@ -457,8 +457,8 @@ def build_from_table(
         client_en=client,
         stamp=stamp.strftime("%Y-%m-%d"),
     )
-    rows = int(connection.execute(f'SELECT count(*) FROM "{view}"').fetchone()[0])  # noqa: S608
-    cols = len(connection.execute(f'DESCRIBE "{view}"').fetchall())
+    rows = int(connection.execute(f"SELECT count(*) FROM {quote_name(view)}").fetchone()[0])  # noqa: S608
+    cols = len(connection.execute(f"DESCRIBE {quote_name(view)}").fetchall())
     return TableReport(
         report=report,
         path=target,

@@ -21,7 +21,6 @@ Nothing here reaches the screen by itself: the caller passes a connection and a
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -40,6 +39,7 @@ from omni.assurance.holidays import (
     official_holidays,
 )
 from omni.core.exceptions import OmniValueError
+from omni.core.sql_ident import quote_name
 from omni.format.numbers import number_text
 
 #: Every SQL string below is built from names that passed _identifier(), which is
@@ -49,7 +49,6 @@ SQL_NOTE: Final = "identifiers are validated by _identifier"
 
 #: A column or view name this module will put into SQL: a plain identifier and
 #: nothing else. Anything richer is refused rather than escaped.
-IDENTIFIER: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 #: Money is compared to the cent; a half-cent difference is a rounding artefact,
 #: not an unbalanced entry.
@@ -230,10 +229,15 @@ class View:
 
 
 def _identifier(name: str) -> str:
-    """Accept a plain column or view name and refuse anything else."""
-    if not IDENTIFIER.match(name):
-        raise OmniValueError(f"اسم غير صالح في إعدادات الفحص: {name!r}")
-    return f'"{name}"'
+    """A column or view name as one quoted SQL identifier.
+
+    This used to refuse any name that was not a plain identifier, which killed
+    the window on a real file whose headers are Arabic with spaces and brackets,
+    and it was a second, different rule for the same question. It now goes
+    through ``quote_name`` like every other caller: the name keeps its exact
+    characters and the quote character is doubled, so it stays one identifier.
+    """
+    return quote_name(name)
 
 
 def _money(value: Any) -> Decimal:

@@ -64,6 +64,7 @@ from omni.analysis.cross_source.places import PAGE_COLUMNS
 from omni.analysis.cross_source.records import SourceKind
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
+from omni.core.sql_ident import quote_name
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
@@ -575,7 +576,7 @@ class CrossSourceScreen(QWidget):
         if self._connection is None or not view:
             return []
         try:
-            described = self._connection.execute(f'DESCRIBE "{view}"').fetchall()
+            described = self._connection.execute(f"DESCRIBE {quote_name(view)}").fetchall()
             return [str(row[0]) for row in described]
         except Exception:
             return []

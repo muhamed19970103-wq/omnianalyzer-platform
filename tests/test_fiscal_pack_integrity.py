@@ -17,7 +17,10 @@ from omni.fiscal.sourcecheck import check_sources, failures
 
 ROOT = Path(__file__).resolve().parents[1]
 # Every file the ledger can be verified against: the live packs plus every archive.
-PACKS = [ROOT / relative for relative in (*integrity.PACK_FILES, *integrity.ARCHIVE_FILES)]
+PACKS = [
+    integrity.pack_path(ROOT, relative)
+    for relative in (*integrity.PACK_FILES, *integrity.ARCHIVE_FILES)
+]
 _PACKS_LEGACY = [
     ROOT / "config/packs/eg-vat-2026.2.0.json",
     ROOT / "config/packs/eg-vat-2026.json",
@@ -29,10 +32,10 @@ _PACKS_LEGACY = [
     ROOT / "src/omni/fiscal/data/eg-income-91-2005-2026.1.1.json",
     ROOT / "src/omni/fiscal/data/eg-income-91-2005.json",
 ]
-LEDGER = ROOT / "src/omni/fiscal/data/pack-ledger.json"
+LEDGER = integrity.pack_path(ROOT, integrity.LEDGER)
 VAT_PACK = ROOT / "config/packs/eg-vat-2026.json"
 WHT_PACK = ROOT / "config/packs/eg-wht-2026.json"
-INCOME_PACK = ROOT / "src/omni/fiscal/data/eg-income-2026.json"
+INCOME_PACK = integrity.pack_path(ROOT, "omni/fiscal/data/eg-income-2026.json")
 
 
 @pytest.mark.parametrize("path", PACKS, ids=lambda p: p.name)

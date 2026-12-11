@@ -51,7 +51,11 @@ def _rate(value: Any) -> Decimal:
     for sign in percent_signs():
         text = text.replace(sign, "")
     rate = _money(text, field="rate")
-    return rate / 100 if rate > 1 else rate
+    # A register writes the rate as a yearly percentage: «25%», «25» and «1» all
+    # mean that many percent. The boundary used to be > 1, so a rate of exactly
+    # «1» stayed a fraction and charged 120,000 x 1/12 = 10,000 a month instead of
+    # 100. Anything at or above one whole unit is a percentage.
+    return rate / 100 if rate >= 1 else rate
 
 
 def _round(value: Decimal) -> Decimal:

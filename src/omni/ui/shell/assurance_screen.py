@@ -541,7 +541,7 @@ class AssuranceScreen(TokenWidget):
         connection, source = self._source
         # The table name is the one this screen loaded from its own model, never a
         # string typed by a reader.
-        counted = connection.execute(f'SELECT count(*) FROM "{source}"')  # noqa: S608
+        counted = connection.execute(f"SELECT count(*) FROM {quote_name(source)}")  # noqa: S608
         population = int(counted.fetchone()[0])
         if population == 0:
             self._sample_indexes = ()
@@ -551,14 +551,15 @@ class AssuranceScreen(TokenWidget):
             return 0
         size = min(self.SAMPLE_SIZE, population)
         sample = random_sample(size, population, seed=self.SAMPLE_SEED)
-        columns = [str(row[0]) for row in connection.execute(f"DESCRIBE {source}").fetchall()]
-        key = f'"{columns[0]}"' if columns else "NULL"
+        described = connection.execute(f"DESCRIBE {quote_name(source)}").fetchall()
+        columns = [str(row[0]) for row in described]
+        key = quote_name(columns[0]) if columns else "NULL"
         wanted = ", ".join(str(index) for index in sample.indexes)
         rows = connection.execute(
             # The table name comes from the model and the row numbers are integers
             # this screen computed; nothing typed by a reader reaches the statement.
             f"SELECT __rn, __key FROM (SELECT row_number() OVER () - 1 AS __rn, "  # noqa: S608
-            f'{key} AS __key FROM "{source}") WHERE __rn IN ({wanted}) ORDER BY __rn'
+            f"{key} AS __key FROM {quote_name(source)}) WHERE __rn IN ({wanted}) ORDER BY __rn"
         ).fetchall()
         self._sample_indexes = sample.indexes
         self._sample_summary = t(
@@ -585,14 +586,17 @@ class AssuranceScreen(TokenWidget):
             self._summary_label.setText(self._summary)
             return 0
         connection, source = self._source
-        columns = [str(row[0]) for row in connection.execute(f"DESCRIBE {source}").fetchall()]
+        described = connection.execute(f"DESCRIBE {quote_name(source)}").fetchall()
+        columns = [str(row[0]) for row in described]
         view = view_for(columns, name=ALIAS_VIEW)
         aliases = {role.removesuffix("_column"): column for role, column in view.named().items()}
         if aliases:
-            select = ", ".join(f'"{column}" AS {role}' for role, column in aliases.items())
+            select = ", ".join(
+                f"{quote_name(column)} AS {role}" for role, column in aliases.items()
+            )
             connection.execute(
                 f"CREATE OR REPLACE TEMP VIEW {ALIAS_VIEW} AS "  # noqa: S608
-                f'SELECT {select} FROM "{source}"'
+                f"SELECT {select} FROM {quote_name(source)}"
             )
         aliased_fields: dict[str, Any] = {f"{role}_column": role for role in aliases}
         aliased = View(name=ALIAS_VIEW, **aliased_fields)
@@ -817,13 +821,13 @@ class AssuranceScreen(TokenWidget):
         net = f"SUM({quote_name(source.net_column)})" if source.net_column else "0"
         # عمود تاريخ بيتجمّع على الشهر: مطابقة يوم بيوم مش مطابقة ض.ق.م.
         period = (
-            f"strftime(\"{source.period_column}\", '%Y-%m')"
+            f"strftime({quote_name(source.period_column)}, '%Y-%m')"
             if source.period_is_date
-            else f'"{source.period_column}"'
+            else quote_name(source.period_column)
         )
         query = (
-            f'SELECT {period}, SUM("{source.vat_column}"), {net}, COUNT(*) '  # noqa: S608
-            f'FROM "{source.view}" GROUP BY 1 ORDER BY 1'
+            f"SELECT {period}, SUM({quote_name(source.vat_column)}), {net}, COUNT(*) "  # noqa: S608
+            f"FROM {quote_name(source.view)} GROUP BY 1 ORDER BY 1"
         )
         docs: list[VatDoc] = []
         for row in connection.execute(query).fetchall():

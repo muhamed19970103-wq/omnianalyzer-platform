@@ -40,8 +40,8 @@ __all__ = [
 PACK_FILES: tuple[str, ...] = (
     "config/packs/eg-vat-2026.json",
     "config/packs/eg-wht-2026.json",
-    "src/omni/fiscal/data/eg-income-2026.json",
-    "src/omni/fiscal/data/eg-income-91-2005.json",
+    "omni/fiscal/data/eg-income-2026.json",
+    "omni/fiscal/data/eg-income-91-2005.json",
     "config/packs/accounting-eg-2026.json",
 )
 #: Replaced versions kept on disk so the ledger can be verified against them.
@@ -60,19 +60,19 @@ ARCHIVE_FILES: tuple[str, ...] = (
     "config/packs/eg-wht-2026.2.2.json",
     "config/packs/eg-wht-2026.2.3.json",
     "config/packs/eg-wht-2026.2.4.json",
-    "src/omni/fiscal/data/eg-income-2026.1.0.json",
-    "src/omni/fiscal/data/eg-income-2026.1.1.json",
-    "src/omni/fiscal/data/eg-income-2026.1.2.json",
-    "src/omni/fiscal/data/eg-income-2026.1.3.json",
-    "src/omni/fiscal/data/eg-income-2026.1.4.json",
-    "src/omni/fiscal/data/eg-income-2026.1.5.json",
-    "src/omni/fiscal/data/eg-income-2026.1.6.json",
-    "src/omni/fiscal/data/eg-income-91-2005-2026.1.0.json",
-    "src/omni/fiscal/data/eg-income-91-2005-2026.1.1.json",
-    "src/omni/fiscal/data/eg-income-91-2005-2026.1.2.json",
-    "src/omni/fiscal/data/eg-income-91-2005-2026.1.3.json",
+    "omni/fiscal/data/eg-income-2026.1.0.json",
+    "omni/fiscal/data/eg-income-2026.1.1.json",
+    "omni/fiscal/data/eg-income-2026.1.2.json",
+    "omni/fiscal/data/eg-income-2026.1.3.json",
+    "omni/fiscal/data/eg-income-2026.1.4.json",
+    "omni/fiscal/data/eg-income-2026.1.5.json",
+    "omni/fiscal/data/eg-income-2026.1.6.json",
+    "omni/fiscal/data/eg-income-91-2005-2026.1.0.json",
+    "omni/fiscal/data/eg-income-91-2005-2026.1.1.json",
+    "omni/fiscal/data/eg-income-91-2005-2026.1.2.json",
+    "omni/fiscal/data/eg-income-91-2005-2026.1.3.json",
 )
-LEDGER = "src/omni/fiscal/data/pack-ledger.json"
+LEDGER = "omni/fiscal/data/pack-ledger.json"
 #: Stored copies of documents a released pack cites by url and hash only.
 MANIFEST = "docs/sources/source-manifest.json"
 
@@ -114,6 +114,26 @@ class PackCheck:
         }
 
 
+def data_root(root: Path) -> Path:
+    """المجلد اللي جواه ``omni/``: ``src`` في الشجرة، والجذر في المبنية.
+
+    الـspec بيحط `omni/fiscal/data` في ``_internal/omni/fiscal/data``، فالمسار
+    النسبي من الجذر هو ``omni/fiscal/data``. في الشجرة الملفات في ``src/omni``،
+    والـspec بياخدها من هناك. قبل كده المسار كان مكتوب ``src/omni/fiscal/data``
+    في الكود، فالمبنية كانت بتدوّر على ``_internal/src/omni/fiscal/data`` اللي
+    مش موجود، و``packs`` كان بيقول ٣ من ٥ والليدجر مش بيتحل.
+    """
+    src = root / "src"
+    return src if (src / "omni").is_dir() else root
+
+
+def pack_path(root: Path, relative: str) -> Path:
+    """ملف حزمة على القرص: ملفات ``omni/`` من `data_root`، والباقي من الجذر."""
+    if relative.startswith("omni/"):
+        return data_root(root) / relative
+    return root / relative
+
+
 def default_root() -> Path:
     """Where the packs live, from source and from a built application."""
     return resource_root()
@@ -149,7 +169,7 @@ def manifest_problems(root: str | Path | None = None) -> list[str]:
     cited: dict[str, dict[str, Any]] = {}
     for relative in PACK_FILES:
         try:
-            raw = json.loads((base / relative).read_text(encoding="utf-8"))
+            raw = json.loads(pack_path(base, relative).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
         for source in raw.get("sources") or ():
@@ -188,7 +208,7 @@ def _stored_paths(
 
 
 def _check_one(root: Path, relative: str) -> PackCheck:
-    path = root / relative
+    path = pack_path(root, relative)
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -234,9 +254,9 @@ def check(root: str | Path | None = None) -> tuple[PackCheck, ...]:
 def ledger_problems(root: str | Path | None = None) -> list[str]:
     """Problems between the shipped ledger and the pack files on disk (empty = clean)."""
     base = Path(root) if root is not None else default_root()
-    paths = [base / relative for relative in (*PACK_FILES, *ARCHIVE_FILES)]
+    paths = [pack_path(base, relative) for relative in (*PACK_FILES, *ARCHIVE_FILES)]
     present: list[str | Path] = [path for path in paths if path.is_file()]
-    return ledger_check(read_ledger(base / LEDGER), present)
+    return ledger_check(read_ledger(pack_path(base, LEDGER)), present)
 
 
 def summary(root: str | Path | None = None) -> dict[str, Any]:

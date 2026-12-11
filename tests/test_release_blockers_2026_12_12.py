@@ -1,0 +1,155 @@
+"""الانحدارات اللي البوابة قاستها في 2026-12-12، كل واحد بتست بيسقط قبل الإصلاح.
+
+كل تست هنا بيقيس رقم أو حالة محمد بيشوفها: تاريخ بيروح فراغ، نسبة إهلاك مضروبة
+في ١٠٠، عملة بخانتين غلط، مبلغ بيوقف الاستيراد، قرش ضايع في تقسيم سالب،
+إجمالي مش مساوي لمجموع صفوفه، واسم عمود بيتحول SQL.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+
+import duckdb
+import pyarrow as pa
+import pytest
+
+from omni.assurance.depreciation import Asset, _rate, monthly_rate
+from omni.branding.money import money_text
+from omni.core.sql_ident import quote_name
+from omni.fiscal.vat import INVOICES, LEDGER, RETURN, VatDoc, reconcile_three_way
+from omni.format.numbers import MAX_COLUMN_PLACES, column_places, number_text
+from omni.ingest.infer import ColumnKind, ColumnProfile, build_array
+from omni.ingest.locale import detect_locale
+from omni.values.money import EGP, Money
+
+
+# ---------------------------------------------------------------- MONEY-10: date cells
+def test_a_date_cell_in_a_datetime_column_keeps_its_midnight() -> None:
+    """عمود فيه وقت وتاريخ: التاريخ بيتحوّل منتصف الليل، مش فراغ."""
+    values = ["2026-01-15", "2026-01-16 10:30", "2026-01-17"]
+    locale, _ratio = detect_locale(values)
+    profile = ColumnProfile(
+        name="when", kind=ColumnKind.DATETIME, confidence=1.0, sampled=3, matched=3, locale="en"
+    )
+    array = build_array(values, profile, locale)
+
+    assert array.type == pa.timestamp("us")
+    stamps = array.to_pylist()
+    # a spreadsheet holds naive stamps, which is what the export writes
+    expected = [
+        datetime(2026, 1, 15, 0, 0),  # noqa: DTZ001
+        datetime(2026, 1, 16, 10, 30),  # noqa: DTZ001
+        datetime(2026, 1, 17, 0, 0),  # noqa: DTZ001
+    ]
+    assert stamps == expected
+    assert None not in stamps
+
+
+# ---------------------------------------------------------------- depreciation: a rate of «1»
+def test_a_rate_of_one_is_one_percent_not_a_hundred() -> None:
+    """أصل 120,000 ونسبة «1» بيتهلك 100 في الشهر، مش 10,000."""
+    assert _rate("1") == Decimal("0.01")
+    asset = Asset(
+        asset_id="A1",
+        cost=Decimal("120000"),
+        useful_life_months=60,
+        acquired_on=date(2026, 1, 1),
+        rate=_rate("1"),
+        rate_is_annual=True,
+    )
+
+    charge = (Decimal("120000") * monthly_rate(asset)).quantize(Decimal("0.01"))
+    assert charge == Decimal("100.00")
+
+
+# ---------------------------------------------------------------- MONEY-4: currency places
+def test_a_three_decimal_currency_is_not_shown_with_two() -> None:
+    assert money_text(Decimal("1234.567"), "KWD") == "1,234.567"
+    assert money_text(Decimal("1234.567"), "BHD") == "1,234.567"
+    assert money_text(Decimal("1234.567"), "OMR") == "1,234.567"
+
+
+def test_the_yen_has_no_decimals() -> None:
+    assert money_text(Decimal("1234"), "JPY") == "1,234"
+    assert money_text(Decimal("1234.4"), "JPY") == "1,234"
+
+
+def test_a_pound_still_has_two() -> None:
+    assert money_text(Decimal("1234.567"), "EGP") == "1,234.57"
+
+
+# ---------------------------------------------------------------- MONEY-5: a 13-digit amount
+def test_an_amount_of_thirteen_digits_does_not_fail_the_import() -> None:
+    values = ["1,234,567,890,123.45"]
+    locale, _ratio = detect_locale(values)
+    profile = ColumnProfile(
+        name="amount", kind=ColumnKind.DECIMAL, confidence=1.0, sampled=1, matched=1, locale="en"
+    )
+    array = build_array(values, profile, locale)
+
+    assert array.type.precision >= 20
+    assert array.to_pylist() == [Decimal("1234567890123.450000")]
+
+
+# ---------------------------------------------------------------- MONEY-6: negative split
+def test_splitting_a_negative_amount_keeps_every_piastre() -> None:
+    parts = Money(Decimal("-100.00"), EGP).allocate([1, 1, 1])
+
+    assert sum(part.amount for part in parts) == Decimal("-100.00")
+    assert [part.amount for part in parts] == [
+        Decimal("-33.34"),
+        Decimal("-33.33"),
+        Decimal("-33.33"),
+    ]
+
+
+# ---------------------------------------------------------------- MONEY-7: the grand total
+def test_the_vat_total_is_the_sum_of_its_periods() -> None:
+    """تلات فترات كل واحدة 140.004: الإجمالي = مجموع الفترات بالحرف."""
+    periods = ["2026-01", "2026-02", "2026-03"]
+    docs = {
+        name: [
+            VatDoc(period, net=Decimal("1000"), vat=Decimal("140.004"), count=1)
+            for period in periods
+        ]
+        for name in (LEDGER, RETURN, INVOICES)
+    }
+
+    result = reconcile_three_way(docs[LEDGER], docs[RETURN], docs[INVOICES])
+
+    for name, total in result.totals.items():
+        assert total == sum(period.totals[name] for period in result.periods), name
+    assert result.totals[LEDGER] == Decimal("420.00")
+
+
+# ---------------------------------------------------------------- numbers: no false zero
+def test_a_value_needing_more_than_the_column_cap_is_not_shown_as_zero() -> None:
+    """0.0000001 محتاجة سبع خانات: بتاخدها، ومش بتتعرض «0.000000»."""
+    places = column_places([Decimal("0.0000001")])
+
+    assert places > MAX_COLUMN_PLACES
+    assert number_text(Decimal("0.0000001"), "number", places=places, min_places=2) == "0.0000001"
+
+
+def test_an_explicit_places_value_still_shows_a_real_number() -> None:
+    assert number_text(Decimal("0.0000001"), "number", places=2, min_places=2) == "0.0000001"
+
+
+# ---------------------------------------------------------------- SQL injection: the screen path
+def test_a_column_name_from_a_file_cannot_carry_sql() -> None:
+    """نفس شكل جملة شاشة ض.ق.م: الاسم بين حرفي تنصيص بيتضاعف، فمش بيهرب."""
+    hostile = 'ضريبة") , (SELECT 1) AS leak, sum("ضريبة'
+    quoted = quote_name(hostile)
+
+    assert quoted.count('"') == 2 + hostile.count('"') * 2
+    connection = duckdb.connect()
+    connection.execute('CREATE TABLE t ("ضريبة" DOUBLE)')
+    connection.execute("INSERT INTO t VALUES (10.0)")
+    period = quote_name("month")
+    query = (  # the names are quoted, that is the point of the test
+        f"SELECT {period}, SUM({quoted}) FROM {quote_name('t')} GROUP BY 1 ORDER BY 1"  # noqa: S608
+    )
+    with pytest.raises(duckdb.Error):
+        # العمود المشوّه مش موجود، فالقراءة بتفشل بدل ما تنفّذ استعلام تاني
+        connection.execute(query)

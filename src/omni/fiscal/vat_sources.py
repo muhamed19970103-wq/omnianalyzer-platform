@@ -144,8 +144,8 @@ def _kind(kind: str) -> str:
 
 def profile_table(connection: Any, name: str) -> TableProfile:
     """اقرا شكل الجدول من DuckDB: الأنواع، وعدد القيم المختلفة في أعمدة الفترة."""
-    described = connection.execute(f'DESCRIBE "{name}"').fetchall()
-    rows = int(connection.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0])  # noqa: S608
+    described = connection.execute(f"DESCRIBE {quote_name(name)}").fetchall()
+    rows = int(connection.execute(f"SELECT count(*) FROM {quote_name(name)}").fetchone()[0])  # noqa: S608
     periods: list[str] = []
     dates: list[str] = []
     taxes: list[str] = []

@@ -23,6 +23,7 @@ from omni.assurance.engine import (
     Reference,
     Severity,
     View,
+    _identifier,
     run_assurance,
     summarise,
 )
@@ -276,10 +277,19 @@ def test_a_rule_without_its_columns_is_skipped_rather_than_guessed() -> None:
     assert "UNBALANCED_ENTRY" not in _codes(run_assurance(_connect(rows), bare))
 
 
-def test_a_column_name_that_is_not_a_plain_identifier_is_refused() -> None:
+def test_a_hostile_view_name_is_quoted_into_one_identifier() -> None:
+    """اسم فيه `;` بيتقتبس كمعرّف واحد: الجدول الحقيقي بيفضل مكانه.
+
+    قبل كده المحرك كان بيرفض الاسم، وده كان بيقفل الشاشة على ملف أسماء أعمدته
+    عربية فيها مسافات. الرفض مش هو اللي بيحمي: الاقتباس هو اللي بيحمي، والاسم
+    المشوّه بيوصل قاعدة البيانات كاسم جدول مش موجود.
+    """
     rows = [_row(row_id=1)]
-    with pytest.raises(OmniValueError):
-        run_assurance(_connect(rows), View(name="src; DROP TABLE src"))
+    connection = _connect(rows)
+    connection.execute("CREATE TABLE survivor AS SELECT 1 AS x")
+    run_assurance(connection, View(name="src; DROP TABLE survivor"))
+    assert connection.execute("SELECT count(*) FROM survivor").fetchone()[0] == 1
+    assert _identifier("src; DROP TABLE survivor") == '"src; DROP TABLE survivor"'
 
 
 def test_a_finding_serialises_to_the_fields_the_screen_reads() -> None:

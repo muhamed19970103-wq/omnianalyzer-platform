@@ -57,6 +57,9 @@ datas = [
     # The licence report ships inside the installer (P21-53) and the fiscal
     # integrity check reads docs/sources/source-manifest.json at run time.
     (str(ROOT / "docs" / "sources"), "docs/sources"),
+    # The month-end sign-off screen reads its records from docs/signoff. Without
+    # them a built application says "not reviewed" about packs that were reviewed.
+    (str(ROOT / "docs" / "signoff"), "docs/signoff"),
 ]
 # The public keys this installation trusts for a licence or an update. The folder
 # is a vendor input: when the owner has placed his key there, it must travel with

@@ -31,7 +31,7 @@ from omni.reporting.model import (
     Table,
     column_letter,
 )
-from omni.reporting.numbers import report_number
+from omni.reporting.numbers import column_places, report_number
 
 __all__ = ["stylesheet", "to_html", "write_html"]
 
@@ -126,13 +126,17 @@ def _is_money(unit: str, column: str = "") -> bool:
     return is_money(unit, column)
 
 
-def _number_text(value: Any, unit: str = "", column: str = "") -> str:
+def _number_text(value: Any, unit: str = "", column: str = "", *, places: int | None = None) -> str:
     """رقم في التقرير: فاصلة آلاف دايماً، والدقة على حسب الوحدة.
 
     الفلوس بخانتين، وأي وحدة تانية بدقتها (لحد ست خانات) مع حذف الأصفار
     الزايدة من الآخر: 0.003785412 تظهر 0.003785، مش 0.00.
+
+    ``places`` هي خانات العمود كله، وبتتحدد قبل رسم الصفوف: نفس الجدول في Word
+    بيطلع ``1,250,000.00`` و``1,249,875.50``، وHTML كان بيطلع ``1,250,000``
+    جنب ``1,249,875.50`` و``0``، لأن كل خلية كانت بتتنسّق لوحدها.
     """
-    return report_number(value, unit, column)
+    return report_number(value, unit, column, places=places)
 
 
 def _source_name(ref: object) -> str:
@@ -140,21 +144,25 @@ def _source_name(ref: object) -> str:
     return getattr(ref, "title", "") or getattr(ref, "source_id", "")
 
 
-def _number_cell(cell: NumberCell, lang: str) -> str:
+def _number_cell(cell: NumberCell, lang: str, places: int | None = None) -> str:
     """One figure: the value in an LTR island, the unit, and the source link."""
     label = cell.label_ar if lang == "ar" else cell.label_en
     unit = f' <span class="unit" dir="ltr">{escape(cell.unit)}</span>' if cell.unit else ""
     return (
         f'<td class="num" title="{escape(label)}">'
         f'<span class="num" dir="ltr">'
-        f"{escape(_number_text(cell.value, cell.unit, cell.note_ar))}</span>{unit}"
+        f"{escape(_number_text(cell.value, cell.unit, cell.note_ar, places=places))}</span>{unit}"
         f'<a class="src" href="{escape(cell.ref.href())}">[{escape(_source_name(cell.ref))}]</a>'
         "</td>"
     )
 
 
 def _formula_cell(
-    cell: FormulaCell, lang: str, addresses: dict[str, str], values: Mapping[str, Decimal]
+    cell: FormulaCell,
+    lang: str,
+    addresses: dict[str, str],
+    values: Mapping[str, Decimal],
+    places: int | None = None,
 ) -> tuple[str, str]:
     """One derived figure: what it comes to, and the rule as a note under the table.
 
@@ -174,7 +182,7 @@ def _formula_cell(
     html = (
         f'<td class="num" title="{escape(label)}">'
         f'<span class="num" dir="ltr">'
-        f"{escape(_number_text(value, cell.unit, cell.note_ar))}</span>"
+        f"{escape(_number_text(value, cell.unit, cell.note_ar, places=places))}</span>"
         f'<a class="src" href="{escape(cell.ref.href())}">[{escape(_source_name(cell.ref))}]</a>'
         "</td>"
     )
@@ -196,15 +204,36 @@ def _table(block: Table, lang: str) -> str:
             if isinstance(cell, NumberCell):
                 addresses[cell.label_ar] = f"{column_letter(column_index)}{row_index}"
                 values[cell.label_ar] = cell.value
+    # خانات كل عمود من كل خلاياه، زي ما الورق بيعمل: صيغة واحدة للعمود.
+    column_places_by_index: list[int | None] = []
+    for column_index in range(len(headers)):
+        in_column = [row[column_index] for row in block.rows if column_index < len(row)]
+        numbers = [cell.value for cell in in_column if isinstance(cell, NumberCell)]
+        if not numbers:
+            column_places_by_index.append(None)
+            continue
+        kinds = {
+            is_money(cell.unit, cell.note_ar)
+            for cell in in_column
+            if isinstance(cell, (NumberCell, FormulaCell))
+        }
+        column_places_by_index.append(
+            None if len(kinds) > 1 else column_places(numbers, money=kinds.pop())
+        )
     body = []
     notes = []
     for row in block.rows:
         cells = []
-        for cell in row:
+        for column_index, cell in enumerate(row):
+            cell_places = (
+                column_places_by_index[column_index]
+                if column_index < len(column_places_by_index)
+                else None
+            )
             if isinstance(cell, NumberCell):
-                cells.append(_number_cell(cell, lang))
+                cells.append(_number_cell(cell, lang, cell_places))
             elif isinstance(cell, FormulaCell):
-                markup, note = _formula_cell(cell, lang, addresses, values)
+                markup, note = _formula_cell(cell, lang, addresses, values, cell_places)
                 cells.append(markup)
                 notes.append(note)
             else:

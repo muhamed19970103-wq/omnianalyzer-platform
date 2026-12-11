@@ -23,6 +23,7 @@ from omni.analysis.cross_source.amounts import parse_amount
 from omni.analysis.cross_source.engine import MatchEngine
 from omni.analysis.cross_source.records import SourceKind, SourceStamp
 from omni.branding.catalog import t
+from omni.core.sql_ident import quote_name
 
 __all__ = [
     "STATUS_DIFFERS",
@@ -210,7 +211,7 @@ def _rows(connection: Any, view: str) -> tuple[list[str], list[dict[str, Any]], 
     بتبدأ من 2. من غيره الشاشة بتقول «فيه فرق 120» وما بتقولش فين.
     """
     # اسم العرض جاي من قايمة الشاشة ومقتبس، مش نص حر من المستخدم.
-    cursor = connection.execute(f'SELECT * FROM "{view}"')  # noqa: S608
+    cursor = connection.execute(f"SELECT * FROM {quote_name(view)}")  # noqa: S608
     columns = [item[0] for item in cursor.description]
     rows = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
     # الرقم بس؛ الكلمة اللي جنبه («صف»/«صفحة») بتتكتب في `_place` مع اسم

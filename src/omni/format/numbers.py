@@ -251,7 +251,7 @@ def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة ا
         return to_numerals(sign + body) + _PERCENT_SIGN[NUMERALS]
 
     if kind == "money":
-        shown_places = _TWO_DECIMALS if places is None else places
+        shown_places = money_places(unit) if places is None else places
         body = _grouped(abs(_rounded(number, shown_places)), shown_places, grouped=grouped)
         if set(body) <= set("0.,"):
             # -0.004 بيتقرّب `0.00`: صفر بإشارة سالبة بيتقري اتجاه مش موجود،
@@ -266,7 +266,11 @@ def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة ا
     if max_places is not None and places is None:
         return _capped_number(number, max_places, grouped=grouped)
     if places is not None:
-        body = _grouped(_rounded(number, places), places, grouped=grouped)
+        shown_places = places
+        if number != 0 and _rounded(number, shown_places) == 0:
+            # الخانات المطلوبة مش كفاية لأول رقم معنوي: الرقم بيبان، ما بيتقرّبش لصفر.
+            shown_places = max(shown_places, min(_significant_places(number), MAX_EXACT_PLACES))
+        body = _grouped(_rounded(number, shown_places), shown_places, grouped=grouped)
         return to_numerals(body)
     if number == number.to_integral_value():
         if number == 0:
@@ -292,9 +296,32 @@ def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة ا
 #: أقصى خانات عشرية في عمود: نفس سقف القاعدة الموحّدة.
 MAX_COLUMN_PLACES: Final[int] = 6
 
+#: أقصى خانات عشرية ممكنة: قيمة محتاجة ٧ خانات (0.0000001) بتاخدها. السقف
+#: ``MAX_COLUMN_PLACES`` بيقفل دقة العمود العادي؛ ده بيقفل الصفر الكدّاب.
+MAX_EXACT_PLACES: Final[int] = 12
 
-def _shown_places(value: Any, *, money: bool) -> int:
-    """الخانات اللي القاعدة نفسها بتستخدمها للقيمة دي لوحدها.
+
+#: طول كود العملة في ISO 4217 («KWD»، «JPY»).
+_ISO_CODE_LENGTH: Final[int] = 3
+
+
+def money_places(unit: str) -> int:
+    """خانات العملة من تعريفها: KWD تلاتة، JPY صفر، وغيرها خانتين.
+
+    الوحدة ممكن تكون كود ISO («KWD») أو واحدة من الوحدات المكتوبة («دينار»).
+    """
+    code = (unit or "").strip().upper()
+    if len(code) == _ISO_CODE_LENGTH and code.isalpha():
+        from omni.values.money import CURRENCIES  # noqa: PLC0415 - طبقة أعلى
+
+        currency = CURRENCIES.get(code)
+        if currency is not None:
+            return currency.minor_units
+    return _TWO_DECIMALS
+
+
+def shown_places(value: Any, *, money: bool = False) -> int:
+    """عدد الخانات اللي القاعدة نفسها بتستخدمه للقيمة دي لوحدها.
 
     مش سقف: ``0.0035`` محتاجة أربع خانات عشان ما تتقريش صفر، و``5.333333``
     بتاخد خانتين لأن الزيادة مش بتفرق أكتر من ١٪. العمود بياخد أوسع واحدة
@@ -312,6 +339,11 @@ def _shown_places(value: Any, *, money: bool) -> int:
     return len(digits)
 
 
+def places_from_widest(widest: int) -> int:
+    """خانات عمود من أوسع قيمة فيه، بحد ``MAX_EXACT_PLACES``."""
+    return min(max(widest, 0), MAX_EXACT_PLACES)
+
+
 def column_places(values: Iterable[Any], *, money: bool = False) -> int:
     """خانات العمود كله: صيغة واحدة لكل خاناته.
 
@@ -322,5 +354,5 @@ def column_places(values: Iterable[Any], *, money: bool = False) -> int:
     """
     widest = 0
     for value in values:
-        widest = max(widest, _shown_places(value, money=money))
-    return min(widest, MAX_COLUMN_PLACES)
+        widest = max(widest, shown_places(value, money=money))
+    return places_from_widest(widest)

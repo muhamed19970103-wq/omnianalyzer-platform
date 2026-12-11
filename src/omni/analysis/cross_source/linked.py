@@ -23,6 +23,7 @@ from omni.analysis.cross_source.entities import Entity
 from omni.analysis.cross_source.records import EntityRecord, SourceKind, SourceStamp
 from omni.branding.catalog import t
 from omni.core.exceptions import OmniValueError
+from omni.core.sql_ident import quote_name
 
 #: حالة الصف: كل المصادر بتقول نفس الحاجة، أو بتختلف، أو الكيان ظهر في مصدر واحد،
 #: أو التجميع نفسه محتاج مراجعة بشرية.
@@ -161,7 +162,7 @@ def _view_rows(connection: Any, view: str) -> list[dict[str, Any]]:
 
     اسم العرض جاي من قايمة الشاشة ومقتبس، مش نص حر من المستخدم.
     """
-    cursor = connection.execute(f'SELECT * FROM "{view}"')  # noqa: S608
+    cursor = connection.execute(f"SELECT * FROM {quote_name(view)}")  # noqa: S608
     columns = [item[0] for item in cursor.description]
     return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 

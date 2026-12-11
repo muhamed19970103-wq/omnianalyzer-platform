@@ -29,7 +29,10 @@ from omni.ingest.models import ColumnKind, ColumnProfile
 
 NUMERIC_THRESHOLD: Final[float] = 0.95
 CONFIDENCE_SMOOTHING: Final[float] = 2.0
-DECIMAL_PRECISION: Final[int] = 18
+#: ٢٨ رقم بالخانة العشرية: مبلغ من ١٣ رقم صحيح (1,234,567,890,123.45) بيتسع.
+#: الـ١٨ القديمة كانت بتخلي استيراد الشيت يفشل بخطأ Arrow إنجليزي على أي مبلغ
+#: من تريليون وفوق.
+DECIMAL_PRECISION: Final[int] = 28
 DECIMAL_SCALE: Final[int] = 6
 DECIMAL_TYPE: Final[pa.DataType] = pa.decimal128(DECIMAL_PRECISION, DECIMAL_SCALE)
 QUANTUM: Final[Decimal] = Decimal(1).scaleb(-DECIMAL_SCALE)
@@ -182,7 +185,16 @@ def build_array(values: Sequence[Any], profile: ColumnProfile, locale: LocalePro
         stamps: list[datetime | None] = []
         for value in values:
             parsed = parse_temporal("" if value is None else str(value), locale)
-            stamps.append(parsed if isinstance(parsed, datetime) else None)
+            # A date in a datetime column is that day at midnight, not nothing. The
+            # branch used to drop every plain date, so a sheet with one timed cell
+            # lost the rest of its dates silently: [None, 10:30, None] where the
+            # whole column had three days in it.
+            if isinstance(parsed, datetime):
+                stamps.append(parsed)
+            elif isinstance(parsed, date):
+                stamps.append(datetime(parsed.year, parsed.month, parsed.day))
+            else:
+                stamps.append(None)
         return pa.array(stamps, type=pa.timestamp("us"))
     if profile.kind is ColumnKind.BOOLEAN:
         return pa.array(

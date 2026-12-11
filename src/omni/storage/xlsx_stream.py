@@ -202,13 +202,13 @@ def _write_workbook(
         columns = [str(description[0]) for description in cursor.description or []]
         if not columns:
             raise ExportError("the query returned no columns to export")
-        places: list[int] = []
+        places = _whole_column_places(connection, sql, params, batch_rows, columns)
+        # نفس الاستعلام تاني للكتابة: الخانات اتحسبت من كل الصفوف فوق.
+        cursor = connection.execute(sql, params) if params is not None else connection.execute(sql)
         while True:
             batch = cursor.fetchmany(batch_rows)
             if not batch:
                 break
-            if not places:
-                places = _column_places(batch, columns)
             for row in batch:
                 if worksheet is None or next_row >= EXCEL_MAX_ROWS:
                     worksheet = _new_sheet(
@@ -238,6 +238,33 @@ def _write_workbook(
         seconds=time.perf_counter() - started,
         truncated_at=truncated_at,
     )
+
+
+def _whole_column_places(
+    connection: Any, sql: str, params: Any, batch_rows: int, columns: list[str]
+) -> list[int]:
+    """خانات كل عمود من كل صفوفه، مش من أول دفعة.
+
+    العمود اللي أول ٥٠٬٠٠٠ صف فيه أعداد صحيحة وآخره 0.5 كان بياخد صفر خانات،
+    والخلية الأخيرة بتتعرض 1. القرار للعمود كله، فبنقرا النتيجة مرة لحساب
+    الخانات وبعدها نعيد الاستعلام للكتابة. الذاكرة ثابتة، والاستعلام بيتنفّذ
+    مرتين على نفس الاتصال.
+    """
+    from omni.branding.money import is_money
+    from omni.format.numbers import places_from_widest, shown_places
+
+    money = [is_money("", name) for name in columns]
+    widest = [0] * len(columns)
+    cursor = connection.execute(sql, params) if params is not None else connection.execute(sql)
+    while True:
+        batch = cursor.fetchmany(batch_rows)
+        if not batch:
+            break
+        for row in batch:
+            for index, value in enumerate(row):
+                if index < len(widest) and isinstance(value, (int, float, Decimal)):
+                    widest[index] = max(widest[index], shown_places(value, money=money[index]))
+    return [places_from_widest(value) for value in widest]
 
 
 def _column_places(batch: list[Any], columns: list[str]) -> list[int]:

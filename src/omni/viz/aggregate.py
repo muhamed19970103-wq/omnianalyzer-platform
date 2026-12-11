@@ -86,7 +86,11 @@ def identifier(name: object) -> str:
         raise ValueError(f"{name!r} is not a column name")
     if IDENTIFIER.match(name):
         return name
-    return '"' + name.replace('"', '""') + '"'
+    # The escaping itself is quote_name's job: one rule for how a name from a
+    # file becomes SQL, even where the plain case stays bare for readability.
+    from omni.core.sql_ident import quote_name  # noqa: PLC0415 - layer order
+
+    return quote_name(name)
 
 
 def scalar(

@@ -29,6 +29,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
+from omni.format.numbers import MAX_EXACT_PLACES, places_from_widest, shown_places
+
 _EPOCH: Final[date] = date(1899, 12, 30)
 _FIRST_SERIAL_DATE: Final[date] = date(1900, 3, 1)
 _MAX_TEXT: Final[int] = 32_767
@@ -44,13 +46,16 @@ _STYLE_TEXT, _STYLE_HEADER, _STYLE_TITLE = 0, 1, 2
 
 #: صيغة رقم لكل عدد خانات عشرية في العمود، بدل "#,##0.00" واحدة للكل:
 #: العمود اللي فيه 0.0035 كان بيتعرض 0.00، والعدد الصحيح كان بلا فواصل.
-_STYLE_NUMBERS: dict[int, int] = {0: 3, 1: 4, 2: 5, 3: 6, 4: 7}
-_STYLE_DATE, _STYLE_DATETIME = 8, 9
+#: السقف هو سقف قاعدة الأرقام نفسها، مش ٤: الكاتب ده كان بيقصّ 0.0000123 على
+#: أربع خانات (صفر كدّاب) بينما xlsxwriter بيكتب ست.
+_STYLE_NUMBERS: dict[int, int] = {places: 3 + places for places in range(MAX_EXACT_PLACES + 1)}
+_STYLE_DATE = 3 + MAX_EXACT_PLACES + 1
+_STYLE_DATETIME = _STYLE_DATE + 1
 
 
 def _style_for(places: int) -> int:
     """The cell style for a value in a column that needs ``places`` decimals."""
-    return _STYLE_NUMBERS[min(max(places, 0), 4)]
+    return _STYLE_NUMBERS[min(max(places, 0), MAX_EXACT_PLACES)]
 
 
 def _escape_match(match: re.Match[str]) -> str:
@@ -142,16 +147,33 @@ def _cell(ref: str, value: Any, places: int = 0) -> str:
     return _inline(ref, text) if text else ""
 
 
+def _number_formats() -> tuple[str, str]:
+    """The number formats and their cell styles, one per decimal count.
+
+    ``MAX_EXACT_PLACES`` of them: the writer used to stop at four and printed
+    0.0000123 as 0.0000, a false zero, while the xlsxwriter path wrote six.
+    """
+    formats = "".join(
+        f'<numFmt numFmtId="{166 + places}" formatCode="#,##0{"." + "0" * places if places else ""}"/>'
+        for places in range(MAX_EXACT_PLACES + 1)
+    )
+    styles = "".join(
+        f'<xf numFmtId="{166 + places}" fontId="0" fillId="0" borderId="0" xfId="0" '
+        'applyNumberFormat="1"/>'
+        for places in range(MAX_EXACT_PLACES + 1)
+    )
+    return formats, styles
+
+
+_NUM_FMTS, _NUMBER_XFS = _number_formats()
+
 _STYLES = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     f"<styleSheet {_NS}>"
-    '<numFmts count="7"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>'
+    f'<numFmts count="{MAX_EXACT_PLACES + 3}">'
+    '<numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>'
     '<numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm:ss"/>'
-    '<numFmt numFmtId="166" formatCode="#,##0"/>'
-    '<numFmt numFmtId="167" formatCode="#,##0.0"/>'
-    '<numFmt numFmtId="168" formatCode="#,##0.00"/>'
-    '<numFmt numFmtId="169" formatCode="#,##0.000"/>'
-    '<numFmt numFmtId="170" formatCode="#,##0.0000"/></numFmts>'
+    f"{_NUM_FMTS}</numFmts>"
     '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font>'
     '<font><b/><sz val="11"/><name val="Calibri"/></font>'
     '<font><b/><sz val="14"/><name val="Calibri"/></font></fonts>'
@@ -159,21 +181,41 @@ _STYLES = (
     '<fill><patternFill patternType="gray125"/></fill></fills>'
     '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-    '<cellXfs count="10">'
+    f'<cellXfs count="{MAX_EXACT_PLACES + 5}">'
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
     '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
     '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-    '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
-    '<xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
-    '<xf numFmtId="168" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
-    '<xf numFmtId="169" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
-    '<xf numFmtId="170" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+    f"{_NUMBER_XFS}"
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
     '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
     "</cellXfs>"
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
     "</styleSheet>"
 )
+
+
+def _whole_column_places(
+    connection: Any, sql: str, params: Any, batch_rows: int, columns: list[str]
+) -> list[int]:
+    """خانات كل عمود من كل صفوفه، مش من أول دفعة.
+
+    نفس قاعدة ``xlsx_stream._whole_column_places``: العمود اللي أول ٥٠٬٠٠٠ صف
+    فيه أعداد صحيحة وآخره 0.5 كان بياخد صفر خانات والخلية الأخيرة بتتعرض 1.
+    """
+    from omni.branding.money import is_money
+
+    money = [is_money("", name) for name in columns]
+    widest = [0] * len(columns)
+    cursor = connection.execute(sql, params) if params is not None else connection.execute(sql)
+    while True:
+        batch = cursor.fetchmany(batch_rows)
+        if not batch:
+            break
+        for row in batch:
+            for index, value in enumerate(row):
+                if index < len(widest) and isinstance(value, (int, float, Decimal)):
+                    widest[index] = max(widest[index], shown_places(value, money=money[index]))
+    return [places_from_widest(value) for value in widest]
 
 
 def _column_places(batch: list[Any], columns: list[str]) -> list[int]:
@@ -320,7 +362,9 @@ def export_query_direct(
         letters = _column_letters(len(columns))
         titled = bool(title)
 
-        places: list[int] = []
+        places: list[int] = _whole_column_places(connection, sql, params, batch_rows, columns)
+        # نفس الاستعلام تاني للكتابة: الخانات اتحسبت من كل الصفوف فوق.
+        cursor = connection.execute(sql, params) if params is not None else connection.execute(sql)
 
         def open_sheet() -> Any:
             nonlocal sheets, next_row
@@ -353,8 +397,6 @@ def export_query_direct(
             batch = cursor.fetchmany(batch_rows)
             if not batch:
                 break
-            if not places:
-                places = _column_places(batch, columns)
             parts: list[str] = []
             for row in batch:
                 if sheet_stream is None or next_row >= max_sheet_rows:
