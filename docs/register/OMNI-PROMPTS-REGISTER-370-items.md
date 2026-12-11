@@ -9,7 +9,7 @@
 | الشجرة المقيس عليها | `muhamed19970103-wq/omnianalyzer-platform` @ `c3b1954` (1081 ملف) |
 | تاريخ القياس | 10 ديسمبر 2026 |
 | نص البرومبتات | `PROMPTS-21-VERBATIM.txt` · حجم الملف 39,237 بايت · sha256 `550429ccee92726d36f19915d576e3d62c1d072988643803d58311ebb3738969` (محسوبين على الملف كله) · قبله `PROMPTS-20-VERBATIM-da377b4b.txt` (31340 بايت · sha256 `214605f82bb5656576bde973cbe656aaa0a9d178fa067e33066b4c24b0457b65`) وهو نص 1–20 نفسه بالحرف. تصحيح: البصمة القديمة `3f7c7284…b596f` / 30736 بايت كانت غلط. كل الصفوف متحقق منها حرفيًا على النص (آليًا) |
-| إجمالي البنود | **370** (303 من P1–P20 + 67 من P21) |
+| إجمالي البنود | **370** (303 من P1–P20 + 67 من P21) · كلهم متعدّين بسكريبت على الصفوف نفسها |
 
 **قاعدة الإسناد (مُلزمة):** أي صف دليله جاي من وكيل ومش متحقق منه في الريبو، مكتوب جنبه مين قدّمه وبالجملة «مش متحقق منه في الريبو». السجل اللي بيقول «خلص» من غير ما يقول مين شاف الدليل بيبقى شهادة مش سجل.
 
@@ -18,13 +18,17 @@
 | الحالة | المعنى | العدد |
 | --- | --- | --- |
 | خلص | الكود موجود في الشجرة، وفيه تست أو مقاس بيغطيه، **واتحقق من البند نفسه** | 304 |
-| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 22 |
-| ناقص | مفيش أثر للبند في الشجرة | 2 |
+| جزئي | الكود موجود لكن ناقصه جزء مسمّى في البرومبت، أو فيه عيب مفتوح موثّق | 23 |
+| ناقص | مفيش أثر للبند في الشجرة | 1 |
 | لم يُختبر | الكود موجود، ومفيش تست ولا مقاس بيغطيه | 10 |
 | قاعدة | قاعدة شغل (ترتيب تسليم، منع تعديل، سلوك) مالهاش أثر كود يتقاس | 30 |
 | مرفوض بقرار المستخدم | P15-09 (توقيع الكود) + P21-45 (التوقيع في CI) — قرار 8 ديسمبر 2026، مثبّت 11 ديسمبر 2026 | 2 |
 
+> **الأرقام دي محسوبة بسكريبت على الصفوف، مش مكتوبة بإيد.** عدّ الصفوف الـ370 (كل صف ٧ خانات: البند · العنوان · المطلوب · الحالة · الدليل · ملاحظة) بيطلّع **304 خلص · 23 جزئي · 1 ناقص · 10 لم يُختبر · 30 قاعدة · 2 مرفوض = 370**، والهيدر بيتبع الصفوف مش العكس. الصفوف التلاتة اللي كان فيها خانة زيادة (P1-51، P3-13، P8-14: عمود حالة مزحزح من `|` زيادة قبل ملاحظة قرار) اتصلّحت، وخانة P1-61 اللي عنوانها فيه `\|` بقت عنوان عادي بلا شرطة.
+>
 > **الرقم القديم (315 خلص) كان بيعد وجود ملف، مش تحقق من البند.** تدقيق صف بصف على f3f07ab يوم 11 ديسمبر 2026 نزّل 11 صف من «خلص» لحالتهم الحقيقية (P18-02، P21-22، P17-15، P19-15، P21-13، P21-12، P21-09، P21-32، P21-62، P21-63، P1-61) وصف واحد من «جزئي» (P15-13)، وصفين بقوا «مرفوض بقرار المستخدم» بدل ما كانوا محسوبين جوّه «ناقص».
+>
+> **تصحيح 12 ديسمبر 2026 (12 خانة):** الحالة بس اتغيّرت، وكل دليل فضل زي ما هو — P18-02 · P21-22 · P17-15 · P21-13 · P21-12 · P21-09 → **جزئي**، P19-15 → **ناقص**، P21-32 · P21-62 · P21-63 · P15-13 → **لم يُختبر**، P1-61 → **قاعدة**. و**P17-20 → خلص**: `src/omni/personas/__init__.py` + `scripts/persona_tasks.py` + `tests/test_persona_tasks.py` (خمس مهام بمعيار نجاح/فشل)، ومكان الهارنس جوه `src` مفتوح كبند معماري مش عيب في البند.
 >
 > **حدود التدقيق:** مفيش تشغيل لأي تست ولا للبرنامج. «خلص» معناها الكود والتست موجودين واتحقق من البند نفسه، مش إن التست عدّى.
 
@@ -45,7 +49,7 @@
 
 | # | البرومبت | التوقيت | البنود | خلص | جزئي | ناقص | لم يُختبر | قاعدة |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | ROLE — البرومبت الأم (كل قواعد الجودة والمعمارية) | 12:07:00 ص | 65 | 52 | 7 | 0 | 0 | 6 |
+| 1 | ROLE — البرومبت الأم (كل قواعد الجودة والمعمارية) | 12:07:00 ص | 65 | 50 | 8 | 0 | 0 | 7 |
 | 2 | PHASE 1 - CORE DATA MODEL | 12:08:40 ص | 13 | 13 | 0 | 0 | 0 | 0 |
 | 3 | PHASE 2 - STORAGE, CATALOG, CACHING | 12:35:16 ص | 13 | 11 | 1 | 0 | 1 | 0 |
 | 4 | PHASE 3 - SPREADSHEET INGESTION | 4:33:20 ص | 15 | 14 | 1 | 0 | 0 | 0 |
@@ -59,13 +63,13 @@
 | 12 | PHASE 11 - REPORTING AND EVIDENCE EXPORT | 9:10:16 ص | 10 | 9 | 1 | 0 | 0 | 0 |
 | 13 | PHASE 12 - VISUALIZATION AND DASHBOARD ENGINE | 9:22:23 ص | 16 | 15 | 1 | 0 | 0 | 0 |
 | 14 | PHASE 14 - PLUGINS, CLI, API | 10:05:50 ص | 10 | 10 | 0 | 0 | 0 | 0 |
-| 15 | PHASE 15 - SECURITY, PERFORMANCE, QA, PACKAGING | 10:16:15 ص | 15 | 12 | 1 | 1 | 1 | 0 |
+| 15 | PHASE 15 - SECURITY, PERFORMANCE, QA, PACKAGING | 10:16:15 ص | 15 | 12 | 0 | 0 | 2 | 0 |
 | 16 | CONTEXT UPDATE (تحديث سياق قبل 13B) | 10:59:21 ص | 3 | 2 | 0 | 0 | 0 | 1 |
-| 17 | PHASE 13B - PRODUCT DESIGN, DESIGN SYSTEM AND COMMERCIAL UX | 10:59:30 ص | 23 | 19 | 0 | 1 | 2 | 1 |
-| 18 | إضافة على Phase 14 وPhase 15 (سطرين) | 11:00:56 ص | 4 | 3 | 0 | 0 | 1 | 0 |
-| 19 | PHASE 13 - PYSIDE6 UI  ← مش موجود في docs/prompts-18-verbatim.md | 9:36:13 ص | 15 | 15 | 0 | 0 | 0 | 0 |
+| 17 | PHASE 13B - PRODUCT DESIGN, DESIGN SYSTEM AND COMMERCIAL UX | 10:59:30 ص | 23 | 19 | 1 | 0 | 2 | 1 |
+| 18 | إضافة على Phase 14 وPhase 15 (سطرين) | 11:00:56 ص | 4 | 2 | 1 | 0 | 1 | 0 |
+| 19 | PHASE 13 - PYSIDE6 UI  ← مش موجود في docs/prompts-18-verbatim.md | 9:36:13 ص | 15 | 14 | 0 | 1 | 0 | 0 |
 | 20 | approved. Proceed to Phase N only  ← مش موجود في docs/prompts-18-verbatim.md | 12:08:13 ص | 3 | 0 | 0 | 0 | 0 | 3 |
-| 21 | ADDENDUM A - PHASE 0.5  ← مش موجود في docs/prompts-18-verbatim.md | 7:35:28 م (10 ديسمبر) | 67 | 45 | 3 | 1 | 0 | 18 |
+| 21 | ADDENDUM A - PHASE 0.5  ← مش موجود في docs/prompts-18-verbatim.md | 7:35:28 م (10 ديسمبر) | 67 | 38 | 7 | 0 | 3 | 18 |
 
 ## البرومبت 1 — ROLE — البرومبت الأم (كل قواعد الجودة والمعمارية)
 
@@ -138,7 +142,7 @@
 | P1-48 | Tech: Plotly/Vega-Altair or ECharts for interactive output | Viz tech: interactive library (Plotly/Vega/ECharts), Datashader for huge data, Matplotlib for print, Qt WebEngine or GPU canvas | جزئي | `packaging/omnianalyzer.spec`, `tests/test_viz_render.py` · **Plotly قيد التنفيذ عند وكيل التقارير على 6f54fdd** — هو اللي بيدّي التفاعل اللي المستخدم هيشوفه؛ Datashader بعده بقرار. التكلفة المقيسة: Plotly لوحده ٣٨٫٦ ميجا على القرص، والاتنين مع بعض ٢٤٨٫٧ ميجا منها ١٧١ لـllvmlite. |
 | P1-49 | Exportable evidence reports | Evidence reports: Excel with live formulas, PDF, HTML, Word, working papers, provenance appendix, bilingual RTL-correct, templates per profession | خلص | `src/omni/reporting/engine.py`, `src/omni/reporting/html.py`, `src/omni/reporting/pdf.py`, `src/omni/reporting/provenance.py`, `src/omni/reporting/templates.py`, `src/omni/reporting/word.py`, `src/omni/reporting/xlsx.py`, `tests/test_reporting_export.py` |
 | P1-50 | Load and profile a 10M-row CSV/Excel with bounded memory in minutes. | Perf budget: load+profile 10M rows with bounded memory in minutes | خلص | `PERF-REPORT.md`, `benchmarks/`, `tests/test_perf_10m.py` · PERF-REPORT.md: CSV to Parquet 27.3 s, 650 MB peak |
-| P1-51 | Group/join/sort on 100M+ rows within the memory budget | Perf budget: group/join/sort on 100M+ rows within the memory budget | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · The 100M target is refused with the memory arithmetic instead of measured (analysis/scale.py PROMPT_ROW_TARGET) | · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
+| P1-51 | Group/join/sort on 100M+ rows within the memory budget | Perf budget: group/join/sort on 100M+ rows within the memory budget | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · The 100M target is refused with the memory arithmetic instead of measured (analysis/scale.py PROMPT_ROW_TARGET) · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
 | P1-52 | Open a 1000-page PDF with first-page results < 2 s | Perf budget: 1000-page PDF first page under 2 s, table extraction in parallel | خلص | `tests/test_pdf_thousand_pages.py` (ad4cfa5) · ٧ مللي مقابل ٢٠٠٠؛ التست اتدمج |
 | P1-53 | Interactive UI operations on million-row tables stay responsive | Perf budget: million-row UI operations responsive (virtualized grid, background jobs, cancellation) | خلص | `src/omni/storage/cancel.py`, `src/omni/ui/grid.py`, `src/omni/ui/jobs.py`, `tests/test_ui_benchmark.py` |
 | P1-54 | Dashboard on a 10M-row dataset cross-filters in < 500 ms. | Perf budget: dashboard cross-filter on 10M rows under 500 ms | خلص | `src/omni/viz/crossfilter.py`, `tests/test_viz_aggregate_10m.py` |
@@ -148,7 +152,7 @@
 | P1-58 | For every phase, in order: (1) goals and non-goals | 8-step order per phase: goals/non-goals, risks, design, code, tests, verification checklist, limitations, next dependencies | قاعدة | `docs/00-phase1-report.md` · Phase reports under docs/ follow the 8-step shape |
 | P1-59 | Deliver file by file with full contents. | Deliver file by file with full contents, never abbreviate | قاعدة | — |
 | P1-60 | If my request conflicts with these rules, tell me and propose the best alternative. | Surface conflicts between his request and the rules, propose an alternative | قاعدة | — |
-| P1-61 | 0 Architecture & tooling \| 1 Core data model | The 16-phase plan (0 architecture through 15 security/packaging) delivered in order | خلص | `docs/00-phase0-report.md`, `docs/00-phase13B-report.md`, `docs/phase15-benchmarks.md`, `tests/test_prompts_verbatim.py` · مفيش docs/00-phase15-report.md زي باقي المراحل؛ فيه phase15-benchmarks/fuzz/profile.md بس |
+| P1-61 | 0 Architecture & tooling \| 1 Core data model | The 16-phase plan (0 architecture through 15 security/packaging) delivered in order | قاعدة | `docs/00-phase0-report.md`, `docs/00-phase13B-report.md`, `docs/phase15-benchmarks.md`, `tests/test_prompts_verbatim.py` · مفيش docs/00-phase15-report.md زي باقي المراحل؛ فيه phase15-benchmarks/fuzz/profile.md بس |
 | P1-62 | architecture, Mermaid module/dependency diagrams, folder tree | Phase 0: architecture with Mermaid module/dependency diagrams and folder tree | خلص | `docs/diagrams` |
 | P1-63 | pyproject.toml, dependency list, coding standards, CI pipeline | Phase 0: pyproject.toml, dependency list, coding standards, CI pipeline | خلص | `.github/workflows`, `docs/coding-standards.md`, `pyproject.toml` |
 | P1-64 | provenance and lineage data model, rules-engine schema, chart-spec schema | Phase 0: provenance/lineage data model, rules-engine schema, chart-spec schema | خلص | `schemas/`, `src/omni/provenance/models.py`, `tests/test_schema_export.py` |
@@ -192,7 +196,7 @@
 | P3-10 | cache correctness | Test: cache correctness | خلص | `src/omni/storage/cache.py`, `tests/test_storage.py` |
 | P3-11 | crash-recovery | Test: crash recovery | خلص | `src/omni/storage/store.py`, `tests/test_crash_recovery.py` |
 | P3-12 | encryption round-trip | Test: encryption round-trip | خلص | `src/omni/storage/crypto.py`, `tests/test_storage.py` |
-| P3-13 | 100M-row spill benchmark | Test: 100M-row spill benchmark | لم يُختبر | `benchmarks/`, `benchmarks/dataset.py` · No 100M-row spill benchmark found; the 100M target is refused with arithmetic in analysis/scale.py | · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
+| P3-13 | 100M-row spill benchmark | Test: 100M-row spill benchmark | لم يُختبر | `benchmarks/`, `benchmarks/dataset.py` · No 100M-row spill benchmark found; the 100M target is refused with arithmetic in analysis/scale.py · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
 
 ## البرومبت 4 — PHASE 3 - SPREADSHEET INGESTION
 
@@ -291,7 +295,7 @@
 | P8-11 | two-version file diff | Two-version file diff | خلص | `src/omni/analysis/diff.py`, `tests/test_analysis_diff.py` |
 | P8-12 | statistical correctness vs scipy/statsmodels references | Test: statistical correctness vs scipy/statsmodels references | خلص | `src/omni/analysis/stats.py`, `tests/test_analysis_stats.py` |
 | P8-13 | linkage precision/recall on benchmark sets | Test: linkage precision/recall on benchmark sets | خلص | `src/omni/analysis/linkage.py`, `tests/test_analysis_linkage.py` |
-| P8-14 | 100M-row performance | Test: 100M-row performance | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · analysis/scale.py refuses the 100M target with the memory arithmetic instead of measuring it | · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
+| P8-14 | 100M-row performance | Test: 100M-row performance | جزئي | `src/omni/analysis/scale.py`, `tests/test_analysis_scale.py` · analysis/scale.py refuses the 100M target with the memory arithmetic instead of measuring it · **قرار المستخدم ٢٠٢٦-١٢-١١: الهدف ١٠ مليون صف بدل ١٠٠ مليون** |
 | P8-15 | anomaly detection rates on seeded data | Test: anomaly detection rates on seeded data | خلص | `src/omni/analysis/anomaly.py`, `tests/test_analysis_anomaly.py` |
 
 ## البرومبت 9 — PHASE 8 - AUDIT PACK
@@ -438,7 +442,7 @@
 | P15-10 | user and developer docs | User and developer documentation | خلص | `CLAUDE.md`, `README.md`, `docs/` |
 | P15-11 | final benchmark report against all budgets | Final benchmark report against all budgets | خلص | `PERF-REPORT.md`, `tests/test_perf_10m.py` |
 | P15-12 | security test suite | Test: security test suite | خلص | `tests/test_security_pii.py`, `tests/test_security_rbac.py` |
-| P15-13 | 24h soak | Test: 24-hour soak | جزئي | `scripts/soak.py`: لفة في مفسّر مستقل، بيقرا maxrss، وبيرفض زيادة فوق `--tolerance`؛ الافتراضي `--seconds 600` و`--min-passes 3` · الناقص: تشغيل ٢٤ ساعة مجدول — `.github/workflows/nightly.yml:14` بيشغّل fuzz بس |
+| P15-13 | 24h soak | Test: 24-hour soak | لم يُختبر | `scripts/soak.py`: لفة في مفسّر مستقل، بيقرا maxrss، وبيرفض زيادة فوق `--tolerance`؛ الافتراضي `--seconds 600` و`--min-passes 3` · الناقص: تشغيل ٢٤ ساعة مجدول — `.github/workflows/nightly.yml:14` بيشغّل fuzz بس |
 | P15-14 | installer on clean Windows 10/11 | Test: installer on clean Windows 10/11 | لم يُختبر | `.github/workflows` · Windows CI workflow exists; no record in the tree of an install verified on a real Windows machine |
 | P15-15 | penetration-style tests on parsers | Penetration-style tests on parsers | خلص | `tests/test_hostile_files_all_parsers.py` |
 
@@ -472,12 +476,12 @@
 | P17-12 | Branding: white-label config (name, logo, accent) | Branding: white-label config validated against contrast, one AR/EN string catalog, RTL mirroring of icons and charts | خلص | `src/omni/branding`, `src/omni/ui/brand.py`, `tests/test_branding.py` |
 | P17-13 | Commercial UX: license activation/trial (online and offline signed license file verification) | Commercial UX: licence activation/trial online and offline, edition feature flags, update notice with release notes, support bundle with PII redaction, no network without opt-in | خلص | `src/omni/commercial/activation.py`, `src/omni/commercial/guards.py`, `src/omni/commercial/support.py`, `src/omni/commercial/updater.py`, `tests/test_commercial_activation.py` |
 | P17-14 | Demo assets: scripted demo mode, screenshot generator | Demo assets: scripted demo mode, screenshot generator, one-page feature sheet | خلص | `docs/feature-sheet.md`, `scripts/ui_screens.py`, `src/omni/commercial/demo.py`, `tests/test_ui_demo_mode.py` |
-| P17-15 | Golden screenshots (offscreen), LTR and RTL, light/dark/high-contrast, with a stated tolerance policy | Test: golden screenshots offscreen, LTR and RTL, three themes, stated tolerance policy | خلص | `tests/test_ui_screenshots.py` |
+| P17-15 | Golden screenshots (offscreen), LTR and RTL, light/dark/high-contrast, with a stated tolerance policy | Test: golden screenshots offscreen, LTR and RTL, three themes, stated tolerance policy | جزئي | `tests/test_ui_screenshots.py` |
 | P17-16 | Token lint: no hex colors or px sizes outside the token files in src/omni/ui | Token lint: no hex colours or px sizes outside the token files | خلص | `src/omni/ui/token_lint.py`, `tests/test_theme_tokens_applied.py` |
 | P17-17 | Accessibility: WCAG 2.2 AA contrast for all three themes | Accessibility: WCAG 2.2 AA contrast for all three themes, keyboard paths, accessible names on every new widget | خلص | `src/omni/ui/theme.py`, `tests/test_ui_access.py` |
 | P17-18 | Latency: UI feedback < 100 ms measured | Latency: UI feedback under 100 ms measured; 10M-row grid not regressed versus Phase 13 numbers | خلص | `src/omni/ui/grid.py`, `tests/test_ui_benchmark.py` |
 | P17-19 | Command palette, search, wizard, license flow: automation tests like tests/test_ui_automation.py | Test: command palette, search, wizard and licence flow automated | خلص | `tests/test_ui_automation.py` |
-| P17-20 | Persona task scripts with pass/fail criteria | Persona task scripts with pass/fail criteria | ناقص | مفيش سكربت مهمة لكل شخصية (بحث `persona` على الشجرة = صفر ملفات)؛ الموجود قوالب في `src/omni/templates/` و`docs/00-phase13B-report.md:12` (13B-4) — القوالب مش سكربت بمعيار نجاح/فشل |
+| P17-20 | Persona task scripts with pass/fail criteria | Persona task scripts with pass/fail criteria | خلص | `src/omni/personas/__init__.py`, `scripts/persona_tasks.py`, `tests/test_persona_tasks.py` · خمس مهام، لكل واحدة معيار نجاح/فشل بينفّذ على مشروع تجريبي؛ مكان الهارنس جوه `src` مفتوح كبند معماري (WIRE-7) مش عيب في البند|
 | P17-21 | REQUIRED: run the UI test suite and screenshots on real Windows 10/11 | Run the UI suite and screenshots on real Windows 10/11 and report; if impossible, state "not tested" with the exact commands | لم يُختبر | `.github/workflows/windows.yml` · No record in the tree of a UI run or screenshots on a real Windows machine |
 | P17-22 | Report honestly: what was not tested, and what remains from the Phase 13 limits | Report honestly what was not tested and what remains from the Phase 13 limits | خلص | `docs/00-phase13B-report.md`, `docs/OPEN-DEFECTS.md` |
 | P17-23 | A new user installs, imports a messy Excel, sees the issues, builds a dashboard, and exports a report in under 10 minutes | Done-when: new user installs, imports a messy Excel, sees issues, builds a dashboard, exports a report in under 10 minutes, AR+EN, prior suite green | لم يُختبر | `docs/feature-sheet.md` · No timed end-to-end acceptance run recorded in the tree |
@@ -489,7 +493,7 @@
 | # | اقتباس من نصه | البند المطلوب | الحالة | الدليل في الشجرة |
 | --- | --- | --- | --- | --- |
 | P18-01 | Phase 14 also delivers: signed offline license verification and edition/feature-flag enforcement via the new omni.licensing module | Phase 14 also delivers signed offline licence verification and edition/feature-flag enforcement via omni.licensing, without changing existing API contracts | خلص | `src/omni/licensing/editions.py`, `src/omni/licensing/gate.py`, `src/omni/licensing/verify.py`, `tests/test_licensing.py` |
-| P18-02 | Phase 15 also delivers: localized Arabic/English installer | Phase 15 also delivers a localized Arabic/English installer | خلص | `packaging/wix`, `src/omni/branding/strings/ar.json`, `tests/test_packaging_wix.py` |
+| P18-02 | Phase 15 also delivers: localized Arabic/English installer | Phase 15 also delivers a localized Arabic/English installer | جزئي | `packaging/wix`, `src/omni/branding/strings/ar.json`, `tests/test_packaging_wix.py` |
 | P18-03 | signed auto-update with rollback | Phase 15 also delivers signed auto-update with rollback | خلص | `src/omni/commercial/signing.py`, `src/omni/commercial/updater.py`, `src/omni/commercial/updates.py`, `tests/test_commercial_update_install.py` |
 | P18-04 | a final regression against the 13B golden screenshots | Phase 15 also delivers a final regression against the 13B golden screenshots | لم يُختبر | `tests/golden`, `tests/test_ui_screenshots.py` · Golden screenshot tests exist; no record of the Phase 15 regression run against them on Windows |
 
@@ -513,7 +517,7 @@
 | P19-12 | chart-to-source-rows inspector | Chart-to-source-rows inspector | خلص | `src/omni/ui/inspector.py`, `tests/test_ui_inspector.py` |
 | P19-13 | UI automation, responsiveness benchmarks, RTL screenshots, accessibility. | Test: UI automation, responsiveness benchmarks, RTL screenshots, accessibility | خلص | `tests/test_ui_automation.py` |
 | P19-14 | responsiveness benchmarks | Test: responsiveness benchmarks | خلص | `tests/test_ui_benchmark.py` |
-| P19-15 | RTL screenshots | Test: RTL screenshots | خلص | `tests/test_ui_screenshots.py` |
+| P19-15 | RTL screenshots | Test: RTL screenshots | ناقص | `tests/test_ui_screenshots.py` |
 
 ## البرومبت 20 — approved. Proceed to Phase N only  ← مش موجود في docs/prompts-18-verbatim.md
 
@@ -539,11 +543,11 @@
 | P21-06 | All 1570 existing tests must stay green after every step, and you report the counts. | Existing tests stay green after every step; counts reported | قاعدة | — |
 | P21-07 | Create SPEC.md at the repo root containing, verbatim, the QUALITY BAR, CORRECTNESS GUARANTEES, WORKFLOW, and this addendum. | SPEC.md at repo root with the quality bar, correctness guarantees, workflow and the addendum, verbatim | خلص | `SPEC.md` في الجذر · موجود |
 | P21-08 | Add AGENTS.md (or whatever file your tooling reads) instructing every session to read SPEC.md first. | AGENTS.md (or the tooling's file) telling every session to read SPEC.md first | خلص | `AGENTS.md` + `SPEC.md` في الجذر؛ `CLAUDE.md` فيه ذكر `SPEC.md` · الملفين موجودين |
-| P21-09 | Keep docs/adr/ for every architectural decision and docs/phase-N-report.md for every phase. | docs/adr/ for every architectural decision, docs/phase-N-report.md for every phase | خلص | `docs/adr/0001..0008` + `docs/00-phaseN-report.md` · ٨ ADR؛ اسم تقرير المرحلة مختلف والمضمون موجود |
+| P21-09 | Keep docs/adr/ for every architectural decision and docs/phase-N-report.md for every phase. | docs/adr/ for every architectural decision, docs/phase-N-report.md for every phase | جزئي | `docs/adr/0001..0008` + `docs/00-phaseN-report.md` · ٨ ADR؛ اسم تقرير المرحلة مختلف والمضمون موجود |
 | P21-10 | Work on a branch per step with a pull request. No direct pushes to main. | Branch per step with a pull request; no direct pushes to main | قاعدة | — |
 | P21-11 | The PR template must include: goals and non-goals, test counts before/after, risks, and "not tested". | PR template with goals/non-goals, test counts before/after, risks, "not tested" | خلص | `.github/pull_request_template.md` · Goals/non-goals + Test counts + Risks + Benchmarks |
-| P21-12 | Add tests/BASELINE.json holding the current test counts, golden-screenshot set, and benchmark numbers. | tests/BASELINE.json with test counts, golden-screenshot set and benchmark numbers | خلص | `tests/BASELINE.json` — مفاتيحه: `source_commit`، `tracked_paths`، `run_url`، `tests` (suite-windows/ui-windows)، `goldens` (`tests/golden/…`)، `benchmarks` (reference_machine، gates) |
-| P21-13 | CI fails if any count drops or any benchmark regresses beyond a declared threshold. | CI fails on a dropped count or a benchmark regression beyond a declared threshold | خلص | `scripts/check_baseline.py` (بيفشل على تست ناقص، FAILED، XPASS، وانحدار مقيس) + `.github/workflows/pr-checks.yml:73`، `verification.yml:40`، `windows.yml:1039` |
+| P21-12 | Add tests/BASELINE.json holding the current test counts, golden-screenshot set, and benchmark numbers. | tests/BASELINE.json with test counts, golden-screenshot set and benchmark numbers | جزئي | `tests/BASELINE.json` — مفاتيحه: `source_commit`، `tracked_paths`، `run_url`، `tests` (suite-windows/ui-windows)، `goldens` (`tests/golden/…`)، `benchmarks` (reference_machine، gates) |
+| P21-13 | CI fails if any count drops or any benchmark regresses beyond a declared threshold. | CI fails on a dropped count or a benchmark regression beyond a declared threshold | جزئي | `scripts/check_baseline.py` (بيفشل على تست ناقص، FAILED، XPASS، وانحدار مقيس) + `.github/workflows/pr-checks.yml:73`، `verification.yml:40`، `windows.yml:1039` |
 | P21-14 | Matrix: ubuntu and windows, Python 3.12. | CI matrix: ubuntu and windows, Python 3.12 | خلص | `.github/workflows/ci.yml:26` matrix + `:33` py3.12 · مصفوفة ويندوز+أوبونتو على ٣.١٢ |
 | P21-15 | Jobs: ruff, type checks, the full test suite, test_architecture, token lint, Hypothesis tests, offscreen golden screenshots, and the Rust build if present. | CI jobs: ruff, type checks, full suite, test_architecture, token lint, Hypothesis, offscreen golden screenshots, Rust build | خلص | `pr-checks.yml:168` + `verification.yml:39,41,43` + `ci.yml:80-88` · ruff/format/mypy/architecture/tokens/goldens/rust/hypothesis كلهم jobs |
 | P21-16 | Security: CodeQL (for supported languages) | CodeQL in CI | جزئي | `.github/workflows/security.yml` codeql + `vars.OMNI_ENABLE_PRIVATE_SECURITY=true` (2026-12-11) · مفعّل عبر متغير الريبو، مش عبر ملف |
@@ -552,7 +556,7 @@
 | P21-19 | pip-audit | pip-audit in CI | خلص | `.github/workflows/verification.yml:82` `pip-audit` · بيشتغل في CI |
 | P21-20 | secret scanning | Secret scanning | خلص | GitHub API: `secret_scanning=enabled`, `secret_scanning_push_protection=enabled` · إعداد ريبو متحقق منه بالـAPI |
 | P21-21 | a CycloneDX SBOM published as an artifact on every release | CycloneDX SBOM published as an artifact on every release | خلص | `.github/workflows/verification.yml:82` `--format cyclonedx-json` · SBOM بيتولد كأرتيفاكت |
-| P21-22 | Nightly jobs: parser fuzzing, a short soak test, and benchmarks stored as artifacts and compared against the baseline. | Nightly jobs: parser fuzzing, short soak test, benchmarks stored and compared to baseline | خلص | `.github/workflows/nightly.yml` `cron: 17 2 * * *` · fuzz ليلي مجدول |
+| P21-22 | Nightly jobs: parser fuzzing, a short soak test, and benchmarks stored as artifacts and compared against the baseline. | Nightly jobs: parser fuzzing, short soak test, benchmarks stored and compared to baseline | جزئي | `.github/workflows/nightly.yml` `cron: 17 2 * * *` · fuzz ليلي مجدول |
 | P21-23 | Every report must say whether a result came from "CI runner" or "real Windows 10/11 machine" | Every report states CI runner vs real Windows 10/11; otherwise "not tested" with exact commands | قاعدة | — |
 | P21-24 | Clean-machine installer tests must state which environment they ran on. | Clean-machine installer tests state their environment | قاعدة | — |
 | P21-25 | Every benchmark automatically records the hardware it ran on (CPU, core count, RAM, disk, OS) inside its own result file. | Every benchmark records CPU, cores, RAM, disk, OS in its own result file | خلص | `benchmarks/run.py` `machine()` + `disk_total_mb`/`disk_free_mb` · اتضاف في 7e425b9 |
@@ -562,7 +566,7 @@
 | P21-29 | corpus/ with a manifest entry per file: source, license, SHA-256, type (synthetic/real), and labels. | corpus/ with a manifest entry per file (source, license, SHA-256, type, labels) | خلص | `corpus/manifest.json` — لكل ملف: `name`, `path`, `bytes`, `sha256`, `type`, `source`, `license`, `labels`, `split`؛ **١٢ ملف** في `corpus/files/` (والـmanifest فيه ١٢، والهاشات مطابقة) و`corpus/generate.py` بيولّدهم |
 | P21-30 | Synthetic data comes from a seeded generator and is labeled synthetic. | Synthetic data from a seeded generator, labeled synthetic | خلص | `corpus/generate.py` + `corpus/manifest.json` (seed) · مولّد مبذور موسوم synthetic |
 | P21-31 | Report precision/recall separately for synthetic and real data; never merge them. | Precision/recall reported separately for synthetic and real data | جزئي | `tests/test_p21_31_precision_recall.py` (6f54fdd) · **استخراج** الحقول: synthetic 1.0 precision/recall؛ real لم يُختبر · **مطابقة الكيانات** (2026-12-11): `corpus/entity_matching.py` + `tests/test_p21_31_entity_matching_metrics.py` — synthetic (split dev) ١٤ رؤية / ٧ كيانات / ٩ أزواج: tp 9، fp 0، fn 0، precision 1.0، recall 1.0 (تشغيل فعلي على `f3f07ab`)؛ **real = `{}`** لأن مفيش ملف حقيقي مخفي الهوية، والـ`metrics.merged` بيرفض أي رقم واحد |
-| P21-32 | Lock the train/dev/test split by hash. Never tune any logic on the test split. | Train/dev/test split locked by hash; no tuning on the test split | خلص | `corpus/` split مقفول بالهاش · (دليل وكيل التحليل — لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
+| P21-32 | Lock the train/dev/test split by hash. Never tune any logic on the test split. | Train/dev/test split locked by hash; no tuning on the test split | لم يُختبر | `corpus/` split مقفول بالهاش · (دليل وكيل التحليل — لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
 | P21-33 | Real files I provide must never be committed to a public repository unless anonymized by a documented procedure | Real files never committed to a public repo unless anonymized by a documented procedure | قاعدة | — |
 | P21-34 | Document the anonymization procedure in docs. | Anonymization procedure documented in docs | خلص | `docs/anonymization.md` · إجراء إخفاء الهوية موثّق |
 | P21-35 | Reference outputs (Excel/LibreOffice recalculated values) are stored together with how they were generated and the tool versions used. | Reference outputs stored with how they were generated and tool versions | خلص | `corpus/reference/build_reference.py` + `tests/test_p21_35_reference_outputs.py` · مرجع مخزّن مع نسخ الأدوات |
@@ -592,8 +596,8 @@
 | P21-59 | Include the 8 undrawn marks and small_multiples. | Coverage file includes the 8 undrawn marks and small_multiples | خلص | `docs/chart-coverage.md:66,90,110` — `small_multiples` مسجّل «يرجع لأعمدة (محتاج عمود زيادة)» مع `test_viz_small_multiples.py`؛ والـ٨ اللي مش موصولين (pie/donut/tick + ٥ بيرجعوا لأعمدة) مذكورين بالاسم |
 | P21-60 | Either close each gap or record a deferral decision with a reason. | Each chart gap closed or recorded as a deferral decision with a reason | خلص | `docs/chart-coverage.md:23` و`:110` — كل فرق مسجّل كقرار تأجيل بسببه: histogram, heatmap, candlestick, gantt, small_multiples |
 | P21-61 | docs/signoff/: for every audit, tax, and sampling pack, a file listing the formula or procedure used, its reference, and its status (unreviewed / reviewed by <name> on <date>). | docs/signoff/ with a file per audit/tax/sampling pack: formula, reference, review status | خلص | `docs/signoff/` ٢٢ ملف: README + ٢٠ حزمة (١٢ تدقيق، ٣ معاينة، ٥ ضرائب) + `index.json`؛ كل ملف فيه الصيغة/الإجراء والمرجع والحالة (مثال `audit-accruals.md`: الحالة `unreviewed`، معرّف الحزمة، الملف، بند A9) |
-| P21-62 | Tests must show that the code equals the chosen formula, and must state explicitly that this does NOT prove the formula itself is correct. | Tests show code equals the chosen formula and state this does NOT prove the formula correct | خلص | `tests/` صيغ المحاسبة (دليل وكيل التحليل) · (لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
-| P21-63 | Use an independent reference for each formula (a published reference or a second implementation). If unsure, say so. | Independent reference per formula (published or second implementation); say so if unsure | خلص | مرجع مستقل لكل صيغة (دليل وكيل التحليل) · (لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
+| P21-62 | Tests must show that the code equals the chosen formula, and must state explicitly that this does NOT prove the formula itself is correct. | Tests show code equals the chosen formula and state this does NOT prove the formula correct | لم يُختبر | `tests/` صيغ المحاسبة (دليل وكيل التحليل) · (لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
+| P21-63 | Use an independent reference for each formula (a published reference or a second implementation). If unsure, say so. | Independent reference per formula (published or second implementation); say so if unsure | لم يُختبر | مرجع مستقل لكل صيغة (دليل وكيل التحليل) · (لم أعد فحصه بنفسي) · **دليل وكيل التحليل — مش متحقق منه في الريبو** |
 | P21-64 | Do not print all code in the reply. Push to the repository and deliver a report: PR link, files changed, new tests, counts before/after, CI results, benchmarks with their machine, and "not tested". | Delivery style: no full code in the reply; push to the repo and report PR link, files, tests, counts, CI, benchmarks with machine, "not tested" | قاعدة | — |
 | P21-65 | Never say something works if it was not actually run. Do not modify an existing test unless the reason is written in the PR. | Never claim it works unless run; modify an existing test only with the reason written in the PR | قاعدة | — |
 | P21-66 | ORDER A1, A2, A3, A4, A6, A5, A7, A8, A9. | Execution order: A1, A2, A3, A4, A6, A5, A7, A8, A9 | قاعدة | — |
