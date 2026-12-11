@@ -32,12 +32,19 @@ def _triggers(path: Path) -> set[str]:
 #: the decision was made in: the fuzz corpus is 1,021 tests in 64 seconds, which
 #: is not practical on every pull request, and the repository is public, so the
 #: minutes are free. Every other file still waits to be asked.
-AUTOMATIC = {
+#: Workflows allowed to listen to a pull request without being asked. They are
+#: scanners, not test runs: they start no suite, cost nothing on a public
+#: repository, and dependency review can only see a change on the pull request
+#: that carries it (user decision 2026-12-11). The clock stays a single one.
+PULL_REQUEST_SCANNERS = {
     "security.yml": (
-        "CodeQL and dependency review on every pull request: scanners, not test "
-        "runs, free on a public repository, and dependency review can only see a "
-        "change on the pull request that carries it (user decision 2026-12-11)"
-    ),
+        "CodeQL and dependency review: scanners, not test runs, and dependency "
+        "review can only see the change on the pull request that carries it "
+        "(user decision 2026-12-11)"
+    )
+}
+
+AUTOMATIC = {
     "nightly.yml": (
         "fuzz: 1,021 tests in 64 seconds, not practical on every pull request; "
         "the repository is public, so the minutes are free"
@@ -58,6 +65,11 @@ def test_every_workflow_is_started_by_a_person() -> None:
             job = jobs["ubuntu"]
             assert job["runs-on"] == "ubuntu-latest"
             assert job["timeout-minutes"] <= 30
+        if path.name in PULL_REQUEST_SCANNERS:
+            assert len(PULL_REQUEST_SCANNERS[path.name]) > 20, (
+                f"{path.name} listens to a pull request without a reason"
+            )
+            allowed.add("pull_request")
         if path.name in AUTOMATIC:
             # A clock, and nothing else: no push, and no pull_request.
             assert len(AUTOMATIC[path.name]) > 20, f"{path.name} is exempted without a reason"
@@ -67,8 +79,10 @@ def test_every_workflow_is_started_by_a_person() -> None:
             automatic[path.name] = unwanted
 
     assert not automatic, f"these run without being asked: {automatic}"
-    assert set(AUTOMATIC) <= {path.name for path in WORKFLOWS.glob("*.yml")}, (
-        "an exemption names a workflow that is not in the tree"
+    names = {path.name for path in WORKFLOWS.glob("*.yml")}
+    assert set(AUTOMATIC) <= names, "an exemption names a workflow that is not in the tree"
+    assert set(PULL_REQUEST_SCANNERS) <= names, (
+        "a pull-request scanner names a workflow that is not in the tree"
     )
 
 
