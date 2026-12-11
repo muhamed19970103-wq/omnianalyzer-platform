@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from omni.security.rbac import Role
 from omni.service.auth import AuthError, Token, TokenStore, hash_token, issue
 from omni.service.server import Service, make_server
 
@@ -20,8 +21,8 @@ from omni.service.server import Service, make_server
 @pytest.fixture
 def running(tmp_path: Path) -> Iterator[tuple[str, str, str, Path]]:
     """A live server with a reader token and a writer token."""
-    read_plain, read_token = issue("reader")
-    write_plain, write_token = issue("writer", frozenset({"read", "write"}))
+    read_plain, read_token = issue("reader", roles=(Role.VIEWER,))
+    write_plain, write_token = issue("writer", frozenset({"read", "write"}), roles=(Role.ANALYST,))
     rows = "day,amount\n2026-01-01,10\n2026-01-02,20\n"
     (tmp_path / "rows.csv").write_text(rows, encoding="utf-8")
     service = Service(TokenStore((read_token, write_token)), tmp_path)

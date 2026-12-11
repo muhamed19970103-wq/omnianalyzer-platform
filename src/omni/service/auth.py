@@ -14,6 +14,14 @@ import hmac
 import secrets
 from dataclasses import dataclass, field
 
+from omni.security.rbac import (
+    AccessControl,
+    Permission,
+    Principal,
+    Role,
+    normalize_roles,
+)
+
 #: Scopes a token can hold.
 SCOPES = frozenset({"read", "write"})
 
@@ -35,25 +43,46 @@ def hash_token(plaintext: str) -> str:
 
 @dataclass(frozen=True)
 class Token:
-    """One issued token: a name for the audit line, its digest, and its scopes."""
+    """One issued token: a name for the audit line, its digest, its scopes, its roles.
+
+    الـ``scopes`` بتقول «قراية ولا كتابة»، والـ``roles`` بتقول «مين»: مجموعة
+    الصلاحيات اللي التوكن بيمثلها في :mod:`omni.security.rbac`. توكن من غير أدوار
+    مش توكن قوي — هو توكن بلا صلاحيات، والرفض هو الافتراضي.
+    """
 
     name: str
     digest: str
     scopes: frozenset[str] = field(default_factory=lambda: frozenset({"read"}))
+    roles: tuple[Role, ...] = ()
 
     def __post_init__(self) -> None:
-        """Refuse a token with an unknown scope or no name."""
+        """Refuse an unknown scope or no name, and keep only roles this build knows."""
+        object.__setattr__(self, "roles", normalize_roles(self.roles))
         unknown = set(self.scopes) - SCOPES
         if unknown:
             raise AuthError(f"unknown scopes: {sorted(unknown)}", status=500)
         if not self.name.strip():
             raise AuthError("a token needs a name for the audit line", status=500)
 
+    def principal(self) -> Principal:
+        """Who this token is, for the role check and for a refusal message."""
+        return Principal(user_id=self.name, roles=self.roles)
 
-def issue(name: str, scopes: frozenset[str] = frozenset({"read"})) -> tuple[str, Token]:
-    """Mint a token: hand the caller the plaintext once, keep only the digest."""
+
+def issue(
+    name: str,
+    scopes: frozenset[str] = frozenset({"read"}),
+    roles: object = (),
+) -> tuple[str, Token]:
+    """Mint a token: hand the caller the plaintext once, keep only the digest.
+
+    التوكن بيتولد بأدواره من الأول، عشان اللي بيصدره يبقى مضطر يقول «مين» مش بس
+    «قراية ولا كتابة». من غير أدوار، التوكن بيتصدر بلا صلاحيات.
+    """
     plaintext = secrets.token_urlsafe(32)
-    return plaintext, Token(name=name, digest=hash_token(plaintext), scopes=scopes)
+    return plaintext, Token(
+        name=name, digest=hash_token(plaintext), scopes=scopes, roles=normalize_roles(roles)
+    )
 
 
 class TokenStore:
@@ -96,4 +125,16 @@ class TokenStore:
         token = self.authenticate(header)
         if scope not in token.scopes:
             raise AuthError(f"token {token.name!r} may not {scope}", status=403)
+        return token
+
+    def require_permission(self, header: str | None, permission: Permission) -> Token:
+        """The token behind the header, when its roles grant ``permission``.
+
+        البوابة اللي كانت ناقصة: الـscope بيقول «التوكن ده بيقرا ولا بيكتب»، ومش
+        بيقول «مين صاحبه ولا إيه مسموح له». من غير الفحص ده، أي توكن بيقرا معناه
+        أي حد بيقرا. والافتراضي هنا رفض: توكن بلا أدوار بياخد ``AccessDeniedError``،
+        ودور مش معروف اتشال وقت البناء فبقى برضه بلا صلاحيات.
+        """
+        token = self.authenticate(header)
+        AccessControl.built_in().require(token.principal(), permission)
         return token

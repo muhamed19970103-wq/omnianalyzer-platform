@@ -13,7 +13,7 @@ like a working configuration, so it is refused by name when the file is read.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -79,6 +79,36 @@ class AccessDeniedError(OmniError):
         self.roles = roles
 
 
+def normalize_roles(values: object) -> tuple[Role, ...]:
+    """The roles this build can name, in the order given, and nothing for the rest.
+
+    الغرض إن الرفض يبقى هو الافتراضي لما البيانات ناقصة أو غلط: ``None``، نص فاضي،
+    أو اسم دور مش موجود في البناء ده كلهم بيرجعوا ``()`` — يعني ولا صلاحية — مش
+    استثناء بيوقف البرنامج، ومش دور أعلى بالغلط. برنامج مراجعة بيسقط لـ«مفتوح»
+    لما البيانات ناقصة أسوأ من برنامج بيرفض.
+
+    A bare string is one role name, not a sequence of characters.
+    """
+    if values is None:
+        return ()
+    items: Iterable[object] = (values,) if isinstance(values, str) else values  # type: ignore[assignment]
+    found: dict[Role, None] = {}
+    for item in items:
+        role: Role | None
+        if isinstance(item, Role):
+            role = item
+        elif isinstance(item, str):
+            try:
+                role = Role(item.strip().lower())
+            except ValueError:
+                role = None
+        else:
+            role = None
+        if role is not None:
+            found[role] = None
+    return tuple(found)
+
+
 @dataclass(frozen=True)
 class Principal:
     """One person and the roles they hold."""
@@ -87,9 +117,20 @@ class Principal:
     roles: tuple[Role, ...] = ()
 
     def __post_init__(self) -> None:
-        """Refuse a principal with no identity."""
+        """Refuse a principal with no identity, and keep only roles this build knows."""
         if not self.user_id.strip():
             raise ValueError("المستخدم لازم يكون ليه اسم/رقم")
+        object.__setattr__(self, "roles", normalize_roles(self.roles))
+
+    @classmethod
+    def from_names(cls, user_id: str, names: object = None) -> Principal:
+        """A principal from raw names, the way a settings file or a token carries them.
+
+        الدور المش معروف بيتشال، مش بيترفع لـadmin ومش بيرمي استثناء وقت القراءة:
+        المستخدم بيفضل موجود بصلاحية أقل، والرفض بيجي ساعتها من ``AccessControl``
+        برسالة بتقول إيه اللي ناقص.
+        """
+        return cls(user_id=user_id, roles=normalize_roles(names))
 
     def role_names(self) -> tuple[str, ...]:
         """The role names, for a refusal message."""

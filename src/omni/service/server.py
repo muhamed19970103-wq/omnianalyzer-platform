@@ -18,6 +18,7 @@ from omni.api import API_VERSION, load_table, preview_file, profile_table, rende
 from omni.commercial import active
 from omni.licensing.gate import FeatureNotLicensedError
 from omni.licensing.models import Feature
+from omni.security.rbac import AccessDeniedError, Permission
 from omni.service.auth import AuthError, TokenStore
 
 #: The largest request body the service reads.
@@ -112,17 +113,22 @@ def _handler(service: Service) -> type[BaseHTTPRequestHandler]:
             try:
                 if route == "/v1/profile":
                     service.store.require(header, "read")
+                    service.store.require_permission(header, Permission.DATASET_READ)
                     self._send(200, service.profile(self._read_body()))
                 elif route == "/v1/preview":
                     service.store.require(header, "read")
+                    service.store.require_permission(header, Permission.DATASET_READ)
                     self._send(200, service.preview(self._read_body()))
                 elif route == "/v1/chart":
                     service.store.require(header, "write")
+                    service.store.require_permission(header, Permission.DATASET_WRITE)
                     self._send(200, service.chart(self._read_body()))
                 else:
                     self._send(404, {"error": "no such endpoint"})
             except AuthError as error:
                 self._send(error.status, {"error": error.reason})
+            except AccessDeniedError as error:
+                self._send(403, {"error": error.message})
             except FeatureNotLicensedError as error:
                 self._send(403, {"error": error.message})
             except (KeyError, ValueError, OSError) as error:
