@@ -119,3 +119,13 @@ omni report build --project p --dataset sales --out rep.json
 **تشغيل المجموعة بعد التغيير:** `pytest tests/fuzz -q` → **1045 passed, 2 failed**
 في 67.49 ثانية. الفشل الاتنين هما نفس فشلي `test_image_open_path.py` البيئيين
 (بيانات `ara` مش مسطّبة)، مش جديدين.
+
+## ٧. قارئ DXF (P1-06، ١١ ديسمبر ٢٠٢٦ على `6f54fdd`)
+
+الهدف `read_dxf` اتضاف للمصفوفة ببذرة DXF مكتوبة بالإيد (٣ كيانات: خطين ونص،
+على طبقتين `WALLS` و`NOTES`)، ومربوطة في `readers.py`، فـ`test_parser_coverage.py`
+بقى بيشوفها. البذرة بتوصل لمسار النجاح زي باقي الأهداف — الاختبار
+`test_seed_reaches_the_success_path` بيثبت ده هدف بهدف.
+
+**تشغيل المجموعة بعد الإضافة:** `pytest tests/fuzz -q` → **1060 passed, 2 failed**
+في 72.98 ثانية (الفشلان هما نفس فشلي OCR البيئيين).

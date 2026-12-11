@@ -47,6 +47,7 @@ from omni.ingest.streaming import StreamError, stream_text_to_arrow
 from omni.normalization.numbers import read_number
 from omni.plugins import extensions as plugin_extensions
 from omni.readers import isolate, read_docx, read_pptx
+from omni.readers.dxf import Drawing, read_dxf
 from omni.readers.mail import read_eml
 from omni.readers.msg import read_msg
 from omni.readers.structured import read_generic_xml, read_structured
@@ -88,6 +89,8 @@ SUPPORTED_KINDS: dict[str, str] = {
     ".mt940": "statement",
     ".sta": "statement",
     ".camt": "statement",
+    # رسم هندسي: DXF بس. الـDWG ليه رسالة بخطوات التحويل مش امتداد مدعوم.
+    ".dxf": "dxf",
 }
 
 #: صيغ الكشف: بتتقرا بكائن كشف، وبتتحول لجدول قبل ما تدخل المشروع.
@@ -101,6 +104,8 @@ WORKBOOK_KINDS = frozenset({"xlsx", "xlsb", "xls", "ods"})
 DOCUMENT_KINDS = frozenset({"pdf", "docx", "pptx"})
 MAIL_KINDS = frozenset({"eml", "msg"})
 IMAGE_KINDS = frozenset({"image"})
+#: رسم هندسي: بيتقرا لجدول كميات (طبقة × نوع × عدد)، مش لصفوف بيانات.
+DXF_KINDS = frozenset({"dxf"})
 #: Suffixes that are images but need a decoder this build does not ship.
 PHONE_PHOTO_SUFFIXES = frozenset({".heic", ".heif"})
 
@@ -751,6 +756,53 @@ def _preview_statement(request: ImportRequest, limit: int) -> ImportPreview:
     )
 
 
+#: أعمدة جدول الكميات اللي بيتولد من الرسم.
+DXF_COLUMNS: tuple[str, ...] = ("الطبقة", "النوع", "العدد")
+
+#: كام بُعد يتكتب في سطر الملاحظات قبل ما يتقال «وكذا كمان».
+DXF_DIMENSIONS_SHOWN = 6
+
+
+def _dxf_rows(path: Path) -> tuple[list[list[Any]], int, Drawing]:
+    """صفوف الكميات من الرسم: طبقة × نوع × عدد، وأول صفوف للمعاينة."""
+    drawing = read_dxf(path)
+    rows = [[layer, kind, count] for layer, kind, count in drawing.layer_types]
+    return rows, len(rows), drawing
+
+
+def _dxf_notes(drawing: Drawing) -> tuple[str, ...]:
+    """اللي المستخدم لازم يعرفه مع الجدول: الوحدات، الإصدار، الأبعاد، والتحذيرات."""
+    notes = [
+        f"رسم DXF إصدار {drawing.version} · الوحدات: {drawing.units}",
+        f"{drawing.entities} كيان على {len(drawing.layers)} طبقة",
+    ]
+    if drawing.dimensions:
+        shown = " · ".join(
+            dimension.text for dimension in drawing.dimensions[:DXF_DIMENSIONS_SHOWN]
+        )
+        rest = len(drawing.dimensions) - DXF_DIMENSIONS_SHOWN
+        more = "" if rest <= 0 else f" و{rest} كمان"
+        notes.append(f"{len(drawing.dimensions)} بُعد مقروء: {shown}{more}")
+    if drawing.texts:
+        notes.append(f"نصوص الرسم: {' · '.join(drawing.texts[:4])}")
+    # تحذير البلوكات بيظهر مع النتيجة نفسها، مش في اللوج.
+    notes.extend(drawing.warnings)
+    return tuple(notes)
+
+
+def _preview_dxf(request: ImportRequest, limit: int) -> ImportPreview:
+    """معاينة رسم هندسي: جدول كميات، والوحدات والأبعاد في الملاحظات."""
+    rows, total, drawing = _dxf_rows(request.path)
+    return ImportPreview(
+        kind="dxf",
+        source=request.path.name,
+        columns=DXF_COLUMNS,
+        rows=tuple(tuple(row) for row in rows[:limit]),
+        row_count=total,
+        notes=_dxf_notes(drawing),
+    )
+
+
 def _preview_mail(request: ImportRequest, _limit: int) -> ImportPreview:
     """Preview one mail file as a single row."""
     row = _mail_row(request.path)
@@ -1095,6 +1147,7 @@ def _preview_inline(request: ImportRequest, limit: int = PREVIEW_ROWS) -> Import
         "xml": _preview_xml,
         "sqlite": _preview_sqlite,
         **dict.fromkeys(IMAGE_KINDS, _preview_image),
+        **dict.fromkeys(DXF_KINDS, _preview_dxf),
     }
     return _guarded(kind, lambda: readers[kind](request, limit))
 
@@ -1503,6 +1556,9 @@ def _execute_rows(request: ImportRequest, connection: duckdb.DuckDBPyConnection,
     elif kind == "json":
         columns, records = _json_rows(request.path)
         table = _table_from_rows(columns, records)
+    elif kind in DXF_KINDS:
+        rows, _total, _drawing = _dxf_rows(request.path)
+        table = _table_from_rows(DXF_COLUMNS, rows)
     elif kind in MAIL_KINDS:
         table = _table_from_rows(
             ("المرسل", "الموضوع", "التاريخ", "طول النص", "المرفقات"), [_mail_row(request.path)]

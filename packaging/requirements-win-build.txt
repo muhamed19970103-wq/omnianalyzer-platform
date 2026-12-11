@@ -43,6 +43,7 @@ defusedxml==0.7.1
 fastavro==1.14.0
 charset-normalizer==3.5.3
 opencv-python-headless==4.14.0.94
+ezdxf==1.4.5
 PySide6-Essentials==6.12.1
 shiboken6==6.12.1
 pyinstaller==6.22.3

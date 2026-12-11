@@ -58,6 +58,10 @@ dependencies = [
   # the OCR path preprocesses every scanned page with OpenCV, and it is imported
   # by a module that ships, so a clean install has to bring it
   "opencv-python-headless>=4.9,<5",
+  # the DXF drawing reader. MIT, wheel for cp312 on Windows (2 MB) and Linux
+  # (5 MB), and its own dependencies are numpy (already above), pyparsing,
+  # fonttools and typing_extensions, which matplotlib already brings.
+  "ezdxf>=1.4,<2",
 ]
 
 [project.optional-dependencies]
