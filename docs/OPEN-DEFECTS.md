@@ -249,9 +249,162 @@ has no business in the tree.
 
 **Status: still open.** A dedicated number pass (detect the numeric regions, read
 each one alone, decide the order from the page's own evidence, flag the rest) is
-the shape of the fix; it is not implemented. Until a real page reads at a rate a
+the shape of the fix; it is not implemented.
+
+**2026-12-11 — the cause, found in the model's own character set.** The failure
+is not resolution, preprocessing or detection first: the Arabic model cannot
+write most of these digits at all. `combine_tessdata -u ara.traineddata` on the
+`tessdata_fast`, `tessdata_best` and standard files gives an LSTM unicharset of
+**85 entries, of which the Arabic-Indic digits are exactly two: ٠ and ١**.
+U+0662-U+0669 are absent, so ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩ have no output to give and come
+back as the nearest Arabic letter — ٢٨ as `756`, ٢٠٢٦ as `١٠١٦`, ٣٠ as `٠`.
+Measured on the same page: a clean synthetic strip of `٠١٢٣٤٥٦٧٨٩` rendered in
+four Arabic fonts at 28 and 40 px reads as `١1غ`, `اء`, `ماسعم9`, `اييكحل`. No
+dpi, psm, whitelist or preprocessing reaches a character the model does not own.
+`script/Arabic.traineddata` does carry all ten (307 entries) but reads them badly
+in context (٣٠→٠١, ٢٠٢٦→٢٠٢٠, ١٣→٣), so it is not a drop-in answer either.
+
+**2026-12-11 — the measurement itself was wrong, and it came first.** The runs in
+every table above were taken with `page.get_text()`, which returns the digits in
+**visual order**: ٢٠٢٦ arrives as `6202` and ٣٠ as `03`. A numeral run prints
+left to right even inside Arabic text, so the reading order is the x order of the
+run's characters. That is why 33 of 47 runs were called "order undetermined":
+the question was an artefact of reading the text layer instead of the page.
+Corrected truth for page 4: 30, 28, 2026, 13, 50, 10, 7, 25, 52, 1, 47 (11 runs).
+Reproduce with `python scripts/measure_numeric_reader.py
+docs/sources/eg-income-tax-law-151-2026-ar.pdf 4 7`, which takes truth from the
+character boxes sorted by x and reports every path against it.
+
+**2026-12-11 — the shape of the fix is built, and it is not done.**
+`src/omni/extract/numerals.py` reads the glyphs themselves: connected components,
+a digit model trained on real Arabic fonts (`scripts/train_numeric_reader.py`
+writes `src/omni/extract/digit-model.json`), each digit kept with its own box,
+the run read in x order, and a per-digit probability that makes the whole number
+**unsure** rather than confident when any digit is weak. Measured leave one
+document out over the four Arabic documents in `docs/sources`:
+
+| measure | value |
+| --- | --- |
+| digit accuracy, held-out document (593 real glyphs) | 0.897 |
+| precision when the model is sure (74% of glyphs) | 0.980 |
+| runs read, page 4-7 of law 151/2026, model that never saw that document | 28 / 47 (0.596) |
+| runs read, page 4-7 of law 151/2026, shipped model | 31 / 47 (0.660) |
+| runs read, pages 2-3 of VAT law 149/2026, shipped model | 14 / 19 (0.737) |
+| readings that land on a real number, pages 4-7 of law 151/2026 | 61 / 84 (0.73) |
+| the same, with the digit bar at 0.80 | 56 / 69 (0.81) |
+| the same, with the digit bar at 0.90 | 37 / 38 (0.97) |
+| current path, same pages, as read | 14 / 66 (0.212) |
+| current path, same pages, reversal allowed | 15 / 66 (0.227) |
+
+The shipped model is trained on glyphs from all four documents, so the 0.660 row
+is what it does on pages it has seen the glyphs of; the 0.596 row is the same
+reader with a model that never saw that document, and it is the number to trust
+about a new page. A quarter of what the reader reports is not on a number at
+all, which is one more reason it is not wired in: a tool that prints figures
+cannot afford invented ones. The bar a glyph must clear to count as a digit is
+`read_numbers(..., minimum=)`: at the permissive 0.60 the reader read 31 of 47
+runs and invented 27% of what it reported, at 0.80 it read 24 and invented 19%,
+at 0.90 it read 8 and invented 3%. **Those three numbers are superseded**: the
+entry below re-measures the same pages after calibration and three segmentation
+fixes, and the bar on its own is no longer the decision — the two tiers are.
+**A wiring decision needs the 0.90 end**, because
+a missing figure is completed by the accountant and an invented one goes into the
+ledger unseen. Either way the reader is roughly 3x the path it would replace,
+and it is **not** at the rate a person would accept: 60-66% of runs is short of
+the 0.90 this defect needs, and one digit in ten is still read wrong. When the
+model is sure of every digit in a run (74% of glyphs) it is right 98% of the
+time, so the confidence is usable even while the recall is not. It is in the tree as a module with its own
+tests, and it is **not wired into the OCR path** — a reader that measures below
+the bar does not get to change what the product does. Two of its tests carry
+`xfail(strict=True)` with these numbers.
+
+**Status: still open.** Until a real page reads at a rate a
 person would accept, this entry stays, and the recall it records is 12 of 47 runs
 for the current PaddleOCR path on these four pages.
+**2026-12-11 — calibrated, re-segmented, and split into two tiers (v5).** Three
+changes, each measured on pages 4-7 of the tax law with the same truth:
+
+1. **The model was under-confident, not over-confident.** Temperature scaling
+   (`scripts/calibrate_numeric_reader.py`) divides the logits by 0.7, a value
+   fitted on real glyphs and checked leave one document out (0.7, 0.7, 0.6, 0.7
+   across the four documents). Calibration error fell from 0.027 to 0.009 on law
+   151/2026 and 0.027 to 0.008 on the VAT law; glyphs kept at a 0.90 bar rose
+   from 87% to 95% at 99.5% precision. A confident bar was throwing away glyphs
+   the reader had read right.
+2. **Glued digits are cut at the narrowest waist** (distance transform), not at
+   an empty column. Two digits that share ink have no empty column between them,
+   which is why they came out as one wide glyph and were reported as a digit that
+   is not on the page.
+3. **A zero is a dot, and the page is full of dots.** The reader was reporting a
+   confident zero for every diacritic, hamza and letter dot on the page - 247 of
+   them on one page. A printed zero is taller than it is wide, so a zero now has
+   to be at least 1.15 times as tall as it is wide and at least 8 px tall. Run
+   gaps are measured against the taller of two neighbours, so `٢٠٢٦` stops
+   splitting into `٢` and `٢٦`.
+
+The result is two tiers, and only one of them is handed over as read:
+
+| tier | bar | numbers read exactly | readings | readings on no printed number |
+| --- | --- | --- | --- | --- |
+| `read` | every digit >= 0.95 | **20 / 47 (0.426)** | 41 | **0 (0.0%)** |
+| `candidate` | every digit >= 0.60 | 22 / 47 (0.468) | 32 | 7 (21.9%) |
+| both tiers | >= 0.60 | 38 / 47 (0.809) | 73 | 7 (9.6%) |
+
+**The `read` tier is the one that reaches the user**, and it invented no number
+at all on these pages: 41 readings, every one of them on a number the page really
+printed. A number below the 0.60 bar is not reported at all - a third tier of
+near-misses would be a guess wearing a label. Every candidate carries the box it
+came from, because a candidate without a place on the page is not a candidate, it
+is a guess; `tests/test_extract_numerals.py` fails if any reading in the `read`
+tier sits on no printed number, and tolerates a wrong candidate whose place is
+right. Recall across both tiers is 0.809 against the 0.90 this defect needs, and
+the candidate tier is wrong about one reading in five, which is why it is a
+candidate.
+
+
+**2026-12-11 — the segmentation is done, and the blocker is one letter.** Each
+printed number on pages 4-7 was followed from the text layer to the reader's own
+glyphs, so the four outcomes are counted apart instead of folded into one recall
+figure. Reproduce with `python scripts/measure_tiers.py
+docs/sources/eg-income-tax-law-151-2026-ar.pdf 4 7`.
+
+| outcome | numbers | share |
+| --- | --- | --- |
+| every digit cleared 0.95, all digits right (`read`) | 33 / 58 | 0.569 |
+| digits right, one digit below 0.95 (`candidate`) | 25 / 58 | 0.431 |
+| digits missing from the page (segmentation lost them) | **0** | 0.000 |
+| digits all found, at least one wrong (classification) | **0** | 0.000 |
+
+Every number these pages printed was read correctly; nothing was lost and
+nothing was misread. The only thing separating a `read` from a `candidate` is
+the confidence of a single digit inside an otherwise correct number.
+
+**The confidence problem is one letter, and it is not a five.** Fifty-five glyphs
+on these pages came back as ٥ at exactly 0.55 - more than any digit actually
+printed (٢ appears 24 times, ١ 22 times). The page's own text layer says what
+they are: **38 are ﺓ/ة**, 15 are real ٥, 2 are a space, 4 are ة. A taa marbuta
+and a five are both circles at this size, and the model had one shared
+"not a digit" class to put the letter in, which it lost.
+
+**The experiment that followed, and why its model was not kept.** Each circle
+letter (ة, ﺓ, ه, ﻩ, م, o) was given its own class so the model had to learn the
+shape difference, and the model was retrained and recalibrated. It did what it
+was meant to do - the fake fives fell from 55 to 8 and the taa marbuta was
+classified as itself - **but the two numbers that matter did not improve**: the
+read tier stayed at 33 of 58, and readings on no printed number rose from 7 of
+32 candidates (21.9%) to 10 of 37 (27.0%). A model that measures below the one
+it would replace does not ship, so the retrained model was dropped and the
+shipped one kept.
+
+**What is actually blocking the 0.95 bar**, measured per digit on these pages:
+every real **٥ inside a number is below 0.95** (15 of 15, mostly 0.55-0.62), and
+8 of 13 **٣** sit between 0.80 and 0.86. Those are real glyphs the model is not
+sure of, not letters. Fixing them needs more real examples of those two shapes
+than four law PDFs carry - the same wall as the missing invoice images - so the
+plan is more real pages first, then retrain, then re-measure with this table.
+
+**Status: still open.** The reader is not wired into the OCR path.
+
 
 ---
 
@@ -670,3 +823,33 @@ asset from the text to test against; every result on a real client's assets is
 «لم يُختبر».
 
 **Recorded:** 2026-12-10. Target: v0.1.6.
+
+## DF-24 — The Windows UI job stops at its gate-list check: no UI test runs on Windows at all
+
+**Where:** `scripts/check_ui_gate_lists.py`, run by the step "Every UI test file is
+in one of the two gate lists" in `.github/workflows/windows.yml` (job `ui-windows`).
+
+**What happens:** on `a685664` the script exits 1 and reports **17 problems**, each
+of the shape `tests/test_ui_*.py: on disk but in neither the UI job's list nor
+ui_gate_suite_only.txt, so no gate was chosen for it`. That step runs **before**
+"UI and theme files, one process each", so the job fails at the check and **no UI
+test runs on Windows at all** — not the eight files the job names, not the suite.
+
+The 17 files and the number predate the 2026-12-11 patches; none of those patches
+adds a `tests/test_ui_*.py`.
+
+**Why nobody saw it:** the check exists only in `windows.yml`, and that workflow is
+`workflow_dispatch`. No pull-request run has ever executed it, so the PR check has
+been green while the Windows UI gate could not start.
+
+**Not the same gap as P17-21.** The workflow does open the real window from the
+built exe ("Open the real window from the built exe": startup log plus the facts
+line, with `--check`), and it does run eight UI files on `windows-2022`. What it
+never does is take a screenshot on a real Windows desktop: `tests/test_ui_screenshots.py`
+is named in `ui_gate_suite_only.txt` (line 40) and runs in the suite job under
+`QT_QPA_PLATFORM=offscreen`.
+
+**Status: open.** The fix is a decision per file — name it in the UI job's list,
+name it in `ui_gate_suite_only.txt`, or delete the file no gate wants — and then a
+manual Windows run to prove the job reaches the UI step. A bulk add to a list
+would be the wrong fix: the lists are what decides which file runs where.
