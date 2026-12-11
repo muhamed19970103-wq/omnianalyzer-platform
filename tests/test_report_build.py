@@ -16,6 +16,7 @@ import pytest
 from pyarrow import ipc
 from typer.testing import CliRunner
 
+import omni.reporting.project_report as module
 from omni.cli.main import app
 from omni.reporting.model import ReportError
 from omni.reporting.project_report import SOURCE_ID, build_from_version, load_report
@@ -157,8 +158,6 @@ def test_the_project_is_closed_on_the_way_out(
     `Project.open` كان بيتنادى من غير `close`. التست بيراقب النداء نفسه، فبيسقط
     على لينكس كمان لو القفل اترجع تاني.
     """
-    import omni.reporting.project_report as module
-
     root, dataset_id = project
     closed: list[str] = []
     real_open = Project.open
@@ -176,11 +175,14 @@ def test_the_project_is_closed_on_the_way_out(
             closed.append("closed")
             self._opened.close()
 
-    monkeypatch.setattr(module.Project, "open", staticmethod(lambda where: Watched(real_open(where))))
+    def watched_open(where: Path) -> Watched:
+        return Watched(real_open(where))
+
+    monkeypatch.setattr(module.Project, "open", staticmethod(watched_open))
     build_from_version(root, dataset_id, out=tmp_path / "report.json")
     assert closed == ["closed"]
 
     closed.clear()
-    with pytest.raises(Exception):
+    with pytest.raises(ReportError):
         build_from_version(root, "no-such-dataset", out=tmp_path / "other.json")
     assert closed == ["closed"], "the project stayed open on the failing path"
