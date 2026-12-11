@@ -127,6 +127,9 @@ hiddenimports = [
     "omni.normalization",
     "omni.notebook",
     "omni.oplog",
+    # The five persona tasks (P17-20) are reached from scripts/persona_tasks.py
+    # and the tests, not from omni.desktop, so PyInstaller never sees the import.
+    "omni.personas",
     "omni.provenance",
     "omni.reporting",
     "omni.rules",
