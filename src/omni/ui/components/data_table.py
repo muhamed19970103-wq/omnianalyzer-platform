@@ -109,6 +109,9 @@ class Column:
     decimals: int = 2
     #: العمود فلوس حتى لو عنوانه اسم مصدر («sales») مش كلمة زي «المبلغ».
     money: bool = False
+    #: العمود فيه كلام طويل (ملاحظة، سبب): ليه حد أدنى للعرض. عمود الأرقام
+    #: أهم من نص كامل — الرقم لازم يبان، والنص هو اللي يتحمّل القص.
+    prose: bool = False
 
     def __post_init__(self) -> None:
         """Refuse a kind or an alignment the grid does not draw."""
@@ -709,10 +712,13 @@ class DataTable(ThemedWidget):
         mode: str = "light",
         page_size: int = 50,
         parent: QWidget | None = None,
+        *,
+        label: str = "",
     ) -> None:
         """Build the grid, its total row and its footer."""
         super().__init__(mode, parent)
         self.setObjectName("DataTable")
+        self._label = label
         self._page_size = max(1, page_size)
         self._page = 1
         self._data: list[Mapping[str, Any] | Sequence[Any]] = []
@@ -721,6 +727,11 @@ class DataTable(ThemedWidget):
         self._descending = False
         self.model = TableModel(columns, self)
         self._build_view()
+        # شبكة من غير اسم: قارئ الشاشة بيقف على «جدول» وبس، ومش عارف بيانات إيه
+        # اللي قدامه. الاسم بييجي من الكتالوج زي أي كلام تاني.
+        if self._label:
+            self.setAccessibleName(self._label)
+            self.view.setAccessibleName(self._label)
         self.set_columns(columns)
         self.set_rows(rows)
         self.restyle()
@@ -837,15 +848,23 @@ class DataTable(ThemedWidget):
         بتمرير أفقي بدل ما تتوزّع على حساب المعنى.
         """
         header = self.view.horizontalHeader()
-        stretch = [index for index, column in enumerate(self.columns) if not column.width]
-        if not stretch:
+        stretch = [
+            index
+            for index, column in enumerate(self.columns)
+            if not column.width and not column.prose
+        ]
+        prose = [index for index, column in enumerate(self.columns) if column.prose]
+        for index in stretch:
+            header.setSectionResizeMode(index, QHeaderView.ResizeMode.Stretch)
+        if not prose:
             return
         fixed = sum(column.width for column in self.columns if column.width)
         available = max(0, self.view.viewport().width() - fixed)
-        share = max(MIN_TEXT_COLUMN_W, available // len(stretch))
-        for index in stretch:
+        share = available // (len(prose) + len(stretch))
+        width = max(MIN_TEXT_COLUMN_W, share)
+        for index in prose:
             header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
-            header.resizeSection(index, share)
+            header.resizeSection(index, width)
 
     def set_rows(self, rows: Sequence[Mapping[str, Any] | Sequence[Any]]) -> None:
         """Replace the data and go back to the first page."""
@@ -979,7 +998,11 @@ class DataTable(ThemedWidget):
         rows.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         rows.setDefaultSectionSize(design.metric("table_row_h"))
         rows.setMinimumSectionSize(design.metric("table_row_h"))
-        self.view.horizontalHeader().setFixedHeight(design.metric("table_header_h"))
+        header = self.view.horizontalHeader()
+        header.setFixedHeight(design.metric("table_header_h"))
+        # عنوان أطول من عموده كان بيتقص في نص الحرف من غير أي علامة: «ة جدا اللي م».
+        # ElideRight بيحفظ أول العنوان (بداية الجملة في العربي) ويحط «…».
+        header.setTextElideMode(Qt.TextElideMode.ElideRight)
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - the name Qt calls
         """Keep the total row lined up with the columns when the grid changes size."""

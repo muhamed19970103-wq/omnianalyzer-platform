@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from decimal import Decimal
 from typing import Any, Final
 
@@ -90,6 +90,13 @@ def role_aliases(role: str) -> set[str]:
 
 #: اسم العرض المؤقت اللي بيحمل أعمدة الجدول بأسماء لاتينية للمحرك.
 ALIAS_VIEW = "omni_assurance_src"
+
+#: أدوار المحرك: أسماء الحقول اللي القواعد بتقراها، من غير لاحقة `_column`.
+#: الدور الداخلي بيتحوّل لاسم العمود اللي القارئ شايفه؛ الاسم اللي القارئ كتبه
+#: بنفسه مش دور، فبيفضل زي ما هو.
+ROLE_NAMES: Final[frozenset[str]] = frozenset(
+    field.name.removesuffix("_column") for field in fields(View)
+)
 
 #: حالة الشارة في مكتبة المكوّنات لكل شدّة: نفس كلمات المحرك، بلا ترجمة.
 SEVERITY_STATES: dict[str, str] = {
@@ -178,15 +185,15 @@ def _reference_column(column: str, aliases: dict[str, str]) -> str:
     """اسم العمود اللي القارئ سمّاه، أو لا شيء.
 
     القاعدة بتشير للدور اللي قراه («amount»، «posting_date») والقارئ عمره ما
-    كتب الكلمات دي. الدور اللي مالوش اسم عند القارئ بيتشال خالص بدل ما يظهر
-    بالإنجليزي، والاسم اللي القارئ كتبه فعلًا بيفضل زي ما هو.
+    كتب الكلمات دي: الدور الداخلي بيتحوّل لاسم العمود اللي القارئ شايفه، ولو
+    مالوش اسم بيتشال بدل ما يظهر بالإنجليزي. الاسم اللي القارئ كتبه بنفسه —
+    عربي أو إنجليزي — بيفضل زي ما هو، لأنه مش دور من أدوار المحرك.
     """
     if not column:
         return ""
-    named = aliases.get(column, "")
-    if named:
-        return named
-    return "" if column.isascii() else column
+    if column in ROLE_NAMES:
+        return aliases.get(column, "")
+    return column
 
 
 #: أطول ارتفاع لحاوية نتايج القواعد جوه كارت الفحص. اللي أطول منها بيتسكرول.
@@ -231,7 +238,13 @@ class AssuranceScreen(TokenWidget):
                 ),
                 # الملاحظة هي اللي فيها الأرقام، فبتاخد اللي فاضل من العرض. لما
                 # كانت بتتساوى مع الأعمدة التانية كان المبلغ بيتقصّ عند حدّها.
-                Column("title", t("shell.assurance.columns.title"), kind="text", align="start"),
+                Column(
+                    "title",
+                    t("shell.assurance.columns.title"),
+                    kind="text",
+                    align="start",
+                    prose=True,
+                ),
                 Column(
                     "reference",
                     t("shell.assurance.columns.reference"),
@@ -244,6 +257,7 @@ class AssuranceScreen(TokenWidget):
             mode=theme_name,
             page_size=50,
             parent=self._card,
+            label=t("shell.assurance.title"),
         )
 
         self._run = Button(t("shell.assurance.run"), "primary", parent=self._card)
@@ -280,6 +294,7 @@ class AssuranceScreen(TokenWidget):
             mode=theme_name,
             page_size=50,
             parent=self._card,
+            label=t("shell.assurance.sample.title"),
         )
         self._sample_table.setVisible(False)
 
@@ -403,6 +418,7 @@ class AssuranceScreen(TokenWidget):
             mode=theme_name,
             page_size=50,
             parent=self._vat_card,
+            label=t("shell.assurance.vat.title"),
         )
         self._vat_table.setObjectName("AssuranceVatTable")
         self._vat_table.setVisible(False)
@@ -679,6 +695,15 @@ class AssuranceScreen(TokenWidget):
             field.combo.blockSignals(False)
         self._apply_vat_choices()
 
+    def _vat_roles_sentence(self, roles: list[str]) -> str:
+        """قايمة أدوار بالعربي الطبيعي: «الدفاتر والإقرار والفواتير» مش «الدفاتر، الإقرار»."""
+        if not roles:
+            return ""
+        sentence = roles[0]
+        for role in roles[1:]:
+            sentence = t("shell.assurance.vat.list_last", left=sentence, right=role)
+        return sentence
+
     def _vat_not_ready(self, missing: list[str] | None = None) -> str:
         """نص «مش جاهزة»: بيسمّي الناقص لو الاكتشاف شغّل، وإلا بيطلب الاختيار."""
         if missing is None:
@@ -693,24 +718,21 @@ class AssuranceScreen(TokenWidget):
         picked: list[VatSource] = []
         lines: list[str] = []
         missing: list[str] = []
+        notes: list[str] = []
         for role, key in VAT_ROLE_KEYS.items():
             label = self._vat_choices[role].value
             choice = self._vat_candidates.get(role, {}).get(label)
             if choice is None:
                 missing.append(t(key))
-                reason = (
-                    self._vat_proposal.problem(role)
-                    if self._vat_proposal is not None
-                    else "missing"
+                # «مش موجود» مش تشخيص للمستخدم: بيقول له إن فيه جدول ناقص، مرة واحدة،
+                # في سطر الحالة. اللي بيستاهل يتكرر هو حالة «أكتر من جدول ينفع»،
+                # لأنها بتطلب اختيار مختلف لكل دور.
+                ambiguous = (
+                    self._vat_proposal is not None
+                    and self._vat_proposal.problem(role) == "ambiguous"
                 )
-                lines.append(
-                    t(
-                        "shell.assurance.vat.ambiguous"
-                        if reason == "ambiguous"
-                        else "shell.assurance.vat.missing",
-                        role=t(key),
-                    )
-                )
+                if ambiguous:
+                    notes.append(t("shell.assurance.vat.ambiguous", role=t(key)))
                 continue
             picked.append(
                 VatSource(
@@ -728,7 +750,12 @@ class AssuranceScreen(TokenWidget):
                     column=choice.vat_column,
                 )
             )
-        self._vat_choice.setText(" · ".join(lines))
+        # سطر واحد بيقول المطلوب: الأدوار الناقصة بس، مرة واحدة. المصادر
+        # المتظبطة بتفضل معروضة زي ما هي.
+        head: list[str] = []
+        if missing:
+            head.append(t("shell.assurance.vat.needs", roles=self._vat_roles_sentence(missing)))
+        self._vat_choice.setText(" · ".join(head + notes + lines))
         self._vat_missing = list(missing)
         if missing:
             # مصدر ناقص = مفيش مطابقة. الزرار مقفول والنتيجة القديمة بتتشال.

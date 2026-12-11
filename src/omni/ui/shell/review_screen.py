@@ -85,12 +85,15 @@ class ReviewScreen(TokenWidget):
             columns=[
                 Column("row", t("shell.review.columns.row"), kind="number", decimals=0),
                 Column("column", t("shell.review.columns.column"), kind="text", align="start"),
-                Column("why", t("shell.review.columns.why"), kind="text", align="start"),
+                Column(
+                    "why", t("shell.review.columns.why"), kind="text", align="start", prose=True
+                ),
             ],
             rows=[],
             mode=theme_name,
             page_size=50,
             parent=self._card,
+            label=t("shell.review.title"),
         )
         self._filter = QComboBox(self._card)
         self._filter.setObjectName("SearchBox")
@@ -244,6 +247,12 @@ class ReviewScreen(TokenWidget):
         why = item.why.strip()
         if not label or why.startswith(label):
             return why
+        # بعض الأسباب بتكتب نفس العنوان بصيغة تانية («قيد غير مرحّل» و«غير
+        # مرحّل: …»)، فبدل ما الكلمتين يتكرروا بنشيل الجزء اللي اتقال.
+        head, _, rest = why.partition(":")
+        head = head.strip()
+        if rest and head and (head in label or label in head):
+            return f"{label} — {rest.strip()}"
         return f"{label} — {why}"
 
     def restore(self, decisions: list[ReviewDecision]) -> int:

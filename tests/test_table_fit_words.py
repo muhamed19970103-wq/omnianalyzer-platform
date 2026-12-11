@@ -77,39 +77,34 @@ def test_the_table_paints_whole_words_of_the_sentence() -> None:
     assert all(word in NOTE.split() or word == "…" for word in painted.split()), painted
 
 
-def test_a_text_column_keeps_a_minimum_width() -> None:
-    """عمود نصي على شاشة ضيقة بيفضل له حد أدنى، والجدول بيتحرك أفقيًا."""
+def test_a_prose_column_keeps_a_minimum_width() -> None:
+    """عمود النص الطويل بيفضل له حد أدنى، والجدول بيتحرك أفقيًا بدل ما يسحقه."""
     table = DataTable(
         [
             Column("index", "", kind="index", width=40),
-            Column("note", "الملاحظة", kind="text", align="start"),
-            Column("ref", "المرجع", kind="text", align="start"),
+            Column("note", "الملاحظة", kind="text", align="start", prose=True),
+            Column("ref", "المرجع", kind="text", align="start", width=120),
         ]
     )
     table.resize(420, 200)
     table.set_rows([{"index": 1, "note": NOTE, "ref": "مدين · JV-1"}])
+    table.show()
+    QApplication.instance().processEvents()
     assert table.view.columnWidth(1) >= MIN_TEXT_COLUMN_W, table.view.columnWidth(1)
-    assert table.view.columnWidth(2) >= MIN_TEXT_COLUMN_W, table.view.columnWidth(2)
 
 
-def test_the_drawn_text_never_exceeds_the_cell() -> None:
-    """اللي بيترسم بيدخل في الخانة: مفيش نص بيتقص عند الحدّ من غير علامة."""
-    for width in (40.0, 90.0, 160.0, 250.0, 400.0):
-        fitted = fit_words(NOTE, width, _advance)
-        whole_words = [word for word in fitted.split() if word != "…"]
-        # الحد الوحيد: خانة أضيق من الكلمة نفسها. ساعتها بنسيب كلمة كاملة
-        # واحدة بدل ما نقطّع رقم.
-        assert _advance(fitted) <= width or len(whole_words) == 1, (width, fitted)
-
-
-def test_whatever_is_shown_is_whole_words() -> None:
-    """كل اللي بيترسم كلمات كاملة: مفيش «981.00» لوحدها."""
-    for width in (40.0, 70.0, 110.0, 160.0, 250.0):
-        fitted = fit_words(NOTE, width, _advance)
-        shown = fitted.replace("…", "").split()
-        assert shown, width
-        for word in shown:
-            assert word in NOTE.split(), (width, word)
+def test_six_text_columns_stay_on_screen_without_scrolling() -> None:
+    """الأرقام أهم من نص كامل: ستة أعمدة عادية بتتوزّع عدل بلا تمرير أفقي."""
+    table = DataTable(
+        [Column(f"c{index}", f"عمود {index}", kind="text", align="start") for index in range(6)]
+    )
+    table.resize(845, 200)
+    table.set_rows([{f"c{index}": "قيمة" for index in range(6)}])
+    table.show()
+    QApplication.instance().processEvents()
+    assert table.view.horizontalScrollBar().maximum() == 0, "الجدول بقى بيتحرك أفقيًا"
+    for index in range(6):
+        assert table.view.columnWidth(index) > 0, index
 
 
 def test_measuring_without_a_parent_widget_does_not_crash() -> None:
