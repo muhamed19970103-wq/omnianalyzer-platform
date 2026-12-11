@@ -18,10 +18,15 @@ from omni.assurance.depreciation import Asset, _rate, monthly_rate
 from omni.branding.money import money_text
 from omni.core.sql_ident import quote_name
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN, VatDoc, reconcile_three_way
-from omni.format.numbers import MAX_COLUMN_PLACES, column_places, number_text
+from omni.format.numbers import (
+    CURRENCY_MINOR_UNITS,
+    MAX_COLUMN_PLACES,
+    column_places,
+    number_text,
+)
 from omni.ingest.infer import ColumnKind, ColumnProfile, build_array
 from omni.ingest.locale import detect_locale
-from omni.values.money import EGP, Money
+from omni.values.money import CURRENCIES, EGP, Money
 
 
 # ---------------------------------------------------------------- MONEY-10: date cells
@@ -77,9 +82,6 @@ def test_the_yen_has_no_decimals() -> None:
 
 def test_the_display_table_agrees_with_the_currency_objects() -> None:
     """جدول خانات العرض في طبقة التنسيق لازم يطابق تعريف العملة نفسه."""
-    from omni.format.numbers import CURRENCY_MINOR_UNITS
-    from omni.values.money import CURRENCIES
-
     assert {code: c.minor_units for code, c in CURRENCIES.items()} == CURRENCY_MINOR_UNITS
 
 
