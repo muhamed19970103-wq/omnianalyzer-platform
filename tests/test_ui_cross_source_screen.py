@@ -161,7 +161,7 @@ def test_the_summary_sentence_reads_like_an_accountant_wrote_it() -> None:
             field.combo.setCurrentText(value)
         comparison = screen.compare()
         assert comparison is not None, screen.last_error()
-        assert screen._summary.text() == ("النتيجة: ٥ صفوف، ١ فيه فرق، ٢ متطابقين، ٢ في مصدر واحد.")
+        assert screen._summary.text() == ("النتيجة: 5 صفوف، 1 فيه فرق، 2 متطابقين، 2 في مصدر واحد.")
     finally:
         win.close()
 
@@ -318,9 +318,9 @@ def test_an_empty_grid_says_it_has_no_rows_not_zero_of_zero() -> None:
     assert table.range_text == label_text("components.table.empty")
     table.set_rows([{"a": "1"}])
     assert table.range_text == label_text(
-        "components.table.range", first="١", last="١", rows=rows_word(1)
+        "components.table.range", first="1", last="1", rows=rows_word(1)
     )
-    assert table.range_text == "عرض ١ إلى ١ من صف واحد"
+    assert table.range_text == "عرض 1 إلى 1 من صف واحد"
 
 
 def test_the_second_key_reaches_the_engine_from_the_screen() -> None:

@@ -34,6 +34,30 @@ class MoneyError(ValueError):
     """Raised when an amount is not a Decimal-shaped number."""
 
 
+#: ثلاث خانات بعد الفاصلة = فاصل آلاف في كل كتابة تجمّع بالتلاتة.
+GROUPING_DIGITS = 3
+
+
+def _grouping_removed(text: str, *, field: str, original: str) -> str:
+    """Take out thousands separators, and refuse a comma that is a decimal point.
+
+    ``1,234.56`` and ``1,234`` group, so the comma goes. ``1500,00`` does not
+    group: two digits after the comma is a decimal comma, the convention half
+    the world writes amounts in. Stripping it there turns 1,500 into 150,000,
+    silently. A string that carries an amount in another locale is refused; the
+    caller passes a Decimal when it already knows the value.
+    """
+    if "," not in text:
+        return text
+    parts = text.split(",")
+    if "." in parts[-1] or len(parts[-1]) == GROUPING_DIGITS:
+        return "".join(parts)
+    raise MoneyError(
+        f"{field} has a comma where another locale writes the decimal point: {original!r}"
+        " — pass a Decimal, or write the amount with a dot"
+    )
+
+
 def as_decimal(value: Any, *, field: str = "amount") -> Decimal:
     """Turn a stored amount into a Decimal, refusing floats.
 
@@ -50,9 +74,10 @@ def as_decimal(value: Any, *, field: str = "amount") -> Decimal:
     if isinstance(value, float):
         raise MoneyError(f"{field} is a float; pass a str or Decimal so the value is exact")
     if isinstance(value, str):
-        text = value.strip().replace(",", "").replace("\u066c", "")
+        text = value.strip().replace("\u066c", "")
         if not text:
             raise MoneyError(f"{field} is empty")
+        text = _grouping_removed(text, field=field, original=value)
         try:
             return Decimal(text)
         except InvalidOperation as exc:

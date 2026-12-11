@@ -2,8 +2,9 @@
 
 The design groups thousands with commas, keeps Latin digits inside an RTL cell,
 shows an empty measure as a dash rather than a zero, and writes a negative
-amount between parentheses in an accounting column. The footer is the one place
-that speaks Arabic-Indic numerals, which is what the design shows there.
+amount between parentheses in an accounting column. Digits are Latin everywhere
+in the interface, footer included: Arabic-Indic numerals read as dots and
+circles at footer size, and a five was read as a zero on a real screen.
 """
 
 from __future__ import annotations
@@ -11,9 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Final
 
-from omni.viz.shaping import arabic_digits
-
-__all__ = ["DASH", "arabic", "format_amount", "format_number", "format_percent"]
+__all__ = ["DASH", "format_amount", "format_number", "format_percent"]
 
 #: What a measure shows when nobody computed it: not a zero, a dash.
 DASH: Final[str] = "\u2014"
@@ -52,8 +51,3 @@ def format_amount(
 def format_percent(value: float, decimals: int = 1) -> str:
     """A percentage the way a delta line shows it: the size, without the sign."""
     return f"{abs(float(value)):.{decimals}f}%"
-
-
-def arabic(text: str) -> str:
-    """The same text with its digits in Arabic-Indic form, as the footer shows."""
-    return arabic_digits(text)

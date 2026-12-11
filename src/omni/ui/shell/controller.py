@@ -49,6 +49,7 @@ from omni.ui.project_file import (
 from omni.ui.shell.analysis import AnalysisScreen
 from omni.ui.shell.assurance_screen import AssuranceScreen
 from omni.ui.shell.b_shell import ACCOUNT_GROUPS, NAV_ITEMS, SideNav, StepBar
+from omni.ui.shell.bank_screen import BankScreen
 from omni.ui.shell.breadcrumbs import Breadcrumbs
 from omni.ui.shell.cross_source_screen import CrossSourceScreen
 from omni.ui.shell.dashboard import DashboardScreen
@@ -201,6 +202,8 @@ class Shell(QObject):
         # «الفحص والضمان» runs the assurance engine over the open table; it was a
         # nav entry with no screen behind it.
         self.assurance = AssuranceScreen(self.theme_name, self.window)
+        # كشف البنك: المكتبة كانت مكتوبة ومسجّلة ومحدش بيوصلها. التاب ده هو الطريق.
+        self.bank = BankScreen(self.theme_name, self.window)
         # «مقارنة المصادر» كانت محرك جاهز ومش موصول: نفس الرقم من إكسل ومن PDF،
         # والفرق بينهم صف بسطر.
         self.cross_source = CrossSourceScreen(self.theme_name, self.window)
@@ -222,6 +225,7 @@ class Shell(QObject):
             tabs.addTab(self.analysis, t("shell.nav.analysis"))
             tabs.addTab(self.review_screen, t("shell.nav.review"))
             tabs.addTab(self.assurance, t("shell.assurance.title"))
+            tabs.addTab(self.bank, t("shell.bank.title"))
             tabs.addTab(self.cross_source, t("shell.cross_source.title"))
             tabs.addTab(self.reviewers, t("shell.reviewers.title"))
             tabs.addTab(self.month_end, t("shell.month_end.title"))

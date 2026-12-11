@@ -52,7 +52,7 @@ from omni.branding.money import is_money, number_text
 from omni.ui.components import design
 from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
-from omni.ui.components.numbers import DASH, arabic, format_amount
+from omni.ui.components.numbers import DASH, format_amount
 from omni.ui.components.status import STATES, TONES, design_state, label_of
 from omni.ui.components.surface import ThemedWidget, sheet_rule
 
@@ -77,9 +77,7 @@ MIN_TEXT_COLUMN_W: Final[int] = 200
 ALIGNMENTS: Final[tuple[str, ...]] = ("start", "center", "end")
 
 #: The widest range line the footer is sized for, so the pager does not jump.
-_WIDEST_RANGE = label_text("components.table.range").format(
-    first=arabic("88"), last=arabic("99"), rows=rows_word(1488)
-)
+_WIDEST_RANGE = label_text("components.table.range", first="88", last="99", rows=rows_word(1488))
 
 #: The footer asks for a step, not a page: it does not hold the page itself.
 #: أكبر ارتفاع تقبله Qt، يعني «مفيش حد».
@@ -601,8 +599,8 @@ class _Footer(QWidget):
             self.range.setText(
                 label_text(
                     "components.table.range",
-                    first=arabic(str(first)),
-                    last=arabic(str(last)),
+                    first=str(first),
+                    last=str(last),
                     rows=rows_word(total),
                 )
             )
@@ -616,7 +614,7 @@ class _Footer(QWidget):
         for number in self._window(page, pages):
             button = QToolButton(self)
             button.setObjectName("FooterPage")
-            button.setText(arabic(str(number)))
+            button.setText(str(number))
             button.setProperty("current", number == page)
             button.setCheckable(True)
             button.setChecked(number == page)
@@ -778,7 +776,10 @@ class DataTable(ThemedWidget):
         self.footer.page_requested.connect(self._footer_page)
         self.footer.size_changed.connect(self.set_page_size)
         self.footer.page_size.blockSignals(True)
-        self.footer.page_size.setCurrentIndex(1)
+        # الصفحة اللي الطالب طلبها، مش الخانة اللي في النص: فوتر بيقول ٥٠
+        # وجدول بيقسّم على ٢٥ أسوأ من رقم غلط، لأن الرقم ده اللي بيتقرا.
+        chosen = self.footer.page_size.findData(self._page_size)
+        self.footer.page_size.setCurrentIndex(chosen if chosen >= 0 else 1)
         self.footer.page_size.blockSignals(False)
 
     @property

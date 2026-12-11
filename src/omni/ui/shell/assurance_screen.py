@@ -830,7 +830,9 @@ class AssuranceScreen(TokenWidget):
             self._vat_summary.setText(
                 t(
                     "shell.assurance.vat.clean",
-                    periods=count_of(len(result.periods), "shell.assurance.vat.periods"),
+                    periods=count_of(
+                        len(result.periods), "shell.assurance.vat.periods", latin=True
+                    ),
                 )
             )
         else:
@@ -840,8 +842,10 @@ class AssuranceScreen(TokenWidget):
             self._vat_summary.setText(
                 t(
                     "shell.assurance.vat.mismatches",
-                    differs=count_of(differing, "shell.assurance.vat.periods"),
-                    periods=count_of(len(result.periods), "shell.assurance.vat.periods"),
+                    differs=count_of(differing, "shell.assurance.vat.periods", latin=True),
+                    periods=count_of(
+                        len(result.periods), "shell.assurance.vat.periods", latin=True
+                    ),
                 )
             )
         rows: list[dict[str, Any]] = []

@@ -10,8 +10,9 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication
 
+from omni.branding import catalog as strings
 from omni.ui.components import design
-from omni.ui.components.labels import PROPOSED, text
+from omni.ui.components.labels import text
 from omni.ui.components.status import (
     ACCOUNTING_STATES,
     AUDIT_STATES,
@@ -90,15 +91,50 @@ def test_the_dark_mode_paints_the_dark_tokens() -> None:
     assert design.state_ink("badge_status", "info", "light") not in badge.styleSheet()
 
 
-def test_the_proposed_words_are_a_patch_for_the_two_catalogs() -> None:
-    for key, wording in PROPOSED.items():
-        assert set(wording) == {"ar", "en"}, key
-        assert wording["ar"].strip(), key
-        assert wording["en"].strip(), key
-        assert text(key, count=1) if "{count}" in wording["ar"] else text(key)
+#: كل كلمة بترسمها المكتبة. الكتالوج هو المصدر الوحيد، فالقايمة دي هي اللي
+#: بتتأكد إنها موجودة بالعربي والإنجليزي.
+COMPONENT_KEYS = (
+    "components.status.ok",
+    "components.status.tagged",
+    "components.status.diff",
+    "components.status.review",
+    "components.status.error",
+    "components.status.warning",
+    "components.status.note",
+    "components.table.range",
+    "components.table.rows.one",
+    "components.table.rows.two",
+    "components.table.rows.few",
+    "components.table.rows.many",
+    "components.table.rows_per_page",
+    "components.table.page",
+    "components.table.empty",
+    "components.table.previous",
+    "components.table.next",
+    "components.filter.search",
+    "components.filter.columns",
+    "components.filter.collapse",
+    "components.filter.more",
+)
 
 
-def test_every_proposed_arabic_word_is_arabic() -> None:
-    for key, wording in PROPOSED.items():
-        bare = re.sub(r"\{[a-z]+\}", "", wording["ar"])
+def test_the_library_words_are_in_both_catalogs() -> None:
+    """كل كلمة في المكتبة موجودة في الكتالوج بالعربي والإنجليزي، ومش فاضية."""
+    for locale in strings.LOCALES:
+        words = strings.load_catalog(locale)
+        for key in COMPONENT_KEYS:
+            assert words.get(key, "").strip(), f"{locale}:{key}"
+
+
+def test_every_library_arabic_word_is_arabic() -> None:
+    """الكلمة العربية مفيهاش حروف لاتينية، والقالب بيفضل قالب."""
+    words = strings.load_catalog("ar")
+    for key in COMPONENT_KEYS:
+        bare = re.sub(r"\{[a-z]+\}", "", words[key])
         assert re.search(r"[A-Za-z]", bare) is None, key
+
+
+def test_a_word_the_catalog_lacks_is_refused() -> None:
+    """مفيش جدول بديل في الكود: مفتاح مش في الكتالوج = خطأ، مش نص مخترع."""
+    with pytest.raises(strings.CatalogError):
+        text("components.table.nowhere")

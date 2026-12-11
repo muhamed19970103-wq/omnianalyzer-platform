@@ -231,7 +231,7 @@ def _strip_leading_minus(text: str) -> tuple[str, bool]:
     return text, False
 
 
-def parse_decimal(text: str, *, decimal_hint: str | None = None) -> Decimal | None:
+def parse_decimal(text: object, *, decimal_hint: str | None = None) -> Decimal | None:
     """Read a separator-laden digit string, or return ``None``.
 
     The rule without a hint is the only one that reads both a European invoice
@@ -239,9 +239,22 @@ def parse_decimal(text: str, *, decimal_hint: str | None = None) -> Decimal | No
     single dot with exactly three digits after it is read as thousands and
     reported as ambiguous by the caller, which keeps the value and the doubt.
     """
+    # خلية فاضية أو رقم متخزّن كرقم بيوصل هنا مش نص. قبل كده كان بيطلع
+    # `AttributeError` من `_clean` — انهيار وسط قراءة ملف بدل رفض مفهوم.
+    # التوقيع `object` مش `str` عشان الحارس ده يبقى ممكن: خلية الـExcel بترجّع
+    # `float`/`None`، والـtype checker بيشوف الشرط على `str` مستحيل.
+    if not isinstance(text, str):
+        return None
     cleaned = _clean(text)
     if not cleaned:
         return None
+    # نفس القاعدة: علامة بتتكرر لازم تجمّع تلات خانات، وإلا `1.2.3` بتتقرا 123.
+    for mark_sep in (".", ","):
+        other = "," if mark_sep == "." else "."
+        if cleaned.count(mark_sep) > 1 and other not in cleaned:
+            groups = cleaned.split(mark_sep)[1:]
+            if any(len(group) != GROUP_SIZE for group in groups):
+                return None
     mark = decimal_mark(cleaned, decimal_hint=decimal_hint)
     if mark is None:
         return _to_decimal(cleaned.replace(".", "").replace(",", ""), "")

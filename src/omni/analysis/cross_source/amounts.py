@@ -33,8 +33,18 @@ _ARABIC_DECIMAL: Final[str] = "\u066b"
 _ARABIC_GROUP: Final[str] = "\u066c"
 
 #: Characters a number may be wrapped in or spaced with and that carry no value.
-_NOISE: Final[re.Pattern[str]] = re.compile(r"[\u00a0\u202f\u200e\u200f\u202a-\u202e\ufeff']")
+#: A zero-width space, a word joiner, an Arabic letter mark and a Mongolian vowel
+#: separator are here for the same reason as the direction marks: a PDF or a
+#: spreadsheet puts them inside a number and the reader never sees them. Left in,
+#: `12\u200b34.56` reads as 12 - a wrong figure with nothing on screen to explain it.
+_NOISE: Final[re.Pattern[str]] = re.compile(
+    r"[\u00a0\u202f\u200b\u200e\u200f\u202a-\u202e\u2060\u061c\u180e\ufeff']"
+)
 _NUMBER: Final[re.Pattern[str]] = re.compile(r"[-+\u2212]?\d[\d.,\u066b\u066c]*")
+
+#: A plain space between digit groups is a group separator when three digits follow.
+_GROUP_SPACE: Final[re.Pattern[str]] = re.compile(r"(?<=\d)[ \u00a0\u202f](?=\d{3}(?:\D|$))")
+
 _PARENTHESISED: Final[re.Pattern[str]] = re.compile(r"^\((.*)\)$")
 
 #: The three readings the separator rule allows.
@@ -66,6 +76,10 @@ _CURRENCY_WORDS: Final[tuple[tuple[str, str], ...]] = (
     ("ين", "JPY"),
     ("jpy", "JPY"),
     ("¥", "JPY"),
+)
+#: The currency words, as one pattern, so what is left after the number can be read.
+_CURRENCY_NOISE: Final[re.Pattern[str]] = re.compile(
+    "|".join(re.escape(word) for word, _code in _CURRENCY_WORDS), re.IGNORECASE
 )
 
 
@@ -107,8 +121,14 @@ def detect_currency(text: str) -> str:
 
 
 def _strip_noise(text: str) -> str:
-    """Drop the spaces and direction marks a PDF leaves inside a number."""
-    return _NOISE.sub("", text).replace(_ARABIC_DECIMAL, ".").replace(_ARABIC_GROUP, ",")
+    """Drop the spaces and direction marks a PDF leaves inside a number.
+
+    A space between digit groups is a group separator, not the end of the number:
+    `1 234.56` is one thousand two hundred thirty four, and reading it as 1 is the
+    kind of quiet wrong figure this module exists to prevent.
+    """
+    spaced = _GROUP_SPACE.sub("", text)
+    return _NOISE.sub("", spaced).replace(_ARABIC_DECIMAL, ".").replace(_ARABIC_GROUP, ",")
 
 
 def _sign(text: str) -> tuple[bool, str]:
@@ -118,9 +138,24 @@ def _sign(text: str) -> tuple[bool, str]:
     if bracketed:
         return True, bracketed.group(1)
     negative = False
-    while body[:1] in {"-", "\u2212"} or body[-1:] in {"-", "\u2212"}:
-        negative = not negative
-        body = body[1:] if body[:1] in {"-", "\u2212"} else body[:-1]
+    signs = 0
+    while body[:1] in {"-", "\u2212", "+"} or body[-1:] in {"-", "\u2212"}:
+        signs += 1
+        if signs > 1:
+            raise OmniValueError(
+                "the value carries more than one sign, so it is not one number",
+                code="OMNI-XSRC-010",
+                context={"text": text},
+            )
+        if body[:1] == "+":
+            body = body[1:]
+        elif body[:1] in {"-", "\u2212"}:
+            negative = not negative
+            body = body[1:]
+        else:
+            # A trailing minus is how a ledger prints a credit: `1234.56-` is negative.
+            negative = not negative
+            body = body[:-1]
     return negative, body
 
 
@@ -145,6 +180,14 @@ def _decimal_token(token: str, grouping: str) -> str:
     separator = "," if has_comma else "."
     head, _, tail = token.rpartition(separator)
     if token.count(separator) > 1:
+        groups = token.split(separator)
+        if any(len(group) != _GROUP_DIGITS for group in groups[1:]):
+            raise OmniValueError(
+                "the separator repeats without three digits between them, so the "
+                "value is not one number",
+                code="OMNI-XSRC-010",
+                context={"token": token},
+            )
         return sign + token.replace(separator, "")
     looks_grouped = len(tail) == _GROUP_DIGITS and head not in {"", "0"}
     if grouping == "grouping" or (grouping == "auto" and looks_grouped):
@@ -173,6 +216,15 @@ def parse_amount(text: str, *, currency: str = "", grouping: str = "auto") -> Am
             "no number found in the value",
             code="OMNI-XSRC-010",
             context={"text": raw},
+        )
+    leftover = _CURRENCY_NOISE.sub("", body[: match.start()] + body[match.end() :])
+    leftover = leftover.replace("(", "").replace(")", "")
+    if leftover.strip():
+        raise OmniValueError(
+            "the value carries something beside the number, so reading it would "
+            "drop part of the cell",
+            code="OMNI-XSRC-010",
+            context={"text": raw, "leftover": leftover.strip()[:40]},
         )
     token = _decimal_token(match.group(0), grouping)
     try:

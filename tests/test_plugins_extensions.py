@@ -95,22 +95,57 @@ def run(payload):
 """
 
 
+#: A statement the build's own reader knows, for the suffix-precedence test below.
+OFX_SAMPLE = """OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+
+<OFX>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<STMTRS>
+<CURDEF>EGP
+<BANKACCTFROM>
+<ACCTID>1234567890
+</BANKACCTFROM>
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20261201120000
+<TRNAMT>-1250.75
+<FITID>TRN-001
+<NAME>ايجار المكتب
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>
+"""
+
+
 def test_a_format_plugin_reads_a_file_the_build_does_not_know(
     plugins: Path, tmp_path: Path
 ) -> None:
-    """A suffix no reader claims becomes a table through the import engine."""
-    _write_plugin(plugins, "ofx", "format", FORMAT_CODE, provides={"suffixes": [".ofx"]})
+    """A suffix no reader claims becomes a table through the import engine.
+
+    ``.xyz`` and not ``.ofx``: the statement reader claims ``.ofx`` since bank
+    statements landed, and a built-in kind outranks a plugin (see
+    ``test_a_plugin_on_a_builtin_suffix_loads_but_never_reads_it``). This test is
+    about the suffix the build does *not* know, so it uses one.
+    """
+    _write_plugin(plugins, "xyz", "format", FORMAT_CODE, provides={"suffixes": [".xyz"]})
     _load(plugins)
-    book = tmp_path / "book.ofx"
+    book = tmp_path / "book.xyz"
     book.write_text("day,amount\n2026-01-01,10\n2026-01-02,20\n", encoding="utf-8")
 
-    assert detect_kind(book) == "plugin:ofx"
+    assert detect_kind(book) == "plugin:xyz"
     request = ImportRequest(path=book, table_name="book")
     found = preview(request)
     assert found.columns == ("day", "amount")
     assert found.row_count == 2
     assert found.rows == (("2026-01-01", 10.0), ("2026-01-02", 20.0))
-    assert any("ofx" in note for note in found.notes)
+    assert any("xyz" in note for note in found.notes)
 
     connection = duckdb.connect()
     try:
@@ -129,6 +164,34 @@ def test_a_builtin_kind_is_never_taken_over_by_a_plugin(plugins: Path) -> None:
     assert detect_kind("anything.csv") == "csv"
 
 
+def test_a_plugin_on_a_builtin_suffix_loads_but_never_reads_it(
+    plugins: Path, tmp_path: Path
+) -> None:
+    """A plugin may claim ``.ofx``; the build's statement reader still reads it.
+
+    The order is a decision, written down so nobody flips it by accident: a
+    built-in kind wins its own suffix and a plugin answers for the suffixes the
+    build does not know. The bank matching screen reads the shape the built-in
+    statement reader writes, so a plugin that took ``.ofx`` over would hand that
+    screen a different shape and the user would open an empty screen. No plugin
+    ships with this build, so nothing loses a suffix here. Change this test only
+    together with the screen that depends on the order.
+    """
+    _write_plugin(plugins, "ofx", "format", FORMAT_CODE, provides={"suffixes": [".ofx"]})
+    registry = _load(plugins)
+    # It loaded, and it does claim the suffix: the refusal is about who reads it.
+    assert registry.get("ofx").plugin_id == "ofx"
+    assert [manifest.plugin_id for manifest in registry.of_kind(PluginKind.FORMAT)] == ["ofx"]
+
+    book = tmp_path / "book.ofx"
+    book.write_text(OFX_SAMPLE, encoding="utf-8")
+
+    assert detect_kind(book) == "statement"
+    found = preview(ImportRequest(path=book, table_name="book"))
+    assert found.kind == "statement"
+    assert "read by the plugin" not in found.notes
+
+
 def test_a_format_plugin_is_read_when_there_is_no_fork(
     plugins: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -141,18 +204,18 @@ def test_a_format_plugin_is_read_when_there_is_no_fork(
     """
     monkeypatch.delattr(os, "fork", raising=False)
     assert not hasattr(os, "fork")
-    _write_plugin(plugins, "ofx", "format", FORMAT_CODE, provides={"suffixes": [".ofx"]})
+    _write_plugin(plugins, "xyz", "format", FORMAT_CODE, provides={"suffixes": [".xyz"]})
     _load(plugins)
-    book = tmp_path / "book.ofx"
+    book = tmp_path / "book.xyz"
     book.write_text("day,amount\n2026-01-01,10\n2026-01-02,20\n", encoding="utf-8")
 
-    assert detect_kind(book) == "plugin:ofx"
+    assert detect_kind(book) == "plugin:xyz"
     found = preview(ImportRequest(path=book, table_name="book"))
     # The kind and the note, not only the columns: the content of this file also
     # sniffs as CSV, so a child that lost the registry would still answer with the
     # same two columns - read by the wrong reader. These two say which reader ran.
-    assert found.kind == "plugin:ofx"
-    assert any("ofx" in note for note in found.notes), found.notes
+    assert found.kind == "plugin:xyz"
+    assert any("xyz" in note for note in found.notes), found.notes
     assert found.columns == ("day", "amount")
     assert found.row_count == 2
 
@@ -201,9 +264,9 @@ def test_no_loaded_registry_leaves_unknown_suffixes_refused(tmp_path: Path) -> N
     """With no plugins loaded nothing changes: an unknown format is still an error."""
     extensions.set_active_registry(None)
     with pytest.raises(ValueError, match="صيغة غير مدعومة"):
-        detect_kind(tmp_path / "book.ofx")
+        detect_kind(tmp_path / "book.xyz")
     with pytest.raises(PluginFailure, match="no plugin registry"):
-        extensions.call_format("ofx", tmp_path / "book.ofx")
+        extensions.call_format("xyz", tmp_path / "book.xyz")
 
 
 def test_a_format_answer_is_plain_data() -> None:

@@ -25,11 +25,14 @@ def arabic_digits(number: int) -> str:
     return str(int(number)).translate(_ARABIC_DIGITS)
 
 
-def count_of(number: int, key: str) -> str:
+def count_of(number: int, key: str, *, latin: bool = False) -> str:
     """الاسم مع عدده، بصيغته الصح، من مفاتيح `key.one/.two/.few/.many`.
 
     القاعدة: 1 مفرد، 2 مثنى، 3-10 جمع، 11-99 مفرد منصوب، وما فوقهم بيتحدد
     بآخر رقمين (100 «فترة»، 103 «فترات»).
+
+    `latin=True` بيكتب الرقم لاتيني، وده اللي الواجهة بتطلبه: «٥٠» العربي-الهندي
+    في حجم صغير بيتقري «٠». التقارير المطبوعة بتفضل على العربي-الهندي.
     """
     total = abs(int(number))
     remainder = total % 100
@@ -37,6 +40,7 @@ def count_of(number: int, key: str) -> str:
         return t(f"{key}.one")
     if total == _DUAL:
         return t(f"{key}.two")
+    written = str(total) if latin else arabic_digits(total)
     if _FEW_MIN <= remainder <= _FEW_MAX:
-        return t(f"{key}.few", count=arabic_digits(total))
-    return t(f"{key}.many", count=arabic_digits(total))
+        return t(f"{key}.few", count=written)
+    return t(f"{key}.many", count=written)

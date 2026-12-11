@@ -38,6 +38,23 @@ def _posted_date(raw: str, *, index: int) -> _date:
     return _date(int(digits[0:4]), int(digits[4:6]), int(digits[6:8]))
 
 
+def _ofx_amount(text: str, *, what: str) -> str:
+    """An OFX amount, or a refusal when it is written in another locale's convention.
+
+    OFX amounts are dot decimals and carry no thousands separator. Stripping a
+    comma as if it grouped thousands turns ``1500,00`` into ``150000``, a
+    hundredfold error nothing downstream can see.
+    """
+    cleaned = text.strip()
+    if "," in cleaned:
+        raise StatementError(
+            f"{what} is written with a decimal comma; OFX writes the decimal point",
+            code="OMNI-BNK-005",
+            context={"what": what, "value": cleaned[:80]},
+        )
+    return cleaned
+
+
 def read_ofx(text: str) -> StatementRead:
     """Read an OFX statement into the shared shape."""
     if "<OFX>" not in text.upper():
@@ -60,7 +77,7 @@ def read_ofx(text: str) -> StatementRead:
     account = account_match.group(1).strip() if account_match else ""
     balance_match = BALANCE.search(text)
     closing = (
-        money(balance_match.group(1).replace(",", ""), what="ledger balance")
+        money(_ofx_amount(balance_match.group(1), what="ledger balance"), what="ledger balance")
         if balance_match
         else None
     )
@@ -74,7 +91,8 @@ def read_ofx(text: str) -> StatementRead:
                 code="OMNI-BNK-003",
                 context={"format": "ofx", "transaction": index, "missing": "TRNAMT"},
             )
-        amount = money(raw_amount.replace(",", ""), what=f"transaction {index} amount")
+        what = f"transaction {index} amount"
+        amount = money(_ofx_amount(raw_amount, what=what), what=what)
         debit = -amount if amount < 0 else None
         credit = amount if amount > 0 else None
         description = _tag(block, "NAME") or _tag(block, "MEMO")

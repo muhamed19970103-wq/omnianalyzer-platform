@@ -60,7 +60,7 @@ from omni.analysis.cross_source.linked import (
 from omni.analysis.cross_source.places import PAGE_COLUMNS
 from omni.analysis.cross_source.records import SourceKind
 from omni.branding.catalog import t
-from omni.branding.counts import arabic_digits, count_of
+from omni.branding.counts import count_of
 from omni.ui.components.buttons import Button
 from omni.ui.components.cards import Card
 from omni.ui.components.data_table import Column, DataTable
@@ -633,7 +633,7 @@ class CrossSourceScreen(QWidget):
     def _keys_group(self, *fields: SelectField) -> QWidget:
         """عنوان واحد «المفاتيح» فوق خانتين: المفتاح الأساسي والتاني جنبه.
 
-        «مفتاح ٢» غامضة: مفتاح تاني لمين؟ الخانتين تحت عنوان واحد بيقولوا نفسهم
+        «مفتاح 2» غامضة: مفتاح تاني لمين؟ الخانتين تحت عنوان واحد بيقولوا نفسهم
         إن المفتاح مركّب، والليبل القصير بيرجّع سطر المقارنة لسطر واحد.
         """
         box = QWidget(self._card)
@@ -942,7 +942,7 @@ class CrossSourceScreen(QWidget):
             # وسردهم في الخلية بيفيض على العمود اللي جنبه.
             # «1+» جنب الرقم شكل علامة تقنية في جدول محاسب؛ الكلمة بتقول إن
             # فيه قيمة تانية من مصدر تاني، والعدد بيقول كام.
-            more = count_of(len(values) - 1, "shell.cross_source.linked.more_word")
+            more = count_of(len(values) - 1, "shell.cross_source.linked.more_word", latin=True)
             text = f"{first.value} — {more}"
         else:
             text = f"{first.value} ({first.source} {first.location})"
@@ -1029,12 +1029,14 @@ class CrossSourceScreen(QWidget):
         counts = linked.counts
         return t(
             "shell.cross_source.linked.summary",
-            entities=count_of(linked.entities, "shell.cross_source.entities_word"),
-            sources=count_of(len(linked.sources), "shell.cross_source.sources_word"),
-            same=count_of(counts.get(LINK_SAME, 0), "shell.cross_source.rows"),
-            differs=count_of(counts.get(LINK_DIFFERS, 0), "shell.cross_source.rows"),
-            only=count_of(counts.get(LINK_ONLY_ONE, 0), "shell.cross_source.rows"),
-            review=count_of(counts.get(LINK_NEEDS_REVIEW, 0), "shell.cross_source.rows"),
+            entities=count_of(linked.entities, "shell.cross_source.entities_word", latin=True),
+            sources=count_of(len(linked.sources), "shell.cross_source.sources_word", latin=True),
+            same=count_of(counts.get(LINK_SAME, 0), "shell.cross_source.rows", latin=True),
+            differs=count_of(counts.get(LINK_DIFFERS, 0), "shell.cross_source.rows", latin=True),
+            only=count_of(counts.get(LINK_ONLY_ONE, 0), "shell.cross_source.rows", latin=True),
+            review=count_of(
+                counts.get(LINK_NEEDS_REVIEW, 0), "shell.cross_source.rows", latin=True
+            ),
         )
 
     def link(self) -> LinkedReconciliation | None:
@@ -1150,13 +1152,13 @@ class CrossSourceScreen(QWidget):
                 if dual
                 else f"shell.cross_source.summary.{key}"
             )
-            parts.append(f"{arabic_digits(count)} {word}")
+            parts.append(f"{count} {word}")
         # الجملة بتبدأ بكلمة عربية، مش برقم: الجملة اللي بتبدأ بـ«٥» بتترسم من
         # الشمال فيقلب ترتيبها (علامة RLM وحدها مش كفاية في Qt)، فالمحاسب بيقرا
         # «في مصدر واحد» الأول و«٥ صفوف» الأخير.
         return t(
             "shell.cross_source.summary.head",
-            rows=count_of(total, "shell.cross_source.rows_head"),
+            rows=count_of(total, "shell.cross_source.rows_head", latin=True),
             parts=t("shell.cross_source.list_separator").join(parts)
             if parts
             else t("shell.cross_source.summary.clean"),
@@ -1254,7 +1256,7 @@ class CrossSourceScreen(QWidget):
         ]
         text = t("shell.cross_source.gap_head", lines=" · ".join(shown))
         if len(lines) > _GAP_SHOWN:
-            rest = count_of(len(lines) - _GAP_SHOWN, "shell.cross_source.rows")
+            rest = count_of(len(lines) - _GAP_SHOWN, "shell.cross_source.rows", latin=True)
             text = f"{text} {t('shell.cross_source.gap_more', count=rest)}"
         self._gap.setText(text)
         self._gap.show()
@@ -1386,7 +1388,7 @@ class CrossSourceScreen(QWidget):
             t(
                 "shell.cross_source.inferred_line",
                 source=label,
-                count=count_of(len(keys), "shell.cross_source.rows_word"),
+                count=count_of(len(keys), "shell.cross_source.rows_word", latin=True),
             )
             for label, keys in self._inferred_keys
         ]
@@ -1482,7 +1484,7 @@ class CrossSourceScreen(QWidget):
                 t(
                     "shell.cross_source.inferred_line",
                     source=label,
-                    count=count_of(len(keys), "shell.cross_source.rows_word"),
+                    count=count_of(len(keys), "shell.cross_source.rows_word", latin=True),
                 )
                 for label, keys in found
             )
@@ -1532,7 +1534,7 @@ class CrossSourceScreen(QWidget):
             lines.append(
                 t(
                     "shell.cross_source.unmapped",
-                    count=count_of(len(columns), "shell.cross_source.columns_word"),
+                    count=count_of(len(columns), "shell.cross_source.columns_word", latin=True),
                     side=side,
                     columns=" · ".join(columns),
                 )

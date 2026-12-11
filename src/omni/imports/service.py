@@ -39,6 +39,7 @@ from omni.connectors.sql import SqliteConnector
 from omni.core.exceptions import OmniError, OmniValueError
 from omni.extract.pdf import has_text_layer, open_document, page_words
 from omni.imports.quality import check_rows
+from omni.imports.statement import STATEMENT_COLUMNS, read_statement_table
 from omni.ingest import IngestOptions, ingest
 from omni.ingest.encoding import EncodingGuess, detect_encoding
 from omni.ingest.readers import iter_text_rows
@@ -81,7 +82,19 @@ SUPPORTED_KINDS: dict[str, str] = {
     ".tiff": "image",
     ".bmp": "image",
     ".webp": "image",
+    # كشف بنك: OFX من بوابة البنك، MT940 من الخدمات المصرفية، وكامت XML.
+    ".ofx": "statement",
+    ".qfx": "statement",
+    ".mt940": "statement",
+    ".sta": "statement",
+    ".camt": "statement",
 }
+
+#: صيغ الكشف: بتتقرا بكائن كشف، وبتتحول لجدول قبل ما تدخل المشروع.
+STATEMENT_KINDS = frozenset({"statement"})
+
+#: أوائل الملفات اللي بتقول إنه كشف، حتى لو الامتداد بيقول XML.
+_STATEMENT_MARKERS = ("ofxheader", "<ofx", "urn:iso:std:iso:20022")
 
 TEXT_KINDS = frozenset({"csv", "tsv"})
 WORKBOOK_KINDS = frozenset({"xlsx", "xlsb", "xls", "ods"})
@@ -191,6 +204,11 @@ def _sniff_kind(path: Path) -> str | None:  # noqa: PLR0911 - one return per sig
     if head.startswith(b"PK\x03\x04"):
         return _sniff_zip(path)
     text = head.decode("utf-8", errors="ignore").lstrip("\ufeff \t\r\n")
+    lowered = text.lower()
+    if any(marker in lowered for marker in _STATEMENT_MARKERS):
+        # كامت ملف XML، فامتداده `.xml` بيوديه لقارئ XML العام. المحتوى بيقول
+        # إنه كشف، والمحتوى أقوى من الامتداد.
+        return "statement"
     if text.startswith("<?xml") or (text.startswith("<") and ">" in text):
         return "xml"
     if text.startswith("{") or text.startswith("["):
@@ -222,7 +240,9 @@ def detect_kind(path: Path | str) -> str:
 
     A suffix this build does not read may still be claimed by a format plugin;
     the kind then comes back as ``plugin:<id>`` so the rest of this module knows
-    to ask the plugin rather than a built-in reader.
+    to ask the plugin rather than a built-in reader. The built-in table is asked
+    first, so a built-in kind always wins its own suffix and a plugin answers
+    only for the suffixes this build does not know.
     """
     target = Path(path)
     suffix = target.suffix.lower()
@@ -231,6 +251,8 @@ def detect_kind(path: Path | str) -> str:
         kind = plugin_extensions.kind_for_suffix(suffix)
     if kind is None or suffix in GENERIC_SUFFIXES:
         kind = _sniff_kind(target) or kind
+    elif kind == "xml" and _sniff_kind(target) == "statement":
+        kind = "statement"
     if kind is None and suffix in PHONE_PHOTO_SUFFIXES:
         # Said plainly: this is the format an iPhone writes, it needs a decoder this
         # build does not ship, and the user can act on it in one step.
@@ -716,6 +738,19 @@ def _mail_row(path: Path) -> list[Any]:
     ]
 
 
+def _preview_statement(request: ImportRequest, limit: int) -> ImportPreview:
+    """كشف بنك كمعاينة: صفوف بعمودين للمدين والدائن، وأول صفوف منه."""
+    fmt, rows = read_statement_table(request.path)
+    return ImportPreview(
+        kind="statement",
+        source=request.path.name,
+        columns=STATEMENT_COLUMNS,
+        rows=tuple(rows[:limit]),
+        row_count=len(rows),
+        notes=(f"كشف بنك بصيغة {fmt}", "المدين والدائن عمودين منفصلين"),
+    )
+
+
 def _preview_mail(request: ImportRequest, _limit: int) -> ImportPreview:
     """Preview one mail file as a single row."""
     row = _mail_row(request.path)
@@ -981,6 +1016,20 @@ def _execute_image(request: ImportRequest, connection: duckdb.DuckDBPyConnection
     return int(table.num_rows)
 
 
+def _execute_statement(request: ImportRequest, connection: duckdb.DuckDBPyConnection) -> int:
+    """حمّل كشف البنك كجدول في المشروع، بنفس عقد باقي الاستيراد."""
+    _fmt, rows = read_statement_table(request.path)
+    if not rows:
+        raise OmniValueError(
+            "الكشف مافيهوش حركات، لا شيء لاستيراده",
+            code="OMNI-IO-007",
+            context={"path": str(request.path), "rows": 0},
+        )
+    table = _table_from_rows(STATEMENT_COLUMNS, [list(row) for row in rows])
+    connection.register(request.table_name, table)
+    return int(table.num_rows)
+
+
 def _row_is_blank(row: Sequence[Any]) -> bool:
     """True when every cell in a row is empty or whitespace."""
     return all(cell is None or not str(cell).strip() for cell in row)
@@ -1039,6 +1088,7 @@ def _preview_inline(request: ImportRequest, limit: int = PREVIEW_ROWS) -> Import
         **dict.fromkeys(WORKBOOK_KINDS, _preview_workbook),
         **dict.fromkeys({"docx", "pptx"}, _preview_document),
         **dict.fromkeys(MAIL_KINDS, _preview_mail),
+        **dict.fromkeys(STATEMENT_KINDS, _preview_statement),
         "parquet": _preview_parquet,
         "pdf": _preview_pdf,
         "json": _preview_json,
@@ -1440,6 +1490,8 @@ def _execute_parquet(
 
 def _execute_rows(request: ImportRequest, connection: duckdb.DuckDBPyConnection, kind: str) -> int:
     """Load a document, record set, message or SQLite table built from rows."""
+    if kind in STATEMENT_KINDS:
+        return _execute_statement(request, connection)
     if kind == "pdf":
         rows, _pages = _pdf_rows(request.path, None)
         table = _table_from_rows(("الصفحة", "النص", "طبقة نص"), _pdf_table_rows(rows))

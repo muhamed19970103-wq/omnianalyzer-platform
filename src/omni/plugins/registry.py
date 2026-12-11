@@ -1,4 +1,13 @@
-"""The registry: the five extension points, and the one way to call into one."""
+"""The registry: the five extension points, and the one way to call into one.
+
+One ordering rule holds for every format plugin: a built-in kind wins the
+suffixes this build already reads, and a plugin answers for the suffixes the
+build does not know. A plugin that claims ``.csv`` or ``.ofx`` still loads and
+can still be called by name; it just never becomes the reader for that suffix.
+The order is applied where a path turns into a kind
+(``omni.imports.service.detect_kind``), not here, and it is kept because the
+screens are built on the shape the built-in readers write.
+"""
 
 from __future__ import annotations
 

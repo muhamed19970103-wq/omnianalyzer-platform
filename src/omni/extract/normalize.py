@@ -8,6 +8,7 @@ number, and a value that is read keeps the shape it was written in.
 
 from __future__ import annotations
 
+import datetime
 import re
 import unicodedata
 from decimal import Decimal, InvalidOperation
@@ -136,6 +137,11 @@ def parse_amount(text: str | None, *, decimal_hint: str | None = None) -> Decima
     if not raw:
         return None
     negative = False
+    # `--5` و`-(1,234.56)` فيهم أكتر من إشارة: مش رقم واحد، والقراءة القديمة كانت
+    # بتشيل كل الإشارات وتقراه 5 و-1234.56. الرقم اللي مش متأكدين من إشارته
+    # مايتحسبش.
+    if sum(raw.count(mark) for mark in "-−(") > 1:
+        return None
     if raw[0] in "-−(" or raw[-1] == ")" or raw[-1] in "-−":
         negative = raw[0] in "-−(" or raw[-1] == ")" or raw[-1] in "-−"
         raw = raw.strip("-−()").strip()
@@ -144,6 +150,13 @@ def parse_amount(text: str | None, *, decimal_hint: str | None = None) -> Decima
         return None
     dots = raw.count(".")
     commas = raw.count(",")
+    # العلامة اللي بتتكرر لازم تجمّع تلات خانات في كل مرة. `1.2.3` مش رقم واحد،
+    # والقراءة القديمة كانت بتشيل النقط وتقراه 123 — رقم غلط من غير أي شكوى.
+    # (بنفحص العلامة اللي لوحدها بس: `1.234,56` فيها العلامتين وده شكل سليم.)
+    if dots > 1 and not commas and any(len(group) != 3 for group in raw.split(".")[1:]):
+        return None
+    if commas > 1 and not dots and any(len(group) != 3 for group in raw.split(",")[1:]):
+        return None
     decimal_separator: str | None = None
     if decimal_hint is not None:
         decimal_separator = decimal_hint
@@ -262,7 +275,12 @@ def _read_date_token(raw: str) -> str | None:
             year, month, day = parts
         else:
             day, month, year = parts
-        if not (1 <= month <= 12 and 1 <= day <= 31):
+        # 31/02 و29/02/2025 مكتوبين كأنهم تواريخ، ومفيش يوم بالاسم ده في التقويم.
+        # القراءة القديمة كانت بترجّع «2026-02-31» — تاريخ مش موجود بيتحفظ كأنه
+        # سليم، وده رقم غلط بصمت في عمود تاريخ.
+        try:
+            datetime.date(year, month, day)
+        except ValueError:
             return None
         return f"{year:04d}-{month:02d}-{day:02d}"
     return None

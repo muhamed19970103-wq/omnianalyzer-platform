@@ -45,7 +45,6 @@ from omni.ui import b_theme
 from omni.ui.components.cards import Card
 from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
-from omni.ui.components.numbers import arabic
 from omni.ui.designer import DesignerPanel
 from omni.ui.grid import DuckTableModel, VirtualGrid
 from omni.ui.inspector import highlight_pixmap
@@ -109,7 +108,7 @@ class MainWindow(QMainWindow):
         # وحد وظل وحواف 10px حوالين الشبكة (كان الجدول ملزوق في التاب).
         self.data_card = Card(dataset_label, theme_name, header=True, stretch=False)
         self.data_card.add(self.grid)
-        # سطر المدى تحت الشبكة: «عرض ١ إلى ١٨ من ١٤٨». صف الإجمالي جوه الشبكة،
+        # سطر المدى تحت الشبكة: «عرض 1 إلى 18 من 148». صف الإجمالي جوه الشبكة،
         # والمدى هنا، فمفيش رقمين لنفس الحاجة في مكانين.
         self.range_label = QLabel(self.data_card)
         self.range_label.setObjectName("cardRange")
@@ -298,7 +297,7 @@ class MainWindow(QMainWindow):
     def _refresh_range_label(self, *_args: Any) -> None:
         """اكتب مدى الصفوف الظاهرة تحت الشبكة."""
         # الشبكة على تبويب تاني مقفول: `rowAt` بترجع -1 لكل صف، والمدى كان
-        # هيقول «عرض ١ إلى ١٤٨» وهو مش معروض. السطر بيفضى بدل ما يكدب.
+        # هيقول «عرض 1 إلى 148» وهو مش معروض. السطر بيفضى بدل ما يكدب.
         if not self.grid.isVisible():
             self.range_label.setText("")
             return
@@ -308,8 +307,11 @@ class MainWindow(QMainWindow):
             self.range_label.setText("")
             return
         self.range_label.setText(
-            label_text("components.table.range").format(
-                first=arabic(str(first)), last=arabic(str(last)), rows=rows_word(total)
+            label_text(
+                "components.table.range",
+                first=str(first),
+                last=str(last),
+                rows=rows_word(total),
             )
         )
 

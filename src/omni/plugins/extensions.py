@@ -72,8 +72,10 @@ def plugin_for_suffix(suffix: str) -> PluginManifest | None:
     """The format plugin that claims ``suffix``, if one is loaded.
 
     Suffixes are compared lower-cased with their dot, the way the built-in
-    ``SUPPORTED_KINDS`` table keys them. A built-in kind always wins: a plugin
-    cannot take over a format this build already reads.
+    ``SUPPORTED_KINDS`` table keys them. This reports the claim only: the caller
+    that maps a path to a reader (``omni.imports.service.detect_kind``) asks the
+    built-in table first, so a built-in kind always wins and a plugin cannot take
+    over a format this build already reads.
     """
     registry = active_registry()
     if registry is None:

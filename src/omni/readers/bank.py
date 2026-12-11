@@ -76,14 +76,30 @@ class Statement:
 
 
 def _amount(text: str, *, comma_decimal: bool, context: dict[str, Any]) -> Decimal:
-    """Amount."""
-    cleaned = text.strip().replace("\xa0", "")
-    if comma_decimal:
-        cleaned = cleaned.replace(".", "").replace(",", ".")
-    else:
-        cleaned = cleaned.replace(",", "")
+    """Amount, read under the format's own convention or refused.
+
+    The convention belongs to the format, not to the machine: ISO 20022 (CAMT.053)
+    and OFX write the decimal point, SWIFT MT940 writes the decimal comma. Neither
+    allows a thousands separator. So ``1500,00`` in a CAMT file is not "150000",
+    and it is not "1500.00" guessed from the digits either: it is a file that
+    disagrees with its own standard, and the reader says so.
+
+    Guessing here is worse than refusing. The old code stripped the comma as a
+    thousands separator, so every amount in a comma-decimal file came out a
+    hundred times too large, and the statement's own balance check agreed,
+    because every line had been scaled the same way.
+    """
+    cleaned = text.strip().replace("\xa0", "").replace(" ", "")
+    decimal_mark = "," if comma_decimal else "."
+    foreign = "." if comma_decimal else ","
+    if foreign in cleaned or cleaned.count(decimal_mark) > 1:
+        raise ReaderError(
+            "an amount is written with the decimal separator of another locale",
+            code="OMNI-RDR-074",
+            context={**context, "text": text[:40]},
+        )
     try:
-        return Decimal(cleaned)
+        return Decimal(cleaned.replace(",", "."))
     except InvalidOperation as exc:
         raise ReaderError(
             "an amount in the statement is not a number",

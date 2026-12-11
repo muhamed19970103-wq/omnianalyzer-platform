@@ -30,6 +30,7 @@ __all__ = [
     "Reconciliation",
     "StatementLine",
     "generate_statement",
+    "parse_book_rows",
     "parse_statement_rows",
     "reconcile",
 ]
@@ -185,6 +186,41 @@ def _parse_date(text: str) -> date:
         raise ValueError(f"statement date {text!r} is not day/month/year") from exc
 
 
+def _pick(row: Mapping[str, Any], *names: str) -> Any | None:
+    """أول قيمة موجودة من الأسماء دي — الكشف بيوصل بالعربي أو بالإنجليزي."""
+    for name in names:
+        value = row.get(name)
+        if value is not None and value != "":
+            return value
+    return None
+
+
+def parse_book_rows(rows: Iterable[Mapping[str, Any]]) -> list[BookLine]:
+    """صفوف الدفاتر كبنود مطابقة — نفس أسماء أعمدة الكشف، بالعربي أو بالإنجليزي."""
+    lines: list[BookLine] = []
+    for index, row in enumerate(rows):
+        raw_date = _pick(row, "date", "التاريخ", "entry_date")
+        if raw_date is None:
+            raise ValueError(f"book row {index} has no date")
+        debit_raw = _pick(row, "debit", "مدين")
+        credit_raw = _pick(row, "credit", "دائن")
+        debit = ZERO if debit_raw is None else as_decimal(debit_raw, field=f"debit[{index}]")
+        credit = ZERO if credit_raw is None else as_decimal(credit_raw, field=f"credit[{index}]")
+        if debit == ZERO and credit == ZERO:
+            raise ValueError(f"book row {index} has no amount")
+        description = _pick(row, "description", "البيان") or ""
+        lines.append(
+            BookLine(
+                entry_date=_parse_date(str(raw_date)),
+                reference=str(_pick(row, "reference", "المرجع") or ""),
+                debit=debit,
+                credit=credit,
+                description=str(description),
+            )
+        )
+    return lines
+
+
 def parse_statement_rows(
     rows: Iterable[Mapping[str, Any]],
 ) -> tuple[list[StatementLine], list[BankLine]]:
@@ -203,10 +239,10 @@ def parse_statement_rows(
         if raw_date in (None, ""):
             raise ValueError(f"statement row {index} has no date")
         day = _parse_date(str(raw_date))
-        amount_raw = row.get("amount") or row.get("المبلغ")
+        amount_raw = _pick(row, "amount", "المبلغ", "الرصيد")
         if any(token in lowered for token in _OPENING + _CLOSING):
-            debit_raw = row.get("debit")
-            credit_raw = row.get("credit")
+            debit_raw = _pick(row, "debit", "مدين")
+            credit_raw = _pick(row, "credit", "دائن")
             if amount_raw not in (None, ""):
                 balance = as_decimal(amount_raw, field=f"balance[{index}]")
             elif debit_raw not in (None, "") or credit_raw not in (None, ""):
@@ -231,16 +267,10 @@ def parse_statement_rows(
             kind = "opening" if any(token in lowered for token in _OPENING) else "closing"
             balances.append(BankLine(kind=kind, day=day, balance=balance))
             continue
-        debit = (
-            as_decimal(row["debit"], field=f"debit[{index}]")
-            if row.get("debit") not in (None, "")
-            else ZERO
-        )
-        credit = (
-            as_decimal(row["credit"], field=f"credit[{index}]")
-            if row.get("credit") not in (None, "")
-            else ZERO
-        )
+        debit_raw = _pick(row, "debit", "مدين")
+        credit_raw = _pick(row, "credit", "دائن")
+        debit = ZERO if debit_raw is None else as_decimal(debit_raw, field=f"debit[{index}]")
+        credit = ZERO if credit_raw is None else as_decimal(credit_raw, field=f"credit[{index}]")
         if debit == ZERO and credit == ZERO:
             raise ValueError(f"statement row {index} has no amount")
         if ZERO not in (debit, credit):
