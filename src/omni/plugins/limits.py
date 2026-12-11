@@ -175,6 +175,34 @@ def kill_tree(process: subprocess.Popen[str], job: WindowsJob | None = None) -> 
         process.kill()
 
 
+def _kernel32(ctypes: Any, wintypes: Any) -> Any:
+    """kernel32 with the job-object signatures declared.
+
+    Without ``argtypes`` and ``restype`` ctypes types every argument and every
+    return as a 32-bit int. The handles here are small today, so the truncation
+    happens to be lossless - the code works by luck, and the first handle whose
+    value does not fit in 32 bits turns the job object into an OSError instead of
+    a memory ceiling.
+    """
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.SetInformationJobObject.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+    ]
+    kernel32.SetInformationJobObject.restype = wintypes.BOOL
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.TerminateJobObject.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    return kernel32
+
+
 class WindowsJob:
     """A Job Object holding the plugin child and everything it starts.
 
@@ -236,7 +264,7 @@ class WindowsJob:
                 ("PeakJobMemoryUsed", ctypes.c_size_t),
             ]
 
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        kernel32 = _kernel32(ctypes, wintypes)
         handle = kernel32.CreateJobObjectW(None, None)
         if not handle:
             raise OSError("could not create a job object for the plugin child")

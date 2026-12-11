@@ -94,7 +94,8 @@ def run(
     # The peak belongs to the platform: `resource` on POSIX, the process memory
     # counters on Windows. A benchmark module that cannot be imported on Windows
     # measures nothing there, and this one is in the package the user installs.
-    maxrss_mb = peak_rss_bytes() / (1024 * 1024)
+    peak = peak_rss_bytes()
+    maxrss_mb = None if peak is None else peak / (1024 * 1024)
     return {
         "rows": rows,
         "budget_mb": budget_mb,
@@ -107,6 +108,6 @@ def run(
         "spills": int(scanning["spills"]),
         "budget_refusals": int(scanning["budget_refusals"]),
         "sum_total": int(scanning["sum_total"]),
-        "maxrss_mb": round(maxrss_mb, 1),
+        "maxrss_mb": None if maxrss_mb is None else round(maxrss_mb, 1),
         "source_file": str(source),
     }

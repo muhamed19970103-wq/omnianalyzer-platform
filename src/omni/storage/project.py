@@ -42,6 +42,7 @@ from omni.storage.budget import MemoryBudget
 from omni.storage.cache import ParsedResultCache
 from omni.storage.catalog import Catalog
 from omni.storage.crypto import EncryptionKey
+from omni.storage.keyprotect import SCHEME_DPAPI, protection_note
 from omni.storage.schema import require_unique_columns
 from omni.storage.store import ContentAddressedStore
 from omni.storage.versioning import DatasetVersion, VersionStore
@@ -215,8 +216,13 @@ class Project:
             used_key = key or EncryptionKey.generate()
             keys_dir = staging / "keys"
             keys_dir.mkdir(exist_ok=True)
-            used_key.save(keys_dir / "project.key")
-            manifest["encryption"] = {"enabled": True, "key_id": used_key.key_id}
+            keyfile = keys_dir / "project.key"
+            used_key.save(keyfile)
+            manifest["encryption"] = {
+                "enabled": True,
+                "key_id": used_key.key_id,
+                "key_protection": EncryptionKey.keyfile_scheme(keyfile),
+            }
         else:
             used_key = None
         store = ContentAddressedStore(staging, key=used_key)
@@ -247,6 +253,27 @@ class Project:
             catalog_integrity=catalog.integrity_check(),
         )
         return cls(root, catalog=catalog, store=store, manifest=manifest, recovery=report)
+
+    @staticmethod
+    def _key_protection(
+        keyfile: Path, notes: list[str], manifest: dict[str, Any], manifest_path: Path
+    ) -> str:
+        """Wrap a plain or legacy keyfile when this machine can wrap it.
+
+        Returns the scheme the keyfile uses now. The raw key does not change, so
+        data encrypted before the upgrade keeps decrypting.
+        """
+        protection = EncryptionKey.keyfile_scheme(keyfile)
+        if protection == SCHEME_DPAPI:
+            return protection
+        upgraded = EncryptionKey.migrate_keyfile(keyfile)
+        if upgraded is None:
+            notes.append(protection_note({"scheme": protection}))
+            return protection
+        if manifest["encryption"].get("key_protection") != upgraded:
+            manifest["encryption"]["key_protection"] = upgraded
+            _write_atomic(manifest_path, json.dumps(manifest, indent=2, ensure_ascii=False))
+        return upgraded
 
     @classmethod
     def open(cls, root: Path, *, key: EncryptionKey | None = None) -> Project:
@@ -281,6 +308,8 @@ class Project:
                 used_key = EncryptionKey.load(keyfile)
             else:
                 used_key = key
+            if key is None:
+                cls._key_protection(keyfile, notes, manifest, manifest_path)
             if used_key.key_id != encryption.get("key_id"):
                 raise ProjectError(
                     "wrong key for this project",

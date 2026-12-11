@@ -160,9 +160,51 @@ def _resolve(path: Path) -> Path:
     return Path(path).expanduser().absolute()
 
 
+def _fold_path(text: str) -> str:
+    r"""A path folded the way Windows compares it, on any platform.
+
+    Windows treats ``C:\\Windows``, ``c:/windows`` and ``C:\\WINDOWS`` as one folder.
+    ``os.path.normcase`` only folds when the program runs on Windows, so a guard
+    built on it passes its Linux tests and misses on the machine it protects.
+    """
+    return text.replace("/", "\\").rstrip("\\").casefold()
+
+
+#: ``SYSTEM_DIRS`` folded once, so every purge does not rebuild the set.
+_SYSTEM_DIRS_FOLDED: Final[frozenset[str]] = frozenset(_fold_path(entry) for entry in SYSTEM_DIRS)
+
+
+#: System folders whose own children can still be a project: the user's tree.
+#: ``C:\\Users\\someone\\projects`` is a project; ``C:\\Users`` is not.
+_USER_CONTAINERS: Final[frozenset[str]] = frozenset(
+    {_fold_path(entry) for entry in ("/home", "/root", "/tmp", "/Users", "C:\\Users")}  # noqa: S108 - denylist entries
+)
+
+
+def _is_system_dir(path: Path) -> bool:
+    r"""True when the path names a system folder, however it was written.
+
+    A system folder and anything below it is refused, except below the folders
+    that hold people's own work: ``C:\\Windows\\System32`` is not a project and
+    ``C:\\Users\\someone\\projects`` is.
+    """
+    folded = _fold_path(str(path))
+    if folded in _SYSTEM_DIRS_FOLDED:
+        return True
+    for entry in _SYSTEM_DIRS_FOLDED:
+        if (
+            entry
+            and not entry.endswith(":")  # a drive root is not a subtree to refuse
+            and entry not in _USER_CONTAINERS
+            and folded.startswith(entry + "\\")
+        ):
+            return True
+    return path == Path(path.anchor)
+
+
 def _guard(path: Path) -> None:
     """Refuse a target that is bigger than a project, or is the home directory."""
-    if str(path) in SYSTEM_DIRS or path == Path(path.anchor):
+    if _is_system_dir(path):
         raise PurgeRefusedError(path, "ده مجلد نظام، مش مشروع")
     if len(path.parts) < MIN_PARTS:
         raise PurgeRefusedError(path, f"مسار أقصر من {MIN_PARTS} أجزاء، غالبًا مش مشروع")

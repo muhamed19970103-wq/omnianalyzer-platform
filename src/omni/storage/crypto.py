@@ -28,6 +28,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from omni.core.exceptions import OmniError
+from omni.storage.keyprotect import SCHEME_DPAPI, SCHEME_PLAIN, active_scheme, unwrap, wrap
 
 KEY_BYTES: Final[int] = 32
 NONCE_BYTES: Final[int] = 12
@@ -120,11 +121,8 @@ class EncryptionKey:
     def save(self, path: Path) -> None:
         """Write the key to a JSON keyfile readable only by the owner."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "version": KEYFILE_VERSION,
-            "key_id": self.key_id,
-            "key": base64.b64encode(self.raw).decode("ascii"),
-        }
+        payload: dict[str, Any] = {"version": KEYFILE_VERSION, "key_id": self.key_id}
+        payload.update(wrap(self.raw))
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         tmp.chmod(0o600)
@@ -140,10 +138,44 @@ class EncryptionKey:
                 code="OMNI-STORE-016",
                 context={"version": data.get("version")},
             )
-        key = cls.from_raw(base64.b64decode(data["key"]))
+        if "blob" in data and "scheme" in data:
+            raw = unwrap(data)
+        elif "key" in data:
+            # A keyfile written before the key was wrapped: the AES key sat in
+            # plain base64 next to the data. It still opens, and Project.open
+            # rewrites it wrapped when this machine can wrap.
+            raw = base64.b64decode(data["key"])
+        else:
+            raise OmniCryptoError("keyfile holds no key material", code="OMNI-STORE-016")
+        key = cls.from_raw(raw)
         if key.key_id != data.get("key_id"):
             raise OmniCryptoError("keyfile is corrupted: key_id mismatch", code="OMNI-STORE-017")
         return key
+
+    @staticmethod
+    def keyfile_scheme(path: Path) -> str:
+        """Return the protection scheme of a keyfile on disk, or ``legacy-v1``."""
+        data = json.loads(path.read_text(encoding="utf-8"))
+        scheme = data.get("scheme")
+        if isinstance(scheme, str) and scheme:
+            return scheme
+        return "legacy-v1"
+
+    @classmethod
+    def migrate_keyfile(cls, path: Path) -> str | None:
+        """Rewrite a keyfile so its key is wrapped, keeping the same raw key.
+
+        Returns the new scheme, or ``None`` when the file was already wrapped or
+        this machine has nothing to wrap with. The raw key does not change, so
+        every object already encrypted with it keeps decrypting.
+        """
+        if cls.keyfile_scheme(path) == SCHEME_DPAPI:
+            return None
+        if active_scheme() == SCHEME_PLAIN:
+            return None
+        key = cls.load(path)
+        key.save(path)
+        return cls.keyfile_scheme(path)
 
 
 def _write_chunk(out: BinaryIO, key: EncryptionKey, index: int, chunk: bytes) -> None:

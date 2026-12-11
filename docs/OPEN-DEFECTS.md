@@ -283,6 +283,11 @@ the run read in x order, and a per-digit probability that makes the whole number
 **unsure** rather than confident when any digit is weak. Measured leave one
 document out over the four Arabic documents in `docs/sources`:
 
+**This table is historical, and the section below is the reference.** Its rows ask
+two different questions with two different denominators: `runs read X/47` counts
+printed runs (recall), while `readings that land on a real number X/Y` counts the
+readings the reader emitted at that bar (precision), so Y is not 47.
+
 | measure | value |
 | --- | --- |
 | digit accuracy, held-out document (593 real glyphs) | 0.897 |

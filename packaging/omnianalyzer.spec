@@ -48,6 +48,10 @@ datas = [
     (str(PKG / "assurance" / "data"), "omni/assurance/data"),
     # pack ledger and the Law 151/2026 income pack (read by omni.fiscal)
     (str(PKG / "fiscal" / "data"), "omni/fiscal/data"),
+    # The Arabic numeral reader loads its digit model from here: a build
+    # without it has the reader but no model, and every numeral it was
+    # written to read comes back unread.
+    (str(PKG / "extract"), "omni/extract"),
     (str(ROOT / "schemas"), "schemas"),
     (str(ROOT / "config"), "config"),
     # The licence report ships inside the installer (P21-53) and the fiscal

@@ -493,24 +493,38 @@ def _text(value: object) -> str:
     return _INVISIBLE.sub("", str(value)).strip()
 
 
-def _amount(value: object, currency: str) -> tuple[Decimal | None, str, bool, list[str]]:
+def _amount(
+    value: object, currency: str, column: str = "amount"
+) -> tuple[Decimal | None, str, bool, list[str]]:
     """Read an amount cell exactly, and say when it came from a float."""
     warnings: list[str] = []
     if value is None or isinstance(value, bool) or (isinstance(value, str) and not value.strip()):
         return None, "", False, warnings
-    if isinstance(value, Decimal):
-        return value, currency, False, warnings
-    if isinstance(value, int):
+    if isinstance(value, (int, Decimal)) and not isinstance(value, bool):
         return Decimal(value), currency, False, warnings
     if isinstance(value, float):
         if math.isnan(value) or math.isinf(value):
             return None, "", False, warnings
         warnings.append(
-            "the amount cell is a binary float; it was converted through its shortest "
-            "decimal form, so the source value should be checked against the document"
+            _coded(
+                "float",
+                _payload_safe(column),
+                "the amount cell is a binary float; it was converted through its shortest "
+                "decimal form, so the source value should be checked against the document",
+            )
         )
         return Decimal(repr(value)), currency, True, warnings
-    reading = parse_amount(str(value), currency=currency)
+    try:
+        reading = parse_amount(str(value), currency=currency)
+    except OmniValueError:
+        warnings.append(
+            _coded(
+                "amount",
+                f"{_payload_safe(column)}={_payload_safe(str(value))}",
+                f"the amount cell holds no number ({str(value)!r}); the amount was left empty",
+            )
+        )
+        return None, currency, False, warnings
     return reading.amount, reading.currency or currency, False, warnings
 
 
@@ -572,9 +586,17 @@ def from_mapping(
 
     currency = values.get("currency", "").strip().upper()
     if currency and currency not in CURRENCIES:
-        warnings.append(f"unknown currency {currency!r}; it was dropped")
+        warnings.append(
+            _coded(
+                "unknown_currency",
+                _payload_safe(currency),
+                f"unknown currency {currency!r}; it was dropped",
+            )
+        )
         currency = ""
-    amount, currency, from_float, amount_warnings = _amount(cells.get("amount"), currency)
+    amount, currency, from_float, amount_warnings = _amount(
+        cells.get("amount"), currency, seen_column_for.get("amount", "amount")
+    )
     warnings.extend(amount_warnings)
 
     identifiers: list[Identifier] = []
@@ -585,7 +607,13 @@ def from_mapping(
         try:
             identifiers.append(Identifier(kind=kind, raw=raw))
         except OmniValueError:
-            warnings.append(f"{field_name} {raw!r} holds no comparable number; it was ignored")
+            warnings.append(
+                _coded(
+                    "field_not_number",
+                    f"{_payload_safe(field_name)}={_payload_safe(raw)}",
+                    f"{field_name} {raw!r} holds no comparable number; it was ignored",
+                )
+            )
 
     alias = values.get("alias", "")
     record = EntityRecord(
@@ -750,7 +778,13 @@ def from_pdf_text(
             pending = field_name
             continue
         if field_name in values:
-            warnings.append(f"the label for {field_name} is printed twice; the first was used")
+            warnings.append(
+                _coded(
+                    "label_twice",
+                    _payload_safe(field_name),
+                    f"the label for {field_name} is printed twice; the first was used",
+                )
+            )
             continue
         values[field_name] = value
         pending = None
@@ -791,10 +825,22 @@ def _build(
         try:
             identifiers.append(Identifier(kind=kind, raw=raw))
         except OmniValueError:
-            warnings.append(f"{field_name} {raw!r} holds no comparable number; it was ignored")
+            warnings.append(
+                _coded(
+                    "field_not_number",
+                    f"{_payload_safe(field_name)}={_payload_safe(raw)}",
+                    f"{field_name} {raw!r} holds no comparable number; it was ignored",
+                )
+            )
     currency = values.get("currency", "").strip().upper()
     if currency and currency not in CURRENCIES:
-        warnings.append(f"unknown currency {currency!r}; it was dropped")
+        warnings.append(
+            _coded(
+                "unknown_currency",
+                _payload_safe(currency),
+                f"unknown currency {currency!r}; it was dropped",
+            )
+        )
         currency = ""
     amount, currency, from_float, amount_warnings = _amount(values.get("amount"), currency)
     warnings.extend(amount_warnings)

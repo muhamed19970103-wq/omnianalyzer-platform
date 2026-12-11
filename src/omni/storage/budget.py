@@ -432,12 +432,17 @@ def rss_probe() -> int:
         return 0
 
 
-def peak_rss_bytes() -> int:
-    """Peak resident bytes of this process, on POSIX and on Windows.
+def peak_rss_bytes() -> int | None:
+    """Peak resident bytes of this process, or ``None`` when the platform will not say.
 
     ``resource.getrusage`` does not exist on Windows, and a Windows build that
     cannot read its own peak cannot report what a scan cost. The Windows call is
     ``GetProcessMemoryInfo`` from ``psapi``; the peak is ``PeakWorkingSetSize``.
+
+    The answer is ``None`` and not ``0`` when the counters cannot be read: zero
+    means "this process used no memory", which is a number a caller can act on,
+    and not knowing is a different answer. The Windows branch used to return zero
+    on every call because the pseudo handle was truncated to 32 bits.
     """
     try:
         import resource
@@ -467,13 +472,29 @@ def peak_rss_bytes() -> int:
 
         counters = _Counters()
         counters.cb = ctypes.sizeof(_Counters)
-        process = ctypes.windll.kernel32.GetCurrentProcess()  # type: ignore[attr-defined]
-        psapi = ctypes.windll.psapi  # type: ignore[attr-defined]
+        # The signatures are declared, not assumed: ctypes otherwise types every
+        # argument and every return as a 32-bit int, and `GetCurrentProcess`
+        # returns the pseudo handle -1, whose high half a 32-bit int drops.
+        # ``ctypes.WinDLL`` exists on Windows only, so it is looked up rather
+        # than named: naming it fails the type gate on the Linux runner before
+        # this function ever runs there.
+        win_dll: Any = getattr(ctypes, "WinDLL", None)
+        kernel32 = win_dll("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.argtypes = []
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        psapi = win_dll("psapi", use_last_error=True)
+        psapi.GetProcessMemoryInfo.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(_Counters),
+            wintypes.DWORD,
+        ]
+        psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+        process = kernel32.GetCurrentProcess()
         if psapi.GetProcessMemoryInfo(process, ctypes.byref(counters), counters.cb):
             return int(counters.PeakWorkingSetSize)
     except Exception:
         pass
-    return 0
+    return None
 
 
 def manager_for(limit_bytes: int | None = None, *, reserve: float = 0.25) -> MemoryBudgetManager:
