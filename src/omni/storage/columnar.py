@@ -251,10 +251,38 @@ def _quote(name: str) -> str:
     return '"' + str(name).replace('"', '""') + '"'
 
 
+#: Arabic-Indic and Extended Arabic-Indic digits, in order, and their ASCII twins.
+_ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹"
+_ASCII_DIGITS = "01234567890123456789"
+
+
 def _unformatted(name: str) -> str:
-    """One text value with the accounting decorations removed, still text."""
+    """One text value as a plain number, whatever decoration the file wrote it with.
+
+    «1,234», «1.234,50», «١٢٣٤» and «(1,234)» are the same four numbers written
+    the way four files write them. Every cast in this module goes through here, so
+    a value cannot arrive as NULL because of the way the file decorates it: the
+    integer branch used to cast the raw text and «1,234» became nothing.
+
+    The separator rule: when both separators are present the one written last is
+    the decimal point (1.234,50 is European); a comma followed by one or two
+    digits and no point at all is a decimal comma (900,00); anything else is a
+    thousands separator and is dropped (1,234 is one thousand two hundred).
+    """
     column = _quote(name)
-    return f"replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '')"
+    bare = f"replace(replace(trim({column}), ' ', ''), chr(160), '')"
+    digits = f"replace(translate({bare}, '{_ARABIC_DIGITS}', '{_ASCII_DIGITS}'), '٬', '')"
+    digits = f"replace({digits}, '٫', '.')"
+    cleaned = (
+        f"CASE WHEN {digits} LIKE '%,%' AND {digits} LIKE '%.%' "
+        f"AND position(',' IN {digits}) > position('.' IN {digits}) "
+        f"THEN replace(replace({digits}, '.', ''), ',', '.') "
+        f"WHEN {digits} LIKE '%,%' AND {digits} NOT LIKE '%.%' "
+        f"AND regexp_matches({digits}, ',[0-9]{{1,2}}$') "
+        f"THEN replace({digits}, ',', '.') "
+        f"ELSE replace({digits}, ',', '') END"
+    )
+    return f"replace(replace({cleaned}, '(', '-'), ')', '')"
 
 
 def _numeric_text(name: str, kind: str = "DOUBLE") -> str:
@@ -370,7 +398,10 @@ def retype_parquet(  # noqa: PLR0912 - one branch and one counter per type it fi
         elif chosen[name] == "DOUBLE":
             select.append(f"{_numeric_text(name)} AS {column}")
         else:
-            select.append(f"try_cast(trim({column}) AS {chosen[name]}) AS {column}")
+            # The cleaned text, not the raw one: a column of whole amounts written
+            # «1,234» was cast as BIGINT from the raw text and every row became
+            # NULL, while the preview on the same file showed 1234.
+            select.append(f"try_cast({_unformatted(name)} AS {chosen[name]}) AS {column}")
     staging = path.with_name(f"{path.stem}__typed{path.suffix}")
     # Every identifier is quoted by identifier(); the casts are chosen above.
     connection.execute(

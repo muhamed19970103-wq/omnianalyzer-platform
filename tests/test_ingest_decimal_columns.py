@@ -15,6 +15,8 @@ from openpyxl import Workbook
 
 from omni.ingest.engine import IngestOptions, ingest
 from omni.ingest.models import ColumnKind
+from omni.ingest.streaming import StreamError, stream_text_to_arrow
+from omni.storage.budget import MemoryBudget
 
 
 def _workbook(directory: Path, amounts: list[object]) -> Path:
@@ -72,9 +74,6 @@ def test_the_caller_can_name_a_column_that_must_stay_decimal(tmp_path: Path) -> 
 
 def test_the_streaming_reader_refuses_rather_than_cuts(tmp_path: Path) -> None:
     """القراءة المتدفقة بتكتب السكيما مرة واحدة: تقص الكسر ممنوع، فالرفض هو الجواب."""
-    from omni.ingest.streaming import StreamError, stream_text_to_arrow
-    from omni.storage.budget import MemoryBudget
-
     path = tmp_path / "amounts.csv"
     lines = ["item,amount"] + [f"p{index},1000" for index in range(240)]
     lines += [f"d{index},1000.50" for index in range(5)]

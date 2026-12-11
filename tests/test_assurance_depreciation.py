@@ -17,6 +17,7 @@ import pytest
 from omni.assurance.depreciation import (
     DECLINING_BALANCE,
     Asset,
+    _rate,
     check_depreciation,
     declining_schedule,
     expected_charge,
@@ -403,8 +404,6 @@ def test_a_monthly_rate_built_in_code_keeps_its_meaning() -> None:
 
 def test_a_register_written_as_a_percentage_is_read_as_a_fraction() -> None:
     """السجل بيكتب «25%» أو «25» — الاتنين ربع، مش خمسة وعشرين."""
-    from omni.assurance.depreciation import _rate
-
     assert _rate("25%") == Decimal("0.25")
     assert _rate(25) == Decimal("0.25")
     assert _rate("0.25") == Decimal("0.25")

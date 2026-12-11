@@ -1283,8 +1283,9 @@ def _duckdb_text_into(request: ImportRequest, connection: duckdb.DuckDBPyConnect
 
 def _cleaned(name: str) -> str:
     """One text value with the accounting decorations removed, still text."""
-    column = _ident(name)
-    return f"replace(replace(replace(trim({column}), ',', ''), '(', '-'), ')', '')"
+    # One cleaning rule for the whole program: the in-memory path and the Parquet
+    # path used to carry two copies, and only one of them was kept right.
+    return columnar._unformatted(name)
 
 
 def _numeric_text(name: str, kind: str = "DOUBLE") -> str:

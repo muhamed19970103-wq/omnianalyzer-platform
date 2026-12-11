@@ -8,7 +8,9 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 import pytest
+from openpyxl import Workbook
 
+from omni.core.exceptions import OmniValueError
 from omni.imports import SUPPORTED_KINDS, ImportRequest, detect_kind, execute, plan, preview
 
 IMPORTS_DIR = Path(__file__).resolve().parents[1] / "src" / "omni" / "imports"
@@ -152,10 +154,6 @@ def test_the_sheet_the_reader_picked_is_the_sheet_that_is_imported(tmp_path: Pat
     الاستيراد كان بياخد `result.tables[0]` وكإن الورقة اللي اتختارت مش موجودة،
     فمحمد يشوف مشتريات في المعاينة وتدخل مبيعات من غير أي رسالة.
     """
-    from openpyxl import Workbook
-
-    from omni.imports.service import ImportRequest, execute, preview
-
     book = Workbook()
     sales = book.active
     sales.title = "Sales"
@@ -181,11 +179,6 @@ def test_the_sheet_the_reader_picked_is_the_sheet_that_is_imported(tmp_path: Pat
 
 def test_a_sheet_that_is_not_in_the_workbook_is_named_not_ignored(tmp_path: Path) -> None:
     """ورقة مش موجودة: رسالة بالاسم والورقات اللي فيه، مش استيراد الورقة الأولى."""
-    from openpyxl import Workbook
-
-    from omni.core.exceptions import OmniValueError
-    from omni.imports.service import ImportRequest, execute
-
     book = Workbook()
     book.active.title = "Sales"
     book.active.append(["account", "amount"])
