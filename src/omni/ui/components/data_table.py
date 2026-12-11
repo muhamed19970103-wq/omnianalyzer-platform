@@ -486,19 +486,27 @@ def pitch_measure(pitch: int) -> Callable[[str], float]:
     return lambda text: float(len(text) * pitch)
 
 
-def draw_at_pitch(painter: QPainter, rect: QRect, align: int, words: str, pitch: int) -> None:
-    """Draw one figure with every character in its own fixed-width cell.
+def draw_at_pitch(
+    painter: QPainter,
+    rect: QRect,
+    align: int,
+    words: str,
+    pitch: int,
+    *,
+    metrics: QFontMetricsF | None = None,
+) -> None:
+    """Draw one figure in one run, right-aligned, so its marks read as a number.
 
-    الرقم بيتقسم على خانات بعرض `pitch`، والبداية عدد صحيح، فالنقطة العشرية
-    بتقع على نفس البكسل في كل صف: الذيل العشري دايمًا آخر ٣ خانات، فمكانه
-    `right - 3 * pitch` مهما كان طول الجزء الصحيح.
+    الشكل القديم كان بيرسم كل حرف في خانة بعرض أوسع رقم، عشان النقطة العشرية
+    تقع على نفس البكسل في كل صف. الخط مش tabular، فالخانة أوسع من الحرف،
+    والنتيجة إن «107,897.21» كانت تطلع «107 . 897 . 21» في ٧ شاشات.
+
+    المحاذاة لليمين بتعمل نفس الشغل من غير خانات: كل مبلغ في العمود عنده نفس
+    عدد الخانات العشرية، فالنقطة العشرية بتقع على نفس المسافة من حد الخلية.
+    والرسم مرة واحدة بيسيب المسافات للخط، زي أي رقم في أي برنامج.
     """
-    total = len(words) * pitch
-    right_aligned = bool(align & int(Qt.AlignmentFlag.AlignRight))
-    start = rect.right() + 1 - total if right_aligned else rect.left()
-    for position, character in enumerate(words):
-        cell = QRect(start + position * pitch, rect.top(), pitch, rect.height())
-        painter.drawText(cell, align, character)
+    del pitch, metrics  # kept in the signature: callers decide the alignment, not the width
+    painter.drawText(rect, align, words)
 
 
 class CellDelegate(QStyledItemDelegate):
@@ -675,7 +683,9 @@ class CellDelegate(QStyledItemDelegate):
         if self._figure_pitch is None:
             painter.drawText(box, align, words)
             return
-        draw_at_pitch(painter, box, align, words, self._figure_pitch)
+        draw_at_pitch(
+            painter, box, align, words, self._figure_pitch, metrics=QFontMetricsF(painter.font())
+        )
 
 
 class _TotalRow(QWidget):
@@ -793,7 +803,9 @@ class _TotalRow(QWidget):
         if self._figure_pitch is None:
             painter.drawText(whole, align, word)
             return
-        draw_at_pitch(painter, whole, align, word, self._figure_pitch)
+        draw_at_pitch(
+            painter, whole, align, word, self._figure_pitch, metrics=QFontMetricsF(painter.font())
+        )
 
 
 class _Footer(QWidget):

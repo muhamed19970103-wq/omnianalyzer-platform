@@ -6,7 +6,11 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import (
+    QRect,
+    Qt,
+)
+from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
 from omni.ui.components import (
@@ -14,7 +18,7 @@ from omni.ui.components import (
     DataTable,
     design,
 )
-from omni.ui.components.data_table import STATUS_ROLE, TableModel
+from omni.ui.components.data_table import STATUS_ROLE, TableModel, draw_at_pitch
 from omni.ui.components.numbers import DASH
 
 COLUMNS = (
@@ -197,3 +201,29 @@ def test_the_grid_repaints_in_the_other_mode() -> None:
     assert table.mode == "dark"
     assert table.delegate.mode == "dark"
     assert design.colour("table_header_bg", "dark") in table.view.horizontalHeader().styleSheet()
+
+
+def test_a_money_figure_is_drawn_as_one_run_not_a_cell_per_character() -> None:
+    """«107,897.21» بتترسم مرة واحدة: مفيش خانة لكل حرف تفكّك الرقم.
+
+    الرسم بخانة لكل حرف (بعرض أوسع رقم) كان بيطلّع «107 . 897 . 21» في ٧ شاشات،
+    لأن الخط مش tabular والخانة أوسع من الحرف. التست بيمسك الرسم نفسه: نداء
+    `drawText` واحد للنص كله.
+    """
+    image = QImage(200, 30, QImage.Format.Format_ARGB32)
+    image.fill(0)
+    painter = QPainter(image)
+    try:
+        calls: list[str] = []
+        original = painter.drawText
+
+        def record(rect: QRect, align: int, text: str) -> None:  # type: ignore[override]
+            calls.append(text)
+            original(rect, align, text)
+
+        painter.drawText = record  # type: ignore[method-assign]
+        draw_at_pitch(painter, QRect(0, 0, 200, 30), 0x0002, "107,897.21", 7)
+    finally:
+        painter.end()
+
+    assert calls == ["107,897.21"], calls
