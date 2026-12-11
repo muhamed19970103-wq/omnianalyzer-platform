@@ -29,12 +29,15 @@ __all__ = [
     "STATUS_ONLY_LEFT",
     "STATUS_ONLY_RIGHT",
     "STATUS_SAME",
+    "STATUS_TOTAL",
     "STATUS_UNREADABLE",
     "RowComparison",
     "SourceComparison",
     "SourceSpec",
     "compare_sources",
     "normalise_key",
+    "total_notes",
+    "total_row_index",
 ]
 
 #: الرقمين موجودين والفرق مش صفر — قلب الشاشة.
@@ -47,6 +50,9 @@ STATUS_ONLY_LEFT = "only_left"
 STATUS_ONLY_RIGHT = "only_right"
 #: الصف متزوّج بس خانة المبلغ مش رقم — بتظهر بتحذير، مش بتتشال.
 STATUS_UNREADABLE = "unreadable"
+#: صف إجمالي كتبه الملف بنفسه. بيظهر في الجدول زي ما هو في الملف، ومش بيدخل في
+#: مجموع ولا فرق ولا عدّاد: الإجمالي مش صف بيانات، وحسابه مع الصفوف بيضاعفه.
+STATUS_TOTAL = "total"
 
 
 @dataclass(frozen=True)
@@ -157,6 +163,8 @@ class SourceComparison:
             STATUS_UNREADABLE: 0,
         }
         for row in self.rows:
+            if row.status == STATUS_TOTAL:
+                continue
             found[row.status] = found.get(row.status, 0) + 1
         return found
 
@@ -172,14 +180,15 @@ class SourceComparison:
         الفرق الكلي هو إجمالي الأول ناقص إجمالي التاني، وبيساوي مجموع فروق
         الصفوف اللي اتزوجت — عشان القارئ يقدر يوصل من الرقم الكبير للصفوف.
         """
-        left = sum((row.left for row in self.rows if row.left is not None), Decimal("0"))
-        right = sum((row.right for row in self.rows if row.right is not None), Decimal("0"))
+        data = [row for row in self.rows if row.status != STATUS_TOTAL]
+        left = sum((row.left for row in data if row.left is not None), Decimal("0"))
+        right = sum((row.right for row in data if row.right is not None), Decimal("0"))
         return Totals(
             left=left,
             right=right,
             difference=left - right,
-            rows_left=sum(1 for row in self.rows if row.left is not None),
-            rows_right=sum(1 for row in self.rows if row.right is not None),
+            rows_left=sum(1 for row in data if row.left is not None),
+            rows_right=sum(1 for row in data if row.right is not None),
         )
 
 
@@ -264,6 +273,11 @@ _READ_WARNINGS: tuple[str, ...] = (
     "amount:",
     "float:",
     "unreadable:",
+    # عملة مش معروفة في الملف: الرقم اتقري، بس مش بعملته. ده مش ضوضاء على
+    # التزويج — ده رقم في الجدول المراجع محتاج يشوفه قبل ما يعتمده.
+    "unknown_currency:",
+    "field_not_number:",
+    "label_twice:",
 )
 
 
@@ -289,31 +303,60 @@ _TOTAL_WORDS: tuple[str, ...] = (
 )
 
 
-def declared_totals(connection: Any, spec: SourceSpec) -> tuple[tuple[str, Decimal], ...]:
-    """إجمالي مكتوب في صف جوه المصدر، لو فيه صف إجمالي مقروء.
+def _total_label(spec: SourceSpec, row: Mapping[str, Any]) -> str:
+    """الكلمة اللي بتقول إن الصف ده إجمالي، من أي عمود غير عمود المبلغ."""
+    words = {word.casefold() for word in _TOTAL_WORDS}
+    for name, value in row.items():
+        if name == spec.amount_column:
+            continue
+        text = str(value).strip()
+        if text and text.casefold() in words:
+            return text
+    return ""
 
-    بيرجّع (اسم المصدر، المبلغ) لكل صف إجمالي لقاه. ده **اقتراح** للمستخدم:
-    الرقم اللي الشاشة كلها بتتبني عليه ما يتكتبش في الخانة لوحده، لأن مصدر
-    غلط أو عمود متخمّن بيخلّي الفرق كله غلط من غير ما حد يعرف.
+
+def total_row_index(spec: SourceSpec, rows: Sequence[Mapping[str, Any]]) -> int | None:
+    """فهرس صف الإجمالي، بس في الحالة الواضحة: صف واحد وآخر صف في الملف.
+
+    إجمالي في نص الملف معناه إجماليات فرعية، وأكتر من صف إجمالي معناه إن فيه
+    قراءة تانية للشيت. الحالتين دول مش واضحين: الصفوف بتفضل صفوف بيانات زي ما
+    هي، والغموض بيتقال في `notes` بدل ما نتخمّن أنهي صف هو الإجمالي.
+    """
+    found = [index for index, row in enumerate(rows) if _total_label(spec, row)]
+    if len(found) == 1 and found[0] == len(rows) - 1:
+        return found[0]
+    return None
+
+
+def total_notes(spec: SourceSpec, rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """إجمالي الملف اللي مش في الحالة الواضحة: بيتقال، ومش بيتحسب."""
+    found = [index for index, row in enumerate(rows) if _total_label(spec, row)]
+    if not found:
+        return []
+    label = spec.label or spec.view
+    if len(found) > 1:
+        return [f"total:{label}={len(found)}"]
+    if found[0] != len(rows) - 1:
+        # رقم الصف في الملف: أول صف فيه عناوين الأعمدة.
+        return [f"total_place:{label}={found[0] + 2}"]
+    return []
+
+
+def declared_totals(connection: Any, spec: SourceSpec) -> tuple[tuple[str, Decimal], ...]:
+    """إجمالي مكتوب في صف جوه المصدر، لو الملف قاله بشكل واضح.
+
+    بيرجّع (اسم المصدر، المبلغ) لصف الإجمالي الوحيد اللي في آخر الملف. ده
+    **اقتراح** للمستخدم: الرقم اللي الشاشة كلها بتتبني عليه ما يتكتبش في الخانة
+    لوحده، لأن مصدر غلط أو عمود متخمّن بيخلّي الفرق كله غلط من غير ما حد يعرف.
     """
     _columns, rows, _places = _rows(connection, spec.view)
-    words = {word.casefold() for word in _TOTAL_WORDS}
-    found: list[tuple[str, Decimal]] = []
-    for row in rows:
-        label = next(
-            (
-                str(value).strip()
-                for name, value in row.items()
-                if name != spec.amount_column and str(value).strip().casefold() in words
-            ),
-            "",
-        )
-        if not label:
-            continue
-        value, _bad, _from_float = _amount(row.get(spec.amount_column))
-        if value is not None:
-            found.append((spec.label or spec.view, value))
-    return tuple(found)
+    index = total_row_index(spec, rows)
+    if index is None:
+        return ()
+    value, _bad, _from_float = _amount(rows[index].get(spec.amount_column))
+    if value is None:
+        return ()
+    return ((spec.label or spec.view, value),)
 
 
 def _warnings(row: Mapping[str, Any], spec: SourceSpec) -> tuple[str, ...]:
@@ -407,10 +450,16 @@ def _pair_by_engine(
     right_rows: Sequence[Mapping[str, Any]],
     left: SourceSpec,
     right: SourceSpec,
+    *,
+    left_locations: Sequence[str],
+    right_locations: Sequence[str],
 ) -> tuple[list[tuple[str, Mapping[str, Any] | None, Mapping[str, Any] | None]], list[str]]:
     """مفيش مفتاح: المحرك هو اللي يزوّج، وإحنا بنقرا نتيجته بس."""
     left_ids = {f"{left.view}#{index}": row for index, row in enumerate(left_rows)}
     right_ids = {f"{right.view}#{index}": row for index, row in enumerate(right_rows)}
+    # مكان كل صف في الملف اللي جاي منه، بنفس الترقيم اللي الجدول بيعرضه.
+    left_places = {f"{left.view}#{index}": place for index, place in enumerate(left_locations)}
+    right_places = {f"{right.view}#{index}": place for index, place in enumerate(right_locations)}
     records = []
     for record_id, row in left_ids.items():
         record, _report = from_mapping(row, source=left.stamp(record_id), record_id=record_id)
@@ -418,6 +467,18 @@ def _pair_by_engine(
     for record_id, row in right_ids.items():
         record, _report = from_mapping(row, source=right.stamp(record_id), record_id=record_id)
         records.append(record)
+
+    def _name_of(record_id: str) -> str:
+        """اسم الصف اللي بيتقال للمستخدم، مش مُعرِّف المحرك `sales#0`.
+
+        المكان هو رقم الصف في الملف (`sales صف 3`)، زي سطر الفرق بالظبط.
+        """
+        if record_id in left_ids:
+            return _location(left, left_ids[record_id], left_places.get(record_id, ""))
+        if record_id in right_ids:
+            return _location(right, right_ids[record_id], right_places.get(record_id, ""))
+        return record_id
+
     reconciliation = MatchEngine().reconcile(records)
     pairs: list[tuple[str, Mapping[str, Any] | None, Mapping[str, Any] | None]] = []
     notes: list[str] = []
@@ -428,7 +489,9 @@ def _pair_by_engine(
         rights = [item for item in cluster if item in right_ids]
         if len(lefts) > 1 or len(rights) > 1:
             # مجموعة فيها أكتر من صف من نفس المصدر: التزويج مش واضح، وبنقولها.
-            notes.append("cluster:" + ",".join(cluster))
+            # الأسماء اللي في الملف، مش معرّفات المحرك: التنبيه ده بيوصل سطر
+            # التحذير على الشاشة، و«sales#0» مش صف يدوّر عليه المحاسب.
+            notes.append("cluster:" + "، ".join(_name_of(record_id) for record_id in cluster))
         for position, left_id in enumerate(lefts):
             if position < len(rights):
                 right_id = rights[position]
@@ -477,10 +540,27 @@ def compare_sources(
     # نفسها عايشة لحد آخر الدالة، فالهوية مستقرة.
     left_at = {id(row): place for row, place in zip(left_rows, left_locations, strict=True)}
     right_at = {id(row): place for row, place in zip(right_rows, right_locations, strict=True)}
+    # صف الإجمالي بيفضل في الجدول وبيتشال من التزويج: تزويجه بصف بيانات بيحسب
+    # الإجمالي مرتين، والفرق بيطلع الإجمالي زائد المجموع.
+    left_total = total_row_index(left, left_rows)
+    right_total = total_row_index(right, right_rows)
+    left_data = [row for index, row in enumerate(left_rows) if index != left_total]
+    right_data = [row for index, row in enumerate(right_rows) if index != right_total]
+    left_places = [place for index, place in enumerate(left_locations) if index != left_total]
+    right_places = [place for index, place in enumerate(right_locations) if index != right_total]
     if left.keys and right.keys:
-        pairs, notes = _pair_by_key(left_rows, right_rows, left, right)
+        pairs, notes = _pair_by_key(left_data, right_data, left, right)
     else:
-        pairs, notes = _pair_by_engine(left_rows, right_rows, left, right)
+        pairs, notes = _pair_by_engine(
+            left_data,
+            right_data,
+            left,
+            right,
+            left_locations=left_places,
+            right_locations=right_places,
+        )
+    notes.extend(total_notes(left, left_rows))
+    notes.extend(total_notes(right, right_rows))
 
     # تحذيرات المحوّل بتخص التزويج، فبتتحسب بس لما المحرك هو اللي بيزوّج. لما
     # فيه مفتاح، المحوّل مش شغّال، وسحب تحذيراته بيدفن الفرق الحقيقي في ضوضاء.
@@ -537,14 +617,26 @@ def compare_sources(
                 ),
             )
         )
+    # صف الإجمالي بيرجع للجدول زي ما الملف كتبه، بعد ما خرج من كل حساب.
+    if left_total is not None:
+        rows.append(
+            _total_comparison(left, left_rows[left_total], left_locations[left_total], side="left")
+        )
+    if right_total is not None:
+        rows.append(
+            _total_comparison(
+                right, right_rows[right_total], right_locations[right_total], side="right"
+            )
+        )
     # الفروق الأول، وبعدها اللي في ناحية واحدة، وبعدها المطابق: الشاشة بتفتح
-    # على اللي محتاج شغل، مش على اللي خلص.
+    # على اللي محتاج شغل، مش على اللي خلص. وإجمالي الملف آخر الجدول.
     order = {
         STATUS_DIFFERS: 0,
         STATUS_UNREADABLE: 1,
         STATUS_ONLY_LEFT: 2,
         STATUS_ONLY_RIGHT: 3,
         STATUS_SAME: 4,
+        STATUS_TOTAL: 5,
     }
     rows.sort(key=lambda row: (order.get(row.status, 9), row.key))
     return SourceComparison(
@@ -557,6 +649,22 @@ def compare_sources(
     )
 
 
+def _total_comparison(
+    spec: SourceSpec, row: Mapping[str, Any], place: str, *, side: str
+) -> RowComparison:
+    """صف الإجمالي كما هو في الملف: ظاهر باسمه، ومالوش فرق ولا تزويج."""
+    value, _bad, _from_float = _amount(row.get(spec.amount_column))
+    location = _location(spec, row, place)
+    return RowComparison(
+        key=_total_label(spec, row) or (spec.label or spec.view),
+        status=STATUS_TOTAL,
+        left=value if side == "left" else None,
+        right=value if side == "right" else None,
+        left_location=location if side == "left" else "",
+        right_location=location if side == "right" else "",
+    )
+
+
 def gap_lines(comparison: SourceComparison) -> tuple[GapLine, ...]:
     """الصفوف اللي بتكوّن الفرق الكلي، الأكبر أثرًا الأول.
 
@@ -566,6 +674,9 @@ def gap_lines(comparison: SourceComparison) -> tuple[GapLine, ...]:
     """
     lines: list[GapLine] = []
     for row in comparison.rows:
+        if row.status == STATUS_TOTAL:
+            # الإجمالي مش صف بيفسّر الفرق: هو الرقم اللي الفرق بيتقاس عليه.
+            continue
         if row.difference is not None:
             contribution = row.difference
         elif row.left is not None:

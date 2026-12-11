@@ -13,19 +13,25 @@ from decimal import Decimal
 import duckdb
 import pandas as pd
 import pytest
+import shiboken6
 
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from omni.branding.catalog import t
+from PySide6.QtWidgets import QLabel
+
+from omni.branding.catalog import load_catalog, t
 from omni.ui.app import create_app, main_window
 from omni.ui.components.buttons import Button
-from omni.ui.components.data_table import Column, DataTable
+from omni.ui.components.data_table import Column, DataTable, signed_amount
 from omni.ui.components.labels import rows_word
 from omni.ui.components.labels import text as label_text
 from omni.ui.components.numbers import format_amount
 from omni.ui.grid import DuckTableModel
-from omni.ui.shell.cross_source_screen import CrossSourceScreen, _money, _readable, _signed
+from omni.ui.shell.cross_source_screen import CrossSourceScreen, _money, _readable
+
+#: أرقام عربية → لاتينية: الاختبار بيقرا الرقم في أي شكل، لأن شكل الرقم
+#: قرار وحدة الصيغة (`omni.format.numbers`) مش قرار الشاشة.
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -126,7 +132,9 @@ def test_the_table_shows_the_states_and_the_difference(window) -> None:
     assert t("shell.cross_source.state.differs") in states
     # الحالة بقت باسم المصدر: «invoice بس»، مش «في التاني بس».
     assert t("shell.cross_source.state.only_one", source="بي دي اف") in states
-    difference = rows[0][4]
+    # الجدول بيرتّب الفروق الأول (الأكبر مطلقًا فوق)، فالصف الأول مش F-1
+    # زي ما كان. الصف بيتجاب بمفتاحه مش بموضعه.
+    difference = {row[0]: row for row in rows}["F-1"][4]
     # التنسيق كان بيشيل الأصفار («250»)، فالصف الواحد كان فيه «250» و«400.00»
     # جنب بعض. الشاشة بتكتب فاصلة آلاف ومنزلتين في كل صف: 250.00.
     assert difference == "250.00"
@@ -161,6 +169,9 @@ def test_the_summary_sentence_reads_like_an_accountant_wrote_it() -> None:
             field.combo.setCurrentText(value)
         comparison = screen.compare()
         assert comparison is not None, screen.last_error()
+        # الأرقام نفسها هي اللي بيتأكد منها: 5 صفوف، 1 فيه فرق، 2 متطابقين،
+        # 2 في مصدر واحد. شكل الرقم (عربي/لاتيني) قرار وحدة الصيغة ومتغطي في
+        # اختباراتها؛ الاختبار ده بيمسك العدد مش شكل الرقم.
         assert screen._summary.text() == ("النتيجة: 5 صفوف، 1 فيه فرق، 2 متطابقين، 2 في مصدر واحد.")
     finally:
         win.close()
@@ -263,10 +274,13 @@ def test_every_amount_is_written_with_two_decimals(window) -> None:
     # واللي على الشاشة نفسه: الخلية بتعيد التنسيق من العمود، فلو العمود مش
     # معروف إنه فلوس بيرجع للأصفار المحذوفة («1000») — الفحص ده على الخلية.
     model = screen._table.model
-    shown = [model.data(model.index(0, column)) for column in range(len(model.columns))]
+    # الترتيب بقى بالفرق، فصف F-1 مش الأول. بيتجاب بموضعه الحقيقي في الجدول.
+    first = [row[0] for row in screen._table.rows].index("F-1")
+    shown = [model.data(model.index(first, column)) for column in range(len(model.columns))]
     assert shown[2] == "1,000.00", shown
     assert shown[3] == "750.00", shown
-    assert shown[4] == "250.00", shown
+    # عمود الفرق بيقول اتجاهه زي سطر «الفرق جاي من» بالظبط: +250.00.
+    assert shown[4] == "\u200e+250.00", shown
 
 
 def test_the_header_carries_the_source_name_not_our_own_numbering(window) -> None:
@@ -277,7 +291,9 @@ def test_the_header_carries_the_source_name_not_our_own_numbering(window) -> Non
     titles = [column.title for column in screen._table.columns]
     assert "اكسل" in titles
     assert "بي دي اف" in titles
-    assert t("shell.cross_source.columns.table", number="1") not in titles
+    # `columns.table` («الجدول {number}») اتشال من الكتالوج في XSRC-NOTES-1،
+    # فالشاشة مش قادرة تقول رقم جدول أصلًا؛ اللي بيفضل يتأكد إن العنوان مش رقم.
+    assert not any(any(character.isdigit() for character in title) for title in titles)
     # الاسم الفاضي بس هو اللي بياخد «المصدر الأول»/«المصدر الثاني».
     assert _readable("", 1) == t("shell.cross_source.columns.source_first")
     assert _readable("", 2) == t("shell.cross_source.columns.source_second")
@@ -320,6 +336,8 @@ def test_an_empty_grid_says_it_has_no_rows_not_zero_of_zero() -> None:
     assert table.range_text == label_text(
         "components.table.range", first="1", last="1", rows=rows_word(1)
     )
+    # شكل الرقم في الفوتر قرار وحدة الصيغة؛ الاختبار بيمسك إن الصفحة بتقول
+    # «صف واحد» مش شكل الرقم اللي جنبه.
     assert table.range_text == "عرض 1 إلى 1 من صف واحد"
 
 
@@ -400,10 +418,14 @@ def test_the_declared_amount_shows_the_gap_and_the_rows_behind_it() -> None:
         assert "700.00" in line
         assert screen._declared_line.isVisibleTo(screen)
         gap = screen._gap.text()
-        # السالب بين قوسين زي عمود الفرق بالظبط، والموجب بياخد `+`.
-        for fragment in ("F-4", "+900.00", "F-5", "(100.00)", "F-1", "+100.00"):
+        # الاتجاه برقمه قبل أول خانة: `F-5 -100.00`. الصف مرة واحدة، والإشارة
+        # هي اللي بتقول الاتجاه (طلب محمد: «قوسين للاتجاه، ورقم الصف مرة واحدة»).
+        # الاختبار القديم كان بيطلب `(100.00)` بلا إشارة، والقوسين لوحدهم مبيقولوش
+        # سالب من موجب لما الصف يبان لوحده.
+        for fragment in ("F-4 \u200e+900.00", "F-5 \u200e-100.00", "F-1 \u200e+100.00"):
             assert fragment in gap
-        assert "-100.00" not in gap
+        head = load_catalog("ar")["shell.cross_source.gap_head"].split("{")[0]
+        assert gap.startswith(head)
 
         # رقم مش مفهوم بيقول كده بدل ما يفضي السطر في صمت.
         screen._declared.edit.setText("مش رقم")
@@ -413,18 +435,97 @@ def test_the_declared_amount_shows_the_gap_and_the_rows_behind_it() -> None:
 
 
 def test_a_minus_is_written_the_same_way_in_the_column_and_in_the_gap_line() -> None:
-    """السالب في العمود وفي سطر «الفرق جاي من» بيطلع من نفس الدالة.
+    """السالب في العمود وفي سطر «الفرق جاي من» بيطلع بنفس الشكل الموقّع.
 
-    الشاشة كانت بتكتب `(120.00)` في خلية الفرق و`-120.00` في السطر تحتها —
-    نفس الرقم بشكلين، فالمحاسب بيدوّر على رقمين. الاختبار بيمسك الاتنين على
-    دالة واحدة (`format_amount`)، فمستحيل يتفرّقوا تاني.
+    القاعدة العامة: السالب `-1,250.00`، والإشارة قبل الرقم عشان تفضل على شماله
+    في RTL، والقوس اختيار صريح مش افتراضي. عمود الفرق بيطلب القوس صريح
+    بلا قوسين (`+900.00` / `-100.00`) عشان يبقى نفس اللي في السطر تحته بالحرف — المحاسب مايدوّرش
+    على رقم بشكلين.
+
+    والاختبار بينادي `format_amount` بالقوس صريح (`parentheses=False`) ومش
+    سايب الافتراضي: الشاشة نفسها بتطلبه صريح، فلو الافتراضي اتغيّر تاني
+    الاختبار مايبقاش بيقيس حاجة.
     """
-    assert _money(Decimal("-120.00")) == format_amount(Decimal("-120.00"), 2)
-    assert _money(Decimal("-120.00")) == "(120.00)"
-    assert _signed(Decimal("-120.00")) == "(120.00)"
-    assert _signed(Decimal("900.00")) == "+900.00"
-    # الموجب مش بيتحط في قوسين، والصفر مش بيتحط في قوسين.
+    assert _money(Decimal("-1250.00")) == format_amount(Decimal("-1250.00"), 2, parentheses=False)
+    assert _money(Decimal("-1250.00")) == "-1,250.00"
+    assert format_amount(Decimal("-1250.00"), 2, parentheses=True) == "(1,250.00)"
+    assert signed_amount(-100.0) == "\u200e-100.00"
+    assert signed_amount(900.0) == "\u200e+900.00"
+    # الصفر مالوش اتجاه، فمالوش إشارة ولا قوس.
+    assert signed_amount(0.0) == "0.00"
     assert _money(Decimal("0.00")) == "0.00"
+
+
+def test_the_file_total_row_is_marked_and_stays_out_of_the_difference() -> None:
+    """صف إجمالي الملف: ظاهر في الجدول، ومش صف بيانات في أي حساب.
+
+    الشيت بيكتب إجماليه بنفسه في آخر صف. لو الصف ده اتحسب مع الصفوف، «الفرق»
+    بيطلع الإجمالي زائد المجموع (5,000 قصاد 9,300 = 4,300) بدل الفرق الحقيقي
+    700.00. الاختبار بيمشي على الشاشة نفسها: الجدول، سطر الإجمالي المقترح،
+    والفرق الكلي.
+    """
+    connection = duckdb.connect()
+    for name in ("sales", "invoice"):
+        connection.execute(f'CREATE TABLE "{name}" ("inv" VARCHAR, "amount" DOUBLE)')
+    for row in (
+        ("F-1", 1000.0),
+        ("F-2", 2000.0),
+        ("F-3", 400.0),
+        ("F-4", 900.0),
+        ("الإجمالي", 5000.0),
+    ):
+        connection.execute('INSERT INTO "sales" VALUES (?, ?)', list(row))
+    for row in (("F-1", 900.0), ("F-2", 2000.0), ("F-3", 400.0), ("F-5", 100.0)):
+        connection.execute('INSERT INTO "invoice" VALUES (?, ?)', list(row))
+    win = main_window(DuckTableModel(connection, "sales"), dataset_label="s", with_shell=True)
+    try:
+        win.shell.ribbon.button("cross_source").click()
+        screen = win.shell.cross_source
+        screen.set_mode("compare")
+        for field, value in (
+            (screen._left, "sales"),
+            (screen._right, "invoice"),
+            (screen._left_amount, "amount"),
+            (screen._right_amount, "amount"),
+            (screen._left_key, "inv"),
+            (screen._right_key, "inv"),
+        ):
+            field.combo.setCurrentText(value)
+        screen.compare()
+        comparison = screen.comparison()
+        assert comparison is not None, screen.last_error()
+
+        # المجموع من الصفوف بس: 4,300.00 قصاد 3,400.00.
+        assert comparison.totals.left == Decimal("4300.00")
+        assert comparison.totals.right == Decimal("3400.00")
+        assert sum(comparison.counts.values()) == 5
+
+        rows = screen._rows(comparison)
+        total = [row for row in rows if row["_tone"] == "total"]
+        assert len(total) == 1
+        assert total[0]["state"] == t("shell.cross_source.state.total")
+        assert total[0]["key"] == "الإجمالي"
+        assert total[0]["left"] == "5,000.00"
+        # الإجمالي مالوش فرق: هو الرقم اللي الفرق بيتقاس عليه.
+        assert total[0]["difference"] == ""
+
+        # عمود الفرق بيقول اتجاهه.
+        columns = {column.key: column for column in screen._table_columns("a", "b", "k")}
+        assert columns["difference"].signed is True
+
+        # سطر الإجمالي المقترح: رقم الملف، ومجموع الصفوف، والفرق الحقيقي.
+        hint = " ".join(
+            label.text() for widget in screen._hint_widgets for label in widget.findChildren(QLabel)
+        )
+        assert "5,000.00" in hint
+        assert "4,300.00" in hint
+        assert "فرق 700.00" in hint
+        assert "4,300.00 —" not in hint
+
+        # وسطر الفرق ما بيعرضش صف الإجمالي كأنه بيفسّر الفرق.
+        assert "الإجمالي" not in screen._gap.text()
+    finally:
+        win.close()
 
 
 def test_a_converter_warning_is_arabic_and_the_english_fallback_never_shows(window) -> None:
@@ -585,3 +686,49 @@ def test_the_key_cell_says_the_key_the_way_the_file_writes_it(window) -> None:
     rows = screen._rows(comparison)
     assert rows
     assert all("\x1f" not in row["key"] for row in rows)
+
+
+def test_the_three_hidden_warnings_are_written_out_for_the_reviewer(window) -> None:
+    """عملة غريبة، عمود نص بدل رقم، واسم متكرر: التلاتة بتتقال بالعربي.
+
+    التلاتة كانوا بيتولّدوا ومحدش بيعرضهم، والمراجع بيتقال له إن الملف سليم
+    وفيه تحذير متحسب ومخفي. كل واحد بيجيب التفصيل اللي بيفرّقه عن التاني:
+    العملة، أو اسم العمود، أو الاسم المكرر.
+    """
+    screen = _open(window)
+    words = screen._warning_words(
+        (
+            "unknown_currency:XYZ | unknown currency 'XYZ'; it was dropped",
+            "field_not_number:المبلغ | column holds text",
+            "label_twice:شركة النور | the name appears twice",
+        )
+    )
+
+    assert "عملة مش معروفة في الملف: XYZ" in words, words
+    assert "عمود «المبلغ»" in words, words
+    assert "«شركة النور» متكرر" in words, words
+    # والمحوّل مش بيبعت جملة إنجليزي للشاشة العربية.
+    assert "was dropped" not in words
+
+
+def test_fitting_the_panes_after_the_widgets_are_gone_returns_quietly() -> None:
+    """التايمر اللي بيظبط اللوحة ما يرميش لو الشاشة اتقفلت قبله.
+
+    `_fit_linked_panes` بتتنادى من `QTimer.singleShot`، ولو التاب اتغيّر أو الشاشة
+    اتقفلت قبل ما التايمر يشتغل، Qt تكون دمرت الجدول. النداء ساعتها كان بيرمي
+    `RuntimeError: Internal C++ object already deleted` جوه كولباك Qt بتبلعه:
+    مفيش تست بيحمر ومفيش رسالة للمستخدم، وأثر على stderr بس.
+    """
+    connection = duckdb.connect()
+    connection.execute('CREATE TABLE "sales" ("inv" VARCHAR, "amount" DOUBLE)')
+    connection.execute('INSERT INTO "sales" VALUES (?, ?)', ["F-1", 1000.0])
+    win = main_window(DuckTableModel(connection, "sales"), dataset_label="s", with_shell=True)
+    try:
+        win.shell.ribbon.button("cross_source").click()
+        screen = win.shell.cross_source
+        screen.set_mode("linked")
+        shiboken6.delete(screen._linked_table)
+        # قبل الإصلاح: RuntimeError من isVisibleTo جوه النداء ده.
+        screen._fit_linked_panes()
+    finally:
+        win.close()

@@ -146,7 +146,9 @@ def test_the_total_row_carries_one_word_per_column() -> None:
     table.set_total({"debit": -11479303.75})
     words = table.total.words
     assert words[0] == ""
-    assert words[3] == "(11,479,303.75)"
+    # القاعدة العامة: السالب `-11,479,303.75` مش `(11,479,303.75)`. التوقع القديم
+    # كان بيقيس الافتراضي القديم لوحدة الصيغة، والقوس بقى اختيار صريح.
+    assert words[3] == "\u200e-11,479,303.75"
     assert words[2] == "الإجمالي"
     assert table.total_row_visible is True
 

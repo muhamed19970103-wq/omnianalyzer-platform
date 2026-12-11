@@ -16,6 +16,7 @@ from omni.analysis.cross_source.compare import (
     STATUS_ONLY_LEFT,
     STATUS_ONLY_RIGHT,
     STATUS_SAME,
+    STATUS_TOTAL,
     STATUS_UNREADABLE,
     SourceSpec,
     _read_warnings,
@@ -422,3 +423,134 @@ def test_a_repeated_key_is_reported_in_the_words_the_user_reads() -> None:
     assert notes, comparison.notes
     assert notes[0] == "duplicate:F-1 · شركة النور"
     assert "\x1f" not in notes[0]
+
+
+def test_a_merged_cluster_names_rows_the_way_the_file_numbers_them() -> None:
+    """المجموعة اللي فيها صفين من نفس المصدر بتتسمّى بأماكنها، مش `sales#0`.
+
+    المحرك بيدّي كل صف رقم داخلي (`sales#0`)، والتنبيه ده بيوصل سطر التحذير على
+    الشاشة. المحاسب مش بيدوّر على `sales#0`؛ بيدوّر على «sales صف 3». المكان
+    هو نفس اللي سطر الفرق بيقوله.
+    """
+    # عمود الاسم مكتوب بالاسم اللي القارئ يعرفه، عشان المحرك يزوّج بالاسم
+    # والمبلغ زي ما بيعمل مع ملف حقيقي.
+    connection = duckdb.connect()
+    for name, rows in (
+        ("اكسل", [("F-1", "شركة النور", "1,000.00"), ("F-2", "شركة النور", "1,000.00")]),
+        ("بي دي اف", [("F-1", "شركة النور", "1,000.00")]),
+    ):
+        connection.execute(
+            f'CREATE TABLE "{name}" ('
+            '"رقم الفاتورة" VARCHAR, "اسم العميل" VARCHAR, "المبلغ" VARCHAR)'
+        )
+        for row in rows:
+            # اسم الجدول من القايمة فوق، مش نص حر.
+            connection.execute(f'INSERT INTO "{name}" VALUES (?, ?, ?)', row)  # noqa: S608
+    comparison = compare_sources(connection, _spec("اكسل", key=""), _spec("بي دي اف", key=""))
+
+    clusters = [note for note in comparison.notes if note.startswith("cluster:")]
+    assert clusters == ["cluster:اكسل صف 2، اكسل صف 3، بي دي اف صف 2"], comparison.notes
+    assert "#" not in clusters[0]
+
+
+def test_an_unknown_currency_reaches_the_row_even_when_a_key_is_used() -> None:
+    """عملة مش معروفة: الرقم اتقري، والتحذير بيوصل للمراجع مع المفتاح كمان.
+
+    التحذير كان جملة إنجليزي من غير كود، و`_read_warnings` بيحتفظ بأكواد
+    القراءة بس لما فيه مفتاح — فالتحذير كان بيتحسب وبيتشال قبل الجدول.
+    """
+    connection = duckdb.connect()
+    for name in ("اكسل", "بي دي اف"):
+        connection.execute(
+            f'CREATE TABLE "{name}" ("رقم الفاتورة" VARCHAR, "العملة" VARCHAR, "المبلغ" VARCHAR)'
+        )
+    connection.execute("INSERT INTO \"اكسل\" VALUES ('F-1', 'XYZ', '1,000.00')")
+    connection.execute("INSERT INTO \"بي دي اف\" VALUES ('F-1', 'EGP', '1,000.00')")
+
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+
+    row = next(row for row in comparison.rows if row.key == "F-1")
+    assert any(item.startswith("unknown_currency:XYZ") for item in row.left_warnings), (
+        row.left_warnings
+    )
+
+
+def test_the_total_row_stays_visible_and_stays_out_of_every_sum() -> None:
+    """صف الإجمالي زي ما الملف كتبه: ظاهر، ومش داخل في مجموع ولا عدّاد.
+
+    الشيت بيقول إجماليه في آخر صف. الصف ده رقم الملف نفسه، مش صف بيانات: لو
+    اتحسب مع الصفوف، الفرق بيطلع الإجمالي زائد المجموع (5,000 قصاد 9,300 =
+    4,300) بدل الفرق الحقيقي 700.00.
+    """
+    connection = _connection(
+        [
+            ("F-1", "شركة النور", "1,000.00"),
+            ("F-2", "مصنع الدلتا", "2,000.00"),
+            ("F-3", "مكتب", "400.00"),
+            ("F-4", "قناة السويس", "900.00"),
+            ("", "الإجمالي", "5,000.00"),
+        ],
+        [
+            ("F-1", "شركة النور", "900.00"),
+            ("F-2", "مصنع الدلتا", "2,000.00"),
+            ("F-3", "مكتب", "400.00"),
+            ("F-5", "مكتب", "100.00"),
+        ],
+    )
+    comparison = compare_sources(connection, _spec("اكسل"), _spec("بي دي اف"))
+
+    total = [row for row in comparison.rows if row.status == STATUS_TOTAL]
+    assert len(total) == 1
+    assert total[0].key == "الإجمالي"
+    assert total[0].left == Decimal("5000.00")
+    assert total[0].right is None
+    assert total[0].difference is None
+
+    # المجموع من الصفوف بس، والعدّاد مش بيعدّ صف الإجمالي.
+    assert comparison.totals.left == Decimal("4300.00")
+    assert comparison.totals.right == Decimal("3400.00")
+    assert comparison.totals.rows_left == 4
+    assert sum(comparison.counts.values()) == 5
+    assert STATUS_TOTAL not in comparison.counts
+
+    # وسطر «الفرق جاي من» مش بيعدّد الإجمالي كأنه بيفسّر الفرق.
+    assert [line.key for line in gap_lines(comparison)] == ["F-4", "F-1", "F-5"]
+
+    # والإجمالي المقروء من الملف هو اللي بيتقارن بالمجموع.
+    assert declared_totals(connection, _spec("اكسل")) == (("اكسل", Decimal("5000.00")),)
+
+
+def test_a_total_row_out_of_place_is_reported_and_never_guessed() -> None:
+    """إجمالي في نص الملف أو أكتر من واحد: بيتقال، ومش بيتشال من الحساب.
+
+    إجمالي في النص معناه إجماليات فرعية، وأكتر من صف إجمالي معناه إن فيه قراءة
+    تانية للشيت. الحالتين مش واضحين: منخمّنش أنهي صف هو الإجمالي، وبنقول إن
+    فيه حاجة مش مفهومة بدل ما نعدّل رقم في صمت.
+    """
+    out_of_place = _connection(
+        [
+            ("F-1", "شركة النور", "1,000.00"),
+            ("", "الإجمالي", "5,000.00"),
+            ("F-2", "مكتب", "400.00"),
+        ],
+        [("F-1", "شركة النور", "1,000.00")],
+    )
+    comparison = compare_sources(out_of_place, _spec("اكسل"), _spec("بي دي اف"))
+    assert "total_place:اكسل=3" in comparison.notes
+    assert not [row for row in comparison.rows if row.status == STATUS_TOTAL]
+    # الصفوف زي ما هي: الإجمالي متحسبش ولا اتشال.
+    assert comparison.totals.left == Decimal("6400.00")
+    assert declared_totals(out_of_place, _spec("اكسل")) == ()
+
+    two_totals = _connection(
+        [
+            ("", "الإجمالي", "1,000.00"),
+            ("F-1", "شركة النور", "1,000.00"),
+            ("", "الإجمالي", "1,000.00"),
+        ],
+        [("F-1", "شركة النور", "1,000.00")],
+    )
+    ambiguous = compare_sources(two_totals, _spec("اكسل"), _spec("بي دي اف"))
+    assert "total:اكسل=2" in ambiguous.notes
+    assert not [row for row in ambiguous.rows if row.status == STATUS_TOTAL]
+    assert ambiguous.totals.left == Decimal("3000.00")

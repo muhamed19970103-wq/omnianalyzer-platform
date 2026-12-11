@@ -875,8 +875,100 @@ control character in front of the reviewer.
 
 **What "fixed" means:** the note names the key the way the file writes it, and the
 screen shows it as a warning chip under the table. Tests:
-`test_a_repeated_key_is_reported_in_the_words_the_user_reads` and
-`test_the_screen_says_when_the_pairing_is_not_clear`.
+`test_a_repeated_key_is_reported_in_the_words_the_user_reads`,
+`test_the_screen_says_when_the_pairing_is_not_clear` and
+`test_a_merged_cluster_names_rows_the_way_the_file_numbers_them`.
 
 **Status: fixed.** The note now names the key the way the file writes it, and the screen
 shows it as a warning chip under the table.
+
+## XSRC-PANES-1 — Closing the screen while its timer is running raises after the widgets are gone
+
+`CrossSourceScreen._fit_linked_panes` is called from a timer. When the screen is
+closed (or the tab changes) before the timer fires, Qt has already destroyed the
+`DataTable` widgets, and `table.isVisibleTo(self)` raises
+`RuntimeError: libshiboken: Internal C++ object (DataTable) already deleted`.
+
+It shows up on stderr during test teardown, so it never fails a test and never
+reaches a user as a message: it is a crash inside a callback that Qt swallows.
+
+**What "fixed" means:** the callback checks that the widgets are still alive
+before touching them, and returns quietly when they are not.
+
+**Status: fixed.** `_fit_linked_panes` and `resizeEvent` ask `shiboken6.isValid`
+before touching the table, the detail pane or the splitter, and return in silence
+when Qt has already destroyed them. Test:
+`test_fitting_the_panes_after_the_widgets_are_gone_returns_quietly` — it deletes the
+table and calls the callback; before the guard it raises the `RuntimeError` above,
+and now it returns.
+
+## XSRC-TOTAL-2 — The suggested total counts the total row as a row of data
+
+`CrossSourceScreen._totals_suggestions` compares the total a file writes for itself
+(`declared_totals`) with `comparison.totals`, which sums every row on that side.
+When the file carries its own total row — the case `declared_totals` exists for —
+that row is summed too, so the difference the line reports is the declared total
+plus the row sum, not the gap between them.
+
+Measured on a five-row sheet (F-1 1,000.00, F-2 2,000.00, F-3 400.00, F-4 900.00,
+and a row reading «الإجمالي» 5,000.00): the line says «مجموع صفوفه 9,300.00 · فرق
+4,300.00». The rows other than the total add up to 4,300.00 and the gap is 700.00.
+The same totals feed the big total line and the declared-vs-ledger line, and the
+total row reaches `gap_lines` as well, where it shows up as a row that explains the
+difference: «الفرق جاي من ٤ صفوف: الإجمالي (+5,000.00)، F-1 (+100.00)، ...».
+
+**What "fixed" means:** the row sum leaves out the rows that are themselves a
+declared total, so the gap is the declared total minus the rows of data. Whether a
+total row stays in the table and counts in `counts` is the owner's call.
+
+**Owner's decision:** the total row stays visible in the table and is marked as a
+total (its own background and «إجمالي الملف» in the status column), and it leaves
+every sum, comparison and gap line. Measured on the five-row sheet above: the line
+now says «مجموع الصفوف 4,300.00 · فرق 700.00», and `gap_lines` no longer offers the
+total row as a row that explains the difference.
+
+**Status: fixed.** Tests:
+`test_the_total_row_stays_visible_and_stays_out_of_every_sum`,
+`test_a_total_row_out_of_place_is_reported_and_never_guessed` and
+`test_the_file_total_row_is_marked_and_stays_out_of_the_difference`.
+
+## XSRC-SIGN-1 — A contra amount is not normalised before the comparison
+
+The comparison reads a row's amount exactly as the source wrote it, sign included.
+`_difference` computes `sales − invoice`, which is the right rule when both sides
+carry the same item's amount in the same direction. When one source stores a
+contra entry as a negative (`-51,981.00` where the other writes `51,981.00`), the
+subtraction adds the two instead of cancelling them: measured on one invoice,
+`sales 999,999,999.99` against `purchases -51,981.00` gives a difference of
+`1,000,051,980.99`, and the same invoice written positively gives `999,948,018.99`.
+
+**Not a comparison bug.** The owner's decision: the comparison keeps `left −
+right`; a source that records contra entries with a sign is a normalisation job in
+its reader, so every source arrives with the same direction.
+
+**What "fixed" means:** the reader that reads a signed contra column normalises it
+to the direction the rest of the program uses, before the row reaches
+`compare_sources`. Measured evidence for that reader: the same file read through it
+produces a difference that cancels, not one that doubles.
+
+**Status: open.** Debt, not started. No test pins it yet.
+
+## DF-21 — `format_amount` crashed on a value nobody computed
+
+`format_amount` used to raise `decimal.InvalidOperation` on `NaN`, `sNaN` and
+`±Infinity`: `quantize` signals on an infinity and the sign comparison signals on a
+NaN. One such cell took the whole screen down instead of showing that the value is
+missing. Measured on `signed_amount`: `Decimal("NaN")`, `Decimal("sNaN")` and
+`Decimal("-Infinity")` all raised.
+
+**Fixed:** `format_amount` returns the dash (`DASH`, `—`) for any non-finite value
+before it rounds or compares, and `signed_amount` returns the same dash instead of
+asking a missing value for its sign. Tests:
+`test_a_value_nobody_computed_is_a_dash_not_a_crash`,
+`test_format_amount_shows_a_dash_for_a_value_nobody_computed`.
+
+**Still open:** the statement reader must refuse a file that carries `nan` or `inf`
+in an amount column at import time, the way it refuses `1500,00`. Today such a value
+can reach the screen, and the screen is the only thing that catches it.
+
+**Status: open (the import-time refusal).** Debt, not started. No test pins it yet.

@@ -9,7 +9,7 @@ circles at footer size, and a five was read as a zero on a real screen.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Final
 
 __all__ = ["DASH", "format_amount", "format_number", "format_percent"]
@@ -41,8 +41,21 @@ def format_amount(
     loses the last piastre on a long amount, and this is the one function every
     money cell and every money sentence is supposed to share.
     """
-    number = value if isinstance(value, Decimal) else float(value)
-    body = f"{abs(number):,.{decimals}f}"
+    # القاعدة المكتوبة في `omni.branding.money` نص لفوق على الرقم العشري،
+    # و`Decimal` في f-string بيتقرّب نص-لأقرب-زوجي (0.005 → 0.00) و`float`
+    # بيتقرّب على تمثيله الثنائي. الاتنين بيخلّوا نفس المبلغ يطلع قرش مختلف
+    # حسب ما الـparser رجّعه `float` ولا `Decimal`، فبنمرّ الكل على نفس القاعدة.
+    number = value if isinstance(value, Decimal) else Decimal(str(value))
+    if not number.is_finite():
+        # NaN وsNaN و±Infinity: قيمة ما اتحسبتش. `quantize` على Infinity
+        # والمقارنة على NaN بيرموا `InvalidOperation`، فخلية واحدة كانت بتكسر
+        # الشاشة كلها. `DASH` بيقول «مافيش قيمة» من غير ما يطمّن بصفر.
+        return DASH
+    step = Decimal(1).scaleb(-decimals)
+    body = f"{abs(number).quantize(step, rounding=ROUND_HALF_UP):,.{decimals}f}"
+    if set(body) <= set("0.,"):
+        # تقريب مبلغ سالب صغير بيطلع «-0.00»، وصفر بإشارة بيتقري غلط.
+        return body
     if number < 0:
         return f"({body})" if parentheses else f"-{body}"
     return body

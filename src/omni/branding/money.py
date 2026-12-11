@@ -18,7 +18,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Final
 
-__all__ = ["MONEY_UNITS", "MONEY_WORDS", "is_money", "number_text"]
+__all__ = ["MONEY_UNITS", "MONEY_WORDS", "is_money", "number_text", "without_negative_zero"]
 
 #: الوحدات اللي الرقم جنبها فلوس.
 MONEY_UNITS: Final[frozenset[str]] = frozenset(
@@ -83,6 +83,18 @@ def is_money(unit: str = "", column: str = "") -> bool:
     return any(word in name for word in MONEY_WORDS)
 
 
+def without_negative_zero(text: str) -> str:
+    """«-0.00» مش رقم: صفر بإشارة سالبة بيتقري غلط في عمود فلوس.
+
+    مبلغ -0.004 بيتقرّب لخانتين فبيطلع `-0.00`. اللي بيقرا الشاشة بيشوف إشارة
+    سالبة على صفر، وده بيوحي بفرق مش موجود؛ والشاشة بقت تقول `0.00`.
+    """
+    body = text.lstrip("-\u200e")
+    if body and set(body) <= set("0.,"):
+        return body
+    return text
+
+
 def number_text(value: Any, unit: str = "", column: str = "") -> str:
     """رقم بصيغة البرنامج: فاصلة آلاف دايماً، والدقة على حسب الوحدة."""
     try:
@@ -90,7 +102,7 @@ def number_text(value: Any, unit: str = "", column: str = "") -> str:
     except (InvalidOperation, ValueError):
         return str(value)
     if is_money(unit, column):
-        return f"{number:,.2f}"
+        return without_negative_zero(f"{number:,.2f}")
     if number == number.to_integral_value():
         # العدد الصحيح بيفضل عدد: «عدد القيم 3» مش «3.00».
         return f"{number:,.0f}"
@@ -98,7 +110,7 @@ def number_text(value: Any, unit: str = "", column: str = "") -> str:
     text = f"{_rounded(number, places):,.{places}f}"
     if places > _TWO_DECIMALS and "." in text:
         text = text.rstrip("0").rstrip(".")
-    return text or "0"
+    return without_negative_zero(text) or "0"
 
 
 def _rounded(number: Decimal, places: int) -> Decimal:

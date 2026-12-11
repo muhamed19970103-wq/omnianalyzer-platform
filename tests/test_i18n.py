@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -202,3 +203,58 @@ def test_the_shell_asks_the_catalog_for_its_text() -> None:
         text = path.read_text(encoding="utf-8")
         if 't("' in text:
             assert "from omni.branding.catalog import t" in text, path.name
+
+
+def _cross_source_keys_in_code() -> tuple[set[str], set[str]]:
+    """مفاتيح `shell.cross_source.*` اللي الكود بيناديها، والبواكيء اللي بيبنيها.
+
+    المفتاح ممكن يتكتب حرفيًا (`t("shell.cross_source.title")`)، أو يتبني من
+    بادئة (`f"shell.cross_source.summary.{key}"`) — والتاني بيتفحص بالبادئة
+    لأنه مش معروف قبل التشغيل.
+    """
+    text = "\n".join(path.read_text(encoding="utf-8") for path in (SRC / "omni").rglob("*.py"))
+    literal = set(re.findall(r"""["'](shell\.cross_source\.[A-Za-z0-9_.]*)["']""", text))
+    prefixes = set(re.findall(r"""["'](shell\.cross_source\.[A-Za-z0-9_.]*\.)\{""", text))
+    return literal, prefixes
+
+
+def test_every_cross_source_key_the_code_calls_exists_in_the_catalog() -> None:
+    """المفتاح اللي الشاشة بتناديه موجود، وإلا الفرع اللي فيه بيقع وقت الرسم.
+
+    `t()` بترمي `CatalogError` على مفتاح مش موجود، فالمفتاح الغلط مش بيبان في
+    اختبار — بيبان لما حد يفتح الفرع اللي فيه. الاختبار ده بيمسكه قبل كده.
+    """
+    literal, _prefixes = _cross_source_keys_in_code()
+    assert literal, "مفيش مفاتيح cross_source في الكود؟ الاختبار نفسه بايظ"
+    for locale in strings.LOCALES:
+        catalog = strings.load_catalog(locale)
+        for key in sorted(literal):
+            # `count_of` بياخد الجذر (`...rows`) وبيبني منه `.one/.two/.few/.many`،
+            # فالجذر نفسه مش لازم يكون مفتاح.
+            plural = [key + form for form in (".one", ".two", ".few", ".many")]
+            if key not in catalog:
+                assert any(form in catalog for form in plural), (
+                    f"{locale}: {key} مستخدم ومش في الكتالوج"
+                )
+            if any(form in catalog for form in plural):
+                for form in plural:
+                    assert form in catalog, f"{locale}: {form} ناقص"
+
+
+def test_every_cross_source_key_in_the_catalog_is_read_somewhere() -> None:
+    """مفتاح في الكتالوج ومحدش بيناديه = اسم قديم اتغيّر ومحدش شاف.
+
+    المفتاح الميت بيبان كأنه شغال: موجود في الملفين، ومترجم، ومحدش بيقراه.
+    """
+    literal, prefixes = _cross_source_keys_in_code()
+    for locale in strings.LOCALES:
+        catalog = strings.load_catalog(locale)
+        dead = [
+            key
+            for key in catalog
+            if key.startswith("shell.cross_source.")
+            and key not in literal
+            and not any(key.startswith(prefix) for prefix in prefixes)
+            and key.rsplit(".", 1)[0] not in literal
+        ]
+        assert dead == [], f"{locale}: مفاتيح محدش بيقراها {dead}"

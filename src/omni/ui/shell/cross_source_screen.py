@@ -19,7 +19,9 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
+import shiboken6
 from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QBoxLayout,
@@ -39,6 +41,7 @@ from omni.analysis.cross_source.compare import (
     STATUS_ONLY_LEFT,
     STATUS_ONLY_RIGHT,
     STATUS_SAME,
+    STATUS_TOTAL,
     STATUS_UNREADABLE,
     SourceComparison,
     SourceSpec,
@@ -1091,7 +1094,7 @@ class CrossSourceScreen(QWidget):
     def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt's own name
         """أي تغيير في مقاس الشاشة بيعيد ضبط نصيب اللوحة."""
         super().resizeEvent(event)
-        if self._linked_split.isVisibleTo(self):
+        if shiboken6.isValid(self._linked_split) and self._linked_split.isVisibleTo(self):
             QTimer.singleShot(0, self._fit_linked_panes)
 
     def _fit_linked_panes(self) -> None:
@@ -1103,6 +1106,13 @@ class CrossSourceScreen(QWidget):
         """
         table = self._linked_table
         detail = self._linked_detail
+        # الدالة بتتنادى من `QTimer.singleShot`، ولو الشاشة اتقفلت أو التاب اتغيّر
+        # قبل ما التايمر يشتغل، Qt تكون دمرت الودجات. ساعتها `isVisibleTo` بترمي
+        # `RuntimeError: Internal C++ object already deleted` جوه كولباك Qt
+        # بتبلعه: مفيش تست بيحمر ومفيش رسالة بتوصل للمستخدم. فبنسأل `isValid`
+        # الأول ونرجع في هدوء.
+        if not shiboken6.isValid(table) or not shiboken6.isValid(detail):
+            return
         if not table.isVisibleTo(self) or not detail.isVisibleTo(self):
             return
         row = detail.rowHeight(0)
@@ -1241,7 +1251,12 @@ class CrossSourceScreen(QWidget):
         self._show_gap(comparison)
 
     def _show_gap(self, comparison: SourceComparison) -> None:
-        """أكبر تلات صفوف بتكوّن الفرق، والباقي بعدد — الفرق جاي منين."""
+        """الفرق جاي من أنهي صفوف: اسم الصف مرة واحدة، ومبلغه بإشارته بين قوسين.
+
+        السطر القديم كان بيرمي الصفوف ورا بعضها بفاصل، والمبلغ بإشارتين
+        مختلفتين: `F-3 +700.00` و`F-5 (300.00)`. القارئ مش عارف يبدأ منين.
+        الشكل واحد للكل: `F-3 (+700.00)`.
+        """
         lines = gap_lines(comparison)
         if not lines:
             self._gap.hide()
@@ -1250,14 +1265,25 @@ class CrossSourceScreen(QWidget):
             t(
                 "shell.cross_source.gap_line",
                 row=line.label or line.key,
-                amount=_signed(line.contribution),
+                amount=_signed_amount(line.contribution),
             )
             for line in lines[:_GAP_SHOWN]
         ]
-        text = t("shell.cross_source.gap_head", lines=" · ".join(shown))
-        if len(lines) > _GAP_SHOWN:
-            rest = count_of(len(lines) - _GAP_SHOWN, "shell.cross_source.rows", latin=True)
-            text = f"{text} {t('shell.cross_source.gap_more', count=rest)}"
+        if len(lines) == 1:
+            text = t(
+                "shell.cross_source.gap_one",
+                row=lines[0].label or lines[0].key,
+                amount=_signed_amount(lines[0].contribution),
+            )
+        else:
+            text = t(
+                "shell.cross_source.gap_head",
+                count=count_of(len(lines), "shell.cross_source.rows", latin=True),
+                lines=t("shell.cross_source.list_separator").join(shown),
+            )
+            if len(lines) > _GAP_SHOWN:
+                rest = count_of(len(lines) - _GAP_SHOWN, "shell.cross_source.rows", latin=True)
+                text = f"{text} {t('shell.cross_source.gap_more', count=rest)}"
         self._gap.setText(text)
         self._gap.show()
 
@@ -1541,6 +1567,25 @@ class CrossSourceScreen(QWidget):
             )
         return lines
 
+    def _state_width(self, left: str, right: str) -> int:
+        """عرض عمود الحالة على أطول كلمة حالة، مش رقم ثابت.
+
+        90 بكسل كانت بتقصّ «كشف المبيعات بس» لـ«كشف المبيعا…» والعمود اللي
+        جنبه فاضي. العرض بيتقاس بالخط اللي الشاشة بترسم بيه، ومسقوف من فوق
+        عشان اسم مصدر طويل ما ياخدش الجدول كله.
+        """
+        words = (
+            t("shell.cross_source.state.differs"),
+            t("shell.cross_source.state.same"),
+            t("shell.cross_source.state.unreadable"),
+            t("shell.cross_source.state.total"),
+            t("shell.cross_source.state.only_one", source=left),
+            t("shell.cross_source.state.only_one", source=right),
+        )
+        metrics = QFontMetrics(self.font())
+        widest = max(metrics.horizontalAdvance(word) for word in words)
+        return max(90, min(240, widest + 24))
+
     def _table_columns(
         self, left: str, right: str, key: str, *, warnings: bool = True
     ) -> list[Column]:
@@ -1558,16 +1603,19 @@ class CrossSourceScreen(QWidget):
                 t("shell.cross_source.columns.state"),
                 kind="text",
                 align="start",
-                width=90,
+                width=self._state_width(left, right),
             ),
             # عنوان العمود بقى اسم المصدر، فمش بيقول إنه فلوس: العمود نفسه بيقول.
             Column("left", left, kind="number", money=True),
             Column("right", right, kind="number", money=True),
+            # الفرق بيقول اتجاهه: (+900.00) زوّد، (-100.00) نقّص. الشكل نفسه
+            # اللي في سطر «الفرق جاي من» تحت الجدول.
             Column(
                 "difference",
                 t("shell.cross_source.columns.difference"),
                 kind="number",
                 money=True,
+                signed=True,
             ),
             Column(
                 "where",
@@ -1589,7 +1637,9 @@ class CrossSourceScreen(QWidget):
             )
         return columns
 
-    def _warning_words(self, warnings: tuple[str, ...]) -> str:
+    def _warning_words(  # noqa: PLR0912 - فرع لكل كود بيبعته المحوّل
+        self, warnings: tuple[str, ...]
+    ) -> str:
         """التحذيرات بجملة عربية، مش أكواد: القارئ مش هيقرا `missing:name`.
 
         المحوّل بيبعت الكود ومعه جملة إنجليزي بعد ` | ` كـfallback. الشاشة
@@ -1644,6 +1694,12 @@ class CrossSourceScreen(QWidget):
             elif kind == "amount":
                 column, _, value = detail.partition("=")
                 words.append(t("shell.cross_source.warn.amount", column=column, value=value))
+            elif kind == "unknown_currency":
+                words.append(t("shell.cross_source.warn.unknown_currency", currency=detail))
+            elif kind == "field_not_number":
+                words.append(t("shell.cross_source.warn.field_not_number", column=detail))
+            elif kind == "label_twice":
+                words.append(t("shell.cross_source.warn.label_twice", label=detail))
             elif kind == "float":
                 words.append(t("shell.cross_source.warn.float", column=detail))
             elif kind == "unreadable":
@@ -1652,6 +1708,18 @@ class CrossSourceScreen(QWidget):
                 words.append(t("shell.cross_source.warn.lines_unread", lines=detail))
             elif kind in ("duplicate", "cluster"):
                 words.append(t("shell.cross_source.warn.pairing", pair=detail))
+            elif kind == "total":
+                source, _, count = detail.partition("=")
+                words.append(
+                    t(
+                        "shell.cross_source.warn.total",
+                        source=source,
+                        count=count_of(int(count or 0), "shell.cross_source.rows"),
+                    )
+                )
+            elif kind == "total_place":
+                source, _, line = detail.partition("=")
+                words.append(t("shell.cross_source.warn.total_place", source=source, row=line))
             else:
                 # كود مش معروف للشاشة: بنعرض النص الخام اللي المحوّل بعته بدل
                 # ما نخفيه، ونسجّله عشان يبان إن فيه كود لسه من غير ترجمة.
@@ -1683,6 +1751,8 @@ class CrossSourceScreen(QWidget):
                 "shell.cross_source.state.only_one",
                 source=_readable(comparison.right.label, 2),
             )
+        if status == STATUS_TOTAL:
+            return t("shell.cross_source.state.total")
         return {
             STATUS_DIFFERS: t("shell.cross_source.state.differs"),
             STATUS_SAME: t("shell.cross_source.state.same"),
@@ -1709,9 +1779,18 @@ class CrossSourceScreen(QWidget):
             self._pairing_chips.append(chip)
 
     def _rows(self, comparison: SourceComparison) -> list[dict[str, Any]]:
-        """صفوف الجدول: القيمة من كل مصدر، والفرق، والتحذير."""
+        """صفوف الجدول: القيمة من كل مصدر، والفرق، والتحذير.
+
+        الترتيب الافتراضي: الفروق الأول، الأكبر مطلقًا في الأول، والصفوف
+        المتطابقة في الآخر. المراجع بيفتح الشاشة يدوّر على الفرق مش يتفرج على
+        الجدول، والفرق الكبير لازم يبان قبل الصغير. الترتيب قابل للتغيير
+        بالضغط على رأس أي عمود.
+        """
         rows: list[dict[str, Any]] = []
-        for row in comparison.rows:
+        for row in sorted(
+            comparison.rows,
+            key=lambda row: (row.difference is None, -abs(row.difference or Decimal("0"))),
+        ):
             rows.append(
                 {
                     "key": row_label(comparison, row),
@@ -1721,20 +1800,22 @@ class CrossSourceScreen(QWidget):
                     "difference": "" if row.difference is None else _money(row.difference),
                     "where": row.where,
                     "warning": self._warning_words(row.warnings),
+                    # الجدول بيرسم الصف ده بلون الإجمالي وخط أتخن: رقم الملف
+                    # نفسه، مش صف بيتحسب مع الصفوف.
+                    "_tone": "total" if row.status == STATUS_TOTAL else "",
                 }
             )
         return rows
 
 
-def _signed(value: Decimal) -> str:
-    """مبلغ بإشارته: +500.00 زوّد الفرق، (120.00) نقّصه.
+def _signed_amount(value: Decimal) -> str:
+    """المبلغ بإشارته، والقوسين على بره: +700.00 زوّد الفرق، -300.00 نقّصه.
 
-    السالب بيتكتب بين قوسين زي العمود بالظبط: نفس الرقم بشكلين على نفس الشاشة
-    بيخلّي المحاسب يدوّر على رقمين. الموجب بس هو اللي بياخد `+`، عشان يبان
-    إنه بيزوّد الفرق.
+    السطر اللي بيعدّ الصفوف بيحط القوسين حوالين الرقم كله (`(+700.00)`)، فالدالة
+    دي بترجّع الرقم بإشارته بس. الشكل واحد لكل صف: اللي بيقرا بيقارن أرقام
+    على نفس الشكل، مش رقم بقوسين ورقم بعلامة زائد.
     """
-    text = _money(value)
-    return f"+{text}" if value > 0 else text
+    return f"\u200e+{_money(value)}" if value > 0 else f"\u200e-{_money(-value)}"
 
 
 def _money(value: Decimal) -> str:
@@ -1747,4 +1828,7 @@ def _money(value: Decimal) -> str:
     الصيغة في مكان واحد، فالسالب ما يطلعش `(120.00)` في العمود و`-120.00` في
     السطر تحته.
     """
-    return format_amount(value, 2)
+    # القوس اختيار صريح ومش مطلوب هنا: السالب في الشاشة بيتكتب بإشارة قبل
+    # الرقم (`-1,250.00`) عشان تفضل على شماله في RTL. عمود الفرق بس هو اللي
+    # بيطلب القوس، لأنه بيقول الاتجاه: `(-100.00)`.
+    return format_amount(value, 2, parentheses=False)

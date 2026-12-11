@@ -21,11 +21,13 @@ from PySide6.QtCore import (
     QPersistentModelIndex,
     QRectF,
     Qt,
+    QTimer,
     Signal,
 )
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetrics,
     QFontMetricsF,
     QPainter,
     QPaintEvent,
@@ -66,6 +68,8 @@ __all__ = [
 
 #: The role a status cell answers with: the state key the badge is painted from.
 STATUS_ROLE: Final[int] = int(Qt.ItemDataRole.UserRole) + 1
+#: نبرة الصف نفسه: «total» لصف إجمالي الملف، وبيترسم بلون الإجمالي وخط أتخن.
+ROW_TONE_ROLE: Final[int] = int(Qt.ItemDataRole.UserRole) + 2
 
 #: The column kinds the grid can draw.
 KINDS: Final[tuple[str, ...]] = ("text", "number", "status", "index")
@@ -110,6 +114,9 @@ class Column:
     #: العمود فيه كلام طويل (ملاحظة، سبب): ليه حد أدنى للعرض. عمود الأرقام
     #: أهم من نص كامل — الرقم لازم يبان، والنص هو اللي يتحمّل القص.
     prose: bool = False
+    #: العمود بيقول اتجاه الرقم: `(+900.00)` زوّد، `(-100.00)` نقّص. عمود الفرق
+    #: لازم يقول الاتجاه، وإلا السالب بيتقري موجب في عمود أرقام.
+    signed: bool = False
 
     def __post_init__(self) -> None:
         """Refuse a kind or an alignment the grid does not draw."""
@@ -143,14 +150,49 @@ def _sort_key(value: Any) -> tuple[int, float, str]:
     return (1, 0.0, "" if value is None else str(value))
 
 
-def _number_in(column: Column, number: float) -> str:
+def signed_amount(number: float | Decimal) -> str:
+    """الرقم بإشارته: +900.00 زوّد، -100.00 نقّص، والصفر بلا إشارة.
+
+    مفيش قوسين: البرنامج كله بقى بلا أقواس، والقوس كان بيزوّد لبس مع الإشارة.
+    و`\u200e` (LEFT-TO-RIGHT MARK) قبل الإشارة: في RTL الإشارة بتروح يمين
+    الرقم من غيرها، فاللي بيتطبع `100.00+` بدل `+100.00`.
+    """
+    # `abs()` على `Decimal` بترجع `object` للـmypy (مفيش overload ليها في typeshed)،
+    # و`Decimal.copy_abs()` هي نفس العملية بالظبط: نفس النتيجة على `NaN` و`sNaN`
+    # و`Infinity`، ومن غير ما ترمي. الحارس بيفضل زي ما هو، وكل فرع نوعه معروف.
+    if isinstance(number, Decimal):
+        magnitude: float | Decimal = number.copy_abs()
+    else:
+        magnitude = abs(number)
+    body = format_amount(magnitude, 2)
+    if body == DASH:
+        # `format_amount` بتقول `—` لأي قيمة مش منتهية (NaN/sNaN/±Infinity)،
+        # والإشارة مش ليها معنى على قيمة ما اتحسبتش. من غير السطر ده المقارنة
+        # اللي تحت (`number > 0`) بترمي `InvalidOperation` على NaN.
+        return DASH
+    if set(body) <= set("0.,"):
+        # فرق -0.004 بيتقرّب لخانتين فبيطلع `-0.00`: إشارة على صفر.
+        return format_amount(0, 2)
+    sign = "+" if number > 0 else "-"
+    return f"\u200e{sign}{body}"
+
+
+def _number_in(column: Column, number: float | Decimal) -> str:
     """رقم في خلية: الفلوس بخانتين، وأي وحدة تانية بقاعدة `omni.branding.money`.
 
     قبل كده كل عمود رقمي كان بياخد خانتين، فعمود كثافة 0.003785412 كان بيظهر
     0.00 في الجدول و0.003785 في التقرير.
     """
+    if column.signed:
+        return signed_amount(number)
     if column.money or is_money(column=column.title):
-        return format_amount(number, 2)
+        # القوس اختيار صريح مش افتراضي: القاعدة العامة في البرنامج إن السالب
+        # `-1,250.00`. الخلية بتطلبه صريح عشان ما تبقاش معتمدة على افتراضي
+        # وحدة الصيغة، اللي بيتغيّر من باتش لباتش.
+        amount = format_amount(number, 2, parentheses=False)
+        # الإشارة على النص نفسه: مبلغ -0.004 بيتقرّب لـ`0.00`، و`\u200e` قبل
+        # صفر موجب بتخلي الخلية تبان سالبة وهي مش كده.
+        return f"\u200e{amount}" if amount.startswith("-") else amount
     return number_text(number, column=column.title)
 
 
@@ -162,6 +204,7 @@ class TableModel(QAbstractTableModel):
         super().__init__(parent)
         self._columns: list[Column] = list(columns)
         self._rows: list[list[Any]] = []
+        self._tones: list[str] = []
 
     @property
     def columns(self) -> list[Column]:
@@ -193,8 +236,12 @@ class TableModel(QAbstractTableModel):
             return None
         column = self._columns[index.column()]
         value = self._rows[index.row()][index.column()]
-        if role == int(STATUS_ROLE):
-            return value if column.kind == "status" else None
+        if role in (int(STATUS_ROLE), int(ROW_TONE_ROLE)):
+            return (
+                self._tone_at(index.row())
+                if role == int(ROW_TONE_ROLE)
+                else (value if column.kind == "status" else None)
+            )
         if role == int(Qt.ItemDataRole.DisplayRole):
             return self._shown(column, value)
         if role == int(Qt.ItemDataRole.TextAlignmentRole):
@@ -202,6 +249,10 @@ class TableModel(QAbstractTableModel):
         if role == int(Qt.ItemDataRole.ToolTipRole):
             return self._shown(column, value) or None
         return None
+
+    def _tone_at(self, row: int) -> str:
+        """The row's own tone («total» today), or nothing for a data row."""
+        return self._tones[row] if row < len(self._tones) else ""
 
     def headerData(  # noqa: N802 - the name Qt calls
         self,
@@ -232,9 +283,17 @@ class TableModel(QAbstractTableModel):
         self.endResetModel()
 
     def set_rows(self, rows: Sequence[Mapping[str, Any] | Sequence[Any]]) -> None:
-        """Replace the rows, taking each row by column key or by position."""
+        """Replace the rows, taking each row by column key or by position.
+
+        A mapping row may carry ``_tone`` — «total» for the total row a file wrote
+        for itself. The grid paints that row with the total wash and a heavier
+        weight, because it is a number the file states, not a row of data.
+        """
         self.beginResetModel()
         self._rows = [self._row_values(row) for row in rows]
+        self._tones = [
+            str(row.get("_tone") or "") if isinstance(row, Mapping) else "" for row in rows
+        ]
         self.endResetModel()
 
     def _row_values(self, row: Mapping[str, Any] | Sequence[Any]) -> list[Any]:
@@ -256,7 +315,11 @@ class TableModel(QAbstractTableModel):
             return ""
         if column.kind == "number":
             number = _as_number(value)
-            return DASH if number is None else _number_in(column, number)
+            if number is None:
+                return DASH
+            # `_as_number` بيرجّع float للترتيب؛ أما العرض فبياخد الـDecimal زي
+            # ما هو، لأن `format_amount` بيتعهد يحفظ آخر قرش في المبلغ الطويل.
+            return _number_in(column, value if isinstance(value, Decimal) else number)
         return str(value)
 
     @staticmethod
@@ -304,6 +367,24 @@ def _range_text(tokens: list[str], start: int, end: int) -> str:
     if end < len(tokens) - 1:
         parts = [*parts, CUT_MARK]
     return " ".join(parts)
+
+
+def fitted_words(metrics: QFontMetrics, text: str, width: float) -> str:
+    """The text as it will be drawn in a cell ``width`` wide, or elided.
+
+    A number wider than its column was drawn clipped and nothing said so: the
+    reader read `1,234,56` as the figure, and the figure on the screen was not
+    the figure in the file. An ellipsis is the honest signal that the cell is
+    showing part of a number, and it is what this returns.
+    """
+    if width <= 0 or not text:
+        return text
+    if metrics.horizontalAdvance(text) <= width:
+        return text
+    elided = metrics.elidedText(text, Qt.TextElideMode.ElideRight, int(width))
+    # خانة أضيق من النقطة نفسها: Qt بترجّع فاضي، وساعتها الرقم بيختفي خالص.
+    # نقطة بتطلع برّه الخانة ببكسلين أصدق من خانة فاضية في عمود فلوس.
+    return elided or "\u2026"
 
 
 class CellDelegate(QStyledItemDelegate):
@@ -357,6 +438,8 @@ class CellDelegate(QStyledItemDelegate):
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
         if selected:
             fill = design.colour("bg_selected", self._mode)
+        elif index.data(int(ROW_TONE_ROLE)) == "total":
+            fill = design.colour("table_total_row_bg", self._mode)
         elif index.row() % 2:
             fill = design.colour("bg_row_alt", self._mode)
         else:
@@ -431,12 +514,21 @@ class CellDelegate(QStyledItemDelegate):
         font.setPixelSize(int(design.font_size("base")))
         if column.kind == "number":
             font.setFeature(QFont.Tag("tnum"), 1)
+        if index.data(int(ROW_TONE_ROLE)) == "total":
+            # خط أتخن: الصف ده رقم الملف نفسه، مش صف بيتحسب مع الصفوف.
+            font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
         painter.setPen(QPen(QColor(design.colour("text_primary", self._mode))))
         padding = design.metric("table_cell_padding_x")
         inner = rect.adjusted(padding, 0.0, -padding, 0.0)
         align = int(self._model.data(index, int(Qt.ItemDataRole.TextAlignmentRole)))
-        painter.drawText(inner, align, self.shown_text(index, float(inner.width()), font))
+        self._draw_words(
+            painter, inner, align, fitted_words(QFontMetrics(font), str(words), inner.width())
+        )
+
+    def _draw_words(self, painter: QPainter, rect: QRectF, align: int, words: str) -> None:
+        """Put one cell's words on the painter."""
+        painter.drawText(rect, align, words)
 
 
 class _TotalRow(QWidget):
@@ -524,15 +616,20 @@ class _TotalRow(QWidget):
             )
             box = QRectF(position, 0.0, width, float(self.height()))
             inner = box.adjusted(padding, 0.0, -padding, 0.0)
-            painter.drawText(
+            self._draw_word(
+                painter,
                 inner,
                 int(Qt.AlignmentFlag.AlignVCenter | align),
-                fit_words(word, float(inner.width()), QFontMetricsF(font).horizontalAdvance),
+                fitted_words(QFontMetrics(font), word, inner.width()),
             )
         painter.setPen(line)
         for position in positions[1:]:
             painter.drawLine(position, 0, position, self.height())
         painter.end()
+
+    def _draw_word(self, painter: QPainter, box: QRectF, align: int, word: str) -> None:
+        """Put one word of the total row on the painter."""
+        painter.drawText(box, align, word)
 
 
 class _Footer(QWidget):
@@ -836,36 +933,64 @@ class DataTable(ThemedWidget):
                 header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
                 header.resizeSection(index, column.width)
             else:
-                header.setSectionResizeMode(index, QHeaderView.ResizeMode.Stretch)
+                header.setSectionResizeMode(index, QHeaderView.ResizeMode.Interactive)
+        self._fit_columns()
+        # العرض الحقيقي بيبان بعد ما الـlayout يستقر، مش وقت النداء ده.
+        QTimer.singleShot(0, self._fit_columns)
         self._page = 1
-        self._fit_sections()
         self._refresh()
 
-    def _fit_sections(self) -> None:
-        """الأعمدة النصية ليها حد أدنى للعرض، والجدول بيتحرك أفقيًا بدل ما يسحقها.
+    def _number_floor(self, column: Column) -> int:
+        """أقل عرض يشيل أوسع رقم في العمود ده، مش أقل.
 
-        عمود نصي بيتسحق لحد ما الجملة تبقى «… 5,000.00 … 0.00 …» مش كلام
-        يتقرأ. الحد الأدنى بيمنع السحق، والمساحة اللي على القصيرة بتتعوّض
-        بتمرير أفقي بدل ما تتوزّع على حساب المعنى.
+        العمود الرقمي اللي بياخد عرضه من الشبكة كان بينزل لـ٥٢px لما عمود
+        التحذير ياخد مكانه، والرقم بيتقصّ. مبلغ مقصوص في برنامج محاسب = مبلغ
+        غلط، فالأرقام ليها أرضية والتحذير هو اللي بيتقصّ.
         """
-        header = self.view.horizontalHeader()
+        if column.kind != "number":
+            return 0
+        font = QFont(self.view.font())
+        font.setPixelSize(int(design.font_size("base")))
+        font.setFeature(QFont.Tag("tnum"), 1)
+        metrics = QFontMetrics(font)
+        widest = max(
+            metrics.horizontalAdvance(_number_in(column, value))
+            for value in (999_999_999.99, -999_999_999.99)
+        )
+        return int(widest) + 2 * design.metric("table_cell_padding_x") + design.space("1_5")
+
+    def _fit_columns(self) -> None:
+        """Share the width out, but never take a column under its floor.
+
+        عمود نصي بيتسحق لحد ما الجملة تبقى «… 5,000.00 … 0.00 …» مش كلام يتقرأ،
+        ومبلغ مقصوص في برنامج محاسب = مبلغ غلط. فالأرقام ليها أرضية من أوسع رقم
+        في العمود، وأعمدة النص من حد أدنى، واللي فاضل بيتوزّع عليهم. ولما
+        الأعمدة متدخلش، الجدول بيتحرك أفقيًا بدل ما يسحقها.
+        """
+        try:
+            header = self.view.horizontalHeader()
+        except RuntimeError:  # pragma: no cover - the grid closed before the call ran
+            return
         stretch = [
             index
             for index, column in enumerate(self.columns)
             if not column.width and not column.prose
         ]
         prose = [index for index, column in enumerate(self.columns) if column.prose]
-        for index in stretch:
-            header.setSectionResizeMode(index, QHeaderView.ResizeMode.Stretch)
-        if not prose:
+        if not stretch and not prose:
             return
-        fixed = sum(column.width for column in self.columns if column.width)
-        available = max(0, self.view.viewport().width() - fixed)
-        share = available // (len(prose) + len(stretch))
-        width = max(MIN_TEXT_COLUMN_W, share)
+        for index in stretch:
+            header.setSectionResizeMode(index, QHeaderView.ResizeMode.Interactive)
+        fixed = sum(
+            header.sectionSize(index) for index, column in enumerate(self.columns) if column.width
+        )
+        share = max(1, (self.view.viewport().width() - fixed) // max(1, len(stretch) + len(prose)))
+        for index in stretch:
+            floor = self._number_floor(self.columns[index])
+            header.resizeSection(index, max(share, floor))
         for index in prose:
             header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
-            header.resizeSection(index, width)
+            header.resizeSection(index, max(MIN_TEXT_COLUMN_W, share))
 
     def set_rows(self, rows: Sequence[Mapping[str, Any] | Sequence[Any]]) -> None:
         """Replace the data and go back to the first page."""
@@ -1006,9 +1131,10 @@ class DataTable(ThemedWidget):
         header.setTextElideMode(Qt.TextElideMode.ElideRight)
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - the name Qt calls
-        """Keep the total row lined up with the columns when the grid changes size."""
+        """Re-share the columns, so a wider window gives the numbers their room."""
         super().resizeEvent(event)
-        self._fit_sections()
+        self._fit_columns()
+        QTimer.singleShot(0, self._fit_columns)
         self._sync_widths()
         self._snap_view_height()
 
