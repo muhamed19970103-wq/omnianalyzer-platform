@@ -12,8 +12,10 @@ businesses that only share a word.
 
 from __future__ import annotations
 
+from omni.analysis.cross_source import MatchEngine, from_excel_row
 from omni.analysis.cross_source.keys import (
     address_tokens,
+    identifier_key,
     name_key,
     name_tokens,
     token_set_score,
@@ -101,3 +103,37 @@ class TestFoldingKeepsTwoBusinessesApart:
     def test_two_streets_are_not_one_address(self) -> None:
         """Two streets are not one address."""
         assert address_tokens("15 شارع الجلاء، القاهرة") != address_tokens("15 شارع الهرم، الجيزة")
+
+
+class TestADashBetweenTwoHalvesOfAName:
+    """A dash between two halves of a name is the space a person reads it as."""
+
+    def test_a_hyphenated_article_folds_like_the_spaced_one(self) -> None:
+        """``Al-Noor`` and ``Al Noor`` are one name, article dropped from both."""
+        assert name_tokens("Al-Noor Trading Co.") == ("noor", "trading")
+        assert token_set_score("Al-Noor Trading Co.", "Al Noor Trading Company") == 1.0
+
+    def test_every_dash_and_an_underscore_is_the_same_break(self) -> None:
+        """A word processor's dash and a file name's underscore are the same break."""
+        for written in ("Al-Noor", "Al\u2010Noor", "Al\u2013Noor", "Al\u2014Noor", "Al_Noor"):
+            assert name_tokens(written) == ("noor",), written
+
+    def test_an_arabic_particle_keeps_its_word_across_a_hyphen(self) -> None:
+        """«عبد-الله» reaches the one token «عبدالله», the same as the spaced form."""
+        assert name_tokens("عبد-الله") == name_tokens("عبد الله") == ("عبدالله",)
+
+    def test_a_name_written_with_a_dash_is_no_longer_missed(self) -> None:
+        """The pair that used to score no match at all is a probable match now."""
+        left, _ = from_excel_row(
+            {"company": "El-Nasr Automotive"}, sheet="s", row_number=1, uri="a.xlsx"
+        )
+        right, _ = from_excel_row(
+            {"company": "Automotive El Nasr"}, sheet="s", row_number=2, uri="b.xlsx"
+        )
+        decision = MatchEngine().compare(left, right)
+        assert decision.decision.value == "probable"
+        assert decision.rule == "name.token_set"
+
+    def test_a_tax_number_still_loses_its_dashes(self) -> None:
+        """A dash inside a number is a separator, and the digits are what is compared."""
+        assert identifier_key("tax_id", "111-111-111") == identifier_key("tax_id", "111111111")

@@ -125,16 +125,29 @@ reading and its refusals.
 
 ### Telling the user, in Arabic, that a field was inferred
 
-A warning the screen cannot read is a warning the user never gets. The three
-warnings this layer raises now start with a code, and keep their English sentence
-behind a ` | ` separator so a reader that does not know the code still has something
-to show:
+A warning the screen cannot read is a warning the user never gets. The warnings this
+layer raises start with a code, and keep their English sentence behind a ` | `
+separator so a reader that does not know the code still has something to show:
 
 - `inferred_column:<العمود>=<الحقل> | column '…' was read as … by its resemblance …`
 - `inferred_shape:<الحقل>=<القيمة>@<السطر> | … was read by its shape on line N …`
 - `lines_unread:<عدد> | N line(s) named no known field and were not read`
+- `duplicate_field:<الحقل>=<الأول>,<التابع> | two columns claim …; the first was used`
 
 `adapters.py` owns the codes; the screen owns the Arabic. A screen that knows the
 code splits on ` | ` and translates the payload; one that does not falls through to
 the sentence. Nothing in `ui/` was changed here, and the extraction report's
 `inferred` tuple names the same columns for anything that reads it directly.
+
+### A dash between two halves of a name
+
+A register that writes `Al-Noor Trading` and a spreadsheet that writes `Al Noor
+Trading` are one customer, and the two scored 0.333 against each other: the hyphen
+glued the article to the word, so `alnoor` never met `noor` after the article was
+dropped from the spaced spelling. `_fold_words` now reads a dash (and the underscore)
+as the space a person reads it as, before the article is stripped. Measured on the
+engine: `El-Nasr Automotive` against `Automotive El Nasr` went from `none` (0.696,
+`name.sequence`) to `probable` (1.000, `name.token_set`), and `شركة-النور للتجارة`
+against `شركة النور للتجارة` from `none` (0.719) to `probable` (1.000). Identifiers are
+untouched: a dash inside a tax number is still a separator and the digits are what is
+compared.

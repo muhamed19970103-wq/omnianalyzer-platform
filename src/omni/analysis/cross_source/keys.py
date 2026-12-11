@@ -112,6 +112,10 @@ _ADDRESS_FILLER: Final[frozenset[str]] = frozenset(
 )
 
 _NON_WORD: Final[re.Pattern[str]] = re.compile(r"[^\w\s]|_", re.UNICODE)
+#: Punctuation that separates two words a person reads as two words. A dash between
+#: two halves of a name is a space, not glue: ``Al-Noor`` is ``Al Noor``, and the
+#: article has to leave both of them or the two spellings never meet.
+_WORD_BREAKS: Final[re.Pattern[str]] = re.compile(r"[\-\u2010\u2011\u2012\u2013\u2014\u2015_/]")
 _EDGE_PUNCT: Final[re.Pattern[str]] = re.compile(r"^[\W_]+|[\W_]+$", re.UNICODE)
 
 #: Arabic name particles: they belong to the word after them, not to the one before.
@@ -161,11 +165,13 @@ def _fold_words(value: str) -> list[str]:
     """Fold a value and split it into lowercase words with no punctuation.
 
     An ampersand is read as the word it stands for, so «&» and «and» fold the same
-    way; a Latin accent is dropped, so ``Café`` and ``Cafe`` are one word; and a
-    dotted abbreviation is joined before the split, so the way a suffix was
-    punctuated cannot change the key it produces.
+    way; a Latin accent is dropped, so ``Café`` and ``Cafe`` are one word; a dash
+    is read as the space a person reads it as, so ``Al-Noor`` and ``Al Noor`` fold
+    the same way and the article is dropped from both; and a dotted abbreviation is
+    joined before the split, so the way a suffix was punctuated cannot change the
+    key it produces.
     """
-    prepared = value.replace("&", " and ")
+    prepared = _WORD_BREAKS.sub(" ", value.replace("&", " and "))
     decomposed = unicodedata.normalize("NFKD", prepared)
     without_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
     words: list[str] = []
