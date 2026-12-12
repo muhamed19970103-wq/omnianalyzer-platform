@@ -14,6 +14,7 @@ from omni.fiscal.depreciation import (
     accounting_pack,
     classify_accrual,
     depreciate,
+    depreciate_group,
     machinery_deduction,
     next_base,
 )
@@ -26,7 +27,7 @@ def test_the_pack_loads_and_its_source_is_stored_and_matches() -> None:
     check = {c.pack_id: c for c in integrity.check(ROOT)}["accounting-eg"]
     assert check.loaded
     assert check.clean
-    assert check.stored == check.sources == 1
+    assert check.stored == check.sources == 2
     assert integrity.ledger_problems(ROOT) == []
 
 
@@ -115,10 +116,15 @@ def test_an_unstated_or_unknown_framework_is_refused() -> None:
         compare(tag("x", "1", "UNSPECIFIED"), tag("x", "1", "UNSPECIFIED"))
 
 
-def test_the_part_period_gap_is_recorded_as_open_and_not_computed() -> None:
-    """ACC-01: the pack names the open question and the engine has no part-period call."""
+def test_the_part_period_rule_is_stored_with_its_source() -> None:
+    """ACC-01: the pack stores the rule, its source and its open caveat."""
     pack = accounting_pack()
-    assert any("سنة كاملة" in q for q in pack.raw["open_questions_ar"])
+    rule = pack.raw["part_period"][0]
+    assert rule["kind"] == "none"
+    assert rule["source_id"] in pack.sources
+    assert "دون النظر إلى مدة استخدام" in rule["citation"]
+    assert any("2026.2.0" in q for q in pack.raw["open_questions_ar"])
     open_defects = (ROOT / "docs/OPEN-DEFECTS.md").read_text(encoding="utf-8")
     assert "ACC-01" in open_defects
     assert not {"months", "days", "fraction"} & set(inspect.signature(depreciate).parameters)
+    assert not {"months", "days", "fraction"} & set(inspect.signature(depreciate_group).parameters)

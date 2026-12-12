@@ -55,6 +55,7 @@ ARCHIVE_FILES: tuple[str, ...] = (
     "config/packs/eg-vat-2026.2.6.json",
     "config/packs/eg-vat-2026.2.7.json",
     "config/packs/eg-vat-2026.2.8.json",
+    "config/packs/accounting-eg-2026.1.0.json",
     "config/packs/eg-wht-2026.2.0.json",
     "config/packs/eg-wht-2026.2.1.json",
     "config/packs/eg-wht-2026.2.2.json",

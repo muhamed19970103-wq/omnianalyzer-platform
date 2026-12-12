@@ -237,6 +237,14 @@
   "sha256": "e8380bc4d6b5ca68ba59a79b159b052435e81361eb1ee330153949693ac5ad0a",
   "effective_from": "2005-01-01",
   "effective_to": null,
+  "superseded_by": "2026.2.0"
+ },
+ {
+  "pack_id": "accounting-eg",
+  "version": "2026.2.0",
+  "sha256": "95fcbd2cd400f02e4d3ed4e99b914e505db4e641513841e1820ec6110b523558",
+  "effective_from": "2005-01-01",
+  "effective_to": null,
   "superseded_by": null
  }
 ]

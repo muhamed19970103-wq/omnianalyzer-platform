@@ -2,14 +2,23 @@
 
 Every rate here is read from ``config/packs/accounting-eg-2026.json``; none is
 written in code. The pack holds articles 23 to 27 of the Income Tax Law 91 of
-2005 as stored in ``docs/sources``. What the text does not settle (a part-year
-asset, a base that has already been fully written off) is refused by name, not
-filled in. No network is used here.
+2005 as stored in ``docs/sources``. What the text does not settle (a base that
+has already been fully written off) is refused by name, not filled in. No
+network is used here.
+
+A part-period asset is settled, and the settlement is not an estimate: the
+Executive Regulations of the same law (MoF decree 991 of 2005), article 34 item
+1 paragraph (c), computes the period's depreciation on each group's balance
+**without regard to the period its assets were used**, carrying the remaining
+balance into the next tax period as the base. The rule is stored in the pack as
+``part_period`` with its own source, and a pack that carries no such rule is
+refused by name: a missing rule is not a licence to apportion by months.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -24,13 +33,17 @@ __all__ = [
     "accounting_pack",
     "classify_accrual",
     "depreciate",
+    "depreciate_group",
     "machinery_deduction",
     "next_base",
+    "part_period_rule",
 ]
 
 PACK_FILE = "config/packs/accounting-eg-2026.json"
 STRAIGHT_LINE = "straight_line_cost"
 DECLINING = "declining_base"
+#: The only part-period rule this module can compute from a stored source.
+NO_APPORTIONMENT = "none"
 
 
 class AccountingPackError(ValueError):
@@ -126,6 +139,83 @@ def depreciate(
         kind, method, base, rate, round_by_law(base * rate, law), False,
         str(entry["source_id"]), bool(entry.get("verified")),
     )  # fmt: skip
+
+
+def part_period_rule(
+    pack: RulePack | None = None, *, on_date: date | None = None
+) -> dict[str, Any]:
+    """The pack's stored rule for an asset held part of a tax period.
+
+    ACC-01. The rule is article 34 item 1 paragraph (c) of the Executive
+    Regulations 991 of 2005: the period's depreciation is computed on each
+    group's balance without regard to the period its assets were used. A pack
+    that carries no rule, or a rule of a kind this module cannot compute from a
+    stored source, is refused by name. Absence is not permission.
+    """
+    pack = pack or accounting_pack()
+    entries = [dict(entry) for entry in pack.raw.get("part_period") or ()]
+    if not entries:
+        raise AccountingPackError(
+            f"pack {pack.pack_id} stores no part_period rule, so a part-period asset is "
+            "refused rather than apportioned by months"
+        )
+    day = on_date or date.today()  # noqa: DTZ011 - a tax date, not a timestamp
+    for entry in entries:
+        start = date.fromisoformat(str(entry["from"]))
+        end = date.fromisoformat(str(entry["to"])) if entry.get("to") else None
+        if start <= day and (end is None or day <= end):
+            source_id = str(entry.get("source_id") or "")
+            if source_id not in pack.sources:
+                raise AccountingPackError(
+                    f"pack {pack.pack_id} part_period cites source {source_id!r}, "
+                    "which the pack does not carry"
+                )
+            return entry
+    raise AccountingPackError(
+        f"pack {pack.pack_id} has no part_period rule in force on {day.isoformat()}"
+    )
+
+
+def depreciate_group(
+    kind: str,
+    *,
+    opening: str | Decimal = "0",
+    additions: str | Decimal = "0",
+    proceeds: str | Decimal = "0",
+    on_date: date | None = None,
+    law: str = "half_up",
+    pack: RulePack | None = None,
+) -> Depreciation:
+    """Depreciation of one asset group for a tax period, from article 34 item 1.
+
+    The base is the group's opening balance plus the period's additions less the
+    period's disposals, and the rate is the full period's rate: article 34 item 1
+    paragraph (c) computes it **without regard to the period the assets were
+    used**. A purchase in November therefore takes the same rate as a purchase in
+    January. There is no ``months`` argument on purpose: apportioning by time has
+    no stored source, so it cannot be asked for here and quietly answered.
+    """
+    pack = pack or accounting_pack()
+    rule = part_period_rule(pack, on_date=on_date)
+    if str(rule.get("kind")) != NO_APPORTIONMENT:
+        raise AccountingPackError(
+            f"part_period kind {rule.get('kind')!r} is not computable from the stored text; "
+            f"only {NO_APPORTIONMENT!r} is"
+        )
+    try:
+        base = (
+            as_decimal(opening, field="group opening balance")
+            + as_decimal(additions, field="group additions")
+            - as_decimal(proceeds, field="group disposals")
+        )
+    except MoneyError as exc:
+        raise AccountingPackError(str(exc)) from exc
+    if base < 0:
+        raise AccountingPackError(
+            "the group's balance is negative; article 26 adds it to the period's profit "
+            "instead of depreciating it"
+        )
+    return depreciate(kind, base, law=law, pack=pack)
 
 
 def machinery_deduction(
