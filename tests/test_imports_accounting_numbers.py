@@ -12,6 +12,7 @@ import datetime
 import duckdb
 
 from omni.imports import ImportRequest, execute
+from omni.imports.service import preview
 
 
 def _table(tmp_path, rows: str) -> duckdb.DuckDBPyConnection:
@@ -112,3 +113,22 @@ class TestImportedAmountsStayExact:
         kinds = {row[0]: row[1] for row in connection.execute("DESCRIBE t").fetchall()}
 
         assert kinds["القيمة"] == "DOUBLE"
+
+def test_a_parenthesised_thousands_amount_stays_thousands(tmp_path) -> None:
+    """«(1,234)» ألف ومئتين وأربعتاشر سالب — مش 1.234 ولا نص.
+
+    القوس في آخر النص كان بيتحسب منزلة عشرية، فالفاصلة كانت بتتقري عشرية:
+    المعاينة طلعت -1.234 والجدول DECIMAL(38,3)، و«(1,234,567)» بقى نص.
+    وده تصدير إكسل العادي للرصيد الدائن، يعني أي ملف محاسبة.
+    """
+    rows = 'الاسم,المبلغ\nAli,"(1,234)"\nSara,"(900)"\nNour,"(1,234,567)"\n'
+    path = tmp_path / "أرصدة.csv"
+    path.write_text(rows, encoding="utf-8")
+
+    shown = preview(ImportRequest(path, "t"))
+    assert [row[1] for row in shown.rows] == [-1234, -900, -1234567]
+
+    connection = _table(tmp_path, rows)
+    kinds = {row[0]: row[1] for row in connection.execute("DESCRIBE t").fetchall()}
+    assert kinds["المبلغ"] == "BIGINT"
+    assert connection.execute('SELECT sum("المبلغ") FROM t').fetchone()[0] == -1236701

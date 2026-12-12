@@ -380,6 +380,12 @@ def _decimal_hint(values: Iterable[Any]) -> str | None:
         text = value.strip()
         if not text:
             continue
+        # الأقواس وعلامة السالب مش منازل: «(1,234)» فاصلة آلاف فيها، مش عشرية.
+        # من غير الشيل ده كان القوس بيتحسب منزلة رابعة، فـ«234)» تلاتة؟ لأ، أربعة.
+        if text.startswith("(") and text.endswith(")"):
+            text = text[1:-1]
+        if text[:1] in ("+", "-"):
+            text = text[1:]
         has_comma, has_point = "," in text, "." in text
         if has_comma and has_point:
             both = True

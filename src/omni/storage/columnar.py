@@ -278,7 +278,7 @@ def _unformatted(name: str) -> str:
         f"AND position(',' IN {digits}) > position('.' IN {digits}) "
         f"THEN replace(replace({digits}, '.', ''), ',', '.') "
         f"WHEN {digits} LIKE '%,%' AND {digits} NOT LIKE '%.%' "
-        f"AND NOT regexp_matches({digits}, ',[0-9]{{3}}$') "
+        f"AND NOT regexp_matches({digits}, ',[0-9]{{3}}\\)?$') "
         f"THEN replace({digits}, ',', '.') "
         f"ELSE replace({digits}, ',', '') END"
     )
