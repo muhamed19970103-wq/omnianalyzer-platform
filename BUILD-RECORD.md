@@ -43,7 +43,7 @@ measured:
     the Arabic was never drawn:
       test_arabic_invoice_fields, test_receipt_fields,
       test_the_invoice_items_are_found_with_the_face_the_build_ships.
-  measured_install, same run, the Setup installed and removed on the runner:
+  measured_install (head e7f20cf, run 48954592503 — the 0.1.7 Setup):
     installer exit=0
     installed to: C:\Users\<user>\AppData\Local\Programs\OmniAnalyzer
       (PrivilegesRequired=lowest makes {autopf} the per-user Programs folder)
@@ -52,8 +52,23 @@ measured:
     head: e7f20cf, run 48954592503 (suite 7246 passed, 71 skipped, 6 xfailed; ui 0 of 8 failing)
     (the earlier 890044752-byte line measured a dist folder on an older head, and the
      «installed --version said: OmniAnalyzer 0.1.0» line described a 0.1.0 build that is
-     not this artifact: the Setup here is 0.1.7, and the installed --version line is
-     read from the same run's gate log, not from an older one)
+     not this artifact: the Setup in this block is the 0.1.7 one, and the installed
+     --version line is read from the same run's gate log, not from an older one)
+  measured_install_0_1_8, the artifact the v0.1.8 release carries:
+    installer: OmniAnalyzer-Setup-0.1.8.exe | 234678917 bytes | sha256 D28B4FA67AEF8784D36DB9B44075C9934F9B9C7D0B0C9AF7AFC77FEF8DD8BB71
+    archive: dist-omnianalyzer.7z | 230535743 bytes | sha256 611B2915D4CCAD86F6DC08F31E64C772DCFB3F3E418305E54C93A61265635279
+    head: 691c94d, run 48972178579 (suite 7254 passed, 71 skipped, 6 xfailed in
+      1388.88s; 7331 cases; ui 0 of 8 failing; build job success)
+    exe: dist\OmniAnalyzer\OmniAnalyzer.exe 30057265 bytes | dist files: 2278 | 903486987 bytes
+    the numbers above are the run's own gate-logs/packaging.txt, and the release asset
+    was downloaded again from its public link and hashed to the same sha256
+    measured on the tree, same head 691c94d:
+      omni version          -> omni 0.1.8 (engine 0.1.0)
+      omni-desktop --version -> OmniAnalyzer 0.1.8
+      omni-desktop --check   -> OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 13 تبويبًا • المظهر light
+      window.tabs.count()    -> 13 (الرئيسية، القوالب، استيراد، البيانات، التصميم، لوحات،
+                                التحليل، المراجعة، الفحص والضمان، كشف البنك والمطابقة،
+                                مقارنة المصادر، الخبراء المعتمدون، قفل الشهر)
     OMNI-STARTUP-ENTER ... writable=True
     uninstaller exit=0 | the uninstaller removed the installed exe
     The Start Menu shortcut is NOT measured by that step. It is always created by

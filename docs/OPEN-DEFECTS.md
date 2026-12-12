@@ -2297,7 +2297,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `packaging/WINDOWS-BUILD-STEPS.md:64,73,76,89`، `README-BUILD.md:58`، `docs/START-HERE.md:92,146,152`، `docs/dev/guide.md:81,180` مقابل `src/omni/__init__.py:22`
 - القياس: `omni version` → `omni 0.1.7 (engine 0.1.0)`؛ `omni-desktop --version` → `OmniAnalyzer 0.1.7`. والوثيقة بتقول «لو طلع أي حاجة غير 0.1.0 بلاش تكمل للمثبت»
 - الأثر على محمد: الباني بيشوف 0.1.7، يقارن بـ0.1.0، يفتكر البناء غلط ويوقف الشغل وهو سليم.
-- الحالة: مفتوح — مسجّل 12 ديسمبر 2026
+- **اتصلّح** (2026-12-12 على `691c94d`): كل المواضع بقت 0.1.8، والقياس من الشجرة:
+  `omni version` → `omni 0.1.8 (engine 0.1.0)` · `omni-desktop --version` → `OmniAnalyzer 0.1.8` ·
+  `--check` → `OmniAnalyzer 0.1.8: دفتر أستاذ تجريبي • 36 صفًا • 6 عمودًا • 13 تبويبًا • المظهر light`.
+  و`packaging/test-kit/اقرا-قبل-الاختبار.md:13` كان لسه بيقول `OmniAnalyzer 0.1.0` واتصلّح لـ`0.1.8`،
+  وسطر «6 تبويبات» فيه بقى 13 بالاسم بعد ما اتعّدت التبويبات على الشجرة
+  (`window.tabs.count()` = 13). وادعاء إن رن `48486316272` أنتج `Setup-0.1.8` في
+  `docs/START-HERE.md` و`docs/dev/guide.md` كان غلط — الرن ده أنتج `Setup-0.1.0`.
+- الحالة: **مقفول** — 2026-12-12 (التحقق: الأوامر اللي فوق على `691c94d`).
 
 ## DF-173 [DOC-4 · التوثيق وإعادة البناء] [مانع] — بوابة الأنواع `make types` حمرا
 - الموضع: `README.md:44-50`، `docs/START-HERE.md:115-140` مقابل `src/omni/extract/tables.py:242,244,252,254,275,276`، `src/omni/reporting/pdf.py:85,106,107,128,177`، `src/omni/assurance/threeway.py:202,208`، `src/omni/storage/columnar.py:142`، `src/omni/ui/shell/analysis.py:154`، `src/omni/core/licence.py:63`، `src/omni/viz/axis.py:71`، `src/omni/bank/model.py:47`، `src/omni/bank/read.py:42`، `src/omni/validation/confidence.py:91`، `src/omni/reporting/table_report.py:285`
