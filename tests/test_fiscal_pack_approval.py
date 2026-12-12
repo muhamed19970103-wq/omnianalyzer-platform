@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from omni.fiscal.integrity import PACK_FILES
+from omni.fiscal.integrity import PACK_FILES, pack_path
 from omni.fiscal.packs import PackError, load_pack
 from omni.rules.approval import NOT_APPROVED_AR
 
@@ -38,7 +38,7 @@ class TestThePublishedPacks:
     def test_no_published_pack_has_a_reviewer(self) -> None:
         """Measured, not assumed: nobody has signed any of them yet."""
         for pack_file in PACK_FILES:
-            assert load_pack(pack_file).reviewed_by is None, pack_file
+            assert load_pack(pack_path(Path(), pack_file)).reviewed_by is None, pack_file
 
     def test_an_unsigned_pack_carries_the_not_approved_mark(self) -> None:
         """The pack still answers; its serialised form says who did not approve it."""

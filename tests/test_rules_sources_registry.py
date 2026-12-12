@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from omni.fiscal.integrity import PACK_FILES
+from omni.fiscal.integrity import PACK_FILES, pack_path
 from omni.rules.jurisdictions import (
     JurisdictionRegistry,
     RegistryError,
@@ -42,8 +42,8 @@ UNREGISTERED_TODAY: dict[str, set[str]] = {
     # Empty since section 1.b registers the two 405/2018 images: the pack cites
     # them and the registry now carries their bytes.
     "config/packs/eg-wht-2026.json": set(),
-    "src/omni/fiscal/data/eg-income-2026.json": set(),
-    "src/omni/fiscal/data/eg-income-91-2005.json": {
+    "omni/fiscal/data/eg-income-2026.json": set(),
+    "omni/fiscal/data/eg-income-91-2005.json": {
         "npi-eg-income-rates-2026",
         "fahmqanon-art8",
     },
@@ -57,7 +57,7 @@ def registry() -> JurisdictionRegistry:
 
 def citations_of(pack_file: str) -> list[tuple[str, str]]:
     """The ``(source id, document hash)`` pairs a published pack cites."""
-    raw = json.loads((ROOT / pack_file).read_text(encoding="utf-8"))
+    raw = json.loads(pack_path(ROOT, pack_file).read_text(encoding="utf-8"))
     return [(str(source["id"]), str(source["document_sha256"])) for source in raw["sources"]]
 
 
@@ -140,7 +140,7 @@ class TestEveryPublishedPack:
     def test_the_income_pack_rests_on_the_2024_law_the_registry_carries(self) -> None:
         """The brackets the income pack charges come from a registered primary law."""
         checks = check_citations(
-            citations_of("src/omni/fiscal/data/eg-income-91-2005.json"), registry()
+            citations_of("omni/fiscal/data/eg-income-91-2005.json"), registry()
         )
         primary = [check for check in checks if check.source_id == "eg-income-tax-law-7-2024"]
         assert len(primary) == 1
