@@ -1842,6 +1842,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 ## DF-101 [DEP-2 · التبعيات والتراخيص] — التزامات Qt/LGPL مش منفّذة في اللي بيتوزّع [مانع]
 - الموضع: `packaging/requirements-win-build.txt:48` · `packaging/installer.nsi:25-28` · `packaging/omnianalyzer.spec` (قايمة `datas`)
 - القياس: بحث نصي على `src` و`packaging` عن LGPL/GPL/AGPL = **0 نتيجة**. قايمة `datas` في الـspec مفيهاش أي ملف ترخيص، والمثبّت فيه 4 صفحات (`directory`, `instfiles`, `uninstConfirm`, `instfiles`) ومفيش صفحة ترخيص، ومفيش شاشة «حول» في `src`. ترخيص الحزمة على PyPI: `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only`. (مقروء، مش متشغّل.)
+- التبعية التانية اللي بتشحن: `python-bidi==0.6.12` كمان LGPL، وبتتستورد في مسار الـPDF العربي (`reporting/pdf_arabic.py`). مفيش استبدال ممكن ليها، فالمطلوب الإشعار وإتاحة المصدر زي Qt بالظبط.
 - الأثر على محمد: LGPL مسموحة في منتج مغلق بس بالإشعار ونص الترخيص وإمكانية استبدال Qt، وتلاتتهم مش موجودين.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
@@ -1853,7 +1854,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 
 ## DF-103 [DEP-4 · التبعيات والتراخيص] — `docs/sources` كله بيتحزّم، وجوّاه وثيقة GPL ونص AICPA محمي [مانع]
 - الموضع: `packaging/omnianalyzer.spec:59` · `src/omni/fiscal/integrity.py:77`
-- القياس: `du -sb docs/sources` = **9,434,458 بايت** بتتحزّم كاملة، والبرنامج بيقرأ `source-manifest.json` بس. جوّاها: `spc-cran-sixsigma-shewhart-constants.pdf` (vignette حزمة CRAN SixSigma، وصفحة CRAN بتعلن `License: GPL (>= 2)`، قُرئت 2026-12-11)، و`aicpa-mus-appendix-c.txt` (نص AICPA Audit Guide من viewpoint.pwc.com)، و`spc-mit-2-810-control-chart-constants.pdf` (جدول كورس MIT 2.810 ومكتوب جوّاه "ref : AIAG manual for SPC").
+- القياس: `du -sb docs/sources` = **10,566,587 بايت** (القياس على 5f3e06f؛ كان 9,434,458 على رأس أقدم) بتتحزّم كاملة، والبرنامج بيقرأ `source-manifest.json` بس. جوّاها: `spc-cran-sixsigma-shewhart-constants.pdf` (vignette حزمة CRAN SixSigma، وصفحة CRAN بتعلن `License: GPL (>= 2)`، قُرئت 2026-12-11)، و`aicpa-mus-appendix-c.txt` (نص AICPA Audit Guide من viewpoint.pwc.com)، و`spc-mit-2-810-control-chart-constants.pdf` (جدول كورس MIT 2.810 ومكتوب جوّاه "ref : AIAG manual for SPC").
 - الأثر على محمد: بيبيع منتج مغلق وجوّاه وثيقة GPL ونص محمي بحقوق AICPA. الحل: يتحزّم `source-manifest.json` لوحده.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
@@ -2291,8 +2292,8 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 
 ## DF-173 [DOC-4 · التوثيق وإعادة البناء] [مانع] — بوابة الأنواع `make types` حمرا
 - الموضع: `README.md:44-50`، `docs/START-HERE.md:115-140` مقابل `src/omni/extract/tables.py:242,244,252,254,275,276`، `src/omni/reporting/pdf.py:85,106,107,128,177`، `src/omni/assurance/threeway.py:202,208`، `src/omni/storage/columnar.py:142`، `src/omni/ui/shell/analysis.py:154`، `src/omni/core/licence.py:63`، `src/omni/viz/axis.py:71`، `src/omni/bank/model.py:47`، `src/omni/bank/read.py:42`، `src/omni/validation/confidence.py:91`، `src/omni/reporting/table_report.py:285`
-- القياس: `python -m mypy` على 8f0d0d6 (mypy 2.4.1 المثبّت في `[dev]`) → **24 خطأ في 11 ملف**. و`ruff check` أخضر
-- الأثر على محمد: البوابة اللي المفروض تمسك الأخطاء اللي الاختبارات مش بتشوفها مش شغالة، وأي حد بيتبع الوثيقة بيتوقف عندها.
+- القياس: `python -m mypy` على 5f3e06f (mypy المثبّت في `[dev]`، 432 ملف) → **48 خطأ في 12 ملف** (أكبر مصدر `reporting/pdf_arabic.py` بـ22 و`extract/signatures.py` بـ3). الرقم القديم («31 لـ23») كان مقاس على **الملفات المتغيّرة** زي `pr-checks`، والبوابة المكتوبة `make types` = `python -m mypy` على الشجرة كلها. القرار: البوابة تفضل على الشجرة كلها، والرقم في الوثيقة هو 48.
+- و`ruff check` على `src` و`tests` و`scripts` أخضر
 - الحالة: مفتوح — مسجّل 12 ديسمبر 2026
 
 ## DF-174 [DOC-5 · التوثيق وإعادة البناء] — سطر الناتج المتوقع في README-BUILD غلط في النسخة والتبويبات
@@ -2604,3 +2605,80 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - التحليل: التكلفة في لفّة Python على كل خلية (2.6 مليون خلية)، مش في تنفيذ الاستعلام نفسه؛ واستعلام تجميع واحد (`max(length(...))`) بيدّي خانات مختلفة عن `_shown_places` (6 لـ`5.333333` بدل 2)، يعني بيغيّر شكل الأرقام في كل تصدير.
 - الحل المقترح: مادة وسيطة (temp table) تُقرأ مرة، وخانات العمود تتحدد منها بنفس `_shown_places`، والكتابة من نفس المادة.
 - الحالة: مفتوح — مسجّل 2026-12-12
+
+## جولة عدسات ٢٠٢٦-١٢-١٢ على 5f3e06f — البنود اللي اتصلحت واللي اتسجّلت
+
+## DF-225 [ARCH-12 · معمارية] — `extract/signatures.py` موديول موجود ومش موصول (orphan +1)
+- الموضع: `src/omni/extract/signatures.py` · المستدعي الوحيد كان `tests/test_extract_signatures.py`؛ `grep -rn "extract.signatures" src` = صفر، والـorphans 82 → 83.
+- القياس/الإصلاح: اتصلح — باتش الوايرنج `omni-p1-31-signature-wiring` طبق على 5f3e06f: `engine.py:43 from omni.extract.signatures import find_marks` و`models.py`/`__init__.py` بيعرّفوا العلامة. `19 passed`.
+- الحالة: fixed 840e400 — مسجّل 2026-12-12
+
+## DF-226 [AR-29 · عربي] — «5 قراءة على 3 قناة» في ملاحظات ملف القياس
+- الموضع: `src/omni/imports/service.py` `_measurement_notes`.
+- القياس/الإصلاح: اتصلح — `count_of` على `imports.measurement.readings/channels`: «5 قراءات على 3 قنوات»، «قراءة واحدة على قناة واحدة»، «قراءتان على قناتين». `9 passed`.
+- الحالة: fixed bdf3b15 — مسجّل 2026-12-12
+
+## DF-227 [AR-30 · عربي] — «فاصل القراءات: 5 ثانية»
+- الموضع: `src/omni/imports/service.py` `_interval_text`.
+- القياس/الإصلاح: اتصلح — «5 ثوانٍ»، «ثانيتان»، «ثانية واحدة»، و0.5 ثانية زي ما هي.
+- الحالة: fixed bdf3b15 — مسجّل 2026-12-12
+
+## DF-228 [AR-31 · عربي] — «3 خلية قراءة فاضية اتجاهلت»
+- الموضع: `src/omni/readers/measurement.py` `_notes`.
+- القياس/الإصلاح: اتصلح — «3 خلايا قراءة فاضية اتجاهلت»، و11 «11 خلية».
+- الحالة: fixed bdf3b15 — مسجّل 2026-12-12
+
+## DF-229 [AR-32 · عربي] — «محتوى مخفي: أوراق 1، صفوف 1، أعمدة 1» — ومعاه `TypeError` كامن
+- الموضع: `src/omni/cli/main.py` أمر `ingest`.
+- القياس/الإصلاح: اتصلح — «ورقة واحدة، صف واحد، عمود واحد» و«ورقتان». وفي الطريق ظهر إن `hidden["hidden_columns"]` **عدد** مش ليستة، فأي `len()` عليه بيوقع الأمر؛ التست مسك ده.
+- الحالة: fixed bdf3b15 — مسجّل 2026-12-12
+
+## DF-230 [AR-33 · عربي] — الـPDF العربي مش قابل للبحث ولا النسخ، والحد مش مكتوب لمحمد
+- الموضع: `src/omni/reporting/pdf_arabic.py` (docstring) · `src/omni/reporting/pdf.py` · `docs/user/guide-ar.md`
+- القياس/الإصلاح: اتصلح جزئيًا — سطر في الدليل يقول إن الـPDF للعرض والطباعة والنص العربي جواه مش قابل للبحث، وتصحيح كومنت `pdf.py`. **والمكتشف الأهم:** مفيش تصدير PDF في الشاشة أصلًا (`report_filters` = docx/HTML)، ومفيش `to_pdf` في `src/omni/ui` ولا CLI — القرار لمحمد.
+- الحالة: partly · open for محمد — مسجّل 2026-12-12
+
+## DF-231 [TL-13 / MONEY-12 · الحسابات] — الين بخانتين في الورد/HTML، وتقرير الإكسل بيتجاهل العملة، والجدول على الشاشة محبوس على ٢
+- الموضع: `reporting/numbers.py` `money_column_places` · `reporting/xlsx.py` `_number_format` · `ui/components/data_table.py` `Column`
+- القياس/الإصلاح: اتصلح — خانات العمود = خانات العملة (JPY ٠، KWD ٣، EGP ٢) مع أوسع قيمة كأرضية؛ `xlsx` بيولّد `#,##0.000;(#,##0.000)` للدينار و`#,##0;(#,##0)` للين؛ `Column.decimals` بقت `int | None` و`Column.unit` جديد. تستات: `test_a_yen_column_in_a_report_table_shows_no_decimals`, `test_a_kwd_amount_in_the_excel_report_keeps_three_places`, `test_a_kwd_cell_on_the_screen_table_shows_three_places`.
+- الحالة: fixed 1d9acfc — مسجّل 2026-12-12
+
+## DF-232 [PDF-11 · تقارير] — `pdf_arabic._format_cell` بيطبع اسم الخانة جوه القيمة والرقم خام: «a1 1000.5 جنيه»
+- الموضع: `src/omni/reporting/pdf_arabic.py` `_format_cell` (بينادى من `_report_table`).
+- القياس/الإصلاح: اتصلح — `report_number` بس: «1,000.50» · «(250.25)» · «1,234.567»، ومفيش label في القيمة.
+- الحالة: fixed 1d9acfc — مسجّل 2026-12-12
+
+## DF-233 [PERF-12 · الأداء] — قارئ ملفات القياس بيقرا الملف كله في الرام ومفيش سقف
+- الموضع: `src/omni/readers/measurement.py` `_table`
+- القياس/الإصلاح: اتصلح — ستريم سطر ورا سطر، وأول 64KB بس للترميز والفاصل، وحدود صريحة: `MAX_COLUMNS=64`, `MAX_ROWS=1,000,000`, `MAX_ESTIMATED_BYTES=512MB` بكودي `OMNI-RDR-079`/`080` ورسالة عربية. تست بيمنع `read_bytes` على الملف كله.
+- الحالة: fixed ce91eaf — مسجّل 2026-12-12
+
+## DF-234 [PERF-13 · الأداء] — زرار «ملف قياس» لسه متزامن على خيط الواجهة
+- الموضع: `src/omni/ui/shell/import_screen.py` ← `controller.py:1048-1051`
+- القياس/الإصلاح: القراءة نفسها بقت محدودة (DF-233)، بس الزرار لسه بينفّذها على خيط الواجهة فالشاشة بتجمّد لحد ما تخلص.
+- الحالة: open — مسجّل 2026-12-12
+
+## DF-235 [UX-7 · واجهة] — «معاينة» و«ملف قياس» بيرموا استثناء من غير ما يمسكوه
+- الموضع: `src/omni/ui/shell/import_screen.py` `request_preview` و`request_measurement_preview`
+- القياس/الإصلاح: اتصلح — `OmniError` بالكود والرسالة زي قبل، وأي استثناء تاني بسطر `shell.import.preview_failed` = «المعاينة فشلت: {reason}». تستين جداد (RuntimeError وValueError).
+- الحالة: fixed f3cb231 — مسجّل 2026-12-12
+
+## DF-236 [PACK-12 · ضرائب] — الحزمة المسحوبة `accounting-eg-2026.2.0.json` فيها سطرين نصّهم اتحفظ غلط
+- الموضع: `config/packs/accounting-eg-2026.2.0.json` `unsourced_items`
+- القياس/الإصلاح: مقفول كملاحظة بقرار: النسخة المسحوبة بتفضل ببايتاتها وشهادتها الأصلية (`pack-ledger.json` فيه بصمة sha256 ليها، وتعديل نصها بيكسر 8 تستات)، والنص المتصلّح مكانه الحزمة الحيّة 2026.3.0.
+- الحالة: closed as note — مسجّل 2026-12-12
+
+## DF-237 [REG-1 · استيراد] — انحدار: الرقم السالب بين قوسين بفاصلة آلاف — `(1,234)` بقى -1.234 ونوع DECIMAL
+- الموضع: `src/omni/storage/columnar.py:281` · `src/omni/imports/service.py` `_decimal_hint`
+- القياس/الإصلاح: اتصلح — القوس مش منزلة: `,[0-9]{3}\)?$`، و`_decimal_hint` بيشيل الأقواس وعلامة السالب قبل عدّ المنازل. تست: `(1,234)`/`(900)`/`(1,234,567)` → `[-1234, -900, -1234567]` وBIGINT والمجموع `-1236701`.
+- الحالة: fixed 8b2d331 — مسجّل 2026-12-12
+
+## DF-238 [BASE-1 · بناء] — `tests/BASELINE.json` بيسجّل رن وكوميت مش الرأس، فبيسأل «الرن فين في الشجرة»
+- الموضع: `tests/BASELINE.json` · `scripts/check_baseline.py`
+- القياس/الإصلاح: اتصلح — `source_commit` (اللي الرن جرّبه) + `nodes_from_run` + `head_commit` + `head_run`، و`provenance_errors` بيتحقق إن الكوميتين في الريبو وإن `head_commit` هو الـHEAD أو أبوه على الطريق ليه (الشرط الحرفي مستحيل على الكوميت اللي جواه).
+- الحالة: fixed 54c1ba4 — مسجّل 2026-12-12
+
+## DF-239 [LINT-1 · بناء] — `make lint` أحمر: `scripts/make_test_documents.py` بيه 3 أخطاء ruff وملف مش منسّق
+- الموضع: `scripts/make_test_documents.py:52,93,109,119`
+- القياس/الإصلاح: اتصلح — B007 (`_shift`)، F401 (`io`)، S311 (`# noqa` مع سبب: بيانات اختبار بـseed)، و`ruff format`.
+- الحالة: fixed 840e400 — مسجّل 2026-12-12

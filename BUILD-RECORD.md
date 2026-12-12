@@ -47,7 +47,9 @@ measured:
     installer exit=0
     installed to: C:\Users\<user>\AppData\Local\Programs\OmniAnalyzer
       (PrivilegesRequired=lowest makes {autopf} the per-user Programs folder)
-    installed files: 2149 | installed bytes: 890044752
+    installer: OmniAnalyzer-Setup-0.1.7.exe | 234683327 bytes | sha256 2EC922ABCE8B0DBE0B9FAAF00D1EBF79609C87A4CE7DA02C6E13D9E7A430AAA4
+    archive: dist-omnianalyzer.7z | 230536577 bytes | sha256 505F5DF6D3D3A3B336A45107D0F8A4C0F6658D6FC1F8666E04E5523D278E6438
+    (the 890044752-byte line measured a dist folder on an older head, not this artifact)
     installed --version exit=0 | installed --version said: OmniAnalyzer 0.1.0
     OMNI-STARTUP-ENTER ... writable=True
     uninstaller exit=0 | the uninstaller removed the installed exe
