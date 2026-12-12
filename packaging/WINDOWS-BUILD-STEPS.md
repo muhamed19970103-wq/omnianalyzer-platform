@@ -61,7 +61,7 @@ if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "exe didn't exit in 90s" }
 "version output: " + (((Get-Content $out -Raw) + " " + (Get-Content $err -Raw)) -replace '\s+',' ').Trim()
 ```
 
-**المطلوب في الناتج:** `OmniAnalyzer 0.1.0`. لو طلع أي حاجة تانية، ابعت الناتج
+**المطلوب في الناتج:** `OmniAnalyzer 0.1.8`. لو طلع أي حاجة تانية، ابعت الناتج
 زي ما هو وبلاش تكمل للمثبت.
 
 ## المثبت (P15-8)
@@ -70,10 +70,10 @@ if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "exe didn't exit in 90s" }
 makensis packaging\installer.nsi
 ```
 
-الناتج: `dist\OmniAnalyzer-Setup-0.1.0.exe`. التثبيت الصامت للفحص:
+الناتج: `dist\OmniAnalyzer-Setup-0.1.8.exe`. التثبيت الصامت للفحص:
 
 ```powershell
-Start-Process .\dist\OmniAnalyzer-Setup-0.1.0.exe -ArgumentList '/S' -Wait
+Start-Process .\dist\OmniAnalyzer-Setup-0.1.8.exe -ArgumentList '/S' -Wait
 & "$env:PROGRAMFILES64\OmniAnalyzer\OmniAnalyzer.exe" --version
 ```
 
@@ -86,7 +86,7 @@ Start-Process .\dist\OmniAnalyzer-Setup-0.1.0.exe -ArgumentList '/S' -Wait
 ## إيه اللي يترجع ليّا
 
 1. ناتج خطوة فحص الإقلاع (السطرين: exit code وversion output) — نص زي ما هو.
-2. `(Get-FileHash dist\OmniAnalyzer-Setup-0.1.0.exe -Algorithm SHA256).Hash`
+2. `(Get-FileHash dist\OmniAnalyzer-Setup-0.1.8.exe -Algorithm SHA256).Hash`
 3. حجم `dist\OmniAnalyzer` كله: `(Get-ChildItem dist\OmniAnalyzer -Recurse -File | Measure-Object Length -Sum).Sum`
 4. لو حجم المثبت أقل من 19 ميجا ابعته، ولو أكبر ابعت الحجم والهاش بس وأنا أرتّب النقل.
 

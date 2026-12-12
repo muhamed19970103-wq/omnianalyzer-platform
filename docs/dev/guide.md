@@ -78,7 +78,7 @@ python -c "import omni, sys; print(sys.version.split()[0]); print(omni.__file__)
 ## ٤. تشغيل البرنامج
 
 ```powershell
-omni version          # المتوقع: omni 0.1.0 (engine 0.1.0)
+omni version          # المتوقع: omni 0.1.8 (engine 0.1.0)
 omni demo             # مشروع تجريبي كامل بأمر واحد
 omni schema check     # المتوقع: schemas up to date (5 files)
 ```
@@ -177,7 +177,7 @@ make verify    # الأربعة مع بعض
 
 **النجاح:** مجلد `dist\OmniAnalyzer\` فيه `OmniAnalyzer.exe` بيفتح.
 آخر بناء ويندوز موثّق في `BUILD-RECORD.md` (تشغيل `48486316272`) أنتج
-`OmniAnalyzer-Setup-0.1.0.exe`. **بناء الشجرة الحالية على ويندوز: لم يُختبر.**
+`OmniAnalyzer-Setup-0.1.8.exe`. **بناء الشجرة الحالية على ويندوز: لم يُختبر.**
 
 خطوات الـCI: `.github/workflows/windows.yml` و`ci.yml` و`build-windows.yml`
 و`connectors-db.yml` و`connectors-db-extra.yml`.
