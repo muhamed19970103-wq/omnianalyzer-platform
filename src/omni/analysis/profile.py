@@ -127,9 +127,19 @@ def profile_column(frame: pl.DataFrame, name: str, *, top: int = 5) -> ColumnPro
         minimum = _text(present.min())
         maximum = _text(present.max())
     if kind == "numeric" and len(present):
-        total = _text(present.sum())
-        mean = _text(present.mean())
-        median = _text(present.median())
+        # نفس حساب عمود الفلوس: Decimal مش float. 0.1 + 0.2 كان بيطلع
+        # «0.30000000000000004» في تقرير العمود، وده رقم مش موجود في الملف.
+        values = [Decimal(str(value)) for value in present.to_list()]
+        total = format(sum(values, Decimal("0")), "f")
+        mean = format(sum(values, Decimal("0")) / Decimal(len(values)), "f")
+        ordered = sorted(values)
+        middle = len(ordered) // 2
+        median = format(
+            ordered[middle]
+            if len(ordered) % 2
+            else (ordered[middle - 1] + ordered[middle]) / Decimal(2),
+            "f",
+        )
     if kind == "money" and len(present):
         amounts = [Decimal(str(value)) for value in present.to_list()]
         total = format(sum(amounts, Decimal("0")), "f")

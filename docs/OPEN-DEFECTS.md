@@ -2476,12 +2476,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الأثر على محمد: تقرير السلامة بيقول «مفيش محتوى مخفي» على ملف فيه محتوى مخفي — كدبة في تقرير بيثق فيه.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
+- **الحالة: اتصلح** (12 ديسمبر 2026) — `hidden_content_known()` في `ingest/reports.py`، و`omni ingest` بقى يقول «محتوى مخفي: مش معروف — الصيغة القديمة (.xls) مش بتتفحص» بدل «أوراق 0، صفوف 0، أعمدة 0». تست على `tests/fuzz/fixtures/seed.xls`.
 ## DF-214 [OMNI-PROFILE-FLOAT · العين الغريبة] [مانع] — `omni analyze profile` بيحسب الفلوس float
 - الموضع: `src/omni/cli/main.py:745` و`src/omni/analysis/profile.py:133-145`.
 - القياس: عمود فيه 0.1 و0.2 → `"dtype": "Float64"` و`"total": "0.30000000000000004"`.
 - الأثر على محمد: إجمالي في ملف تعريفي بيتطبع برقم مش موجود.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
+- **الحالة: اتصلح** (12 ديسمبر 2026) — `analysis/profile.py` بيحسب total/mean/median بـ`Decimal`؛ 0.1+0.2 = «0.3». الـ`dtype` فاضل زي ما الملف حمله (Float64) لأنه وصف الملف مش حسابنا.
 ## DF-215 [OMNI-SAFETY-UI · العين الغريبة] — تقرير السلامة مش واصل للواجهة
 - الموضع: `src/omni/imports/service.py` (مش بيقرا `report.hidden`/`macros`/`external_links`)، و`grep -rn "macros\|hidden_sheets" src/omni/ui` فاضي.
 - القياس: صفر ذكر للحقول في الواجهة.
@@ -2534,3 +2536,5 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس: فك `styles.xml` من ملف مولَّد → `declared=17 children=18`، وخانة datetime بتشاور على `s="17"` برّه العدّاد. على `8f0d0d6` كان 10/10 سليم.
 - الأثر: ملف إكسل مخالف للسكيما؛ إكسل بيسامح، وبرامج تانية لأ.
 - الحالة: مفتوح — مسجّل 2026-12-12
+
+- **الحالة: اتصلح** (12 ديسمبر 2026) — `cellXfs count = MAX_EXACT_PLACES + 6`.

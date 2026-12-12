@@ -124,6 +124,17 @@ def sheet_visibility(path: Path) -> dict[str, bool]:
     return {}
 
 
+def hidden_content_known(path: Path) -> bool:
+    """هل الصيغة دي ممكن تتفحص للمحتوى المخفي.
+
+    الأوراق والصفوف والأعمدة المخفية والروابط الخارجية بتتقرا من أجزاء XML جوه
+    ملف ZIP (xlsx/xlsm). الصيغة القديمة `.xls` حاوية OLE مش ZIP، فالدوال دي
+    بترجّع صفر — والتقرير كان بيقول «أوراق 0، صفوف 0، أعمدة 0» على ملف اتقرا
+    11 صف، يعني كدبة. الصفر هنا «مش معروف»، مش «مفيش».
+    """
+    return _zip(path) is not None
+
+
 def hidden_sheets(path: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Split hidden sheets into plain hidden and very-hidden."""
     archive = _zip(path)

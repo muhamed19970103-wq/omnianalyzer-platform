@@ -831,6 +831,7 @@ def ingest_file(
     """Read one spreadsheet and report what it contains. Nothing is executed or exported."""
     from omni.core.exceptions import OmniError  # noqa: PLC0415
     from omni.ingest import IngestOptions, ingest  # noqa: PLC0415
+    from omni.ingest.reports import hidden_content_known  # noqa: PLC0415
 
     try:
         result = ingest(path, IngestOptions(password=password, max_rows_per_sheet=max_rows))
@@ -871,10 +872,17 @@ def ingest_file(
             f"العناوين في الصف {table['header_row']}"
         )
     hidden = report["hidden"]
-    typer.echo(
-        f"محتوى مخفي: أوراق {len(hidden['hidden_sheets'])}، صفوف {hidden['hidden_rows']}، "
-        f"أعمدة {hidden['hidden_columns']}"
-    )
+    if hidden_content_known(Path(report["source_path"])):
+        typer.echo(
+            f"محتوى مخفي: أوراق {len(hidden['hidden_sheets'])}، صفوف {hidden['hidden_rows']}، "
+            f"أعمدة {hidden['hidden_columns']}"
+        )
+    else:
+        # الصيغة القديمة مش ZIP، فالأصفار دي مش قياس. الصفر الكدّاب في تقرير
+        # سلامة أسوأ من «مش معروف»: القارئ بيبني عليه قرار.
+        typer.echo(
+            "محتوى مخفي: مش معروف — الصيغة القديمة (.xls) مش بتتفحص، افتحها في إكسل أو حوّلها xlsx"
+        )
     typer.echo(f"وحدات ماكرو: {'موجودة' if report['macros']['present'] else 'لا'} (لم تُنفَّذ)")
     typer.echo(f"روابط خارجية: {len(report['external_links'])}")
     typer.echo(f"ملاحظات: {len(report['issues'])}")

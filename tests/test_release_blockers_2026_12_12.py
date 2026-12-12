@@ -12,13 +12,17 @@ from decimal import Decimal
 from pathlib import Path
 
 import duckdb
+import polars as pl
 import pyarrow as pa
 import pytest
+from typer.testing import CliRunner
 
+from omni.analysis.profile import profile_frame
 from omni.assurance.depreciation import Asset, _rate, monthly_rate
 from omni.branding.catalog import t
 from omni.branding.counts import count_of
 from omni.branding.money import money_text
+from omni.cli.main import app
 from omni.core.sql_ident import quote_name
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN, VatDoc, reconcile_three_way
 from omni.format.numbers import (
@@ -255,3 +259,23 @@ def test_the_table_and_the_preview_read_the_same_number(tmp_path) -> None:
     stored = [row[0] for row in connection.execute(f"SELECT a FROM '{table}'").fetchall()]  # noqa: S608
 
     assert shown == [Decimal(str(value)) for value in stored]
+
+
+# --------------------------------------------- DF-213: the safety report
+def test_the_safety_report_does_not_claim_zero_on_a_legacy_xls() -> None:
+    """ملف .xls اتقرا 11 صف: التقرير ما يقولش «أوراق 0، صفوف 0، أعمدة 0»."""
+    fixture = ROOT / "tests" / "fuzz" / "fixtures" / "seed.xls"
+    assert fixture.is_file(), fixture
+    result = CliRunner().invoke(app, ["ingest", str(fixture)])
+
+    assert "مش معروف" in result.stdout, result.stdout
+    assert "أوراق 0، صفوف 0، أعمدة 0" not in result.stdout, result.stdout
+
+
+# --------------------------------------------- DF-214: profile totals
+def test_the_profile_total_is_not_a_float_artifact() -> None:
+    """0.1 + 0.2 = 0.3، مش 0.30000000000000004."""
+    profile = profile_frame(pl.DataFrame({"x": [0.1, 0.2]}), top=3).to_dict()
+
+    assert profile["profiles"][0]["total"] == "0.3"
+    assert profile["profiles"][0]["mean"] == "0.15"
