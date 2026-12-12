@@ -188,6 +188,12 @@ def depreciate_group(
 ) -> Depreciation:
     """Depreciation of one asset group for a tax period, from article 34 item 1.
 
+    **Which paragraph this is:** the no-apportionment rule is article 25 item (3),
+    the machinery and equipment paragraph (50% / 25%), and the rate itself is
+    looked up in the pack by ``kind`` — a buildings kind takes article 25 item
+    (1)'s 5%, not item (3)'s rates. Nothing maps one kind onto another, and a
+    kind the pack does not name is refused rather than given a neighbour's rate.
+
     The base is the group's opening balance plus the period's additions less the
     period's disposals, and the rate is the full period's rate: article 34 item 1
     paragraph (c) computes it **without regard to the period the assets were
