@@ -49,6 +49,7 @@ from omni.plugins import extensions as plugin_extensions
 from omni.readers import isolate, read_docx, read_pptx
 from omni.readers.dxf import Drawing, read_dxf
 from omni.readers.mail import read_eml
+from omni.readers.measurement import Channel, Measurement, read_measurement_csv
 from omni.readers.msg import read_msg
 from omni.readers.structured import read_generic_xml, read_structured
 from omni.storage import columnar
@@ -857,6 +858,74 @@ def _preview_dxf(request: ImportRequest, limit: int) -> ImportPreview:
         row_count=total,
         notes=_dxf_notes(drawing),
     )
+
+
+#: أعمدة جدول القنوات اللي بيتعرض لملف القياس.
+MEASUREMENT_COLUMNS: tuple[str, ...] = (
+    "القناة",
+    "الوحدة",
+    "عدد النقاط",
+    "من",
+    "إلى",
+    "أدنى",
+    "أعلى",
+    "المتوسط",
+)
+
+
+def _measurement_row(channel: Channel) -> tuple[Any, ...]:
+    """صف قناة واحدة: الاسم والوحدة والعدد والمدى والمتوسط."""
+    first = channel.first
+    last = channel.last
+    return (
+        channel.name,
+        # الوحدة اللي في الملف. لو مش موجودة بتفضل فاضية — مفيش وحدة مخترعة.
+        channel.unit,
+        channel.points,
+        first.isoformat(sep=" ") if first else "",
+        last.isoformat(sep=" ") if last else "",
+        str(channel.minimum) if channel.minimum is not None else "",
+        str(channel.maximum) if channel.maximum is not None else "",
+        str(channel.average) if channel.average is not None else "",
+    )
+
+
+def _measurement_notes(measurement: Measurement) -> tuple[str, ...]:
+    """اللي المستخدم لازم يعرفه: الفترة، والفاصل، وتحذيرات الملف نفسه."""
+    notes = [
+        f"{measurement.points} قراءة على {len(measurement.channels)} قناة",
+        f"فاصل القراءات: {measurement.interval_seconds:g} ثانية"
+        if measurement.interval_seconds
+        else "قراءة واحدة، مفيش فاصل يتقاس",
+        f"ترميز الملف: {measurement.encoding} · الفاصل: {measurement.delimiter!r}",
+    ]
+    notes.extend(measurement.warnings)
+    return tuple(notes)
+
+
+def preview_measurement(request: ImportRequest) -> ImportPreview:
+    """معاينة ملف قياس: صف لكل قناة.
+
+    بتتنادى صراحةً من الشاشة لما المستخدم يقول «ده ملف قياس»، **مش بكشف تلقائي**:
+    ملف CSV عادي مساره زي ما هو، وقراءة القياس ما بتغيّرش سلوكه.
+    """
+    measurement = read_measurement_csv(request.path, encoding=request.encoding)
+    rows = tuple(_measurement_row(channel) for channel in measurement.channels)
+    return ImportPreview(
+        kind="measurement",
+        source=request.path.name,
+        columns=MEASUREMENT_COLUMNS,
+        rows=rows,
+        row_count=len(rows),
+        delimiter=measurement.delimiter,
+        notes=_measurement_notes(measurement),
+    )
+
+
+def measurement_series(request: ImportRequest) -> tuple[tuple[dict[str, Any], ...], ...]:
+    """سلسلة كل قناة بالشكل اللي `omni.engineering.series.clean` بياخده بالحرف."""
+    measurement = read_measurement_csv(request.path, encoding=request.encoding)
+    return tuple(channel.rows() for channel in measurement.channels)
 
 
 def _preview_mail(request: ImportRequest, _limit: int) -> ImportPreview:

@@ -34,6 +34,7 @@ from omni.readers.bank import (
 from omni.readers.bank import read_statement_file as readers_read_statement
 from omni.readers.dxf import read_dxf
 from omni.readers.mail import read_eml
+from omni.readers.measurement import read_measurement_csv
 from omni.readers.msg import read_msg
 from omni.readers.ooxml import read_document, read_docx, read_pptx
 from omni.readers.structured import (
@@ -91,6 +92,7 @@ READERS: dict[str, Callable[[Path], object]] = {
     "read_mt940": read_mt940,
     "read_camt": read_camt,
     "read_dxf": read_dxf,
+    "read_measurement_csv": read_measurement_csv,
     "read_statement": readers_read_statement,
     "read_statement_table": read_statement_table,
     "read_statement_file": read_statement_file,

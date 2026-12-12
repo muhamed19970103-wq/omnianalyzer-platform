@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from omni.assurance.engine import Severity, summarise
 from omni.branding.catalog import t
 from omni.commercial.demo import DemoSession
+from omni.imports.service import ImportRequest, preview_measurement
 from omni.reporting.table_report import VatEvidence, build_from_table, write_report
 from omni.reporting.templates import PROFESSIONS
 from omni.samples import materialise
@@ -179,7 +180,12 @@ class Shell(QObject):
         if tabs is not None:
             self.home_index = tabs.insertTab(0, self.home, t("shell.common.home"))
             tabs.setCurrentIndex(self.home_index)
-            self.import_screen = ImportScreen(self.previewer, self.theme_name, self.window)
+            self.import_screen = ImportScreen(
+                self.previewer,
+                self.theme_name,
+                self.window,
+                measurement_previewer=self._measurement_preview,
+            )
             self.import_screen.import_requested.connect(self._on_import_requested)
             tabs.insertTab(1, self.import_screen, t("shell.common.import"))
             if self.templates_payload:
@@ -1038,6 +1044,11 @@ class Shell(QObject):
         self.show_tab(getattr(self.window, "designer_scroll", None))
         self.notify(t("shell.controller.template_applied", name=payload.get("name")), "success")
         return len(cards)
+
+    def _measurement_preview(self, path: str) -> dict[str, Any]:
+        """ملف قياس: القارئ بيتنادى صراحةً من زراره، والمعاينة بترجع كبيانات للشاشة."""
+        request = ImportRequest(path=Path(path), table_name="measurement")
+        return preview_measurement(request).as_dict()
 
     def _on_import_requested(self, path: str, table_name: str) -> None:
         """The import screen asked for a file: load it into the open window."""

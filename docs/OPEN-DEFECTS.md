@@ -430,6 +430,65 @@ plan is more real pages first, then retrain, then re-measure with this table.
 
 **Status: still open.** The reader is not wired into the OCR path.
 
+**2026-12-11 — the two digit scripts are measured apart, and the user's order is
+Western digits first.** The user said it plainly: the digits he uses in his own
+work are the Western ones (0-9), and the Eastern Arabic-Indic forms (٠-٩) are
+extra support, never at their cost. Everything below is therefore reported per
+script and never as one number.
+
+**Western digits (0-9) on the pages that really carry them**, tesseract at
+300 dpi, exact token match, recall and the share of reported numeric tokens that
+sit on a real number:
+
+| document | pages | recall | reported | on a real number |
+| --- | --- | --- | --- | --- |
+| `eg-income-tax-law-91-2005-en.pdf` | 5 | 53 / 57 (0.930) | 56 | 0.946 |
+| `eg-vat-exec-regs-en.pdf` | 3 | 97 / 112 (0.866) | 112 | 0.866 |
+| `spc-cran-sixsigma-shewhart-constants.pdf` | 1 | 248 / 249 (0.996) | 248 | 1.000 |
+| `spc-mit-2-810-control-chart-constants.pdf` | 2 | 116 / 201 (0.577) | 159 | 0.730 |
+| `nist-sp811-2008.pdf` | 2 | 51 / 52 (0.981) | 55 | 0.927 |
+
+**A number taken from a broken text layer is not a number.** An earlier pass of
+this measurement reported 0.10 recall for Western digits on
+`eg-income-tax-law-96-2015-ar.pdf` and the figure was thrown away: that file's
+text layer is not Arabic, it decodes to `<=+-u WM fD fDv <= v lU >=Y oe bF`,
+so the "numbers" it offered (`U0`, `5OFO`, `5LOI`) are extraction debris, not
+printed digits. Measuring against debris is how a wrong number gets built on.
+Any truth used by this entry has to come from a page whose text layer reads as
+text.
+
+**The dense numeric tables are a layout defect, not a letter defect.** The
+0.577 row above reports 159 numeric tokens of which 43 are on no number: that is
+column alignment and cell splitting in a two-column constants table. It is
+recorded here for its numbers and left to its own entry; it is not part of
+P5-06 and nothing in the numeral reader changes it.
+
+**A generated corpus, because the repository has no invoice.** The real Arabic
+PDFs here carry Eastern digits only and one of them has an unusable text layer,
+so the case that matters - an Arabic page with Western digits - could not be
+measured at all. `scripts/make_test_documents.py` writes it: pymupdf, IBM Plex
+Sans Arabic, 300 dpi, then noise (sigma 7), a light blur and a small rotation,
+with the right value of every field known by construction in `truth.json`. Nine
+documents, six in Western digits and three in Eastern, **generated and labelled
+as generated** - they are an additional set, never the authority.
+
+| corpus, 300 dpi, tesseract `ara+eng` | fields read | reported tokens on a real value |
+| --- | --- | --- |
+| Western digits, 6 documents, 42 fields | **40 / 42 (0.95)** | 40 / 42 (0.95) |
+| Eastern digits, 3 documents, 21 fields | 0 / 21 (0.00) | 9 tokens, 1 real (0.11) |
+| Eastern digits, same documents, this reader | 4 / 21 (0.19) | - |
+
+**Western digits on an Arabic page are not a model problem**: 0.95 of the fields
+come back with 0.95 of the reported numbers on a real value. **Eastern digits
+are**, and the reader's own 0.19 on the same documents says the second thing
+worth knowing: a reader trained on clean printed pages breaks on a scan. The
+law PDFs are clean; a scanned invoice is not, so 0.426 on those pages is not the
+number a user with a scanner would see.
+
+**Status: still open.** P5-06 splits in two: the Western-digit half measures
+0.95 on a generated corpus and needs verification on one real invoice, and the
+Eastern-digit half needs training data from scans rather than clean pages.
+
 
 ---
 

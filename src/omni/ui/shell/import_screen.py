@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from omni.branding.catalog import t
+from omni.core.exceptions import OmniError
 from omni.ui.components.badges import Badge
 from omni.ui.components.buttons import Button
 from omni.ui.shell.db_connect import DbConnectPanel
@@ -47,6 +48,7 @@ class ImportScreen(QWidget):
         previewer: Callable[..., dict[str, Any]] | None = None,
         theme_name: str = "light",
         parent: QWidget | None = None,
+        measurement_previewer: Callable[[str], dict[str, Any]] | None = None,
     ) -> None:
         """Build the screen; ``previewer`` reads a path and returns plain data."""
         super().__init__(parent)
@@ -54,6 +56,8 @@ class ImportScreen(QWidget):
         self.theme_name = theme_name
         self._tokens = load_tokens(theme_name)
         self._previewer = previewer
+        # قارئ ملفات القياس بيتنادى صراحةً من زراره، ومش بيدخل الكشف التلقائي.
+        self._measurement_previewer = measurement_previewer
         self.preview: dict[str, Any] | None = None
 
         self.heading = QLabel(t("shell.import.title"), self)
@@ -66,6 +70,12 @@ class ImportScreen(QWidget):
         self.browse_button.clicked.connect(self.choose_path)
         self.preview_button = Button(t("shell.import.preview"), kind="secondary", parent=self)
         self.preview_button.clicked.connect(lambda _checked=False: self.request_preview())
+        self.measurement_button = Button(
+            t("shell.import.measurement"), kind="secondary", parent=self
+        )
+        self.measurement_button.clicked.connect(
+            lambda _checked=False: self.request_measurement_preview()
+        )
         self.db_button = Button(t("shell.import.from_database"), kind="secondary", parent=self)
         self.db_button.setObjectName("dbToggleButton")
         self.db_button.clicked.connect(self.toggle_database)
@@ -100,8 +110,9 @@ class ImportScreen(QWidget):
         top.addWidget(self.path_field, 0, 0)
         top.addWidget(self.browse_button, 0, 1)
         top.addWidget(self.preview_button, 0, 2)
-        top.addWidget(self.kind_badge, 0, 3)
-        top.addWidget(self.db_button, 0, 4)
+        top.addWidget(self.measurement_button, 0, 3)
+        top.addWidget(self.kind_badge, 0, 4)
+        top.addWidget(self.db_button, 0, 5)
         bottom = QGridLayout()
         bottom.addWidget(self.sheet_label, 0, 0)
         bottom.addWidget(self.sheet_box, 0, 1)
@@ -159,6 +170,41 @@ class ImportScreen(QWidget):
         payload = self._previewer(path, sheet) if sheet else self._previewer(path)
         self.set_preview(payload)
         return payload
+
+    def request_measurement_preview(self) -> dict[str, Any] | None:
+        """اقرا المسار كملف قياس واعرضه قبل أي استيراد.
+
+        الرفض بيتعرض بكوده ورسالته بالمصري، ومفيش traceback بيوصل للمستخدم.
+        """
+        path = self.path_field.text().strip()
+        if not path:
+            self.status.setText(t("shell.import.need_path"))
+            return None
+        if self._measurement_previewer is None:
+            self.status.setText(t("shell.import.measurement_off"))
+            return None
+        try:
+            payload = self._measurement_previewer(path)
+        except OmniError as refusal:
+            self.show_refusal(refusal)
+            return None
+        self.set_preview(payload)
+        return payload
+
+    def show_refusal(self, refusal: OmniError) -> None:
+        """الملف اترفض: الكود والرسالة، والجدول بيتفضّى — مش معاينة نصها صح."""
+        self.preview = None
+        self.table.clear()
+        self.table.setRowCount(0)
+        self.table.setColumnCount(0)
+        self.notes.setText("")
+        self.kind_badge.setText(t("shell.import.refused"))
+        self.kind_badge.setProperty("tone", "danger")
+        self.kind_badge.style().unpolish(self.kind_badge)
+        self.kind_badge.style().polish(self.kind_badge)
+        self.status.setText(
+            t("shell.import.refused_message", code=refusal.code, message=refusal.message)
+        )
 
     def _sheet_chosen(self, name: str) -> None:
         """The user picked another sheet: read it and show what it holds."""

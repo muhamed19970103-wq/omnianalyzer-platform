@@ -805,6 +805,19 @@ def seed_dxf(path: Path) -> None:
     path.write_text(DXF_TEXT, encoding="utf-8")
 
 
+#: ملف قياس صغير: عمود وقت وقناتين بوحدتين، مكتوب بالإيد.
+MEASUREMENT_TEXT = """Time,Flow (m3/h),Pressure (bar)
+2026-01-05 08:00:00,12.5,2.10
+2026-01-05 08:00:30,12.7,2.12
+2026-01-05 08:01:00,12.6,2.14
+"""
+
+
+def seed_measurement(path: Path) -> None:
+    """A small measurement export: one time column and two channels."""
+    path.write_text(MEASUREMENT_TEXT, encoding="utf-8")
+
+
 def seed_png(path: Path) -> None:
     """A page image, the input of the OCR path."""
     from PIL import Image, ImageDraw  # noqa: PLC0415 - only this seed needs it
@@ -844,6 +857,7 @@ SEEDS: dict[str, Callable[[Path], None]] = {
     "manifest": seed_manifest,
     "png": seed_png,
     "dxf": seed_dxf,
+    "measurement": seed_measurement,
 }
 
 TARGETS: tuple[Target, ...] = (
@@ -870,6 +884,7 @@ TARGETS: tuple[Target, ...] = (
     Target("sqlite_tables", ".sqlite", "sqlite", "binary"),
     Target("read_avro", ".avro", "avro", "binary"),
     Target("read_dxf", ".dxf", "dxf", "text"),
+    Target("read_measurement_csv", ".csv", "measurement", "text"),
     Target("read_ofx", ".ofx", "ofx", "text"),
     Target("read_mt940", ".mt940", "mt940", "text"),
     Target("read_camt", ".xml", "camt", "xml"),
