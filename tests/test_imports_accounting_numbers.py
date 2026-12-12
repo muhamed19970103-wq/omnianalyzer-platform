@@ -114,6 +114,7 @@ class TestImportedAmountsStayExact:
 
         assert kinds["القيمة"] == "DOUBLE"
 
+
 def test_a_parenthesised_thousands_amount_stays_thousands(tmp_path) -> None:
     """«(1,234)» ألف ومئتين وأربعتاشر سالب — مش 1.234 ولا نص.
 

@@ -111,7 +111,12 @@ class Column:
     width: int = 0
     kind: str = "text"
     align: str = "end"
-    decimals: int = 2
+    #: خانات العمود. ``None`` معناها «خانات العملة»: KWD تلاتة، JPY صفر،
+    #: وغيرها خانتين. الخانتين المحبوسين كانوا بيوروا 1234.567 دينار
+    #: «1,234.57» على الشاشة و«1,234.567» في التقرير.
+    decimals: int | None = None
+    #: وحدة العمود لما يكون فلوس («KWD»)، منها بتتجيب خاناته.
+    unit: str = ""
     #: العمود فلوس حتى لو عنوانه اسم مصدر («sales») مش كلمة زي «المبلغ».
     money: bool = False
     #: العمود فيه كلام طويل (ملاحظة، سبب): ليه حد أدنى للعرض. عمود الأرقام
@@ -129,7 +134,7 @@ class Column:
             raise ValueError(
                 f"unknown align {self.align!r}; expected one of {', '.join(ALIGNMENTS)}"
             )
-        if self.kind == "status" and self.decimals < 0:
+        if self.kind == "status" and self.decimals is not None and self.decimals < 0:
             raise ValueError("decimals cannot be negative")
 
 
@@ -192,7 +197,7 @@ def _number_in(column: Column, number: float | Decimal) -> str:
         # القوس اختيار صريح مش افتراضي: القاعدة العامة في البرنامج إن السالب
         # `-1,250.00`. الخلية بتطلبه صريح عشان ما تبقاش معتمدة على افتراضي
         # وحدة الصيغة، اللي بيتغيّر من باتش لباتش.
-        amount = format_amount(number, column.decimals, parentheses=False)
+        amount = format_amount(number, column.decimals, parentheses=False, unit=column.unit)
         # الإشارة على النص نفسه: مبلغ -0.004 بيتقرّب لـ`0.00`، و`\u200e` قبل
         # صفر موجب بتخلي الخلية تبان سالبة وهي مش كده.
         return f"\u200e{amount}" if amount.startswith("-") else amount

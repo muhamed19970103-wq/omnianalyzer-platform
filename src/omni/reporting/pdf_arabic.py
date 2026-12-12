@@ -27,6 +27,7 @@ from __future__ import annotations
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import arabic_reshaper
@@ -46,6 +47,8 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+
+from omni.reporting.numbers import report_number
 
 __all__ = [
     "PdfReportResult",
@@ -369,14 +372,19 @@ def _heading_pages(path: Path, headings: Sequence[str], skip: int) -> dict[str, 
 
 
 def _format_cell(value: object) -> str:
-    """A table cell as text: a sourced number keeps its own figure."""
+    """A table cell as text: the figure alone, formatted like the printed page.
+
+    الخانة كانت بتطبع ``f"{label} {number} {unit}"``: اسم الخانة الداخلي
+    («a1»، «مبلغ») مطبوع جوه القيمة، والرقم خام بلا فواصل آلاف وبلا خانتين
+    وبلا أقواس للسالب — «a1 1000.5 جنيه» بدل «1,000.50». الفرع ده هو اللي
+    بيشتغل على جهاز مفيهوش LibreOffice، يعني جهاز محمد.
+    """
     number = getattr(value, "value", None)
-    if number is not None:
-        unit = str(getattr(value, "unit", "") or "")
-        label = str(getattr(value, "label_ar", "") or "")
-        text = f"{number}"
-        return f"{label} {text} {unit}".strip() if label else f"{text} {unit}".strip()
-    return str(value)
+    if number is None:
+        return str(value)
+    if not isinstance(number, (int, float, Decimal)):
+        return str(number)
+    return report_number(number, str(getattr(value, "unit", "") or ""))
 
 
 def _styles() -> dict[str, ParagraphStyle]:

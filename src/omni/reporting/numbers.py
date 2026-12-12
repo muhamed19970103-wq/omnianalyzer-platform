@@ -28,13 +28,21 @@ __all__ = ["column_places", "money_column_places", "report_number"]
 
 
 def money_column_places(numbers: list[Any], *, money: bool, unit: str = "") -> int:
-    """خانات العمود: أوسع قيمة فيه، ولا تقل عن خانات عملته.
+    """خانات العمود: خانات عملته لو العمود فلوس، وأوسع قيمة فيه لو مش فلوس.
 
-    ``column_places`` بتقيس القيم نفسها، فعمود دينار كويتي قيمه 1234.567 كانت
-    بتطلع «1,234.57» في الورد و«1,234.567» على الشاشة — رقمين لنفس المبلغ.
+    عمود الفلوس بياخد خانات عملته هو (JPY صفر، KWD تلاتة، EGP خانتين) مش
+    أوسع قيمة: ``shown_places(money=True)`` بيرجّع ٢ دايمًا لأي قيمة فلوس،
+    فـ``max(2, money_places("JPY"))`` = ٢، والين كان بيطلع «1,234.00» في الورد
+    وHTML و«1,234» على الشاشة — نفس الرقم بشكلين في نفس التقرير.
+
+    غير الفلوس بيفضل على ``column_places``: العمود بيحاذي أوسع قيمة فيه.
     """
-    widest = column_places(numbers, money=money)
-    return max(widest, money_places(unit)) if money else widest
+    if money:
+        # خانات العملة هي الأرضية، وأوسع قيمة في العمود بترفعها لو محتاجة.
+        # العمود اللي فيه أكتر من عملة (مش الحالة العادية) ما يفقدش خانات:
+        # من غير الـmax ده عمود يبدأ بالين كان بيقرّب الدينار لـ«1,235».
+        return max(money_places(unit), column_places(numbers, money=False))
+    return column_places(numbers, money=False)
 
 
 def report_number(

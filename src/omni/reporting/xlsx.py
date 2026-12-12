@@ -22,6 +22,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from omni.branding.money import is_money
+from omni.format.numbers import money_places
 from omni.reporting.model import Figure, FormulaCell, NumberCell, Report, ReportError, Table
 from omni.reporting.numbers import report_number
 
@@ -76,7 +77,12 @@ def _number_format(cell: NumberCell) -> str:
     لنفس القيمة في نسختين من نفس التقرير مش رقمين، ده غلط.
     """
     if is_money(cell.unit, cell.note_ar):
-        return MONEY_FORMAT
+        # خانات العملة نفسها: الين صفر، الدينار الكويتي تلاتة، الجنيه خانتين.
+        # ``MONEY_FORMAT`` المحبوس على خانتين كان بيضيّع الخانة التالتة في
+        # تقرير الإكسل ويوري الين «1,234.00».
+        places = money_places(cell.unit)
+        body = "#,##0" + ("." + "0" * places if places else "")
+        return f"{body};({body})"
     printed = report_number(cell.value, cell.unit, cell.note_ar).strip("()")
     decimals = len(printed.partition(".")[2])
     return f"#,##0.{'0' * decimals}" if decimals else COUNT_FORMAT
