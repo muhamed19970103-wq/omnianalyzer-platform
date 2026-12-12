@@ -8,7 +8,10 @@ be compared without a transform.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # a value type lives with its reader, and this is only a name here
+    from omni.extract.signatures import SignatureMark
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,10 +366,14 @@ class DocumentReport:
     seconds: float = 0.0
     ocr_pages: int = 0
     ocr_engine: str = ""
+    # Every place a page shows a signature or a stamp. Empty on a document with
+    # none, and then the key is left out of the report entirely: a reader that
+    # has never heard of signature marks sees the same dictionary as before.
+    signature_marks: tuple[SignatureMark, ...] = ()
 
     def to_dict(self, *, with_cells: bool = True) -> dict[str, Any]:
         """Serialise for the report and the CLI."""
-        return {
+        payload: dict[str, Any] = {
             "source_path": self.source_path,
             "source_sha256": self.source_sha256,
             "source_bytes": self.source_bytes,
@@ -384,6 +391,9 @@ class DocumentReport:
             "arithmetic": list(self.arithmetic),
             "issues": list(self.issues),
         }
+        if self.signature_marks:
+            payload["signature_marks"] = [mark.to_dict() for mark in self.signature_marks]
+        return payload
 
 
 @dataclass(slots=True)

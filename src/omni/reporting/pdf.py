@@ -140,9 +140,12 @@ def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     if converter is None:
         # No converter on this machine: a reader who asked for a PDF still gets
-        # one, drawn here rather than converted. The order, the tables and the
-        # page numbers are the same; the text layer is not searchable in Arabic,
-        # which is written down in pdf_arabic's own docstring.
+        # one, drawn here rather than converted. The order, the tables, the page
+        # numbers and the figures are the same — the *text layer* is not: Arabic
+        # is stored as its shaped forms, so searching or copying it does not find
+        # the original letters (Latin and digits copy normally). The limit is in
+        # pdf_arabic's docstring and in docs/user/guide-ar.md, where the reader
+        # meets it.
         from omni.reporting.pdf_arabic import write_arabic_report  # noqa: PLC0415 - the fallback
 
         try:

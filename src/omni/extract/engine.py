@@ -40,6 +40,7 @@ from omni.extract.models import (
 from omni.extract.ocr import PreprocessOptions, engine_info, ocr_pdf_page
 from omni.extract.pdf import file_sha256, open_document, page_layout
 from omni.extract.review import build_review_queue
+from omni.extract.signatures import find_marks
 from omni.extract.tables import detect_page_tables, stitch_multipage, tables_from_words
 from omni.extract.workers import WorkerPool, run_isolated
 
@@ -348,6 +349,8 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
                 ocr_layout.tables = tuple(tables_from_words(words, number))
             pages.append(ocr_layout)
         form_values = form_fields(document)
+        # Read before the document closes: the marks come from the same file.
+        signature_marks = find_marks(document)
     finally:
         document.close()
 
@@ -456,5 +459,6 @@ def extract_document(path: Path, options: ExtractOptions | None = None) -> Extra
         seconds=time.perf_counter() - started,
         ocr_pages=ocr_pages,
         ocr_engine="paddleocr" if settings.ocr_engine == "paddle" else str(info.get("engine", "")),
+        signature_marks=signature_marks,
     )
     return ExtractionResult(report=report, pages=tuple(pages))

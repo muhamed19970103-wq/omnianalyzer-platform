@@ -49,7 +49,7 @@ def degrade(image: np.ndarray, rng: random.Random) -> np.ndarray:
     noise = np.random.default_rng(rng.randrange(1 << 30)).normal(0, 7, image.shape)
     noisy = np.clip(image.astype(np.float32) + noise, 0, 255)
     blurred = noisy.copy()
-    for shift in (1, -1):
+    for _shift in (1, -1):
         blurred[:, 1:] += noisy[:, :-1] * 0.12
         blurred[:, :-1] += noisy[:, 1:] * 0.12
         blurred[1:, :] += noisy[:-1, :] * 0.12
@@ -90,7 +90,6 @@ def document(path: Path, script: str, rng: random.Random) -> dict[str, str]:
 
 def _png(image: np.ndarray) -> bytes:
     """A grayscale PNG without an image library."""
-    import io
     import struct
     import zlib
 
@@ -106,7 +105,12 @@ def _png(image: np.ndarray) -> bytes:
         )
 
     header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b"")
+    )
 
 
 def main() -> None:
@@ -116,7 +120,8 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=7)
     arguments = parser.parse_args()
     arguments.out.mkdir(parents=True, exist_ok=True)
-    rng = random.Random(arguments.seed)
+    # عشوائي لبيانات اختبار قابلة لإعادة التوليد بنفس الـseed، مش مفتاح ولا سر.
+    rng = random.Random(arguments.seed)  # noqa: S311
     truth = {}
     for index in range(arguments.count):
         script = EASTERN if index % 3 == 2 else WESTERN
@@ -126,7 +131,9 @@ def main() -> None:
             "script": "eastern" if script == EASTERN else "western",
             "fields": values,
         }
-    (arguments.out / "truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2), encoding="utf-8")
+    (arguments.out / "truth.json").write_text(
+        json.dumps(truth, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(f"wrote {arguments.count} documents and truth.json into {arguments.out}")
 
 

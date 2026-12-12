@@ -15,6 +15,9 @@ from omni.extract.models import (
 )
 from omni.extract.ocr import engine_info as engine_info
 from omni.extract.review import build_review_queue as build_review_queue
+from omni.extract.signatures import SignatureMark as SignatureMark
+from omni.extract.signatures import digitally_signed as digitally_signed
+from omni.extract.signatures import find_marks as find_marks
 
 __all__ = [
     "BBox",
@@ -25,9 +28,12 @@ __all__ = [
     "FormField",
     "PageLayout",
     "ReviewItem",
+    "SignatureMark",
     "TableGrid",
     "Word",
     "build_review_queue",
+    "digitally_signed",
     "engine_info",
     "extract_document",
+    "find_marks",
 ]

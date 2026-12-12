@@ -14,6 +14,7 @@ with or tested at its boundary.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import pymupdf
 
@@ -77,6 +78,16 @@ class SignatureMark:
         """Refuse a kind the rest of the code has no branch for."""
         if self.kind not in KINDS:
             raise ValueError(f"unknown signature mark kind: {self.kind!r}")
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialise for the extraction report, with the evidence that found it."""
+        return {
+            "kind": self.kind,
+            "page": self.page,
+            "bbox": self.bbox.to_dict(),
+            "method": self.method,
+            "detail": self.detail,
+        }
 
 
 def _field_is_signed(document: pymupdf.Document, xref: int) -> bool:
