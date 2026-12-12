@@ -107,8 +107,8 @@ def test_editing_the_name_in_the_table_keeps_the_id(
     screen.table.item(row, ACTIVE_COLUMN).setCheckState(Qt.CheckState.Checked)
     screen.table.item(row, NAME_COLUMN).setText("خبير مثال ج")
     reloaded = load_reviewers()
-    assert reloaded.require("reviewer-example-three").name_ar == "خبير مثال ج"
-    record = _signed_record(tmp_path, "خبير مثال ج", "reviewer-example-three")
+    assert reloaded.require("reviewer-3").name_ar == "خبير مثال ج"
+    record = _signed_record(tmp_path, "خبير مثال ج", "reviewer-3")
     _gate().check_record(record, "audit-benford", "audit")
 
 
@@ -118,8 +118,8 @@ def test_switching_a_reviewer_off_makes_the_gate_refuse_their_record(
     """إيقاف الخبير: المفتاح بيتقفل، والسجل الموقّع بيه بيترفض لحد ما يتوقّع من غيره."""
     screen.table.item(1, ACTIVE_COLUMN).setCheckState(Qt.CheckState.Checked)
     screen.table.item(1, ACTIVE_COLUMN).setCheckState(Qt.CheckState.Unchecked)
-    assert load_reviewers().require("reviewer-example-two").active is False
-    record = _signed_record(tmp_path, "خبير مثال ب", "reviewer-example-two")
+    assert load_reviewers().require("reviewer-2").active is False
+    record = _signed_record(tmp_path, "خبير مثال ب", "reviewer-2")
     with pytest.raises(AssertionError, match="deactivated"):
         _gate().check_record(record, "audit-benford", "audit")
 

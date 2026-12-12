@@ -17,6 +17,7 @@ import pytest
 
 from omni.assurance.reviewers import (
     FILE_NAME,
+    LEGACY_IDS,
     REVIEWER_ID,
     ReviewerError,
     ReviewerList,
@@ -35,7 +36,7 @@ RECORDS = sorted(path for path in SIGNOFF.glob("*.md") if path.name != "README.m
 #: القايمة المسلَّمة: صفوف مكان للاسم، مش أسماء ناس حقيقيين. أسماء الخبراء
 #: الحقيقية بتتكتب في نسخة المستخدم (`user_path`) مش في الشجرة.
 EXPECTED_NAMES = ("خبير مثال أ", "خبير مثال ب", "خبير مثال ج")
-EXPECTED_IDS = ("reviewer-example-one", "reviewer-example-two", "reviewer-example-three")
+EXPECTED_IDS = ("reviewer-1", "reviewer-2", "reviewer-3")
 
 
 def _copy(tmp_path: Path) -> Path:
@@ -91,22 +92,22 @@ def test_a_new_reviewer_is_saved_and_read_back(tmp_path: Path) -> None:
 def test_a_renamed_reviewer_keeps_the_id_a_signature_points_at(tmp_path: Path) -> None:
     """تعديل الاسم ما بيلمسش المعرّف، فالتسجيل الموقّع قبله يفضل مربوطًا بنفس الشخص."""
     path = _copy(tmp_path)
-    updated = load_reviewers(path).with_renamed("reviewer-example-three", name_ar="خبير مثال ج")
+    updated = load_reviewers(path).with_renamed("reviewer-3", name_ar="خبير مثال ج")
     save_reviewers(updated, path)
     reloaded = load_reviewers(path)
-    assert reloaded.require("reviewer-example-three").name_ar == "خبير مثال ج"
-    assert reloaded.require("reviewer-example-three").id == "reviewer-example-three"
+    assert reloaded.require("reviewer-3").name_ar == "خبير مثال ج"
+    assert reloaded.require("reviewer-3").id == "reviewer-3"
 
 
 def test_deactivating_keeps_the_name_and_drops_it_from_the_active_list(tmp_path: Path) -> None:
     """الإيقاف مش مسح: الخبير بيفضل معروفًا، بس مايتقبلش توقيع جديد."""
     path = _copy(tmp_path)
-    save_reviewers(load_reviewers(path).with_active("reviewer-example-two", True), path)
-    updated = load_reviewers(path).with_active("reviewer-example-two", False)
+    save_reviewers(load_reviewers(path).with_active("reviewer-2", True), path)
+    updated = load_reviewers(path).with_active("reviewer-2", False)
     save_reviewers(updated, path)
     reloaded = load_reviewers(path)
-    assert reloaded.require("reviewer-example-two").active is False
-    assert "reviewer-example-two" not in {entry.id for entry in reloaded.active()}
+    assert reloaded.require("reviewer-2").active is False
+    assert "reviewer-2" not in {entry.id for entry in reloaded.active()}
     assert reloaded.names() == EXPECTED_NAMES
 
 
@@ -157,11 +158,9 @@ def test_a_missing_file_is_an_error_not_an_empty_list(tmp_path: Path) -> None:
 def test_saving_is_atomic_and_leaves_no_temporary_file(tmp_path: Path) -> None:
     """الحفظ بيستبدل الملف مرة واحدة، وما بيسيبش ملفات مؤقتة حواليه."""
     path = _copy(tmp_path)
-    save_reviewers(
-        load_reviewers(path).with_renamed("reviewer-example-three", name_ar="خبير مثال ج"), path
-    )
+    save_reviewers(load_reviewers(path).with_renamed("reviewer-3", name_ar="خبير مثال ج"), path)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["reviewers.json"]
-    assert load_reviewers(path).require("reviewer-example-three").name_ar == "خبير مثال ج"
+    assert load_reviewers(path).require("reviewer-3").name_ar == "خبير مثال ج"
 
 
 def test_a_failed_save_leaves_the_old_file_intact(
@@ -233,7 +232,68 @@ def test_the_scan_tells_the_owner_apart_from_a_reviewer() -> None:
 def test_the_gate_reads_the_same_file_the_screen_writes(tmp_path: Path) -> None:
     """البوابة والشاشة مصدر واحد: تعديل الملف بيغيّر اللي البوابة بتقبله."""
     path = _copy(tmp_path)
-    save_reviewers(load_reviewers(path).with_active("reviewer-example-one", False), path)
+    save_reviewers(load_reviewers(path).with_active("reviewer-1", False), path)
     reloaded = load_reviewers(path)
-    assert reloaded.require("reviewer-example-one").active is False
+    assert reloaded.require("reviewer-1").active is False
     assert json.loads(path.read_text(encoding="utf-8"))["schema"] == 1
+
+
+# --------------------------------------------------------------- المعرّفات القديمة
+
+
+def test_a_state_file_from_the_old_release_is_migrated_on_load(tmp_path: Path) -> None:
+    """ملف فيه `reviewer-example-*` بيتحمّل بمعرّفات محايدة، والاسم والحالة زي ما هما."""
+    path = tmp_path / "reviewers.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "reviewers": [
+                    {"id": "reviewer-example-one", "name_ar": "محمد حسين", "active": True},
+                    {"id": "reviewer-example-two", "name_ar": "سامح شعبان", "active": False},
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    migrated = load_reviewers(path)
+    assert tuple(entry.id for entry in migrated.reviewers) == ("reviewer-1", "reviewer-2")
+    assert migrated.require("reviewer-1").name_ar == "محمد حسين"
+    assert migrated.require("reviewer-2").active is False
+
+
+def test_a_record_written_with_the_old_id_still_finds_its_reviewer(tmp_path: Path) -> None:
+    """تسجيل قديم مكتوب فيه المعرّف القديم بيفضل بيشاور على نفس الخبير."""
+    reviewers = load_reviewers(_copy(tmp_path))
+    for legacy, canonical in LEGACY_IDS.items():
+        assert reviewers.require(legacy).id == canonical
+    assert (
+        reviewers.require("reviewer-example-one").name_ar == reviewers.require("reviewer-1").name_ar
+    )
+
+
+def test_saving_rewrites_the_old_ids_so_the_file_catches_up(tmp_path: Path) -> None:
+    """الحفظ بيكتب المعرّفات المحايدة، فالملف بيتحوّل مرة واحدة وبعدها مفيش قديم."""
+    path = tmp_path / "reviewers.json"
+    path.write_text(
+        json.dumps(
+            {"schema": 1, "reviewers": [{"id": "reviewer-example-one", "name_ar": "محمد حسين"}]},
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    save_reviewers(load_reviewers(path), path)
+    written = json.loads(path.read_text(encoding="utf-8"))["reviewers"]
+    assert [entry["id"] for entry in written] == ["reviewer-1"]
+    assert written[0]["name_ar"] == "محمد حسين"
+
+
+def test_renaming_or_switching_through_an_old_id_actually_changes_something(tmp_path: Path) -> None:
+    """المعرّف القديم بيعدّي من نفس الطريق: تعديل الاسم أو الحالة بيأثر، مش بيعدّي سايبه."""
+    reviewers = load_reviewers(_copy(tmp_path))
+    renamed = reviewers.with_renamed("reviewer-example-one", name_ar="محمد حسين")
+    assert renamed.require("reviewer-1").name_ar == "محمد حسين"
+    switched = renamed.with_active("reviewer-example-one", True)
+    assert switched.require("reviewer-1").active is True
+    assert reviewers.require("reviewer-1").name_ar != "محمد حسين"  # الأصل ما اتغيّرش

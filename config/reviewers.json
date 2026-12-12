@@ -2,19 +2,19 @@
   "schema": 1,
   "reviewers": [
     {
-      "id": "reviewer-example-one",
+      "id": "reviewer-1",
       "name_ar": "خبير مثال أ",
       "name_en": "Example reviewer A",
       "active": false
     },
     {
-      "id": "reviewer-example-two",
+      "id": "reviewer-2",
       "name_ar": "خبير مثال ب",
       "name_en": "Example reviewer B",
       "active": false
     },
     {
-      "id": "reviewer-example-three",
+      "id": "reviewer-3",
       "name_ar": "خبير مثال ج",
       "name_en": "Example reviewer C",
       "active": false

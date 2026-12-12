@@ -29,6 +29,23 @@ SCHEMA = 1
 #: أقل حرف يبقى الاسم اسمًا.
 MIN_NAME = 2
 
+#: المعرّفات اللي كانت بتتسلّم قبل الترقية، وبدايلها المحايدة.
+#:
+#: النسخة الأولى كانت بتسلّم ``reviewer-example-one`` … والتسجيلات اللي اتوقّعت
+#: بيها لسه مكتوب فيها المعرّف القديم. الخريطة دي بتخلي الملف القديم يتحمّل
+#: ويتحوّل عند الحفظ، والتسجيل القديم يفضل بيشاور على نفس الشخص بدل ما يبقى
+#: «معرّف غير معروف».
+LEGACY_IDS: dict[str, str] = {
+    "reviewer-example-one": "reviewer-1",
+    "reviewer-example-two": "reviewer-2",
+    "reviewer-example-three": "reviewer-3",
+}
+
+
+def canonical_id(reviewer_id: str) -> str:
+    """المعرّف بعد الترقية: القديم بيرجع بديله، والجديد بيرجع زي ما هو."""
+    return LEGACY_IDS.get(reviewer_id, reviewer_id)
+
 
 class ReviewerError(ValueError):
     """ملف خبراء مش على الصيغة، أو تعديل مش مسموح."""
@@ -64,9 +81,14 @@ class ReviewerList:
         return {"schema": SCHEMA, "reviewers": [entry.to_dict() for entry in self.reviewers]}
 
     def get(self, reviewer_id: str) -> Reviewer | None:
-        """الخبير اللي بالمعرّف ده، أو ``None`` لو مش موجود."""
+        """الخبير اللي بالمعرّف ده، أو ``None`` لو مش موجود.
+
+        المعرّف القديم بيوصل لصاحبه: تسجيل مكتوب فيه ``reviewer-example-one``
+        بيفضل بيشاور على نفس الخبير بعد ما المعرّفات بقت ``reviewer-1``.
+        """
+        wanted = canonical_id(reviewer_id)
         for entry in self.reviewers:
-            if entry.id == reviewer_id:
+            if entry.id == wanted:
                 return entry
         return None
 
@@ -97,7 +119,7 @@ class ReviewerList:
         self, reviewer_id: str, name_ar: str | None = None, name_en: str | None = None
     ) -> ReviewerList:
         """يغيّر الاسم ويسيب المعرّف زي ما هو، فالتسجيلات القديمة تفضل مربوطة."""
-        self.require(reviewer_id)
+        reviewer_id = self.require(reviewer_id).id
         updated: list[Reviewer] = []
         for entry in self.reviewers:
             if entry.id != reviewer_id:
@@ -110,7 +132,7 @@ class ReviewerList:
 
     def with_active(self, reviewer_id: str, active: bool) -> ReviewerList:
         """يوقف خبيرًا أو يرجّعه، من غير ما يمسحه: اللي وقّع يفضل معروفًا."""
-        self.require(reviewer_id)
+        reviewer_id = self.require(reviewer_id).id
         return replace(
             self,
             reviewers=tuple(
@@ -164,11 +186,10 @@ def parse_reviewers(payload: Any) -> ReviewerList:
     for position, item in enumerate(raw):
         if not isinstance(item, dict):
             raise ReviewerError(f"المدخل رقم {position + 1} مش كائن JSON")
-        reviewer_id = item.get("id")
-        if not isinstance(reviewer_id, str) or not REVIEWER_ID.match(reviewer_id):
-            raise ReviewerError(
-                f"معرّف مراجع غير صالح في المدخل رقم {position + 1}: {reviewer_id!r}"
-            )
+        raw_id = item.get("id")
+        if not isinstance(raw_id, str) or not REVIEWER_ID.match(raw_id):
+            raise ReviewerError(f"معرّف مراجع غير صالح في المدخل رقم {position + 1}: {raw_id!r}")
+        reviewer_id = canonical_id(raw_id)
         if reviewer_id in seen:
             raise ReviewerError(f"معرّف مراجع مكرر: {reviewer_id}")
         seen.add(reviewer_id)

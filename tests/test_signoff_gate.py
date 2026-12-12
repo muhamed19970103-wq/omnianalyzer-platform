@@ -88,7 +88,9 @@ def check_record(path: Path, pack_id: str, kind: str) -> None:
     assert fields["معرّف الحزمة"] == pack_id
     assert fields["النوع"] == kind
     assert fields["الحالة"] in STATUSES, fields["الحالة"]
-    registry = {entry.id: entry for entry in load_reviewers().reviewers}
+    # A record may name an id from the previous release; `get` maps it to the
+    # reviewer it always meant, so a signature written then still resolves.
+    registry = load_reviewers()
     reference = fields["معرّف المراجع"]
     if fields["الحالة"] == "reviewed":
         assert fields["راجعها"] not in {"", "—"}, "a reviewed record names its reviewer"
@@ -98,11 +100,12 @@ def check_record(path: Path, pack_id: str, kind: str) -> None:
             f"{path.name} names its reviewer as free text: {reference!r}; "
             "use an id from config/reviewers.json"
         )
-        assert reference in registry, f"{path.name} points at an unknown reviewer: {reference}"
-        assert registry[reference].active is True, (
+        entry = registry.get(reference)
+        assert entry is not None, f"{path.name} points at an unknown reviewer: {reference}"
+        assert entry.active is True, (
             f"{reference} is deactivated; a record signed by them must be re-signed"
         )
-        assert fields["راجعها"] == registry[reference].name_ar, (
+        assert fields["راجعها"] == entry.name_ar, (
             "the printed name must be the one the id stands for"
         )
     else:
