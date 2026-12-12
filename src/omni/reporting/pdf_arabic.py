@@ -175,10 +175,17 @@ def wrap_display(
     return lines
 
 
-def _cell(text: str, width: float, *, font: str, size: float, leading: float) -> Paragraph:
-    """A table cell whose lines were wrapped here, not by ReportLab."""
+def _cell(
+    text: str, width: float, *, font: str, size: float, leading: float, rtl: bool = True
+) -> Paragraph:
+    """A table cell whose lines were wrapped here, not by ReportLab.
+
+    ``rtl=False`` for a figure: `display()` reverses a left-to-right number
+    («-3,250.25» becomes «3,250.25-»), and the number is already in reading order.
+    """
     lines = wrap_display(text, width, font=font, size=size) or [""]
-    body = "<br/>".join(display(line).replace("&", "&amp;").replace("<", "&lt;") for line in lines)
+    shaped = [display(line) for line in lines] if rtl else lines
+    body = "<br/>".join(line.replace("&", "&amp;").replace("<", "&lt;") for line in shaped)
     style = ParagraphStyle(
         f"cell-{font}-{size}", fontName=font, fontSize=size, leading=leading, alignment=2
     )
@@ -382,9 +389,9 @@ def _column_places(rows: Sequence[Sequence[object]], columns: int) -> list[int |
     for index in range(columns):
         cells = [row[index] for row in rows if index < len(row)]
         numbers = [
-            cell.value
-            for cell in cells
-            if isinstance(getattr(cell, "value", None), (int, float, Decimal))
+            number
+            for number in (getattr(cell, "value", None) for cell in cells)
+            if isinstance(number, (int, float, Decimal))
         ]
         if not numbers:
             places.append(None)
@@ -418,11 +425,11 @@ def _format_cell(value: object, places: int | None = None) -> str:
         return str(value)
     if not isinstance(number, (int, float, Decimal)):
         return str(number)
-    text = report_number(number, str(getattr(value, "unit", "") or ""), places=places)
-    # الإشارة على شمال الرقم بعد العرض RTL: `display()` بيقلب `-3,250.25` لـ«3,250.25-».
-    # العلامة بتتحط هنا، في الـPDF وحده: القاعدة المشتركة في `format/numbers.py`
-    # بتفضل بعلامة ناقص عادية لأن الشاشة والجداول والرسوم بتتوقعها كده.
-    return f"\u200e{text}" if text.startswith("-") else text
+    # الرقم بيتكتب زي ما هو، بلا أي حرف تحكم: `report_number` بترجّع الأرقام
+    # بترتيب LTR صح، والسالبة والفاصلة والأقواس كلهم ASCII. الحل مش علامة اتجاه
+    # (الخط مالوش شكل ليها فبتطلع مربع فاضي) — الحل إن الخانة الرقمية ما تعديش
+    # على `display()` أصلاً.
+    return report_number(number, str(getattr(value, "unit", "") or ""), places=places)
 
 
 def _styles() -> dict[str, ParagraphStyle]:
@@ -580,6 +587,9 @@ def _report_table(
             _format_cell(value, places[index] if index < len(places) else None)
             for index, value in enumerate(row)
         ]
+        figures = [
+            isinstance(getattr(value, "value", None), (int, float, Decimal)) for value in row
+        ]
         cells += [""] * (columns - len(cells))
         data.append(
             [
@@ -589,6 +599,7 @@ def _report_table(
                     font=REGULAR,
                     size=BODY_SIZE,
                     leading=BODY_SIZE * LEADING_FACTOR,
+                    rtl=not (index < len(figures) and figures[index]),
                 )
                 for index in reversed(range(columns))
             ]

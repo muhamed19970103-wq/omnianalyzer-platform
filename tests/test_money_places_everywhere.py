@@ -12,14 +12,21 @@ from decimal import Decimal
 from pathlib import Path
 
 import openpyxl
+import pymupdf
 import pytest
 from docx import Document
+from fontTools.ttLib import TTFont as FontFile
 
 from omni.commercial import guards
 from omni.reporting import engine, html, word, xlsx
 from omni.reporting.model import NumberCell, Report
 from omni.reporting.numbers import money_column_places
-from omni.reporting.pdf_arabic import _column_places, _format_cell
+from omni.reporting.pdf_arabic import (
+    FONT_DIR,
+    _column_places,
+    _format_cell,
+    write_arabic_report,
+)
 from omni.reporting.provenance import ProvenanceRef, file_sha256
 from omni.ui.components.data_table import Column, _number_in
 
@@ -201,12 +208,19 @@ def _one_currency_report(unit: str, value: Decimal) -> Report:
 
 
 def test_a_negative_number_in_the_pdf_keeps_its_sign_on_the_left() -> None:
-    """الإشارة السالبة على شمال الرقم في الـPDF زي الوورد: LRM قبلها."""
+    """الرقم السالب في الـPDF: `-3,250.25` بلا حرف تحكم، والخط بيرسمه.
+
+    قبل كده كان `\u200e` قبل الإشارة، والخط مالوش شكل للحرف ده فالصفحة كانت
+    بتطلع «▯-3,250.25». الخانة الرقمية بقت ما تعديش على `display()` أصلاً.
+    """
     ref = _ref()
     difference = NumberCell(
         label_ar="الفرق", label_en="difference", value=Decimal("-3250.25"), unit="-", ref=ref
     )
-    assert _format_cell(difference) == "\u200e-3,250.25"
+    assert _format_cell(difference) == "-3,250.25"
+    assert not any(
+        ord(character) < 32 or character == "\u200e" for character in _format_cell(difference)
+    )
 
 
 def test_the_pdf_table_uses_one_places_count_for_the_whole_column() -> None:
@@ -262,3 +276,62 @@ def test_a_text_cell_that_starts_with_an_equals_sign_stays_text(tmp_path: Path) 
     ]
     assert cells, "the text cells should be in the workbook"
     assert all(cell.data_type == "s" for cell in cells), [(c.value, c.data_type) for c in cells]
+
+
+def _number_report(unit: str, value: Decimal, label: str = "الفرق") -> Report:
+    """تقرير فيه جدول بعمود رقمي واحد، عشان نكتبه PDF ونقرا الورق."""
+    ref = _ref()
+    table = engine.table(
+        "أرقام",
+        "numbers",
+        ["البند", label],
+        ["Item", "Difference"],
+        [["بند", engine.number(label, "difference", lambda: value, unit=unit, ref=ref)]],
+    )
+    section = engine.section("قسم", "section", [table])
+    return engine.build(
+        "تقرير",
+        "report",
+        profession="engineer",
+        sections=[section],
+        sources={ref.source_id: {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+
+
+def _pdf_text(path: Path) -> tuple[str, list[str]]:
+    """نص الصفحات، وكل حرف ات رسم فعلًا (من rawdict)."""
+    document = pymupdf.open(path)
+    text = "\n".join(page.get_text() for page in document)
+    drawn: list[str] = []
+    for page in document:
+        for block in page.get_text("rawdict")["blocks"]:
+            for line in block.get("lines", []):
+                for span in line.get("spans", []):
+                    for character in span.get("chars", []):
+                        drawn.append(character["c"])
+    return text, drawn
+
+
+def test_a_negative_figure_in_the_pdf_is_drawn_without_a_box(tmp_path: Path) -> None:
+    """الرقم السالب في PDF: `-3,250.25` على الورق، ومفيش مربع فاضي (R25)."""
+    path = tmp_path / "difference.pdf"
+    write_arabic_report(_number_report("-", Decimal("-3250.25")), path)
+    text, drawn = _pdf_text(path)
+    assert "-3,250.25" in text, text
+    assert "\u200e" not in text
+    assert "\x00" not in drawn
+    assert "\ufffd" not in drawn
+
+
+def test_every_character_the_pdf_draws_is_a_glyph_in_its_font(tmp_path: Path) -> None:
+    """كل حرف بيترسم في الـPDF موجود في cmap الخط المسجّل — أي حرف تاني بيطلع مربع."""
+    path = tmp_path / "coverage.pdf"
+    write_arabic_report(_number_report("-", Decimal("-3250.25")), path)
+    _text, drawn = _pdf_text(path)
+    covered: set[str] = set()
+    for name in ("IBMPlexSansArabic-Regular.ttf", "IBMPlexSansArabic-SemiBold.ttf"):
+        font = FontFile(FONT_DIR / name)
+        covered.update(chr(code) for code in font.getBestCmap())
+    missing = sorted({character for character in drawn if character not in covered})
+    assert missing == [], f"characters with no glyph: {[hex(ord(c)) for c in missing]}"
