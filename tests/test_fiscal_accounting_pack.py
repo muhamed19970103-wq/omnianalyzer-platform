@@ -27,7 +27,7 @@ def test_the_pack_loads_and_its_source_is_stored_and_matches() -> None:
     check = {c.pack_id: c for c in integrity.check(ROOT)}["accounting-eg"]
     assert check.loaded
     assert check.clean
-    assert check.stored == check.sources == 2
+    assert check.stored == check.sources == 4
     assert integrity.ledger_problems(ROOT) == []
 
 
@@ -72,8 +72,10 @@ def test_an_unknown_kind_and_a_deduction_kind_are_refused() -> None:
         depreciate("production_machinery_deduction", "1000")
 
 
-def test_article_27_deducts_thirty_percent_and_leaves_the_rest_as_base() -> None:
-    deduction, base = machinery_deduction("1000000")
+def test_article_27_deducts_thirty_percent_only_when_it_was_requested() -> None:
+    """Law 17 of 2015: no request, no deduction, and articles 25/26 charge the cost."""
+    assert machinery_deduction("1000000") == (Decimal("0.00"), Decimal("1000000"))
+    deduction, base = machinery_deduction("1000000", requested=True)
     assert (deduction, base) == (Decimal("300000.00"), Decimal("700000.00"))
 
 

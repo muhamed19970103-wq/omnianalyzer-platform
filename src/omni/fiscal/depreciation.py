@@ -219,12 +219,30 @@ def depreciate_group(
 
 
 def machinery_deduction(
-    cost: str | Decimal, *, law: str = "half_up", pack: RulePack | None = None
+    cost: str | Decimal,
+    *,
+    requested: bool = False,
+    law: str = "half_up",
+    pack: RulePack | None = None,
 ) -> tuple[Decimal, Decimal]:
-    """Article 27: the deduction at the start of the period, and the cost left as base."""
+    """Article 27 as amended: the deduction only when the taxpayer asked for it.
+
+    Law 17 of 2015 replaced article 27 from 13 March 2015: the 30% is deducted
+    «يجوز بناء على طلب الممول», and where no request is made «تطبق نسب الإهلاك
+    الواردة بالمادتين (٢٥، ٢٦)». The default is therefore ``requested=False``:
+    the program does not assume a taxpayer asked for anything, and a caller that
+    knows a request was filed says so.
+
+    Returns the deduction and the cost left as the depreciation base. With no
+    request the deduction is zero and the whole cost stays the base, which is
+    what articles 25 and 26 then charge on.
+    """
     pack = pack or accounting_pack()
-    rate = Decimal(str(_entry(pack, "rates", "production_machinery_deduction")["rate"]))
+    entry = _entry(pack, "rates", "production_machinery_deduction")
     total = as_decimal(cost, field="machinery cost")
+    if not requested:
+        return Decimal("0.00"), total
+    rate = Decimal(str(entry["rate"]))
     deduction = round_by_law(total * rate, law)
     return deduction, total - deduction
 

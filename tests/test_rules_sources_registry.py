@@ -73,7 +73,7 @@ class TestTheRegistryFile:
         loaded = registry()
         # 11 primary documents plus the two 405/2018 secondary-source images
         # that section 1.b registers so their digests are checked.
-        assert len(loaded.sources) == 14
+        assert len(loaded.sources) == 16
         assert all(source.has_hash for source in loaded.sources), [
             source.source_id for source in loaded.sources if not source.has_hash
         ]

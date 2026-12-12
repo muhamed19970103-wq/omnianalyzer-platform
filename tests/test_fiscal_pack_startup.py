@@ -28,7 +28,7 @@ def test_every_shipped_pack_loads_and_its_stored_sources_match() -> None:
     assert counts["clean"] == 5
     assert counts["sources_broken"] == []
     assert counts["sources_unstored"] == []
-    assert counts["sources_stored"] == counts["sources"] == 15
+    assert counts["sources_stored"] == counts["sources"] == 17
     assert counts["ledger_problems"] == []
     assert counts["manifest_problems"] == []
 
