@@ -30,8 +30,27 @@ def test_benchmarks_need_comparable_evidence() -> None:
     assert not CHECKER["benchmark_errors"]([gate], result)
 
 
-def test_the_baseline_names_the_run_that_measured_it() -> None:
+def _fake_git(monkeypatch, *, commits: dict[str, bool], head: str) -> None:
+    """A full clone without asking the real one: CI checks out one commit only."""
+
+    def git(*arguments: str) -> str:
+        if arguments[:1] == ("rev-parse",):
+            return head
+        if arguments[:1] == ("rev-list",):
+            return "\n".join(commits)
+        return ""
+
+    def git_ok(*arguments: str) -> bool:
+        return commits.get(arguments[-1].split("^")[0], False)
+
+    monkeypatch.setitem(CHECKER, "_is_shallow", lambda: False)
+    monkeypatch.setitem(CHECKER, "_git", git)
+    monkeypatch.setitem(CHECKER, "_git_ok", git_ok)
+
+
+def test_the_baseline_names_the_run_that_measured_it(monkeypatch) -> None:
     """البيزلاين بيسمّي الرن اللي قاس، والرأس، والرن اللي القائمة اتقرت منه."""
+    _fake_git(monkeypatch, commits={"c6620d3": True, "5f3e06f": True}, head="5f3e06f")
     base = {
         "source_commit": "c6620d3",
         "head_commit": "5f3e06f",
@@ -52,8 +71,9 @@ def test_a_baseline_without_its_head_run_is_refused() -> None:
     assert CHECKER["provenance_errors"](base) == ["BASELINE.json carries no head_run"]
 
 
-def test_a_head_commit_that_is_not_in_the_tree_is_refused() -> None:
+def test_a_head_commit_that_is_not_in_the_tree_is_refused(monkeypatch) -> None:
     """كوميت مش موجود في الريبو (ولا في طريق الـHEAD) بيتقال بالاسم."""
+    _fake_git(monkeypatch, commits={"c6620d3": True, "5f3e06f": True}, head="5f3e06f")
     base = {
         "source_commit": "c6620d3",
         "head_commit": "0000000",
