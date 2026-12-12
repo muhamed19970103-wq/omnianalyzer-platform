@@ -285,9 +285,13 @@ def _unformatted(name: str) -> str:
     return f"replace(replace({cleaned}, '(', '-'), ')', '')"
 
 
-def _numeric_text(name: str, kind: str = "DOUBLE") -> str:
-    """One text column read as a number: thousands separators, (900) as minus."""
-    return f"try_cast({_unformatted(name)} AS {kind})"
+def _numeric_text(name: str, kind: str = "DOUBLE", cleaned: str | None = None) -> str:
+    """One text column read as a number: thousands separators, (900) as minus.
+
+    ``cleaned`` is the column of already-cleaned text when the caller computed it
+    once per row in a subquery; without it the expression is rebuilt in place.
+    """
+    return f"try_cast({cleaned or _unformatted(name)} AS {kind})"
 
 
 def _money_text(name: str, kind: str) -> str:
@@ -295,17 +299,33 @@ def _money_text(name: str, kind: str) -> str:
     return _numeric_text(name, kind)
 
 
-def _probe_expressions(names: Sequence[str]) -> list[str]:
+def _cleaned_source(source: str, names: Sequence[str]) -> tuple[str, list[str]]:
+    """The source with the cleaned text of each column computed once per row.
+
+    The cleaning expression is a chain of translate/replace/LIKE, and it used to
+    be written out three to six times inside the same query, once per measurement.
+    A subquery that carries it as ``__c0..__cN`` evaluates it once and every
+    measurement reads the result.
+    """
+    aliases = [f"__c{index}" for index in range(len(names))]
+    projection = ", ".join(
+        f"{_unformatted(name)} AS {alias}" for name, alias in zip(names, aliases, strict=True)
+    )
+    return f"(SELECT *, {projection} FROM {source})", aliases
+
+
+def _probe_expressions(names: Sequence[str], cleaned: Sequence[str] | None = None) -> list[str]:
     """The per-column measurements a retype needs, in one pass."""
     expressions: list[str] = []
     for index, name in enumerate(names):
         column = _quote(name)
+        value = cleaned[index] if cleaned is not None else None
         expressions.extend(
             (
                 f"count({column}) AS c{index}",
-                f"max({_decimals(name)}) AS s{index}",
+                f"max({_decimals(name, value)}) AS s{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
-                f"{_numeric_text(name)} IS NULL) AS n{index}",
+                f"{_numeric_text(name, cleaned=value)} IS NULL) AS n{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
                 f"try_cast(trim({column}) AS DATE) IS NULL) AS d{index}",
                 f"count(*) FILTER (WHERE {column} IS NOT NULL AND "
@@ -315,9 +335,9 @@ def _probe_expressions(names: Sequence[str]) -> list[str]:
     return expressions
 
 
-def _decimals(name: str) -> str:
+def _decimals(name: str, cleaned: str | None = None) -> str:
     """The decimal places a cleaned text value carries, as a number."""
-    cleaned = _unformatted(name)
+    cleaned = cleaned or _unformatted(name)
     return (
         f"CASE WHEN position('.' IN {cleaned}) > 0 "
         f"THEN length({cleaned}) - position('.' IN {cleaned}) ELSE 0 END"
@@ -347,8 +367,9 @@ def retype_parquet(  # noqa: PLR0912 - one branch and one counter per type it fi
     texts = [name for name, kind in columns if kind.upper() == "VARCHAR"]
     if not texts:
         return {}
+    wrapped, cleaned = _cleaned_source(source, texts)
     row = connection.execute(
-        f"SELECT {', '.join(_probe_expressions(texts))} FROM {source}"
+        f"SELECT {', '.join(_probe_expressions(texts, cleaned))} FROM {wrapped}"
     ).fetchone()
     if row is None:
         return {}
@@ -377,9 +398,10 @@ def retype_parquet(  # noqa: PLR0912 - one branch and one counter per type it fi
         for index, (name, decimals) in enumerate(money.items()):
             guards.append(
                 f"count(*) FILTER (WHERE {_quote(name)} IS NOT NULL AND "
-                f"try_cast({_unformatted(name)} AS DECIMAL(38,{decimals})) IS NULL) AS g{index}"
+                f"try_cast({cleaned[texts.index(name)]} AS DECIMAL(38,{decimals})) IS NULL) "
+                f"AS g{index}"
             )
-        checked = connection.execute(f"SELECT {', '.join(guards)} FROM {source}").fetchone()
+        checked = connection.execute(f"SELECT {', '.join(guards)} FROM {wrapped}").fetchone()
         failures = checked or ()
         for index, (name, decimals) in enumerate(list(money.items())):
             if failures[index]:
