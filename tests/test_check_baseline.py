@@ -62,3 +62,18 @@ def test_a_head_commit_that_is_not_in_the_tree_is_refused() -> None:
     }
     errors = CHECKER["provenance_errors"](base)
     assert any("0000000" in line for line in errors), errors
+
+
+def test_a_shallow_clone_does_not_fail_the_provenance_check() -> None:
+    """CI بيجيب كوميت واحد بس: «مش موجود في الكلون» مش «رقم وهمي».
+
+    قبل الإصلاح ده، جوب UI على 3193af4 وقع بتلات سطور
+    «BASELINE.json ... is not a commit in this repository» لأن الـcheckout عمقه ١.
+    """
+    base = {
+        "source_commit": "c6620d3",
+        "head_commit": "5f3e06f",
+        "nodes_from_run": "https://example.invalid/runs/1",
+        "head_run": "https://example.invalid/runs/2",
+    }
+    assert CHECKER["provenance_errors"](base, shallow=True) == []

@@ -42,7 +42,7 @@ def test_errors(expected: dict[str, str], observed: dict[str, str]) -> list[str]
     return errors
 
 
-def provenance_errors(base: dict) -> list[str]:
+def provenance_errors(base: dict, *, shallow: bool | None = None) -> list[str]:
     """كل رقم في البيزلاين له معنى: الكوميت اللي الرن جرّبه، والرأس، والرن اللي اتقرا منه.
 
     `source_commit` هو اللي الرن قاسه فعلاً، و`nodes_from_run` هو الرن اللي قائمة
@@ -58,6 +58,12 @@ def provenance_errors(base: dict) -> list[str]:
             errors.append(f"BASELINE.json carries no {field}")
     if errors:
         return errors
+    # A CI checkout is shallow (fetch-depth 1): the commits the baseline names are
+    # simply not in the clone, and «not found» there means «not fetched», not «not
+    # real». Demanding ancestry from a shallow clone fails every run for a reason
+    # that has nothing to do with the code.
+    if _is_shallow() if shallow is None else shallow:
+        return errors
     for field in ("source_commit", "head_commit"):
         if not _git_ok("cat-file", "-e", f"{base[field]}^{{commit}}"):
             errors.append(
@@ -70,6 +76,11 @@ def provenance_errors(base: dict) -> list[str]:
             f"BASELINE.json head_commit {base['head_commit']!r} is not on the way to HEAD {head[:7]}"
         )
     return errors
+
+
+def _is_shallow() -> bool:
+    """True when this clone has no history to walk (a CI checkout, usually)."""
+    return _git("rev-parse", "--is-shallow-repository") == "true" or not _git("rev-list", "HEAD")
 
 
 def _git_ok(*arguments: str) -> bool:
