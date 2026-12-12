@@ -20,7 +20,6 @@ reading: it is skipped and counted in the notes, never filled.
 from __future__ import annotations
 
 import csv
-import io
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -240,19 +239,79 @@ def _refuse(path: Path, message: str, *, code: str, **extra: Any) -> ReaderError
     return ReaderError(message, code=code, context={"path": str(path), **extra})
 
 
+#: حدود الملف، صريحة ومكتوبة: ملف قياس أكبر من كده بيتقسم، مش بيتقرا كله.
+#: الملف كان بيتقرا `read_bytes()` مرة واحدة وكل صفوفه في قايمة، فملف 76 ميجا
+#: (مليوني صف) كان بيقتل البرنامج على جهاز ٢ جيجا.
+MAX_COLUMNS = 64
+MAX_ROWS = 1_000_000
+MAX_ESTIMATED_BYTES = 512 * 1024 * 1024
+#: تكلفة القراءة الواحدة في الذاكرة: Decimal + datetime + مراجع القوايم.
+BYTES_PER_READING = 96
+#: بايتات أول الملف اللي منها بيحدد الترميز والفاصل. مش الملف كله.
+SAMPLE_BYTES = 64 * 1024
+
+
+def _sample(path: Path) -> bytes:
+    """أول بايتات الملف، للترميز والفاصل بس."""
+    with path.open("rb") as handle:
+        return handle.read(SAMPLE_BYTES)
+
+
+def _refuse_too_big(path: Path, message: str, *, code: str, **extra: Any) -> ReaderError:
+    return _refuse(path, message, code=code, **extra)
+
+
 def _table(path: Path, encoding: str | None) -> tuple[list[list[str]], str, str]:
-    """The file's rows, the separator it uses, and the encoding that read it."""
-    text, used = _decode(path.read_bytes())
+    """الصفوف، والفاصل، والترميز — بستريم وبحدود، مش بقراءة الملف كله.
+
+    القراءة ستريم سطر ورا سطر، والحدود بتوقف الملف اللي مش هيتقرا على الجهاز:
+    أعمدة كتير، صفوف أكتر من ``MAX_ROWS``، أو تقدير ذاكرة فوق
+    ``MAX_ESTIMATED_BYTES``. الرفض بكود ورسالة، قبل ما الذاكرة تخلص.
+    """
+    head = _sample(path)
+    _text, used = _decode(head)
     if encoding:
         used = encoding
-        text = path.read_bytes().decode(encoding)
-    delimiter = _delimiter(text)
+    delimiter = _delimiter(_text)
+    rows: list[list[str]] = []
+    estimated = 0
     try:
-        rows = [
-            row
-            for row in csv.reader(io.StringIO(text), delimiter=delimiter)
-            if any(cell.strip() for cell in row)
-        ]
+        with path.open("r", encoding=used, errors="replace", newline="") as handle:
+            for row in csv.reader(handle, delimiter=delimiter):
+                if not any(cell.strip() for cell in row):
+                    continue
+                if len(row) > MAX_COLUMNS:
+                    raise _refuse_too_big(
+                        path,
+                        f"الملف فيه {len(row)} عمود في صف واحد، والحد {MAX_COLUMNS}. "
+                        "ده مش ملف قياس؛ اقصّ الأعمدة الزايدة أو قسّم الملف.",
+                        code="OMNI-RDR-079",
+                        columns=len(row),
+                    )
+                rows.append(row)
+                if len(rows) == 1:
+                    # تقدير الذاكرة من عرض العناوين × الصفوف، وبيتحدّث مع كل صف.
+                    estimated = len(row)
+                if len(rows) > MAX_ROWS:
+                    raise _refuse_too_big(
+                        path,
+                        f"الملف فيه أكتر من {MAX_ROWS:,} صف، والحد ده مقصود: "
+                        "قسّمه على فترات واقرأ كل فترة لوحدها.",
+                        code="OMNI-RDR-079",
+                        rows=MAX_ROWS,
+                    )
+                if len(rows) % 50_000 == 0 and estimated * len(rows) * BYTES_PER_READING > (
+                    MAX_ESTIMATED_BYTES
+                ):
+                    raise _refuse_too_big(
+                        path,
+                        "الملف كبير أكتر من ميزانية الذاكرة المقاسة للقراءة "
+                        f"(تقدير {estimated * len(rows) * BYTES_PER_READING // (1024 * 1024)} "
+                        "ميجا). قسّمه على فترات.",
+                        code="OMNI-RDR-080",
+                        rows=len(rows),
+                        columns=estimated,
+                    )
     except csv.Error as broken:
         # بايتات مش نص منسّق: الملف مش جدول قياس، والرد كود مش استثناء خام.
         raise _refuse(

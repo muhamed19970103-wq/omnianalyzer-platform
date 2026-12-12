@@ -177,3 +177,61 @@ def test_the_series_comes_back_for_the_engineering_step(tmp_path: Path) -> None:
     series = measurement_series(ImportRequest(path=path, table_name="run"))
     assert [len(channel) for channel in series] == [4, 3]
     assert series[0][0]["value"] == Decimal("12.5")
+
+
+def test_the_reader_never_holds_the_whole_file_in_memory(tmp_path, monkeypatch) -> None:
+    """القراءة ستريم: مفيش `read_bytes()` للملف كله، فالسقف بيتحسب مش بيتفاجأ بيه.
+
+    الملف بيتقرا سطر ورا سطر، وأول بايتات بس هي اللي بتتقرا مرة واحدة (ترميز
+    وفاصل). لو حد رجّع القراءة الكاملة، التست ده بيسقط.
+    """
+    path = tmp_path / "قياس.csv"
+    path.write_text("time,ch1\n" + "".join(f"{index},{index}.5\n" for index in range(200)), "utf-8")
+
+    from omni.readers import measurement
+
+    def refuse_all(*_args: object, **_kwargs: object) -> bytes:
+        raise AssertionError("read_bytes() on the whole file")
+
+    monkeypatch.setattr(Path, "read_bytes", refuse_all)
+    result = measurement.read_measurement_csv(path)
+    assert result.points == 200
+
+
+def test_a_file_past_the_row_cap_is_refused_with_its_number(tmp_path, monkeypatch) -> None:
+    """ملف فوق حد الصفوف بيترفض بكود ورسالة، مش بيقتل البرنامج."""
+    from omni.readers import measurement
+
+    monkeypatch.setattr(measurement, "MAX_ROWS", 10)
+    path = tmp_path / "كبير.csv"
+    path.write_text("time,ch1\n" + "".join(f"{index},{index}\n" for index in range(40)), "utf-8")
+    with pytest.raises(measurement.ReaderError) as caught:
+        measurement.read_measurement_csv(path)
+    assert caught.value.code == "OMNI-RDR-079"
+    assert "10" in str(caught.value)
+
+
+def test_a_file_past_the_column_cap_is_refused(tmp_path, monkeypatch) -> None:
+    """أعمدة أكتر من الحد: ده مش ملف قياس."""
+    from omni.readers import measurement
+
+    monkeypatch.setattr(measurement, "MAX_COLUMNS", 3)
+    path = tmp_path / "عريض.csv"
+    path.write_text("time,a,b,c,d\n0,1,2,3,4\n1,1,2,3,4\n", "utf-8")
+    with pytest.raises(measurement.ReaderError) as caught:
+        measurement.read_measurement_csv(path)
+    assert caught.value.code == "OMNI-RDR-079"
+
+
+def test_a_file_past_the_memory_budget_is_refused_before_it_fills_it(tmp_path, monkeypatch) -> None:
+    """ميزانية الذاكرة بتوقف الملف قبل ما ياخد الرام، والرسالة بتقول التقدير."""
+    from omni.readers import measurement
+
+    monkeypatch.setattr(measurement, "MAX_ESTIMATED_BYTES", 1)
+    path = tmp_path / "ضخم.csv"
+    rows = "".join(f"{index},{index}.5\n" for index in range(60_000))
+    path.write_text("time,ch1\n" + rows, "utf-8")
+    with pytest.raises(measurement.ReaderError) as caught:
+        measurement.read_measurement_csv(path)
+    assert caught.value.code == "OMNI-RDR-080"
+    assert "ميجا" in str(caught.value)
