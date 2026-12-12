@@ -43,9 +43,12 @@ def _fake_git(monkeypatch, *, commits: dict[str, bool], head: str) -> None:
     def git_ok(*arguments: str) -> bool:
         return commits.get(arguments[-1].split("^")[0], False)
 
-    monkeypatch.setitem(CHECKER, "_is_shallow", lambda: False)
-    monkeypatch.setitem(CHECKER, "_git", git)
-    monkeypatch.setitem(CHECKER, "_git_ok", git_ok)
+    # run_path gives back a copy of the globals, so patching CHECKER itself
+    # leaves the function reading the originals. Patch where it really looks.
+    scope = CHECKER["provenance_errors"].__globals__
+    monkeypatch.setitem(scope, "_is_shallow", lambda: False)
+    monkeypatch.setitem(scope, "_git", git)
+    monkeypatch.setitem(scope, "_git_ok", git_ok)
 
 
 def test_the_baseline_names_the_run_that_measured_it(monkeypatch) -> None:
