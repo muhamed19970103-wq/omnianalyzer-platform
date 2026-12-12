@@ -135,3 +135,29 @@ def test_an_empty_path_asks_for_one() -> None:
     screen = _screen()
     assert screen.request_measurement_preview() is None
     assert screen.status.text() == t("shell.import.need_path")
+
+
+def test_a_reader_that_blows_up_says_so_instead_of_escaping_the_button(tmp_path: Path) -> None:
+    """استثناء مش `OmniError` من قارئ القياس: سطر عربي، مش traceback ومش شاشة واقعة."""
+
+    def exploding(_path: str) -> dict[str, object]:
+        raise RuntimeError("محرك القراءة وقع")
+
+    screen = ImportScreen(measurement_previewer=exploding)
+    screen.path_field.setText(str(tmp_path / "anything.csv"))
+    assert screen.request_measurement_preview() is None
+    status = screen.status.text()
+    assert status == t("shell.import.preview_failed", reason="محرك القراءة وقع")
+    assert "Traceback" not in status
+
+
+def test_a_preview_that_blows_up_says_so_instead_of_escaping_the_button(tmp_path: Path) -> None:
+    """زرار «معاينة» بنفس القاعدة: أي استثناء بيوصل رسالة، والشاشة بتفضل شغالة."""
+
+    def exploding(_path: str) -> dict[str, object]:
+        raise ValueError("الملف مقفول بكلمة سر")
+
+    screen = ImportScreen(previewer=exploding)
+    screen.path_field.setText(str(tmp_path / "anything.xlsx"))
+    assert screen.request_preview() is None
+    assert screen.status.text() == t("shell.import.preview_failed", reason="الملف مقفول بكلمة سر")

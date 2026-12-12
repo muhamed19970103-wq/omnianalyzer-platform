@@ -429,6 +429,7 @@
   "shell.import.no_file": "بلا ملف",
   "shell.import.path_placeholder": "مسار الملف… مثال: /data/ledger.csv",
   "shell.import.preview": "معاينة",
+  "shell.import.preview_failed": "المعاينة فشلت: {reason}",
   "shell.import.measurement": "ملف قياس",
   "shell.import.measurement_off": "قراءة ملفات القياس مش متاحة في النسخة دي.",
   "shell.import.refused": "مرفوض",

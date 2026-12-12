@@ -167,7 +167,16 @@ class ImportScreen(QWidget):
             return None
         # A previewer that only takes a path keeps working: the sheet is an
         # addition to the contract, not a replacement for it.
-        payload = self._previewer(path, sheet) if sheet else self._previewer(path)
+        try:
+            payload = self._previewer(path, sheet) if sheet else self._previewer(path)
+        except OmniError as refusal:
+            self.show_refusal(refusal)
+            return None
+        except Exception as error:
+            # أي حاجة تانية من القارئ (ملف تالف، محرك ناقص) بتوصل كسطر عربي.
+            # قبل كده كانت بتطلع من الزرار كاستثناء، فالمستخدم ما يشوفش أي رسالة.
+            self.status.setText(t("shell.import.preview_failed", reason=str(error)))
+            return None
         self.set_preview(payload)
         return payload
 
@@ -187,6 +196,9 @@ class ImportScreen(QWidget):
             payload = self._measurement_previewer(path)
         except OmniError as refusal:
             self.show_refusal(refusal)
+            return None
+        except Exception as error:
+            self.status.setText(t("shell.import.preview_failed", reason=str(error)))
             return None
         self.set_preview(payload)
         return payload
