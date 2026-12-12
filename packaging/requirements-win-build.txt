@@ -17,7 +17,7 @@
 # كل الحزم دي ليها wheel لويندوز cp312 (اتأكدت من PyPI واحدة واحدة)،
 # فالأمر بيتنفّذ بـ --only-binary=:all: من غير أي تصريف على Wine.
 pydantic==2.14.4
-pyarrow==19.0.1
+pyarrow==23.0.1
 polars==1.44.2
 duckdb==1.5.6
 orjson==3.13.0
