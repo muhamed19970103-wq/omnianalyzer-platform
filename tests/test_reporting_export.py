@@ -182,10 +182,17 @@ def test_pdf_is_a_real_pdf_with_arabic_text(report, tmp_path: Path) -> None:
     assert any("\u0600" <= char <= "\u06ff" for char in text)
 
 
-def test_pdf_refuses_without_a_converter(report, tmp_path: Path, monkeypatch) -> None:
+def test_pdf_without_a_converter_is_drawn_here(report, tmp_path: Path, monkeypatch) -> None:
+    """بلا LibreOffice: الـPDF بيتّرسم جوه البرنامج، مش بيرفض.
+
+    القرار القديم كان «الزرار يظهر بس لما يكون فيه محوّل». p12-03 جاب كاتب عربي
+    خالص (reportlab + تشكيل + bidi)، فالسطر اللي كان بيرفض بقى يرسم صفحة.
+    """
     monkeypatch.setattr(pdf.shutil, "which", lambda _name: None)
-    with pytest.raises(ReportError, match="no converter"):
-        pdf.to_pdf(report, tmp_path / "r.pdf")
+    path = pdf.to_pdf(report, tmp_path / "r.pdf")
+
+    assert path.read_bytes().startswith(b"%PDF")
+    assert path.stat().st_size > 0
 
 
 @pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed")

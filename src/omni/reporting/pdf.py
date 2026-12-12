@@ -136,10 +136,20 @@ def _toc_pages(pdf: Path, lang: str) -> int:
 def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
     """Write the report to a PDF, or refuse with the reason."""
     converter = shutil.which("soffice") or shutil.which("libreoffice")
-    if converter is None:
-        raise ReportError("soffice is not installed; PDF export has no converter")
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
+    if converter is None:
+        # No converter on this machine: a reader who asked for a PDF still gets
+        # one, drawn here rather than converted. The order, the tables and the
+        # page numbers are the same; the text layer is not searchable in Arabic,
+        # which is written down in pdf_arabic's own docstring.
+        from omni.reporting.pdf_arabic import write_report  # noqa: PLC0415 - the fallback
+
+        try:
+            write_report(report, target, lang=lang)
+        except Exception as exc:  # a broken fallback must say why, not crash
+            raise ReportError(f"PDF export failed: {exc}") from exc
+        return target
     profile = Path(tempfile.mkdtemp(prefix=PROFILE_PREFIX))
     try:
         # The Word document is written inside the private folder, not beside the

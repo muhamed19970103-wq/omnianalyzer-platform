@@ -62,6 +62,13 @@ dependencies = [
   # (5 MB), and its own dependencies are numpy (already above), pyparsing,
   # fonttools and typing_extensions, which matplotlib already brings.
   "ezdxf>=1.4,<2",
+  # The PDF the product writes itself. The other path converts a Word document
+  # through LibreOffice, which means asking the reader to install a 323 MB
+  # office suite before their own report can be printed. Measured on disk for
+  # all three: 7.6 MB (reportlab 6.7, python-bidi 0.7, arabic-reshaper 0.2).
+  "reportlab>=4.0,<6",
+  "arabic-reshaper>=3.0,<4",
+  "python-bidi>=0.6,<1",
 ]
 
 [project.optional-dependencies]

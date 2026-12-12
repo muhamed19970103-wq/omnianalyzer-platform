@@ -98,7 +98,7 @@ _LIBRARY: tuple[Template, ...] = (
         design=_design(
             [
                 _card("column", "الإجمالي الشهري", 6, 0, 0),
-                _card("line", "التطور على مدار العام", 6, 0, 1),
+                _card("line", "التطور على مدار العام", 6, 0, 6),
                 _card("heatmap", "التوزيع حسب المنطقة", 12, 1, 0),
             ],
             [{"field": "الشهر", "low": None, "high": None}],
@@ -113,7 +113,7 @@ _LIBRARY: tuple[Template, ...] = (
         design=_design(
             [
                 _card("column", "الفعلي مقابل المخطط", 8, 0, 0),
-                _card("point", "القيم الشاذة", 4, 0, 1),
+                _card("point", "القيم الشاذة", 4, 0, 8),
                 _card("line", "الاتجاه ربع السنوي", 12, 1, 0),
             ],
             [{"field": "الفترة", "low": None, "high": None}],
@@ -128,7 +128,7 @@ _LIBRARY: tuple[Template, ...] = (
         design=_design(
             [
                 _card("heatmap", "مصفوفة المخاطر", 7, 0, 0),
-                _card("box", "توزيع القيم", 5, 0, 1),
+                _card("box", "توزيع القيم", 5, 0, 7),
                 _card("bar", "أعلى المخاطر", 12, 1, 0),
             ],
             [{"field": "درجة المخاطرة", "low": 0.5, "high": None}],
@@ -143,7 +143,7 @@ _LIBRARY: tuple[Template, ...] = (
         design=_design(
             [
                 _card("line", "الحركة اليومية", 6, 0, 0),
-                _card("area", "الرصيد التراكمي", 6, 0, 1),
+                _card("area", "الرصيد التراكمي", 6, 0, 6),
                 _card("bar", "الأصناف الأكثر دورانًا", 12, 1, 0),
             ],
             [{"field": "الصنف", "low": None, "high": None}],
@@ -158,7 +158,7 @@ _LIBRARY: tuple[Template, ...] = (
         design=_design(
             [
                 _card("column", "المبيعات حسب الشهر", 6, 0, 0),
-                _card("line", "نمو المبيعات", 6, 0, 1),
+                _card("line", "نمو المبيعات", 6, 0, 6),
                 _card("treemap", "الحصص حسب المنتج", 12, 1, 0),
             ],
             [{"field": "المنتج", "low": None, "high": None}],

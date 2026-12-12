@@ -12,11 +12,20 @@ name: Nightly fuzz
 on:
   schedule:
     - cron: "17 2 * * *"
+    - cron: "23 3 * * 6"
   workflow_dispatch:
+    inputs:
+      soak_hours:
+        description: "Hours of soak to run now on the self-hosted runner (0 = nothing)"
+        type: number
+        required: false
+        default: 0
 
 jobs:
   fuzz:
     name: every parser target
+    # The Saturday cron is the soak's; this job keeps the nightly clock.
+    if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -47,3 +56,62 @@ jobs:
           echo "OMNI_TESSDATA=$dir" >> "$GITHUB_ENV"
       - name: Every fuzz target, plus the bounded budget
         run: python -m pytest tests/fuzz/ tests/test_fuzz_budget.py -q -rf -p no:cacheprovider
+
+  soak-smoke:
+    name: ten minutes of soak, to prove the harness still runs
+    # Hosted runners stop a job at six hours, so a real 24-hour soak cannot live
+    # here. Ten minutes on the nightly clock keeps the harness honest and costs
+    # about ten of the free public-repository minutes.
+    if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Ten minutes of soak
+        env:
+          QT_QPA_PLATFORM: "offscreen"
+        run: python scripts/soak.py --seconds 600 --min-passes 3 --tolerance 0.10
+
+  soak-24h:
+    name: 24-hour soak, weekly, on a runner that is not metered
+    # Nothing queues until the owner registers the runner and sets the variable:
+    # a job waiting for a runner that does not exist fails a day later and looks
+    # like a product failure. Gated the same way security.yml gates CodeQL.
+    if: >-
+      vars.OMNI_SOAK_RUNNER == 'true' && (github.event.schedule == '23 3 * * 6' ||
+      (github.event_name == 'workflow_dispatch' && inputs.soak_hours != '0'))
+    runs-on: [self-hosted, linux, soak]
+    timeout-minutes: 1500
+    concurrency:
+      group: soak-24h
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Twenty-four hours of soak
+        env:
+          QT_QPA_PLATFORM: "offscreen"
+        run: python scripts/soak.py --seconds 86400 --min-passes 3 --tolerance 0.10
