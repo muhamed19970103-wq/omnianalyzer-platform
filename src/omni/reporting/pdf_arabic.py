@@ -48,7 +48,8 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from omni.reporting.numbers import report_number
+from omni.branding.money import is_money
+from omni.reporting.numbers import money_column_places, report_number
 
 __all__ = [
     "PdfReportResult",
@@ -371,7 +372,40 @@ def _heading_pages(path: Path, headings: Sequence[str], skip: int) -> dict[str, 
     return found
 
 
-def _format_cell(value: object) -> str:
+def _column_places(rows: Sequence[Sequence[object]], columns: int) -> list[int | None]:
+    """خانات كل عمود، بنفس قاعدة الورد وHTML: صيغة واحدة لخانات العمود.
+
+    كل خانة كانت بتتنسّق لوحدها، فجدول ض.ق.م كان بيطلع في الـPDF
+    «1,250,000 / 1,249,875.50 / 0» وفي الورد «1,250,000.00 / 1,249,875.50 / 0.00».
+    """
+    places: list[int | None] = []
+    for index in range(columns):
+        cells = [row[index] for row in rows if index < len(row)]
+        numbers = [
+            cell.value
+            for cell in cells
+            if isinstance(getattr(cell, "value", None), (int, float, Decimal))
+        ]
+        if not numbers:
+            places.append(None)
+            continue
+        kinds = {
+            is_money(str(getattr(cell, "unit", "") or ""), str(getattr(cell, "note_ar", "") or ""))
+            for cell in cells
+            if getattr(cell, "value", None) is not None
+        }
+        if len(kinds) > 1:
+            places.append(None)
+            continue
+        unit = next(
+            (str(getattr(cell, "unit", "") or "") for cell in cells if getattr(cell, "unit", None)),
+            "",
+        )
+        places.append(money_column_places(numbers, money=kinds.pop(), unit=unit))
+    return places
+
+
+def _format_cell(value: object, places: int | None = None) -> str:
     """A table cell as text: the figure alone, formatted like the printed page.
 
     الخانة كانت بتطبع ``f"{label} {number} {unit}"``: اسم الخانة الداخلي
@@ -384,7 +418,7 @@ def _format_cell(value: object) -> str:
         return str(value)
     if not isinstance(number, (int, float, Decimal)):
         return str(number)
-    return report_number(number, str(getattr(value, "unit", "") or ""))
+    return report_number(number, str(getattr(value, "unit", "") or ""), places=places)
 
 
 def _styles() -> dict[str, ParagraphStyle]:
@@ -536,8 +570,12 @@ def _report_table(
     data: list[list[object]] = [
         [Paragraph(display(title), head_style) for title in reversed(headers)]
     ]
+    places = _column_places(rows, columns)
     for row in rows:
-        cells = [_format_cell(value) for value in row]
+        cells = [
+            _format_cell(value, places[index] if index < len(places) else None)
+            for index, value in enumerate(row)
+        ]
         cells += [""] * (columns - len(cells))
         data.append(
             [

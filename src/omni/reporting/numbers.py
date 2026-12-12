@@ -38,10 +38,11 @@ def money_column_places(numbers: list[Any], *, money: bool, unit: str = "") -> i
     غير الفلوس بيفضل على ``column_places``: العمود بيحاذي أوسع قيمة فيه.
     """
     if money:
-        # خانات العملة هي الأرضية، وأوسع قيمة في العمود بترفعها لو محتاجة.
-        # العمود اللي فيه أكتر من عملة (مش الحالة العادية) ما يفقدش خانات:
-        # من غير الـmax ده عمود يبدأ بالين كان بيقرّب الدينار لـ«1,235».
-        return max(money_places(unit), column_places(numbers, money=False))
+        # خانات العملة نفسها، وبس: الين صفر · الدينار الكويتي تلاتة · الجنيه
+        # خانتين. «أوسع قيمة» مش قاعدة عمود الفلوس: `max(2, money_places("JPY"))`
+        # = ٢ كان بيطبع مبلغ ين كسري «1,234.57» في الورد وHTML و«1,235» على
+        # الشاشة — نفس الرقم بشكلين في نفس التقرير.
+        return money_places(unit)
     return column_places(numbers, money=False)
 
 

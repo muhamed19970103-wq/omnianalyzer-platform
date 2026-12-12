@@ -149,7 +149,11 @@ def _write_table(worksheet: Worksheet, table: Table, row: int, lang: str) -> int
                 source.hyperlink = cell.ref.href()
                 widths[source_column] = max(widths.get(source_column, 0), len(cell.ref.source_id))
             else:
-                worksheet.cell(row=row, column=column, value=str(cell))
+                # نص من الملف بيتكتب نص **صراحة**: openpyxl بيعلّم أي قيمة بتبدأ
+                # بـ`=` كصيغة حيّة (`data_type='f'`)، فعمود اسمه «=cmd|…» كان
+                # بيتفتح في إكسل كصيغة. الخلية دي نص، مش معادلة.
+                text_cell = worksheet.cell(row=row, column=column, value=str(cell))
+                text_cell.data_type = "s"
                 widths[column] = max(widths.get(column, 0), len(str(cell)))
         row += 1
     # The reader who wants to work on the numbers gets the header row frozen and

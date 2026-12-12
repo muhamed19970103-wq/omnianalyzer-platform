@@ -149,7 +149,7 @@ def _grouped(number: Decimal, places: int, *, grouped: bool) -> str:
 def _capped_number(number: Decimal, max_places: int, *, grouped: bool) -> str:
     """رقم بسقف خانات: مش صفر، ولا أكتر من السقف."""
     if number == number.to_integral_value():
-        return to_numerals(_grouped(number, 0, grouped=grouped))
+        return to_numerals(_with_sign(_grouped(number, 0, grouped=grouped)))
     shown_places = min(_places_for(number), max_places)
     if _rounded(number, shown_places) == 0:
         shown_places = min(_significant_places(number), max_places)
@@ -162,7 +162,7 @@ def _capped_number(number: Decimal, max_places: int, *, grouped: bool) -> str:
     body = _grouped(_rounded(number, shown_places), shown_places, grouped=grouped)
     if shown_places > _TWO_DECIMALS and "." in body:
         body = body.rstrip("0").rstrip(".")
-    return to_numerals(body)
+    return to_numerals(_with_sign(body))
 
 
 def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة الرقم، متفرّقة على مكان واحد
@@ -262,7 +262,9 @@ def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة ا
         text = f"{LRM}-{body}" if number < 0 else body
         return to_numerals(text)
 
-    # kind == "number"
+    # kind == "number": نفس علامة الاتجاه اللي في فرع الفلوس، عشان الإشارة
+    # تفضل على شمال الرقم لما السطر يتعرض RTL (`display()` في الـPDF). من غيرها
+    # `-3,250.25` بيتطبع «3,250.25-» في الـPDF و«-3,250.25» في الوورد.
     if max_places is not None and places is None:
         return _capped_number(number, max_places, grouped=grouped)
     if places is not None:
@@ -271,11 +273,11 @@ def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة ا
             # الخانات المطلوبة مش كفاية لأول رقم معنوي: الرقم بيبان، ما بيتقرّبش لصفر.
             shown_places = max(shown_places, min(_significant_places(number), MAX_EXACT_PLACES))
         body = _grouped(_rounded(number, shown_places), shown_places, grouped=grouped)
-        return to_numerals(body)
+        return to_numerals(_with_sign(body))
     if number == number.to_integral_value():
         if number == 0:
             return to_numerals("0")
-        return to_numerals(_grouped(number, 0, grouped=grouped))
+        return to_numerals(_with_sign(_grouped(number, 0, grouped=grouped)))
     shown_places = max(_places_for(number), min_places)
     if _rounded(number, shown_places) == 0:
         shown_places = max(_significant_places(number), min_places)
@@ -290,7 +292,7 @@ def number_text(  # noqa: PLR0911, PLR0912 - قاعدة واحدة لصيغة ا
         # والفلوس بس هي اللي بتفضل بخانتين (مسار `kind="money"` فوق).
         # و`min_places` هو اللي بيمنع الشيل لما السطح عايز العمود متساوي.
         body = body.rstrip("0").rstrip(".")
-    return to_numerals(body)
+    return to_numerals(_with_sign(body))
 
 
 #: أقصى خانات عشرية في عمود: نفس سقف القاعدة الموحّدة.
@@ -329,6 +331,15 @@ CURRENCY_MINOR_UNITS: Final[dict[str, int]] = {
 
 #: طول كود العملة في ISO 4217 («KWD»، «JPY»).
 _ISO_CODE_LENGTH: Final[int] = 3
+
+
+def _with_sign(text: str) -> str:
+    """الإشارة السالبة على شمال الرقم في سطر RTL: علامة اتجاه قبلها.
+
+    فرع الفلوس كان بيعمل كده من الأول، والأرقام غير المالية لأ — فالإشارة كانت
+    بتتنقل على الناحية التانية بعد `display()` في الـPDF.
+    """
+    return LRM + text if text.startswith("-") else text
 
 
 def money_places(unit: str) -> int:

@@ -245,8 +245,11 @@ def _refuse(path: Path, message: str, *, code: str, **extra: Any) -> ReaderError
 MAX_COLUMNS = 64
 MAX_ROWS = 1_000_000
 MAX_ESTIMATED_BYTES = 512 * 1024 * 1024
-#: تكلفة القراءة الواحدة في الذاكرة: Decimal + datetime + مراجع القوايم.
-BYTES_PER_READING = 96
+#: تكلفة القراءة الواحدة في الذاكرة، **مقاسة** مش مخمّنة: 900 ألف صف / 4 أعمدة
+#: (2.7 مليون قراءة) وصلت ذروة 946 ميجا، يعني ~320 بايت للقراءة (Decimal +
+#: datetime + مراجع القوايم + سطر CSV). الرقم القديم (96) كان بيسمح بملف ياخد
+#: قرابة جيجا وهو «جوه» السقف.
+BYTES_PER_READING = 320
 #: بايتات أول الملف اللي منها بيحدد الترميز والفاصل. مش الملف كله.
 SAMPLE_BYTES = 64 * 1024
 
@@ -289,10 +292,12 @@ def _table(path: Path, encoding: str | None) -> tuple[list[list[str]], str, str]
                         columns=len(row),
                     )
                 rows.append(row)
+                # سطر العناوين مش صف قراءة: الحد على صفوف البيانات.
+                data_rows = len(rows) - 1
                 if len(rows) == 1:
                     # تقدير الذاكرة من عرض العناوين × الصفوف، وبيتحدّث مع كل صف.
                     estimated = len(row)
-                if len(rows) > MAX_ROWS:
+                if data_rows > MAX_ROWS:
                     raise _refuse_too_big(
                         path,
                         f"الملف فيه أكتر من {MAX_ROWS:,} صف، والحد ده مقصود: "
@@ -300,18 +305,17 @@ def _table(path: Path, encoding: str | None) -> tuple[list[list[str]], str, str]
                         code="OMNI-RDR-079",
                         rows=MAX_ROWS,
                     )
-                if len(rows) % 50_000 == 0 and estimated * len(rows) * BYTES_PER_READING > (
-                    MAX_ESTIMATED_BYTES
-                ):
-                    raise _refuse_too_big(
-                        path,
-                        "الملف كبير أكتر من ميزانية الذاكرة المقاسة للقراءة "
-                        f"(تقدير {estimated * len(rows) * BYTES_PER_READING // (1024 * 1024)} "
-                        "ميجا). قسّمه على فترات.",
-                        code="OMNI-RDR-080",
-                        rows=len(rows),
-                        columns=estimated,
-                    )
+                if data_rows and data_rows % 10_000 == 0:
+                    estimate = estimated * data_rows * BYTES_PER_READING
+                    if estimate > MAX_ESTIMATED_BYTES:
+                        raise _refuse_too_big(
+                            path,
+                            "الملف كبير أكتر من ميزانية الذاكرة المقاسة للقراءة "
+                            f"(تقدير {estimate // (1024 * 1024)} ميجا). قسّمه على فترات.",
+                            code="OMNI-RDR-080",
+                            rows=data_rows,
+                            columns=estimated,
+                        )
     except csv.Error as broken:
         # بايتات مش نص منسّق: الملف مش جدول قياس، والرد كود مش استثناء خام.
         raise _refuse(

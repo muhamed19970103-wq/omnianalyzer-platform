@@ -15,9 +15,11 @@ import openpyxl
 import pytest
 from docx import Document
 
+from omni.commercial import guards
 from omni.reporting import engine, html, word, xlsx
 from omni.reporting.model import NumberCell, Report
-from omni.reporting.pdf_arabic import _format_cell
+from omni.reporting.numbers import money_column_places
+from omni.reporting.pdf_arabic import _column_places, _format_cell
 from omni.reporting.provenance import ProvenanceRef, file_sha256
 from omni.ui.components.data_table import Column, _number_in
 
@@ -112,8 +114,6 @@ def test_a_kwd_amount_in_the_excel_report_keeps_three_places(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """تقرير الإكسل: الدينار بخاناته التلاتة والين بلا خانات، والجنيه بخانتين."""
-    from omni.commercial import guards  # noqa: PLC0415 - the gate loads when a file is written
-
     monkeypatch.setattr(guards, "require_export", lambda: None)
     path = xlsx.to_xlsx(_report(), tmp_path / "report.xlsx")
     formats = {
@@ -156,3 +156,109 @@ def test_the_arabic_pdf_cell_prints_the_figure_not_the_label() -> None:
     )
     assert _format_cell(dinar) == "1,234.567"
     assert "مبلغ" not in _format_cell(dinar)
+
+
+def test_a_fractional_yen_amount_rounds_to_whole_yen_everywhere(tmp_path: Path) -> None:
+    """مبلغ ين كسري (زي اللي جاي من تحويل عملة): «1,235» في الورد وHTML، مش «1,234.57»."""
+    assert money_column_places([Decimal("1234.567")], money=True, unit="JPY") == 0
+    assert money_column_places([Decimal("1234.567")], money=True, unit="KWD") == 3
+    assert money_column_places([Decimal("1234.567")], money=True, unit="EGP") == 2
+
+    report = _one_currency_report("JPY", Decimal("1234.567"))
+    page = html.to_html(report)
+    assert "1,235" in page
+    assert "1,234.57" not in page
+    written = word.to_docx(report, tmp_path / "yen.docx")
+    texts = [
+        cell.text.strip("\u2066\u2069\u200e\u200f")
+        for table in Document(str(written)).tables
+        for row in table.rows
+        for cell in row.cells
+    ]
+    assert "1,235" in texts
+    assert "1,234.57" not in texts
+
+
+def _one_currency_report(unit: str, value: Decimal) -> Report:
+    """تقرير بجدول واحد وعملة واحدة، عشان خانات العمود تتقاس عليها."""
+    ref = _ref()
+    table = engine.table(
+        unit,
+        unit,
+        ["البند", "القيمة"],
+        ["Item", "Value"],
+        [["بند", engine.number("بند", "item", lambda: value, unit=unit, ref=ref)]],
+    )
+    section = engine.section("قسم", "section", [table])
+    return engine.build(
+        "تقرير",
+        "report",
+        profession="engineer",
+        sections=[section],
+        sources={ref.source_id: {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+
+
+def test_a_negative_number_in_the_pdf_keeps_its_sign_on_the_left() -> None:
+    """الإشارة السالبة على شمال الرقم في الـPDF زي الوورد: LRM قبلها."""
+    ref = _ref()
+    difference = NumberCell(
+        label_ar="الفرق", label_en="difference", value=Decimal("-3250.25"), unit="-", ref=ref
+    )
+    assert _format_cell(difference) == "\u200e-3,250.25"
+
+
+def test_the_pdf_table_uses_one_places_count_for_the_whole_column() -> None:
+    """جدول ض.ق.م في الـPDF: خانتين موحّدين للعمود، زي الورد بالحرف."""
+    ref = _ref()
+    rows = [
+        [
+            NumberCell(label_ar="أ", label_en="a", value=Decimal("1250000"), unit="EGP", ref=ref),
+            NumberCell(
+                label_ar="ب", label_en="b", value=Decimal("1249875.50"), unit="EGP", ref=ref
+            ),
+            NumberCell(label_ar="ج", label_en="c", value=Decimal("0"), unit="EGP", ref=ref),
+        ]
+    ]
+    assert _column_places(rows, 3) == [2, 2, 2]
+    assert [_format_cell(cell, 2) for cell in rows[0]] == ["1,250,000.00", "1,249,875.50", "0.00"]
+
+
+def test_a_text_cell_that_starts_with_an_equals_sign_stays_text(tmp_path: Path) -> None:
+    """عمود اسمه بيبدأ بـ`=` بيتكتب نص، مش صيغة حيّة في إكسل (S8)."""
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(guards, "require_export", lambda: None)
+    ref = _ref()
+    table = engine.table(
+        "أسماء",
+        "names",
+        ["البند", "القيمة"],
+        ["Item", "Value"],
+        [
+            ["=1+1", engine.number("قيمة", "value", lambda: Decimal("5"), unit="EGP", ref=ref)],
+            [
+                "=cmd|'/c calc'!A1",
+                engine.number("قيمة2", "value2", lambda: Decimal("6"), unit="EGP", ref=ref),
+            ],
+        ],
+    )
+    section = engine.section("قسم", "section", [table])
+    report = engine.build(
+        "تقرير",
+        "report",
+        profession="engineer",
+        sections=[section],
+        sources={ref.source_id: {"path": str(SOURCE), "sha256": ref.sha256, "page": 62}},
+        root=".",
+    )
+    path = xlsx.to_xlsx(report, tmp_path / "names.xlsx")
+    cells = [
+        cell
+        for sheet in openpyxl.load_workbook(path).worksheets
+        for row in sheet.iter_rows()
+        for cell in row
+        if isinstance(cell.value, str) and cell.value.startswith("=")
+    ]
+    assert cells, "the text cells should be in the workbook"
+    assert all(cell.data_type == "s" for cell in cells), [(c.value, c.data_type) for c in cells]

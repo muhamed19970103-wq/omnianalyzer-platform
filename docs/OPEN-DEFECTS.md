@@ -618,7 +618,10 @@ A scatter over a categorical or text x is not reduced. Peak memory is dominated 
 ## DF-15 — A reader's raw exception text is printed after the Arabic sentence
 
 **Where:** `src/omni/imports/service.py:830`, `explain_failure`; the same shape at
-`src/omni/imports/service.py:914` for an image the OCR stack refuses.
+`src/omni/imports/service.py:914` for an image the OCR stack refuses. And the screen
+does it again on its own: `src/omni/ui/shell/import_screen.py:178` and `:201` pass
+`reason=str(error)` into the Arabic sentence (the UX-8 the 2026-12-12 lens recorded
+is this same defect, not a second one).
 
 **What it does:** the Arabic sentence is correct, and then the exception's own
 `str()` is appended after «التفصيل:», together with the `key='value'` context the
@@ -1942,6 +1945,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الأثر على محمد: السجل هو مرجعيته، والرقم اللي هيقراه في الجدول مش موجود في الملف نفسه، والملاحظة اللي تحت الجدول بتقول إن 11 صف نزلوا وهم لسه زي ما هما.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
+- **الحالة: اتصلح** (12 ديسمبر 2026, كوميت `69ca189`) — هيدر الجدول بقى من عدّ سكريبت على الصفوف: **304 خلص · 23 جزئي · 1 ناقص · 10 لم يُختبر · 30 قاعدة · 2 مرفوض = 370**، والملاحظة اللي تحته بتقول إن الهيدر بيتبع الصفوف.
 ## DF-118 [REG-2 · السجل] — مثبت عربي/إنجليزي مكتوب «خلص» والمثبت إنجليزي بالكامل [مانع]
 - الموضع: `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:492` (P18-02 = خلص) · `packaging/wix/OmniAnalyzer.wxs:10,32` · `packaging/wix/OmniAnalyzer-peruser.wxs:10,32` · `packaging/COMMERCIAL-INTEGRATION.md:349`
 - القياس: مقروء من الكود مش متشغّل. المثبتين `-culture en-US` و`Language="1033"`، و`find` على الشجرة كلها ملقاش أي `ar-SA.wxl`، و`packaging/wix` فيه 3 ملفات بس (`OmniAnalyzer.wxs`، `OmniAnalyzer-peruser.wxs`، `license.rtf`). والمستودع نفسه بيقول في `COMMERCIAL-INTEGRATION.md:349` إن واجهة المثبت إنجليزية والترجمة الكاملة تحتاج `ar-SA.wxl` و«خارج نطاق هذه الجولة».
@@ -1972,6 +1976,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الأثر على محمد: لو قال لعميل إن صيغ الضرائب والتدقيق متحققة من مرجع مستقل، مش هيبقى فيه دليل في الشجرة يسند الكلام ده.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
+- **الحالة: اتصلح** (12 ديسمبر 2026, كوميت `69ca189`) — التلات صفوف (P21-32 · P21-62 · P21-63) اتحوّلوا من «خلص» لـ«لم يُختبر»، ودليلهم بقى يقول إن الكود موجود ومفيش قياس في الشجرة، فمفيش «خلص» بدليل وكيل.
 ## DF-123 [REG-7 · السجل] — تقرير المرحلة 15 رابط ميت
 - الموضع: `docs/phase-15-report.md:3` · `docs/register/OMNI-PROMPTS-REGISTER-370-items.md:542` (P21-09 = خلص)
 - القياس: مقروء من الكود مش متشغّل. `docs/phase-15-report.md:3` بيقول «See the [phase report](00-phase15-report.md)» و`docs/00-phase15-report.md` مش موجود في الشجرة، وتقارير المراحل 0…13B كلها موجودة.
@@ -1984,12 +1989,14 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الأثر على محمد: صف حالته مش مقروءة، وصف تاني بيقول «ناقص» على حاجة الكود بتاعها موجود ومتست، فالثقة في الجدول كمرجع بتقل.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
+- **الحالة: اتصلح** (12 ديسمبر 2026, كوميت `69ca189`) — صف P1-61 بقى عنوانًا عاديًا بلا `\|` فخانة حالته مقروءة، وP17-20 بقى **خلص** بدليل `src/omni/personas/__init__.py` + `scripts/persona_tasks.py` + `tests/test_persona_tasks.py`.
 ## DF-125 [R02-HTML · التقارير والتصدير] — عمود الفلوس في تقرير HTML بيتطبع بصيغتين في نفس العمود ومش زي الشاشة [مانع]
 - الموضع: src/omni/reporting/html.py:150 (ومسار الحفظ src/omni/ui/shell/controller.py:813)
 - القياس: نفس جدول ض.ق.م عبر `word._prepare` بيطلع `1,250,000.00` و`1,249,875.50` و`0.00`؛ وعبر `html.to_html` بيطلع `1,250,000` و`1,249,875.50` و`0` (مستخرج من خلايا `span.num` في الملف الناتج). الشاشة بتقول `1,250,000.00` (`number_text(v,"money")`).
 - الأثر على محمد: نفس التقرير لو اتحفظ HTML للعميل بيرجع يعرض رقمين بصيغتين في عمود واحد، وغير اللي على الشاشة، وده اللي العميل بيقارنه ويسأل عليه.
 - الحالة: مفتوح — مسجّل 2026-12-12
 
+- **الحالة: اتصلح** (12 ديسمبر 2026) — `money_column_places` للعمود الفلوس بقت خانات العملة نفسها، فـHTML بيطبع `1,250,000.00` و`1,249,875.50` و`0.00` زي الورد والشاشة (`tests/test_money_places_everywhere.py`).
 ## DF-126 [R16 · التقارير والتصدير] — خانات العمود في إكسل بتتحسب من أول 50,000 صف، فكسر بعدهم بيتعرض صحيح [مانع]
 - الموضع: src/omni/storage/xlsx_stream.py:210-211 و src/omni/storage/xlsx_direct.py:357
 - القياس: جدول 50,001 صف، أول 50,000 قيمتهم 1.0 والأخير 0.5، صدّرته بالكاتبين وقرأته بـopenpyxl: خانة الصف 50002 قيمتها 0.5 وفورماتها `#,##0` في الاتنين، يعني إكسل بيعرضها 1. على f3f07ab نفس الخانة كانت `#,##0.00` (0.50).
@@ -2083,6 +2090,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
   قيمة تانية) — القرار فيه لسه لكل قيمة في الجدول، فممكن يختلف عن المعاينة. الحل الكامل: الجدول
   ياخد القاعدة على مستوى العمود (`_unformatted` بمُعامل قاعدة) + رفض العمود لو الشكلين بيتناقضوا.
 
+- **الحالة: اتصلح** (12 ديسمبر 2026) — بالقياس: «48,5678»→48.5678 و«1,2345»→1.2345 على الفاصلة والمنقوطة، في المعاينة والجدول.
 ## DF-140 [A6 · الاستيراد والمدخلات] — النقطة كفاصل آلاف بتتقري كسر عشري [مانع]
 - الموضع: `src/omni/storage/columnar.py:259-289`
 - القياس: ملف `name,amount` / `Ali,1.234` / `Sara,12.500`. المعاينة: 1234 و12500. الجدول: DECIMAL(38,3) بقيم 1.234 و12.500. اتنفّذ على 8f0d0d6، duckdb 1.5.6.
@@ -2158,6 +2166,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الأثر على محمد: يدوس «معاينة» على ملف تالف ومفيش أي حاجة بتحصل على الشاشة.
 - الحالة: مفتوح — مسجّل 12 ديسمبر 2026
 
+- **الحالة: اتصلح** (12 ديسمبر 2026) — بالكود: المعاينة بقت بتمسك `OmniError` وتعرض الكود والرسالة (تست في `tests/test_ui_import_measurement.py`).
 ## DF-151 [B3 · الاستيراد والمدخلات] — الجملة العربية اللي بتقول السبب بتتبدّل في الواجهة قبل ما توصل
 - الموضع: `src/omni/ui/shell/controller.py:1548` مقابل `src/omni/imports/service.py:914`
 - القياس: مقروء من الكود مش متشغّل. الواجهة بتبعت `explain(message)` بدل نص الخطأ، فالرسالة اللي الخدمة بتبنيها مش بتتعرض.
@@ -2650,7 +2659,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 
 ## DF-233 [PERF-12 · الأداء] — قارئ ملفات القياس بيقرا الملف كله في الرام ومفيش سقف
 - الموضع: `src/omni/readers/measurement.py` `_table`
-- القياس/الإصلاح: اتصلح — ستريم سطر ورا سطر، وأول 64KB بس للترميز والفاصل، وحدود صريحة: `MAX_COLUMNS=64`, `MAX_ROWS=1,000,000`, `MAX_ESTIMATED_BYTES=512MB` بكودي `OMNI-RDR-079`/`080` ورسالة عربية. تست بيمنع `read_bytes` على الملف كله.
+- القياس/الإصلاح: اتصلح — الملف مش بيتقرا كله بايتات مرة واحدة (أول 64KB بس للترميز والفاصل)، **والصفوف لسه بتتجمّع في الرام** لحد سقف صريح — الوصف الصح «سقف على القراءة الكاملة» مش «ستريم». الحدود: `MAX_COLUMNS=64`, `MAX_ROWS=1,000,000`, `MAX_ESTIMATED_BYTES=512MB` بكودي `OMNI-RDR-079`/`080` ورسالة عربية. تست بيمنع `read_bytes` على الملف كله.
 - الحالة: fixed ce91eaf — مسجّل 2026-12-12
 
 ## DF-234 [PERF-13 · الأداء] — زرار «ملف قياس» لسه متزامن على خيط الواجهة
@@ -2668,7 +2677,7 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - القياس/الإصلاح: مقفول كملاحظة بقرار: النسخة المسحوبة بتفضل ببايتاتها وشهادتها الأصلية (`pack-ledger.json` فيه بصمة sha256 ليها، وتعديل نصها بيكسر 8 تستات)، والنص المتصلّح مكانه الحزمة الحيّة 2026.3.0.
 - الحالة: closed as note — مسجّل 2026-12-12
 
-## DF-237 [REG-1 · استيراد] — انحدار: الرقم السالب بين قوسين بفاصلة آلاف — `(1,234)` بقى -1.234 ونوع DECIMAL
+## DF-237 [IMP-1 · الاستيراد والمدخلات] — انحدار: الرقم السالب بين قوسين بفاصلة آلاف — `(1,234)` بقى -1.234 ونوع DECIMAL
 - الموضع: `src/omni/storage/columnar.py:281` · `src/omni/imports/service.py` `_decimal_hint`
 - القياس/الإصلاح: اتصلح — القوس مش منزلة: `,[0-9]{3}\)?$`، و`_decimal_hint` بيشيل الأقواس وعلامة السالب قبل عدّ المنازل. تست: `(1,234)`/`(900)`/`(1,234,567)` → `[-1234, -900, -1234567]` وBIGINT والمجموع `-1236701`.
 - الحالة: fixed 8b2d331 — مسجّل 2026-12-12
@@ -2682,3 +2691,16 @@ is not. It ships with the Plotly drawing work, so the interface changes once.
 - الموضع: `scripts/make_test_documents.py:52,93,109,119`
 - القياس/الإصلاح: اتصلح — B007 (`_shift`)، F401 (`io`)، S311 (`# noqa` مع سبب: بيانات اختبار بـseed)، و`ruff format`.
 - الحالة: fixed 840e400 — مسجّل 2026-12-12
+
+## DF-240 [PERF-14 · الأداء] — تقدير الذاكرة 96 بايت للقراءة مقابل ~320 مقاسة، وسطر العناوين بياخد صف من الحد
+- الموضع: `src/omni/readers/measurement.py` (`BYTES_PER_READING`, حلقة الحدود في `_table`).
+- القياس (عدسة ٠٦، رابع جولة): 900 ألف صف / 34 ميجا / 4 أعمدة — تحت كل السقوف — ذروة **946 ميجا** في 6.5 ث، وتقدير الكود لنفس الملف 2.7 مليون قراءة × 96 = 259 ميجا. وفوق السقف الرفض سليم (`OMNI-RDR-079` في 1.4 ث وذروة 379 ميجا). وملف فيه مليون صف بالظبط كان بيترفض لأن سطر العناوين بيتحسب في `MAX_ROWS`، فالحد الفعلي 999,999.
+- الإصلاح: `BYTES_PER_READING = 320` (مقاس: 946 ميجا ÷ 2.7 مليون قراءة)، والفحص كل 10,000 صف بدل 50,000، وسطر العناوين مش صف قراءة (`data_rows = len(rows) - 1`). تستان: ملف بـ`MAX_ROWS` صف بالظبط بيعدّي وزيادة صف واحد بيترفض، والتقدير ≥ 320.
+- الحالة: اتصلح — 12 ديسمبر 2026
+
+## DF-241 [S8 · الأمان] — خلية نصية بتبدأ بـ`=` بتتكتب صيغة حيّة في تقرير الإكسل
+- الموضع: `src/omni/reporting/xlsx.py:152` (`worksheet.cell(..., value=str(cell))`)، والنصوص بتيجي من الملف عبر `table_report.py:194` و`:204` (اسم العمود) و`:280` (`str(item.period)`).
+- القياس: `ws.cell(value="=1+1")` → `data_type='f'`، و`"=cmd|'/c calc'!A1"` → `'f'`. يعني عمود في ملف اسمه بيبدأ بـ`=` بيتفتح في إكسل بصيغة حيّة.
+- الأثر: مش موصول بالواجهة النهاردة (`to_xlsx` مالوش نداء في `src`، وتصدير الشاشة بيروح لـ`xlsx_stream.write_string`)، فمش مانع تسليم — بس أول ما يتوصل بيبقى حقن صيغ.
+- الإصلاح: الخلية النصية بتتكتب `data_type = "s"` صريحة، وتست بيتأكد إن `=1+1` و`=cmd|'/c calc'!A1` بيترجعوا نص بعد الحفظ.
+- الحالة: اتصلح — 12 ديسمبر 2026

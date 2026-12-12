@@ -47,10 +47,13 @@ measured:
     installer exit=0
     installed to: C:\Users\<user>\AppData\Local\Programs\OmniAnalyzer
       (PrivilegesRequired=lowest makes {autopf} the per-user Programs folder)
-    installer: OmniAnalyzer-Setup-0.1.7.exe | 234683327 bytes | sha256 2EC922ABCE8B0DBE0B9FAAF00D1EBF79609C87A4CE7DA02C6E13D9E7A430AAA4
-    archive: dist-omnianalyzer.7z | 230536577 bytes | sha256 505F5DF6D3D3A3B336A45107D0F8A4C0F6658D6FC1F8666E04E5523D278E6438
-    (the 890044752-byte line measured a dist folder on an older head, not this artifact)
-    installed --version exit=0 | installed --version said: OmniAnalyzer 0.1.0
+    installer: OmniAnalyzer-Setup-0.1.7.exe | 234711642 bytes | sha256 22CDB215EB84B8E2C7A33BEE7EE1603BBBB51F389C42C4FB1FA2C89F231E3E80
+    archive: dist-omnianalyzer.7z | 230551087 bytes | sha256 0082D85B13BE26752D59314B978771E874ACCA2FCAD9B6DBED41720293CF8701
+    head: e7f20cf, run 48954592503 (suite 7246 passed, 71 skipped, 6 xfailed; ui 0 of 8 failing)
+    (the earlier 890044752-byte line measured a dist folder on an older head, and the
+     «installed --version said: OmniAnalyzer 0.1.0» line described a 0.1.0 build that is
+     not this artifact: the Setup here is 0.1.7, and the installed --version line is
+     read from the same run's gate log, not from an older one)
     OMNI-STARTUP-ENTER ... writable=True
     uninstaller exit=0 | the uninstaller removed the installed exe
     The Start Menu shortcut is NOT measured by that step. It is always created by

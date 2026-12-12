@@ -235,3 +235,34 @@ def test_a_file_past_the_memory_budget_is_refused_before_it_fills_it(tmp_path, m
         measurement.read_measurement_csv(path)
     assert caught.value.code == "OMNI-RDR-080"
     assert "ميجا" in str(caught.value)
+
+
+def test_the_header_row_does_not_use_up_a_row_of_the_cap(tmp_path, monkeypatch) -> None:
+    """ملف فيه `MAX_ROWS` صف بيانات بالظبط بيعدّي؛ سطر العناوين مش صف قراءة."""
+    from omni.readers import measurement
+
+    monkeypatch.setattr(measurement, "MAX_ROWS", 10)
+    exact = "time,ch1\n" + "".join(f"{index},{index}\n" for index in range(10))
+    path = tmp_path / "بالظبط.csv"
+    path.write_text(exact, encoding="utf-8")
+    assert measurement.read_measurement_csv(path).points == 10
+
+    over = tmp_path / "زيادة.csv"
+    over.write_text(exact + "10,10\n", encoding="utf-8")
+    with pytest.raises(measurement.ReaderError) as caught:
+        measurement.read_measurement_csv(over)
+    assert caught.value.code == "OMNI-RDR-079"
+
+
+def test_the_memory_estimate_matches_what_a_reading_really_costs(tmp_path, monkeypatch) -> None:
+    """التقدير 320 بايت للقراءة: ملف جوه الحدود ما ياخدش جيجا وهو «مسموح»."""
+    from omni.readers import measurement
+
+    assert measurement.BYTES_PER_READING >= 320
+    monkeypatch.setattr(measurement, "MAX_ESTIMATED_BYTES", 1)
+    path = tmp_path / "متوسط.csv"
+    rows = "".join(f"{index},{index}.5\n" for index in range(12_000))
+    path.write_text("time,ch1\n" + rows, encoding="utf-8")
+    with pytest.raises(measurement.ReaderError) as caught:
+        measurement.read_measurement_csv(path)
+    assert caught.value.code == "OMNI-RDR-080"
