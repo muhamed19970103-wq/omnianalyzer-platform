@@ -1,26 +1,26 @@
 {
-  "source_commit": "c6620d3",
-  "head_commit": "5f3e06f",
-  "nodes_from_run": "https://github.com/muhamed19970103-wq/omnianalyzer-platform/actions/runs/48935047236",
-  "head_run": "https://github.com/muhamed19970103-wq/omnianalyzer-platform/actions/runs/48938764119",
-  "tracked_paths": 3027,
-  "run_url": "https://github.com/muhamed19970103-wq/omnianalyzer-platform/actions/runs/48935047236",
+  "source_commit": "7bddda2",
+  "head_commit": "7bddda2",
+  "nodes_from_run": "https://github.com/muhamed19970103-wq/omnianalyzer-platform/actions/runs/48952047232",
+  "head_run": "https://github.com/muhamed19970103-wq/omnianalyzer-platform/actions/runs/48952047232",
+  "tracked_paths": 1396,
+  "run_url": "https://github.com/muhamed19970103-wq/omnianalyzer-platform/actions/runs/48952047232",
   "tests": {
     "suite-windows": {
       "environment": "GitHub Actions Windows Server 2022, Python 3.12.10",
-      "passed": 7206,
+      "passed": 7246,
       "skipped": 71,
       "xfailed": 6,
       "failed": 0,
-      "collected": 7283
+      "collected": 7323
     },
     "ui-windows": {
       "environment": "GitHub Actions Windows Server 2022",
-      "passed": 56,
+      "passed": 60,
       "skipped": 0,
       "xfailed": 0,
       "failed": 0,
-      "collected": 56
+      "collected": 60
     }
   },
   "goldens": {
