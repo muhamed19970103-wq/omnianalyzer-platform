@@ -26,6 +26,7 @@ tests/test_ui_grid.py
 tests/test_ui_grid_odd_columns.py
 tests/test_ui_grid_pinned_total.py
 tests/test_ui_home_wiring.py
+tests/test_ui_import_measurement.py
 tests/test_ui_import_sheets.py
 tests/test_ui_inspector.py
 tests/test_ui_jobs.py
