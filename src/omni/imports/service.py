@@ -35,6 +35,7 @@ import openpyxl
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from omni.branding.counts import count_of
 from omni.connectors.sql import SqliteConnector
 from omni.core.exceptions import OmniError, OmniValueError
 from omni.extract.pdf import has_text_layer, open_document, page_words
@@ -896,11 +897,23 @@ def _measurement_row(channel: Channel) -> tuple[Any, ...]:
     )
 
 
+def _interval_text(seconds: float) -> str:
+    """الفاصل بصيغته: 5 ثوانٍ، ثانيتان، و0.5 ثانية زي ما هي.
+
+    ``count_of`` بياخد عدد صحيح، والفاصل ممكن يكون كسر (0.5 ثانية) وده سليم:
+    الكسر مش جمع مكسور، فبيفضل على شكله.
+    """
+    if float(seconds).is_integer():
+        return count_of(int(seconds), "imports.measurement.seconds", latin=True)
+    return f"{seconds:g} ثانية"
+
+
 def _measurement_notes(measurement: Measurement) -> tuple[str, ...]:
     """اللي المستخدم لازم يعرفه: الفترة، والفاصل، وتحذيرات الملف نفسه."""
     notes = [
-        f"{measurement.points} قراءة على {len(measurement.channels)} قناة",
-        f"فاصل القراءات: {measurement.interval_seconds:g} ثانية"
+        f"{count_of(measurement.points, 'imports.measurement.readings', latin=True)} على "
+        f"{count_of(len(measurement.channels), 'imports.measurement.channels', latin=True)}",
+        f"فاصل القراءات: {_interval_text(measurement.interval_seconds)}"
         if measurement.interval_seconds
         else "قراءة واحدة، مفيش فاصل يتقاس",
         f"ترميز الملف: {measurement.encoding} · الفاصل: {measurement.delimiter!r}",

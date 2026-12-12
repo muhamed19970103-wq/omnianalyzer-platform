@@ -21,6 +21,7 @@ import typer
 from omni import ENGINE_VERSION, __version__
 from omni import schema_export as exporter
 from omni.audit.trail import AuditTrail
+from omni.branding.counts import count_of
 from omni.dataset.frame import Dataset, load_csv
 from omni.lineage.graph import LineageGraph
 from omni.lineage.models import LineageNode, NodeKind
@@ -874,8 +875,12 @@ def ingest_file(
     hidden = report["hidden"]
     if hidden_content_known(Path(report["source_path"])):
         typer.echo(
-            f"محتوى مخفي: أوراق {len(hidden['hidden_sheets'])}، صفوف {hidden['hidden_rows']}، "
-            f"أعمدة {hidden['hidden_columns']}"
+            "محتوى مخفي: "
+            + count_of(len(hidden["hidden_sheets"]), "report.sheets", latin=True)
+            + "، "
+            + count_of(hidden["hidden_rows"], "report.rows", latin=True)
+            + "، "
+            + count_of(hidden["hidden_columns"], "report.columns", latin=True)
         )
     else:
         # الصيغة القديمة مش ZIP، فالأصفار دي مش قياس. الصفر الكدّاب في تقرير

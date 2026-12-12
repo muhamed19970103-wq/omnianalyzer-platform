@@ -29,6 +29,7 @@ from pathlib import Path
 from statistics import mean, median
 from typing import Any
 
+from omni.branding.counts import count_of
 from omni.readers.ooxml import ReaderError
 
 #: Header words that name the time column, in the languages these exports arrive in.
@@ -346,7 +347,10 @@ def _notes(channels: list[Channel], found: _Collected, absolute: bool) -> tuple[
         )
     missing_total = sum(found.missing.values())
     if missing_total:
-        warnings.append(f"{missing_total} خلية قراءة فاضية اتجاهلت (مش صفر).")
+        warnings.append(
+            count_of(missing_total, "imports.measurement.cells", latin=True)
+            + " قراءة فاضية اتجاهلت (مش صفر)."
+        )
     return tuple(warnings)
 
 
