@@ -36,7 +36,7 @@ from omni.reporting.model import (
     column_letter,
 )
 from omni.reporting.model import Paragraph as TextBlock
-from omni.reporting.numbers import column_places, report_number
+from omni.reporting.numbers import money_column_places, report_number
 from omni.reporting.provenance import ProvenanceRef
 
 __all__ = ["to_docx"]
@@ -152,14 +152,19 @@ def _places_by_column(
         if not numbers:
             places.append(None)
             continue
-        kinds = {
-            is_money(cell.unit, cell.note_ar)
-            for row in table.rows
-            if column < len(row)
-            for cell in [row[column]]
-            if isinstance(cell, (NumberCell, FormulaCell))
-        }
-        places.append(None if len(kinds) > 1 else column_places(numbers, money=kinds.pop()))
+        measured: list[NumberCell | FormulaCell] = []
+        for row in table.rows:
+            if column >= len(row):
+                continue
+            cell = row[column]
+            if isinstance(cell, (NumberCell, FormulaCell)):
+                measured.append(cell)
+        kinds = {is_money(cell.unit, cell.note_ar) for cell in measured}
+        if len(kinds) > 1:
+            places.append(None)
+            continue
+        unit = next((cell.unit for cell in measured if cell.unit), "")
+        places.append(money_column_places(numbers, money=kinds.pop(), unit=unit))
     return places
 
 

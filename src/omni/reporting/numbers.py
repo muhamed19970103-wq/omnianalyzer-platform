@@ -22,9 +22,19 @@ from __future__ import annotations
 from typing import Any
 
 from omni.branding.money import is_money, number_text
-from omni.format.numbers import LRM, column_places
+from omni.format.numbers import LRM, column_places, money_places
 
-__all__ = ["column_places", "report_number"]
+__all__ = ["column_places", "money_column_places", "report_number"]
+
+
+def money_column_places(numbers: list[Any], *, money: bool, unit: str = "") -> int:
+    """خانات العمود: أوسع قيمة فيه، ولا تقل عن خانات عملته.
+
+    ``column_places`` بتقيس القيم نفسها، فعمود دينار كويتي قيمه 1234.567 كانت
+    بتطلع «1,234.57» في الورد و«1,234.567» على الشاشة — رقمين لنفس المبلغ.
+    """
+    widest = column_places(numbers, money=money)
+    return max(widest, money_places(unit)) if money else widest
 
 
 def report_number(

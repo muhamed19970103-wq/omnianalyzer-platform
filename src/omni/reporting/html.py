@@ -31,7 +31,7 @@ from omni.reporting.model import (
     Table,
     column_letter,
 )
-from omni.reporting.numbers import column_places, report_number
+from omni.reporting.numbers import money_column_places, report_number
 
 __all__ = ["stylesheet", "to_html", "write_html"]
 
@@ -212,14 +212,13 @@ def _table(block: Table, lang: str) -> str:
         if not numbers:
             column_places_by_index.append(None)
             continue
-        kinds = {
-            is_money(cell.unit, cell.note_ar)
-            for cell in in_column
-            if isinstance(cell, (NumberCell, FormulaCell))
-        }
-        column_places_by_index.append(
-            None if len(kinds) > 1 else column_places(numbers, money=kinds.pop())
-        )
+        measured = [cell for cell in in_column if isinstance(cell, (NumberCell, FormulaCell))]
+        kinds = {is_money(cell.unit, cell.note_ar) for cell in measured}
+        if len(kinds) > 1:
+            column_places_by_index.append(None)
+            continue
+        unit = next((cell.unit for cell in measured if cell.unit), "")
+        column_places_by_index.append(money_column_places(numbers, money=kinds.pop(), unit=unit))
     body = []
     notes = []
     for row in block.rows:

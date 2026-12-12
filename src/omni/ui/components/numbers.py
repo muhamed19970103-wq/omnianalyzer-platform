@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from omni.format.numbers import DASH, LRM
+from omni.format.numbers import DASH, LRM, money_places
 from omni.format.numbers import number_text as _unified
 
 __all__ = ["DASH", "format_amount", "format_number", "format_percent"]
@@ -28,9 +28,10 @@ def format_number(value: float | int | Decimal) -> str:
 
 def format_amount(
     value: float | int | Decimal,
-    decimals: int = 2,
+    decimals: int | None = None,
     *,
     parentheses: bool = False,
+    unit: str = "",
 ) -> str:
     """An amount in a money column: fixed decimals, a minus sign on the left.
 
@@ -42,7 +43,11 @@ def format_amount(
     loses the last piastre on a long amount, and this is the one function every
     money cell and every money sentence is supposed to share.
     """
-    text = _unified(value, "money", places=decimals)
+    # ``decimals=None`` معناها «خانات العملة»: KWD تلاتة، JPY صفر. الخانتين
+    # المحبوسين كانوا بيعرضوا 1234.567 دينار كويتي «1,234.57» على الشاشة
+    # و«1,234.567» في الورد — نفس المبلغ برقمين.
+    places = decimals if decimals is not None else money_places(unit)
+    text = _unified(value, "money", places=places, unit=unit)
     # الإشارة ممكن تيجي بعد علامة الاتجاه (`\u200e-`)، والقوسين بيتحطوا حوالين
     # الرقم نفسه: `(100.00)` مش `(\u200e-100.00)`.
     sign = ""

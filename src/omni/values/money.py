@@ -300,8 +300,8 @@ class Money:
             # negative amount floors away from zero, the remainder goes negative
             # and the loop below hands out nothing: -100 over three weights came
             # back as -33.33 each, a piastre short of -100.
-            parts = Money(-self.amount, self.currency).allocate(weights)
-            return [Money(-part.amount, self.currency) for part in parts]
+            split = Money(-self.amount, self.currency).allocate(weights)
+            return [Money(-part.amount, self.currency) for part in split]
         exact = [self.amount * weight / total_weight for weight in weights]
         floored = [amount.quantize(quantum, rounding=ROUND_DOWN) for amount in exact]
         remainder_units = int((self.amount - sum(floored, Decimal(0))) / quantum)

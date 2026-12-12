@@ -192,7 +192,7 @@ def _number_in(column: Column, number: float | Decimal) -> str:
         # القوس اختيار صريح مش افتراضي: القاعدة العامة في البرنامج إن السالب
         # `-1,250.00`. الخلية بتطلبه صريح عشان ما تبقاش معتمدة على افتراضي
         # وحدة الصيغة، اللي بيتغيّر من باتش لباتش.
-        amount = format_amount(number, 2, parentheses=False)
+        amount = format_amount(number, column.decimals, parentheses=False)
         # الإشارة على النص نفسه: مبلغ -0.004 بيتقرّب لـ`0.00`، و`\u200e` قبل
         # صفر موجب بتخلي الخلية تبان سالبة وهي مش كده.
         return f"\u200e{amount}" if amount.startswith("-") else amount

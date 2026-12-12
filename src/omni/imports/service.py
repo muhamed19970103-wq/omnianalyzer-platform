@@ -390,14 +390,17 @@ def _decimal_hint(values: Iterable[Any]) -> str | None:
     if both or (comma_tails and point_tails):
         return None
     if comma_tails:
-        return "," if max(comma_tails) <= _DECIMAL_TAIL_MAX else "."
+        # تلاتة بالظبط هي الحالة الوحيدة اللي الفاصلة فيها آلاف (1,234). أقل من
+        # كده أو أكتر من كده مش مجموعة آلاف صحيحة، فالفاصلة عشرية: «48,5678»
+        # بقت 48.5678 و«900,00» 900.00.
+        return "." if comma_tails == {_THOUSANDS_TAIL} else ","
     if point_tails:
         return "."
     return None
 
 
-#: أقصى عدد منازل بعد فاصلة لوحدها يعني إنها عشرية. تلاتة أو أكتر = آلاف.
-_DECIMAL_TAIL_MAX = 2
+#: عدد المنازل اللي بيساوي مجموعة آلاف واحدة (1,234).
+_THOUSANDS_TAIL = 3
 
 
 def _coerce(value: Any, decimal_hint: str | None = None) -> Any:

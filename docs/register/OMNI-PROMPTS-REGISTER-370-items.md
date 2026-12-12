@@ -47,29 +47,29 @@
 
 ## ملخص كل برومبت
 
-| # | البرومبت | التوقيت | البنود | خلص | جزئي | ناقص | لم يُختبر | قاعدة |
+| # | البرومبت | التوقيت | البنود | خلص | جزئي | ناقص | لم يُختبر | قاعدة | مرفوض |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | ROLE — البرومبت الأم (كل قواعد الجودة والمعمارية) | 12:07:00 ص | 65 | 50 | 8 | 0 | 0 | 7 |
-| 2 | PHASE 1 - CORE DATA MODEL | 12:08:40 ص | 13 | 13 | 0 | 0 | 0 | 0 |
-| 3 | PHASE 2 - STORAGE, CATALOG, CACHING | 12:35:16 ص | 13 | 11 | 1 | 0 | 1 | 0 |
-| 4 | PHASE 3 - SPREADSHEET INGESTION | 4:33:20 ص | 15 | 14 | 1 | 0 | 0 | 0 |
-| 5 | PHASE 4 - PDF AND IMAGE EXTRACTION | 4:46:27 ص | 15 | 13 | 1 | 0 | 1 | 0 |
-| 6 | PHASE 5 - WORD, EMAIL, STRUCTURED, DATABASES | 5:16:06 ص | 11 | 11 | 0 | 0 | 0 | 0 |
-| 7 | PHASE 6 - NORMALIZATION, VALIDATION, RULES ENGINE | 5:49:19 ص | 9 | 9 | 0 | 0 | 0 | 0 |
-| 8 | PHASE 7 - CORE ANALYSIS ENGINE | 6:20:02 ص | 15 | 14 | 1 | 0 | 0 | 0 |
-| 9 | PHASE 8 - AUDIT PACK | 6:25:15 ص | 13 | 13 | 0 | 0 | 0 | 0 |
-| 10 | PHASE 9 - ACCOUNTING AND TAX PACKS | 6:26:27 ص | 20 | 20 | 0 | 0 | 0 | 0 |
-| 11 | PHASE 10 - ENGINEERING, BUSINESS, DATA-SCIENCE PACKS | 6:39:53 ص | 15 | 15 | 0 | 0 | 0 | 0 |
-| 12 | PHASE 11 - REPORTING AND EVIDENCE EXPORT | 9:10:16 ص | 10 | 9 | 1 | 0 | 0 | 0 |
-| 13 | PHASE 12 - VISUALIZATION AND DASHBOARD ENGINE | 9:22:23 ص | 16 | 15 | 1 | 0 | 0 | 0 |
-| 14 | PHASE 14 - PLUGINS, CLI, API | 10:05:50 ص | 10 | 10 | 0 | 0 | 0 | 0 |
-| 15 | PHASE 15 - SECURITY, PERFORMANCE, QA, PACKAGING | 10:16:15 ص | 15 | 12 | 0 | 0 | 2 | 0 |
-| 16 | CONTEXT UPDATE (تحديث سياق قبل 13B) | 10:59:21 ص | 3 | 2 | 0 | 0 | 0 | 1 |
-| 17 | PHASE 13B - PRODUCT DESIGN, DESIGN SYSTEM AND COMMERCIAL UX | 10:59:30 ص | 23 | 19 | 1 | 0 | 2 | 1 |
-| 18 | إضافة على Phase 14 وPhase 15 (سطرين) | 11:00:56 ص | 4 | 2 | 1 | 0 | 1 | 0 |
-| 19 | PHASE 13 - PYSIDE6 UI  ← مش موجود في docs/prompts-18-verbatim.md | 9:36:13 ص | 15 | 14 | 0 | 1 | 0 | 0 |
-| 20 | approved. Proceed to Phase N only  ← مش موجود في docs/prompts-18-verbatim.md | 12:08:13 ص | 3 | 0 | 0 | 0 | 0 | 3 |
-| 21 | ADDENDUM A - PHASE 0.5  ← مش موجود في docs/prompts-18-verbatim.md | 7:35:28 م (10 ديسمبر) | 67 | 38 | 7 | 0 | 3 | 18 |
+| 1 | ROLE — البرومبت الأم (كل قواعد الجودة والمعمارية) | 12:07:00 ص | 65 | 50 | 8 | 0 | 0 | 7 | 0 |
+| 2 | PHASE 1 - CORE DATA MODEL | 12:08:40 ص | 13 | 13 | 0 | 0 | 0 | 0 | 0 |
+| 3 | PHASE 2 - STORAGE, CATALOG, CACHING | 12:35:16 ص | 13 | 11 | 1 | 0 | 1 | 0 | 0 |
+| 4 | PHASE 3 - SPREADSHEET INGESTION | 4:33:20 ص | 15 | 14 | 1 | 0 | 0 | 0 | 0 |
+| 5 | PHASE 4 - PDF AND IMAGE EXTRACTION | 4:46:27 ص | 15 | 13 | 1 | 0 | 1 | 0 | 0 |
+| 6 | PHASE 5 - WORD, EMAIL, STRUCTURED, DATABASES | 5:16:06 ص | 11 | 11 | 0 | 0 | 0 | 0 | 0 |
+| 7 | PHASE 6 - NORMALIZATION, VALIDATION, RULES ENGINE | 5:49:19 ص | 9 | 9 | 0 | 0 | 0 | 0 | 0 |
+| 8 | PHASE 7 - CORE ANALYSIS ENGINE | 6:20:02 ص | 15 | 14 | 1 | 0 | 0 | 0 | 0 |
+| 9 | PHASE 8 - AUDIT PACK | 6:25:15 ص | 13 | 13 | 0 | 0 | 0 | 0 | 0 |
+| 10 | PHASE 9 - ACCOUNTING AND TAX PACKS | 6:26:27 ص | 20 | 20 | 0 | 0 | 0 | 0 | 0 |
+| 11 | PHASE 10 - ENGINEERING, BUSINESS, DATA-SCIENCE PACKS | 6:39:53 ص | 15 | 15 | 0 | 0 | 0 | 0 | 0 |
+| 12 | PHASE 11 - REPORTING AND EVIDENCE EXPORT | 9:10:16 ص | 10 | 9 | 1 | 0 | 0 | 0 | 0 |
+| 13 | PHASE 12 - VISUALIZATION AND DASHBOARD ENGINE | 9:22:23 ص | 16 | 15 | 1 | 0 | 0 | 0 | 0 |
+| 14 | PHASE 14 - PLUGINS, CLI, API | 10:05:50 ص | 10 | 10 | 0 | 0 | 0 | 0 | 0 |
+| 15 | PHASE 15 - SECURITY, PERFORMANCE, QA, PACKAGING | 10:16:15 ص | 15 | 12 | 0 | 0 | 2 | 0 | 1 |
+| 16 | CONTEXT UPDATE (تحديث سياق قبل 13B) | 10:59:21 ص | 3 | 2 | 0 | 0 | 0 | 1 | 0 |
+| 17 | PHASE 13B - PRODUCT DESIGN, DESIGN SYSTEM AND COMMERCIAL UX | 10:59:30 ص | 23 | 19 | 1 | 0 | 2 | 1 | 0 |
+| 18 | إضافة على Phase 14 وPhase 15 (سطرين) | 11:00:56 ص | 4 | 2 | 1 | 0 | 1 | 0 | 0 |
+| 19 | PHASE 13 - PYSIDE6 UI  ← مش موجود في docs/prompts-18-verbatim.md | 9:36:13 ص | 15 | 14 | 0 | 1 | 0 | 0 | 0 |
+| 20 | approved. Proceed to Phase N only  ← مش موجود في docs/prompts-18-verbatim.md | 12:08:13 ص | 3 | 0 | 0 | 0 | 0 | 3 | 0 |
+| 21 | ADDENDUM A - PHASE 0.5  ← مش موجود في docs/prompts-18-verbatim.md | 7:35:28 م (10 ديسمبر) | 67 | 38 | 7 | 0 | 3 | 18 | 1 |
 
 ## البرومبت 1 — ROLE — البرومبت الأم (كل قواعد الجودة والمعمارية)
 
@@ -152,7 +152,7 @@
 | P1-58 | For every phase, in order: (1) goals and non-goals | 8-step order per phase: goals/non-goals, risks, design, code, tests, verification checklist, limitations, next dependencies | قاعدة | `docs/00-phase1-report.md` · Phase reports under docs/ follow the 8-step shape |
 | P1-59 | Deliver file by file with full contents. | Deliver file by file with full contents, never abbreviate | قاعدة | — |
 | P1-60 | If my request conflicts with these rules, tell me and propose the best alternative. | Surface conflicts between his request and the rules, propose an alternative | قاعدة | — |
-| P1-61 | 0 Architecture & tooling \| 1 Core data model | The 16-phase plan (0 architecture through 15 security/packaging) delivered in order | قاعدة | `docs/00-phase0-report.md`, `docs/00-phase13B-report.md`, `docs/phase15-benchmarks.md`, `tests/test_prompts_verbatim.py` · مفيش docs/00-phase15-report.md زي باقي المراحل؛ فيه phase15-benchmarks/fuzz/profile.md بس |
+| P1-61 | 0 Architecture & tooling / 1 Core data model | The 16-phase plan (0 architecture through 15 security/packaging) delivered in order | قاعدة | `docs/00-phase0-report.md`, `docs/00-phase13B-report.md`, `docs/phase15-benchmarks.md`, `tests/test_prompts_verbatim.py` · مفيش docs/00-phase15-report.md زي باقي المراحل؛ فيه phase15-benchmarks/fuzz/profile.md بس |
 | P1-62 | architecture, Mermaid module/dependency diagrams, folder tree | Phase 0: architecture with Mermaid module/dependency diagrams and folder tree | خلص | `docs/diagrams` |
 | P1-63 | pyproject.toml, dependency list, coding standards, CI pipeline | Phase 0: pyproject.toml, dependency list, coding standards, CI pipeline | خلص | `.github/workflows`, `docs/coding-standards.md`, `pyproject.toml` |
 | P1-64 | provenance and lineage data model, rules-engine schema, chart-spec schema | Phase 0: provenance/lineage data model, rules-engine schema, chart-spec schema | خلص | `schemas/`, `src/omni/provenance/models.py`, `tests/test_schema_export.py` |

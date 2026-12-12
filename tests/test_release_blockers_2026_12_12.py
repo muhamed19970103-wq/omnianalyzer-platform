@@ -30,6 +30,7 @@ from omni.format.numbers import (
 from omni.imports import ImportRequest, preview
 from omni.ingest.infer import ColumnKind, ColumnProfile, build_array
 from omni.ingest.locale import detect_locale
+from omni.storage.columnar import write_parquet
 from omni.values.money import CURRENCIES, EGP, Money
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -178,11 +179,11 @@ def _preview_values(tmp_path, body: str) -> list[tuple]:
     return list(preview(ImportRequest(path, "t"), limit=10).rows)
 
 
-def test_a_four_digit_comma_tail_is_thousands_in_the_preview_too(tmp_path) -> None:
-    """«48,5678» آلاف في المعاينة زي الجدول — القيمة 485678، مش 48.5678."""
+def test_a_four_digit_comma_tail_is_a_decimal_comma(tmp_path) -> None:
+    """«48,5678» عشرية: أربع منازل مش مجموعة آلاف، فالقيمة 48.5678."""
     rows = _preview_values(tmp_path, "a;b\n48,5678;1\n50,1234;2\n")
 
-    assert [row[0] for row in rows] == [Decimal("485678"), Decimal("501234")]
+    assert [row[0] for row in rows] == [Decimal("48.5678"), Decimal("50.1234")]
 
 
 def test_a_lone_point_is_decimal_in_the_preview_too(tmp_path) -> None:
@@ -192,11 +193,13 @@ def test_a_lone_point_is_decimal_in_the_preview_too(tmp_path) -> None:
     assert [row[0] for row in rows] == [Decimal("1.234"), Decimal("12.500")]
 
 
-def test_a_two_digit_comma_tail_is_still_decimal(tmp_path) -> None:
-    """«900,00» عشرية في المعاينة زي الجدول، والقاعدة على العمود كله."""
+def test_three_digits_is_the_only_thousands_tail(tmp_path) -> None:
+    """«1,234» آلاف (تلات منازل بالظبط)، و«900,00» عشرية — القاعدة على العمود كله."""
     rows = _preview_values(tmp_path, "a;b\n900,00;x\n1.234,50;y\n")
-
     assert [row[0] for row in rows] == [Decimal("900.00"), Decimal("1234.50")]
+
+    thousands = _preview_values(tmp_path, "a;b\n1,234;x\n12,500;y\n")
+    assert [row[0] for row in thousands] == [Decimal("1234"), Decimal("12500")]
 
 
 # ---------------------------------------------------------------- AR-25/26/27: the words on screen
@@ -237,3 +240,18 @@ def test_a_missing_sheet_says_awraq() -> None:
 
     assert "الأوراق اللي فيه" in source
     assert "الورقات" not in source
+
+
+def test_the_table_and_the_preview_read_the_same_number(tmp_path) -> None:
+    """نفس الملف: المعاينة والجدول بيدّوا نفس القيمة لكل شكل من الأشكال."""
+    body = "a;b\n48,5678;1\n50,1234;2\n900,00;3\n1,234;4\n1.234,50;5\n"
+    path = tmp_path / "numbers.csv"
+    path.write_text(body, encoding="utf-8")
+    shown = [row[0] for row in _preview_values(tmp_path, body)]
+
+    connection = duckdb.connect()
+    table = tmp_path / "numbers.parquet"
+    write_parquet(connection, source=path, target=table, delimiter=";")
+    stored = [row[0] for row in connection.execute(f"SELECT a FROM '{table}'").fetchall()]  # noqa: S608
+
+    assert shown == [Decimal(str(value)) for value in stored]

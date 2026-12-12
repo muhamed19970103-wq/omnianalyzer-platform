@@ -139,7 +139,7 @@ def _money_columns(connection: Any, source: Path, delimiter: str, encoding: str)
     names = [str(row[0]) for row in described]
     if not names:
         return {}
-    measures = []
+    measures: list[str] = []
     for index, name in enumerate(names):
         column = _quote(name)
         measures.extend(
@@ -278,7 +278,7 @@ def _unformatted(name: str) -> str:
         f"AND position(',' IN {digits}) > position('.' IN {digits}) "
         f"THEN replace(replace({digits}, '.', ''), ',', '.') "
         f"WHEN {digits} LIKE '%,%' AND {digits} NOT LIKE '%.%' "
-        f"AND regexp_matches({digits}, ',[0-9]{{1,2}}$') "
+        f"AND NOT regexp_matches({digits}, ',[0-9]{{3}}$') "
         f"THEN replace({digits}, ',', '.') "
         f"ELSE replace({digits}, ',', '') END"
     )

@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 from decimal import Decimal
 from typing import Any, Final
@@ -915,14 +916,16 @@ class AssuranceScreen(TokenWidget):
         self._vat_table.setVisible(bool(rows))
 
 
-def _counts_in_words(counts: dict[Severity, int], *, total: int) -> dict[str, str]:
+def _counts_in_words(counts: Mapping[str, int], *, total: int) -> dict[str, str]:
     """أسماء الأعداد بصيغتها الصح: «قاعدة واحدة»، «قاعدتان»، «3 قواعد»، «11 قاعدة».
 
     القالب القديم كان بيحط الرقم جنب الاسم المفرد: «3 قاعدة» و«5 خطأ» قدام العميل.
     """
     return {
         "total": count_of(total, "shell.assurance.noun.result", latin=True),
-        "errors": count_of(counts[Severity.ERROR], "shell.assurance.noun.error", latin=True),
-        "warnings": count_of(counts[Severity.WARNING], "shell.assurance.noun.warning", latin=True),
-        "notes": count_of(counts[Severity.NOTE], "shell.assurance.noun.note", latin=True),
+        "errors": count_of(counts[str(Severity.ERROR)], "shell.assurance.noun.error", latin=True),
+        "warnings": count_of(
+            counts[str(Severity.WARNING)], "shell.assurance.noun.warning", latin=True
+        ),
+        "notes": count_of(counts[str(Severity.NOTE)], "shell.assurance.noun.note", latin=True),
     }
