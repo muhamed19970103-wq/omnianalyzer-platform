@@ -1572,7 +1572,7 @@ def workbook_table(request: ImportRequest) -> Any:
             if table.sheet == wanted:
                 return table.table
         raise OmniValueError(
-            f"الورقة «{wanted}» مش موجودة في الملف. الورقات اللي فيه: "
+            f"الورقة «{wanted}» مش موجودة في الملف. الأوراق اللي فيه: "
             + "، ".join(sorted({table.sheet for table in result.tables})),
             code="OMNI-IO-017",
             context={

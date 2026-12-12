@@ -648,24 +648,22 @@ class AssuranceScreen(TokenWidget):
                 key = str(getattr(finding, "rule_id", ""))
                 per_rule[key] = per_rule.get(key, 0) + 1
             capped = [key for key, seen in per_rule.items() if seen >= MAX_FINDINGS_PER_RULE]
+            parts = _counts_in_words(counts, total=len(self._findings))
             if capped:
                 self._summary = t(
                     "shell.assurance.summary_capped",
-                    total=len(self._findings),
-                    cap=MAX_FINDINGS_PER_RULE,
-                    rules=len(capped),
-                    errors=counts[Severity.ERROR],
-                    warnings=counts[Severity.WARNING],
-                    notes=counts[Severity.NOTE],
+                    total=parts["total"],
+                    rules=t(
+                        "shell.assurance.summary_capped.rules",
+                        rules=count_of(len(capped), "shell.assurance.noun.rule", latin=True),
+                        cap=MAX_FINDINGS_PER_RULE,
+                    ),
+                    errors=parts["errors"],
+                    warnings=parts["warnings"],
+                    notes=parts["notes"],
                 )
             else:
-                self._summary = t(
-                    "shell.assurance.summary",
-                    total=len(self._findings),
-                    errors=counts[Severity.ERROR],
-                    warnings=counts[Severity.WARNING],
-                    notes=counts[Severity.NOTE],
-                )
+                self._summary = t("shell.assurance.summary", **parts)
         else:
             self._summary = t("shell.assurance.clean", roles=self._rules_run)
         self._summary_label.setText(self._summary)
@@ -915,3 +913,16 @@ class AssuranceScreen(TokenWidget):
             )
         self._vat_table.set_rows(rows)
         self._vat_table.setVisible(bool(rows))
+
+
+def _counts_in_words(counts: dict[Severity, int], *, total: int) -> dict[str, str]:
+    """أسماء الأعداد بصيغتها الصح: «قاعدة واحدة»، «قاعدتان»، «3 قواعد»، «11 قاعدة».
+
+    القالب القديم كان بيحط الرقم جنب الاسم المفرد: «3 قاعدة» و«5 خطأ» قدام العميل.
+    """
+    return {
+        "total": count_of(total, "shell.assurance.noun.result", latin=True),
+        "errors": count_of(counts[Severity.ERROR], "shell.assurance.noun.error", latin=True),
+        "warnings": count_of(counts[Severity.WARNING], "shell.assurance.noun.warning", latin=True),
+        "notes": count_of(counts[Severity.NOTE], "shell.assurance.noun.note", latin=True),
+    }

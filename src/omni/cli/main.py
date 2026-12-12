@@ -102,7 +102,7 @@ def version() -> None:
     from omni.commercial.activation import trusted_key_count  # noqa: PLC0415 - cheap, but not free
 
     if trusted_key_count() == 0:
-        typer.echo("نسخة بلا مفتاح ثقة — الطابعة التجارية مش متفعلة")
+        typer.echo("نسخة بلا مفتاح ثقة — الطبقة التجارية مش متفعلة")
 
 
 @app.command()

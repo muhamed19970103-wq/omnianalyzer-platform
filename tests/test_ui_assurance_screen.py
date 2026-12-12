@@ -139,5 +139,9 @@ def test_a_rule_that_hit_its_cap_is_not_reported_as_the_total(window) -> None:
     screen._fill()
 
     summary = screen.summary()
-    assert "على الأقل" in summary, summary
-    assert "قاعدة وقفت عند أول" in summary, summary
+    # الجمع الصح: «200 نتيجة»، «قاعدة واحدة وقفت»، «200 تحذير» — مش «200 نتيجة على
+    # الأقل · 1 قاعدة وقفت · 200 تحذير».
+    assert "قاعدة واحدة وقفت عند أول" in summary, summary
+    assert "200 نتيجة" in summary, summary
+    assert "200 تحذير" in summary, summary
+    assert "1 قاعدة" not in summary, summary

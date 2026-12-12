@@ -9,12 +9,15 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 
 import duckdb
 import pyarrow as pa
 import pytest
 
 from omni.assurance.depreciation import Asset, _rate, monthly_rate
+from omni.branding.catalog import t
+from omni.branding.counts import count_of
 from omni.branding.money import money_text
 from omni.core.sql_ident import quote_name
 from omni.fiscal.vat import INVOICES, LEDGER, RETURN, VatDoc, reconcile_three_way
@@ -28,6 +31,8 @@ from omni.imports import ImportRequest, preview
 from omni.ingest.infer import ColumnKind, ColumnProfile, build_array
 from omni.ingest.locale import detect_locale
 from omni.values.money import CURRENCIES, EGP, Money
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 # ---------------------------------------------------------------- MONEY-10: date cells
@@ -192,3 +197,43 @@ def test_a_two_digit_comma_tail_is_still_decimal(tmp_path) -> None:
     rows = _preview_values(tmp_path, "a;b\n900,00;x\n1.234,50;y\n")
 
     assert [row[0] for row in rows] == [Decimal("900.00"), Decimal("1234.50")]
+
+
+# ---------------------------------------------------------------- AR-25/26/27: the words on screen
+def test_the_assurance_summary_counts_its_nouns() -> None:
+    """«3 قاعدة» و«5 خطأ» بقوا «3 قواعد» و«5 أخطاء»؛ والمفرد والمثنى كمان."""
+    one = t(
+        "shell.assurance.summary",
+        total=count_of(1, "shell.assurance.noun.result", latin=True),
+        errors=count_of(1, "shell.assurance.noun.error", latin=True),
+        warnings=count_of(0, "shell.assurance.noun.warning", latin=True),
+        notes=count_of(2, "shell.assurance.noun.note", latin=True),
+    )
+    assert "نتيجة واحدة" in one
+    assert "خطأ واحد" in one
+    assert "ملاحظتان" in one
+
+    many = t(
+        "shell.assurance.summary",
+        total=count_of(3, "shell.assurance.noun.result", latin=True),
+        errors=count_of(5, "shell.assurance.noun.error", latin=True),
+        warnings=count_of(11, "shell.assurance.noun.warning", latin=True),
+        notes=count_of(0, "shell.assurance.noun.note", latin=True),
+    )
+    assert "3 نتائج" in many
+    assert "5 أخطاء" in many
+    assert "11 تحذير" in many
+
+
+def test_version_says_layer_not_printer() -> None:
+    source = (ROOT / "src" / "omni" / "cli" / "main.py").read_text(encoding="utf-8")
+
+    assert "الطبقة التجارية" in source
+    assert "الطابعة" not in source
+
+
+def test_a_missing_sheet_says_awraq() -> None:
+    source = (ROOT / "src" / "omni" / "imports" / "service.py").read_text(encoding="utf-8")
+
+    assert "الأوراق اللي فيه" in source
+    assert "الورقات" not in source
