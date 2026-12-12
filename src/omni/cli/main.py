@@ -873,7 +873,8 @@ def ingest_file(
             f"العناوين في الصف {table['header_row']}"
         )
     hidden = report["hidden"]
-    if hidden_content_known(Path(report["source_path"])):
+    probes_known = hidden_content_known(Path(report["source_path"]))
+    if probes_known:
         typer.echo(
             "محتوى مخفي: "
             + count_of(len(hidden["hidden_sheets"]), "report.sheets", latin=True)
@@ -888,8 +889,15 @@ def ingest_file(
         typer.echo(
             "محتوى مخفي: مش معروف — الصيغة القديمة (.xls) مش بتتفحص، افتحها في إكسل أو حوّلها xlsx"
         )
-    typer.echo(f"وحدات ماكرو: {'موجودة' if report['macros']['present'] else 'لا'} (لم تُنفَّذ)")
-    typer.echo(f"روابط خارجية: {len(report['external_links'])}")
+    # نفس القاعدة على الماكرو والروابط: الملف القديم (.xls) حاوية OLE مش ZIP،
+    # فـ`macro_report` و`external_links` بيرجعوا «مفيش» من غير ما يفحصوا. طباعة
+    # «لا» و«0» على ملف مش متفحص صفر كدّاب، والقارئ بيبني عليه قرار.
+    if probes_known:
+        typer.echo(f"وحدات ماكرو: {'موجودة' if report['macros']['present'] else 'لا'} (لم تُنفَّذ)")
+        typer.echo(f"روابط خارجية: {len(report['external_links'])}")
+    else:
+        typer.echo("وحدات ماكرو: مش معروف — الصيغة القديمة (.xls) مش بتتفحص (لم تُنفَّذ)")
+        typer.echo("روابط خارجية: مش معروف — الصيغة القديمة (.xls) مش بتتفحص")
     typer.echo(f"ملاحظات: {len(report['issues'])}")
 
 

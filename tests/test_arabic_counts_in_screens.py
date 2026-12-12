@@ -122,3 +122,18 @@ def test_the_count_forms_the_four_messages_use() -> None:
     assert count_of(2, "report.sheets", latin=True) == "ورقتان"
     assert count_of(3, "report.rows", latin=True) == "3 صفوف"
     assert count_of(3, "report.columns", latin=True) == "3 أعمدة"
+
+
+def test_an_old_xls_does_not_print_no_macros_and_zero_links() -> None:
+    """ملف OLE قديم مش بيتفحص: «لا» و«0» على ماكرو وروابط صفر كدّاب.
+
+    نفس قاعدة المحتوى المخفي: البروبات التلاتة بتتقرا من أجزاء XML جوه ZIP،
+    والصيغة القديمة حاوية OLE، فالصفر «مش معروف» مش «مفيش».
+    """
+    result = CliRunner().invoke(app, ["ingest", "tests/fuzz/fixtures/seed.xls"])
+    assert result.exit_code == 0, result.output
+    assert "محتوى مخفي: مش معروف" in result.output, result.output
+    assert "وحدات ماكرو: مش معروف" in result.output, result.output
+    assert "روابط خارجية: مش معروف" in result.output, result.output
+    assert "وحدات ماكرو: لا" not in result.output, result.output
+    assert "روابط خارجية: 0" not in result.output, result.output

@@ -207,7 +207,12 @@ def defined_names(path: Path) -> tuple[str, ...]:
 
 
 def external_links(path: Path) -> tuple[str, ...]:
-    """External workbook links, as recorded in the relationship parts."""
+    """External workbook links, as recorded in the relationship parts.
+
+    Empty means "none recorded in the parts I can read", **not** "none exist":
+    an OLE `.xls` has no relationship parts at all. A caller that prints a count
+    asks :func:`hidden_content_known` first and says «مش معروف» when it is false.
+    """
     archive = _zip(path)
     if archive is None:
         return ()
@@ -230,7 +235,12 @@ def external_links(path: Path) -> tuple[str, ...]:
 
 
 def macro_report(path: Path, data: bytes | None = None) -> MacroReport:
-    """Report macro payloads by name and hash. Nothing is executed."""
+    """Report macro payloads by name and hash. Nothing is executed.
+
+    ``present=False`` is «مفيش في الأجزاء اللي قريتها», مش «مفيش خالص»: ملف OLE
+    ممكن يكون فيه `vbaProject` ومش مقروء، و``olefile`` ممكن يكون مش متاح. اللي
+    بيطبع «لا» لازم يسأل :func:`hidden_content_known` الأول.
+    """
     archive = _zip(path)
     parts: list[str] = []
     digests: list[str] = []
