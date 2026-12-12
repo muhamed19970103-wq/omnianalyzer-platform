@@ -39,6 +39,10 @@ SOURCES: dict[str, str] = {
     "CardValue": "a dashboard card, computed from the open table's own column",
     "StatusBar": "the status line: rows read, or the elapsed time of the last read",
     "rowCountLabel": "the grid's row count, from the table's own rows",
+    "reviewersTable": (
+        "the reviewers screen: the ids and names read from config/reviewers.json, "
+        "which the program ships and the reader edits; no dataset is involved"
+    ),
     "CardSub": "a screen's own sentence about the open table: counts, findings, links",
     "FooterText": "the pager: which rows of the open table are on screen",
     "FooterPage": "the pager: the page number, which starts at one",

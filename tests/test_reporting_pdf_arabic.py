@@ -8,9 +8,6 @@ says where each run sits on the page.
 
 from __future__ import annotations
 
-import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -117,26 +114,46 @@ def test_a_short_row_is_padded_not_dropped(tmp_path: Path) -> None:
     assert result.rows == 2
 
 
-@pytest.mark.skipif(shutil.which("pdftotext") is None, reason="poppler is not installed here")
 def test_the_numbers_sit_on_the_right_of_their_word(tmp_path: Path) -> None:
-    """In Arabic the number is read first, so it is drawn to the right of the word."""
+    """In Arabic the number is read first, so it is drawn to the right of the word.
+
+    The positions come from PyMuPDF's character map. The reader glues a shaped
+    word and the digits after it into one "word" («ﺍﺧﺘﺒﺎﺭ13»), so the comparison
+    is between the digit characters and the letters on the same line, not between
+    two extracted words. Shelling out to poppler's `pdftotext -bbox` failed on
+    the Windows runner with exit 99 on a file this same test had just written.
+    """
+    pymupdf = pytest.importorskip("pymupdf", reason="the word positions need a PDF reader")
     source = tmp_path / "numbers.pdf"
     _report(source, [["A6-13", "«an ADR»", "docs/a.md", "tests/t.py", "13 اختبار"]])
-    boxes = subprocess.run(  # noqa: S603 - a fixed tool, a path this test made
-        [shutil.which("pdftotext") or "pdftotext", "-bbox", str(source), "-"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    placed = {
-        text: float(x)
-        for x, text in re.findall(r'<word xMin="([0-9.]+)"[^>]*>([^<]*)</word>', boxes)
-    }
-    word = placed.get("ﺭﺎﺒﺘﺧﺍ")
-    number = placed.get("13")
-    assert word is not None, "the shaped word was not found in the PDF"
-    assert number is not None, "the digit run was not found in the PDF"
-    assert number > word, f"the number sits at {number}, left of the word at {word}"
+
+    def arabic(char: str) -> bool:
+        return (
+            "\u0600" <= char <= "\u06ff"
+            or "\ufe70" <= char <= "\ufeff"
+            or "\ufb50" <= char <= "\ufdff"
+        )
+
+    checked = 0
+    for page in pymupdf.open(source):
+        for block in page.get_text("rawdict")["blocks"]:
+            for line in block.get("lines", []):
+                chars = [char for span in line.get("spans", []) for char in span.get("chars", [])]
+                digits = [float(c["bbox"][0]) for c in chars if c["c"].isdigit()]
+                letters = [float(c["bbox"][0]) for c in chars if arabic(c["c"])]
+                if not digits or not letters:
+                    continue
+                # السطر المقصود هو اللي فيه «13» نفسها، مش أي سطر فيه رقم وعربي
+                # (التذييل فيه «1 من صفحة 1» بالعكس).
+                if "13" not in "".join(c["c"] for c in chars):
+                    continue
+                # السطر اللي فيه «13 اختبار»: رقم وخانة عربية ورا بعض.
+                checked += 1
+                assert max(digits) > max(letters), (
+                    f"the number sits at {max(digits)}, left of the word at {max(letters)}"
+                )
+
+    assert checked, "no line carried both an Arabic word and a number"
 
 
 def test_the_font_the_product_ships_is_the_one_used() -> None:

@@ -143,10 +143,10 @@ def to_pdf(report: Report, path: str | Path, *, lang: str = "ar") -> Path:
         # one, drawn here rather than converted. The order, the tables and the
         # page numbers are the same; the text layer is not searchable in Arabic,
         # which is written down in pdf_arabic's own docstring.
-        from omni.reporting.pdf_arabic import write_report  # noqa: PLC0415 - the fallback
+        from omni.reporting.pdf_arabic import write_arabic_report  # noqa: PLC0415 - the fallback
 
         try:
-            write_report(report, target, lang=lang)
+            write_arabic_report(report, target, lang=lang)
         except Exception as exc:  # a broken fallback must say why, not crash
             raise ReportError(f"PDF export failed: {exc}") from exc
         return target

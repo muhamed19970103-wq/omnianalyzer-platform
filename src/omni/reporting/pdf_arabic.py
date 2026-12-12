@@ -53,7 +53,7 @@ __all__ = [
     "display",
     "wrap_display",
     "write_arabic_pdf",
-    "write_report",
+    "write_arabic_report",
 ]
 
 #: Where the product's Arabic faces live, beside the interface that uses them.
@@ -458,7 +458,7 @@ def _story(
     return story
 
 
-def write_report(report: object, path: str | Path, *, lang: str = "ar") -> PdfReportResult:
+def write_arabic_report(report: object, path: str | Path, *, lang: str = "ar") -> PdfReportResult:
     """Write a whole report: title, contents, sections in order, and the sources.
 
     The contents page is measured, not guessed: the report is drawn once, the

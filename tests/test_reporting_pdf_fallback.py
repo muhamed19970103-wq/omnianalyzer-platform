@@ -17,7 +17,7 @@ import pytest
 from omni.reporting import engine
 from omni.reporting import pdf as pdf_module
 from omni.reporting.model import ProvenanceRef, Report
-from omni.reporting.pdf_arabic import _letters, write_report
+from omni.reporting.pdf_arabic import _letters, write_arabic_report
 from omni.reporting.provenance import file_sha256
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,7 +78,7 @@ def test_a_machine_with_libreoffice_keeps_the_old_path(
     monkeypatch.setattr(pdf_module, "_convert", fake_convert)
     monkeypatch.setattr(pdf_module, "_page_count", lambda _path: 1)
     monkeypatch.setattr(
-        "omni.reporting.pdf_arabic.write_report",
+        "omni.reporting.pdf_arabic.write_arabic_report",
         lambda *_args, **_kwargs: called.append("fallback"),
     )
     target = tmp_path / "old-path.pdf"
@@ -112,14 +112,14 @@ def test_the_fallback_keeps_the_sections_in_the_order_they_were_added(
 
 
 def test_the_fallback_writes_the_source_appendix(tmp_path: Path) -> None:
-    result = write_report(_report(), tmp_path / "appendix.pdf")
+    result = write_arabic_report(_report(), tmp_path / "appendix.pdf")
     text = _page_text(result.path)
     assert shaped("الملحق: المصادر") in text
     assert SOURCE in text
 
 
 def test_the_fallback_reports_its_own_numbers(tmp_path: Path) -> None:
-    result = write_report(_report(), tmp_path / "numbers.pdf")
+    result = write_arabic_report(_report(), tmp_path / "numbers.pdf")
     assert result.pages >= 2, "a title page, a section and an appendix do not fit one page"
     assert result.bytes > 5_000
     assert result.seconds >= 0.0
@@ -133,7 +133,7 @@ def test_a_failure_in_the_fallback_is_reported_as_a_report_error(
     def broken(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("the font went missing")
 
-    monkeypatch.setattr("omni.reporting.pdf_arabic.write_report", broken)
+    monkeypatch.setattr("omni.reporting.pdf_arabic.write_arabic_report", broken)
     with pytest.raises(pdf_module.ReportError, match="the font went missing"):
         pdf_module.to_pdf(_report(), tmp_path / "broken.pdf")
 
@@ -153,7 +153,7 @@ def test_a_long_report_gets_a_contents_page_with_real_numbers(tmp_path: Path) ->
         sources={},
         root=ROOT,
     )
-    result = write_report(report, tmp_path / "long.pdf")
+    result = write_arabic_report(report, tmp_path / "long.pdf")
     text = _page_text(result.path)
     assert result.pages >= 4, f"the fixture only made {result.pages} pages"
     assert shaped("الفهرس") in text, "a report this long has no contents page"
