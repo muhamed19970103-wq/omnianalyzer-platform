@@ -418,7 +418,11 @@ def _format_cell(value: object, places: int | None = None) -> str:
         return str(value)
     if not isinstance(number, (int, float, Decimal)):
         return str(number)
-    return report_number(number, str(getattr(value, "unit", "") or ""), places=places)
+    text = report_number(number, str(getattr(value, "unit", "") or ""), places=places)
+    # الإشارة على شمال الرقم بعد العرض RTL: `display()` بيقلب `-3,250.25` لـ«3,250.25-».
+    # العلامة بتتحط هنا، في الـPDF وحده: القاعدة المشتركة في `format/numbers.py`
+    # بتفضل بعلامة ناقص عادية لأن الشاشة والجداول والرسوم بتتوقعها كده.
+    return f"\u200e{text}" if text.startswith("-") else text
 
 
 def _styles() -> dict[str, ParagraphStyle]:
