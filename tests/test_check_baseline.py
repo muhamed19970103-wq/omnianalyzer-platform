@@ -28,3 +28,37 @@ def test_benchmarks_need_comparable_evidence() -> None:
     assert CHECKER["benchmark_errors"]([gate], result)
     result["metrics"]["seconds"] = 2
     assert not CHECKER["benchmark_errors"]([gate], result)
+
+
+def test_the_baseline_names_the_run_that_measured_it() -> None:
+    """البيزلاين بيسمّي الرن اللي قاس، والرأس، والرن اللي القائمة اتقرت منه."""
+    base = {
+        "source_commit": "c6620d3",
+        "head_commit": "5f3e06f",
+        "nodes_from_run": "https://example.invalid/runs/1",
+        "head_run": "https://example.invalid/runs/2",
+    }
+    assert CHECKER["provenance_errors"](base) == []
+
+
+def test_a_baseline_without_its_head_run_is_refused() -> None:
+    """رقم معلّق في الهوا مرفوض: كل حقل لازم يكون موجود."""
+    base = {
+        "source_commit": "c6620d3",
+        "head_commit": "5f3e06f",
+        "nodes_from_run": "https://example.invalid/runs/1",
+        "head_run": "",
+    }
+    assert CHECKER["provenance_errors"](base) == ["BASELINE.json carries no head_run"]
+
+
+def test_a_head_commit_that_is_not_in_the_tree_is_refused() -> None:
+    """كوميت مش موجود في الريبو (ولا في طريق الـHEAD) بيتقال بالاسم."""
+    base = {
+        "source_commit": "c6620d3",
+        "head_commit": "0000000",
+        "nodes_from_run": "https://example.invalid/runs/1",
+        "head_run": "https://example.invalid/runs/2",
+    }
+    errors = CHECKER["provenance_errors"](base)
+    assert any("0000000" in line for line in errors), errors

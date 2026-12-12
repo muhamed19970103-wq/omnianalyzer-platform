@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import re
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -41,6 +42,62 @@ def test_errors(expected: dict[str, str], observed: dict[str, str]) -> list[str]
     return errors
 
 
+def provenance_errors(base: dict) -> list[str]:
+    """كل رقم في البيزلاين له معنى: الكوميت اللي الرن جرّبه، والرأس، والرن اللي اتقرا منه.
+
+    `source_commit` هو اللي الرن قاسه فعلاً، و`nodes_from_run` هو الرن اللي قائمة
+    الاختبارات اتقرت من لوجه، و`head_commit`/`head_run` هما الرأس اللي البيزلاين
+    ده بيوصفه. الكوميت اللي بيحدّث الملف بيبقى **بعد** الرن دايماً، فمستحيل
+    `head_commit` يساوي الـHEAD لحظة الكتابة؛ اللي بيتأكد منه هنا إن الاتنين
+    موجودين في الريبو، وإن الرأس الحالي هو `head_commit` أو ابنه — يعني
+    البيزلاين بيتكلم عن شجرة دي فعلاً، ومفيش رقم معلّق في الهوا.
+    """
+    errors: list[str] = []
+    for field in ("source_commit", "head_commit", "nodes_from_run", "head_run"):
+        if not str(base.get(field, "")).strip():
+            errors.append(f"BASELINE.json carries no {field}")
+    if errors:
+        return errors
+    for field in ("source_commit", "head_commit"):
+        if not _git_ok("cat-file", "-e", f"{base[field]}^{{commit}}"):
+            errors.append(
+                f"BASELINE.json {field} {base[field]!r} is not a commit in this repository"
+            )
+    head = _git("rev-parse", "HEAD")
+    carried = {sha[: len(base["head_commit"])] for sha in _git("rev-list", "HEAD").split()}
+    if head and base["head_commit"] not in carried | {head[: len(base["head_commit"])]}:
+        errors.append(
+            f"BASELINE.json head_commit {base['head_commit']!r} is not on the way to HEAD {head[:7]}"
+        )
+    return errors
+
+
+def _git_ok(*arguments: str) -> bool:
+    """True when git ran and succeeded; the exit code is the answer, not the output."""
+    return _run_git(*arguments)[0]
+
+
+def _git(*arguments: str) -> str:
+    """A git query from the repository root; empty when git is not available."""
+    return _run_git(*arguments)[1]
+
+
+def _run_git(*arguments: str) -> tuple[bool, str]:
+    """Whether git succeeded, and its stdout when it did."""
+    try:
+        finished = subprocess.run(
+            ["git", *arguments],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False, ""
+    return finished.returncode == 0, finished.stdout.strip()
+
+
 def benchmark_errors(gates: list[dict], result: dict) -> list[str]:
     """Require matching machine/data IDs and finite measurements for every active gate."""
     errors = []
@@ -65,7 +122,7 @@ def main() -> int:
     if bool(args.job) != bool(args.test_log):
         parser.error("--job and --test-log must be supplied together")
     base = json.loads((ROOT / "tests/BASELINE.json").read_text(encoding="utf-8"))
-    errors = []
+    errors = provenance_errors(base)
     for name, digest in base["goldens"].items():
         p = ROOT / name
         if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != digest:
